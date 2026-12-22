@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { ReferenceInfo } from "@/components/reference/reference-info";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -215,7 +216,10 @@ export default function SectionsPanel({
       className="dw-sections"
       aria-label={text(locale, "Course sections", "开课班次")}
     >
-      <div className="dw-filter-box mb-3 border-b border-border" data-section-filter-disclosure>
+      <div
+        className="dw-filter-box mb-3 border-b border-border"
+        data-section-filter-disclosure
+      >
         <div className="dw-filter-heading px-0!">
           <Button
             type="button"
@@ -253,7 +257,11 @@ export default function SectionsPanel({
             </Button>
           )}
         </div>
-        <div className="dw-filter-content @max-[16rem]/details:grid-cols-1!" id={id} hidden={!filtersOpen}>
+        <div
+          className="dw-filter-content @max-[16rem]/details:grid-cols-1!"
+          id={id}
+          hidden={!filtersOpen}
+        >
           {(
             [
               {
@@ -284,7 +292,10 @@ export default function SectionsPanel({
                   : "dw-filter-line"
               }
             >
-              <div className="dw-filter-label min-w-0 flex-wrap text-meta! font-semibold whitespace-normal!" id={`${id}-${group.key}`}>
+              <div
+                className="dw-filter-label min-w-0 flex-wrap text-meta! font-semibold whitespace-normal!"
+                id={`${id}-${group.key}`}
+              >
                 {group.title}
                 {group.topic && (
                   <ReferenceInfo topic={group.topic} locale={locale} />
@@ -295,7 +306,11 @@ export default function SectionsPanel({
                 size="sm"
                 type="multiple"
                 role="group"
-                className={group.key === "days" ? "dw-choices min-w-0 gap-1" : "dw-choices min-w-0 gap-1.5"}
+                className={
+                  group.key === "days"
+                    ? "dw-choices min-w-0 gap-1"
+                    : "dw-choices min-w-0 gap-1.5"
+                }
                 aria-labelledby={`${id}-${group.key}`}
                 value={Array.from<string | number>(filters[group.key]).map(
                   String,
@@ -345,13 +360,12 @@ export default function SectionsPanel({
               return (
                 <div key={time} className="dw-time-control">
                   <label className="dw-check">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={filters[toggle]}
-                      onChange={(event) =>
+                      onCheckedChange={(nextChecked) =>
                         setFilters({
                           ...filters,
-                          [toggle]: event.currentTarget.checked,
+                          [toggle]: nextChecked,
                         })
                       }
                     />
@@ -379,13 +393,12 @@ export default function SectionsPanel({
             })}
             {options.hasWeekendMeetings && (
               <label className="dw-check">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={filters.excludeWeekends}
-                  onChange={(event) =>
+                  onCheckedChange={(nextChecked) =>
                     setFilters({
                       ...filters,
-                      excludeWeekends: event.currentTarget.checked,
+                      excludeWeekends: nextChecked,
                     })
                   }
                 />

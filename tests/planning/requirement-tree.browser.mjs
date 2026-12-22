@@ -42,6 +42,7 @@ const { tree } = fixture(
     }),
 );
 tree.nodes[2].title += " " + "LongCatalogTitle".repeat(5);
+tree.program.fullName = tree.program.title;
 tree.program.category = "Major";
 tree.program.categoryZh = "主修";
 tree.program.college = "Testing College";
@@ -320,13 +321,19 @@ try {
           exact: true,
         })
         .click();
-      await page
-        .getByRole("button", {
-          name: t("Program references", "项目参考"),
-          exact: true,
-        })
-        .click();
-      const node = personal.locator("li[data-tree-node]").last();
+      const source = {
+        name: t("Program references", "项目参考"),
+        exact: true,
+      };
+      await page.getByRole("button", source).click();
+      // Both the official report and the reference contain ENGLISH 1110.01.
+      // Wait for the selected source and its rule before reading the status.
+      await page.getByRole("button", { ...source, pressed: true }).waitFor();
+      const leaf = snapshot.requirements.find(
+        (rule) => rule.referenceRule?.path === seeded.nodes.at(-1).path,
+      );
+      assert.ok(leaf);
+      const node = personal.locator(`li[data-tree-node="${leaf.id}"]`);
       await node
         .getByRole("button", { name: options[0], exact: true })
         .waitFor();

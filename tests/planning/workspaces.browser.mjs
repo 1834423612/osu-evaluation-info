@@ -1,5 +1,6 @@
 import { recordShareCopies } from "../user-data/share-clipboard.mjs";
 import assert from "node:assert/strict";
+import { answerConfirmation } from "../ui-review/confirmation.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { createAlternativeGroup } from "../../src/lib/planning/groups.ts";
@@ -256,17 +257,12 @@ async function createContext(
       .getByRole("dialog")
       .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
   const close = async (element, discard = false) => {
-    const confirm = (dialog) => dialog.accept();
-    if (discard) page.on("dialog", confirm);
-    try {
-      await element
-        .getByRole("button", { name: t("Close", "关闭"), exact: true })
-        .last()
-        .click();
-      await element.waitFor({ state: "hidden" });
-    } finally {
-      if (discard) page.off("dialog", confirm);
-    }
+    await element
+      .getByRole("button", { name: t("Close", "关闭"), exact: true })
+      .last()
+      .click();
+    if (discard) await answerConfirmation(page, "accept");
+    await element.waitFor({ state: "hidden" });
   };
   const toolbar = () =>
     page.getByRole("region", {
@@ -476,10 +472,15 @@ async function checkCourseGroups(width, height, locale) {
     });
     await pick.waitFor();
     for (const subject of ["POLITSC", "STAT"]) {
-      const entry = page.locator('[data-planned-id="earlier-' + subject.toLowerCase() + '"]');
+      const entry = page.locator(
+        '[data-planned-id="earlier-' + subject.toLowerCase() + '"]',
+      );
       await entry.getByText(subject + " 1100", { exact: true }).waitFor();
       assert.equal(await entry.getByRole("combobox").count(), 0);
-      assert.equal(await entry.locator(".course-credits").innerText(), t("3 cr", "3 学分"));
+      assert.equal(
+        await entry.locator(".course-credits").innerText(),
+        t("3 cr", "3 学分"),
+      );
     }
     const collapsedHeight = (await pending.boundingBox()).height;
     const searchHeight = (
@@ -509,7 +510,9 @@ async function checkCourseGroups(width, height, locale) {
     });
     await page.keyboard.press("Escape");
     await picker.waitFor({ state: "hidden" });
-    assert.ok(await requirements.evaluate((el) => el === document.activeElement));
+    assert.ok(
+      await requirements.evaluate((el) => el === document.activeElement),
+    );
     await group.screenshot({
       path: resolve(out, `alternative-courses-${width}.png`),
     });
@@ -789,7 +792,9 @@ try {
         await checkbox.evaluate((input) => {
           const box = input.getBoundingClientRect();
           const label = input.closest("label");
-          const copy = label.querySelector("span").getBoundingClientRect();
+          const copy = label
+            .querySelector(":scope > span")
+            .getBoundingClientRect();
           return (
             label.getBoundingClientRect().height >= 44 &&
             box.width >= 16 &&
@@ -958,9 +963,7 @@ try {
       })
       .click();
     assert.equal(
-      await allSharing
-        .getByRole("checkbox")
-        .evaluateAll((nodes) => nodes.filter((node) => node.checked).length),
+      await allSharing.getByRole("checkbox", { checked: true }).count(),
       2,
     );
     await close(allSharing, true);
@@ -1015,35 +1018,69 @@ try {
     await editor.getByRole("checkbox").first().check();
     await page.keyboard.press("Escape");
     await editor.waitFor({ state: "hidden" });
-    assert.ok(await alternative.evaluate((el) => el === document.activeElement));
+    assert.ok(
+      await alternative.evaluate((el) => el === document.activeElement),
+    );
     await alternative.press("Enter");
     assert.ok(await editor.getByRole("checkbox").first().isChecked());
     await page.keyboard.press("Escape");
     await editor.waitFor({ state: "hidden" });
-    const yearButton = page.getByRole("button", { name: "2026 – 2027", exact: true });
+    const yearButton = page.getByRole("button", {
+      name: "2026 – 2027",
+      exact: true,
+    });
     await yearButton.click();
     assert.equal(await spring.isVisible(), false);
-    await page.getByRole("combobox", { name: t("Jump to semester", "跳转至学期") }).click();
-    await page.getByRole("option", { name: t("Spring 2027", "2027 春季"), exact: true }).click();
+    await page
+      .getByRole("combobox", { name: t("Jump to semester", "跳转至学期") })
+      .click();
+    await page
+      .getByRole("option", { name: t("Spring 2027", "2027 春季"), exact: true })
+      .click();
     await spring.waitFor();
     assert.equal(await yearButton.getAttribute("aria-expanded"), "true");
-    const filter = page.getByLabel(t("Filter planned courses", "筛选已规划课程"), { exact: true });
+    const filter = page.getByLabel(
+      t("Filter planned courses", "筛选已规划课程"),
+      { exact: true },
+    );
     await filter.fill("math1151");
-    await spring.getByRole("button", { name: "MATH 1151", exact: true }).waitFor();
-    assert.equal(await spring.getByRole("button", { name: "CSE 2221", exact: true }).count(), 0);
-    await page.getByRole("button", { name: t("Clear filter", "清除筛选"), exact: true }).click();
-    await spring.getByRole("button", { name: "CSE 2221", exact: true }).waitFor();
+    await spring
+      .getByRole("button", { name: "MATH 1151", exact: true })
+      .waitFor();
+    assert.equal(
+      await spring
+        .getByRole("button", { name: "CSE 2221", exact: true })
+        .count(),
+      0,
+    );
+    await page
+      .getByRole("button", { name: t("Clear filter", "清除筛选"), exact: true })
+      .click();
+    await spring
+      .getByRole("button", { name: "CSE 2221", exact: true })
+      .waitFor();
     if (width === 1440) {
-      const autumn = page.getByRole("region", { name: "Autumn 2026", exact: true });
-      await spring.evaluate((element) => element.scrollIntoView({ block: "start" }));
-      const grip = await spring.getByRole("button", { name: "Drag MATH 1151" }).boundingBox();
+      const autumn = page.getByRole("region", {
+        name: "Autumn 2026",
+        exact: true,
+      });
+      await spring.evaluate((element) =>
+        element.scrollIntoView({ block: "start" }),
+      );
+      const grip = await spring
+        .getByRole("button", { name: "Drag MATH 1151" })
+        .boundingBox();
       const target = await autumn.boundingBox();
       await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
       await page.mouse.down();
-      await page.mouse.move(target.x + target.width / 2, target.y + 90, { steps: 24 });
+      await page.mouse.move(target.x + target.width / 2, target.y + 90, {
+        steps: 24,
+      });
       assert.equal(await autumn.getAttribute("data-drop-target"), "true");
       await page.mouse.up();
-      await autumn.getByRole("button", { name: "MATH 1151", exact: true }).waitFor();
+      await autumn
+        .getByRole("button", { name: "MATH 1151", exact: true })
+        .waitFor();
     }
     assert.deepEqual(errors, []);
     await context.close();
@@ -1078,13 +1115,21 @@ try {
       })
       .click();
     const scopedShare = signed.dialog(t("Share semester plan", "分享学期规划"));
-    await scopedShare.getByText(t("1 course · COL", "1 门课程 · COL"), {exact:true}).waitFor();
-    const editableTitle = scopedShare.getByRole("textbox", { name: t("Share title", "分享标题"), exact: true });
-    const originalTitle=await editableTitle.inputValue();
-    await editableTitle.fill(t("Spring course plan","春季课程安排"));
+    await scopedShare
+      .getByText(t("1 course · COL", "1 门课程 · COL"), { exact: true })
+      .waitFor();
+    const editableTitle = scopedShare.getByRole("textbox", {
+      name: t("Share title", "分享标题"),
+      exact: true,
+    });
+    const originalTitle = await editableTitle.inputValue();
+    await editableTitle.fill(t("Spring course plan", "春季课程安排"));
     assert(await editableTitle.isEditable());
     await editableTitle.blur();
-    await signed.page.screenshot({animations:"disabled", path:resolve(out, `edit-share-${width}-${locale}.png`)});
+    await signed.page.screenshot({
+      animations: "disabled",
+      path: resolve(out, `edit-share-${width}-${locale}.png`),
+    });
     await editableTitle.fill(originalTitle);
     const issue = scopedShare.getByRole("button", {
       name: t("Create share link", "生成分享链接"),
@@ -1121,7 +1166,11 @@ try {
     );
     assert.match(signed.publications[0].requestId, /^[a-f0-9-]{36}$/);
     const math = signed.publications[0].snapshot.semesters[0].courses[0];
-    assert.equal(math.credits, null, "a bare local estimate has no catalog context");
+    assert.equal(
+      math.credits,
+      null,
+      "a bare local estimate has no catalog context",
+    );
     assert.deepEqual(math.sections, ["32101", "32102"]);
     assert.deepEqual(signed.publications[1], signed.publications[0]);
     assert.deepEqual(signed.shareActions, []);
@@ -1139,7 +1188,10 @@ try {
       )
       .first()
       .waitFor();
-    assert.equal(await signed.page.evaluate(() => window.shareCopies.length), 1);
+    assert.equal(
+      await signed.page.evaluate(() => window.shareCopies.length),
+      1,
+    );
     await copyAgain.click();
     await signed.page.waitForFunction(() => window.shareCopies.length === 2);
     const intent = { resource: "plan", id: shareId, channel: "copy-link" };
@@ -1209,7 +1261,10 @@ try {
     assert.deepEqual(readRows(copiedState.plan), personalRows);
     assert.equal(copiedState.plan.scenarios.length, 1);
     assert.equal(copiedState.plan.scenarios[0].title, publicSnapshot.title);
-    assert.equal(copiedState.plan.scenarios[0].plan.semesters[0].courses[0].credits, null);
+    assert.equal(
+      copiedState.plan.scenarios[0].plan.semesters[0].courses[0].credits,
+      null,
+    );
     assert.deepEqual(readRows(copiedState.plan.scenarios[0].plan), [
       ["CSE", "2221", "Spring2027"],
     ]);
@@ -1239,7 +1294,12 @@ try {
           term: "Autumn2027",
           campus: "COL",
           courses: [
-            { subject: "HISTORY", number: "2003", title: "A".repeat(350), credits: 3 },
+            {
+              subject: "HISTORY",
+              number: "2003",
+              title: "A".repeat(350),
+              credits: 3,
+            },
             { subject: "STAT", number: "3201", campus: "MNS", credits: null },
           ],
           placeholders: [{ title: "Local elective", credits: 5 }],
@@ -1257,16 +1317,23 @@ try {
       name: t("Jump to semester", "跳转至学期"),
     });
     await jump.getByRole("button", { name: last, exact: true }).press("Enter");
-    const destination = signed.page.getByRole("region", { name: last, exact: true });
+    const destination = signed.page.getByRole("region", {
+      name: last,
+      exact: true,
+    });
     assert.ok(await destination.evaluate((e) => e === document.activeElement));
     assert.equal(new URL(signed.page.url()).hash, "");
     const total = destination.locator("header");
     await total.getByText("3", { exact: true }).waitFor();
     await total.getByText(t("known credits", "已知学分")).waitFor();
-    await destination.getByText(t("Pending", "待确认"), { exact: true }).waitFor();
+    await destination
+      .getByText(t("Pending", "待确认"), { exact: true })
+      .waitFor();
     await destination.getByText("Local elective").waitFor();
     await destination.getByText(t("Mansfield", "曼斯菲尔德")).first().waitFor();
-    assert.ok(await destination.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
+    assert.ok(
+      await destination.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+    );
     assert.deepEqual(signed.errors, []);
     await signed.context.close();
     if (width !== 320) {
@@ -1276,16 +1343,37 @@ try {
       const hidden = await createContext(width, height, locale, true, inactive);
       try {
         await hidden.page.goto(new URL("/planning", base).href);
-        await hidden.page.getByRole("button", {name:"MATH 1151",exact:true}).first().waitFor();
+        await hidden.page
+          .getByRole("button", { name: "MATH 1151", exact: true })
+          .first()
+          .waitFor();
         await hidden.openGlobalShare();
         const empty = hidden.dialog(t("Share semester plan", "分享学期规划"));
-        await empty.getByText(t(
-          "No courses or elective slots to share. Add a course or select an alternative first.",
-          "还没有可分享的课程或待定名额。请先添加课程或选定备选课。",
-        )).waitFor();
-        assert.equal(await empty.getByText(t("0 courses · COL", "0 门课程 · COL"), {exact:true}).count(), 2);
-        assert.ok(await empty.getByRole("button",{name:t("Create share link", "生成分享链接")}).isDisabled());
-        assert.equal(await empty.getByRole("checkbox",{checked:true}).count(), 0);
+        await empty
+          .getByText(
+            t(
+              "No courses or elective slots to share. Add a course or select an alternative first.",
+              "还没有可分享的课程或待定名额。请先添加课程或选定备选课。",
+            ),
+          )
+          .waitFor();
+        assert.equal(
+          await empty
+            .getByText(t("0 courses · COL", "0 门课程 · COL"), { exact: true })
+            .count(),
+          2,
+        );
+        assert.ok(
+          await empty
+            .getByRole("button", {
+              name: t("Create share link", "生成分享链接"),
+            })
+            .isDisabled(),
+        );
+        assert.equal(
+          await empty.getByRole("checkbox", { checked: true }).count(),
+          0,
+        );
         assert.deepEqual(hidden.publications, []);
         assert.deepEqual(hidden.errors, []);
       } finally {

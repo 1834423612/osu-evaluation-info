@@ -7,7 +7,7 @@ const read = (name) =>
     "utf8",
   );
 test("planning details reuse catalog sections, ratings, syllabus and seat watching", () => {
-  const source = read("planning/course-detail-tabs.tsx");
+  const source = read("catalog/course-detail-workspace.tsx");
   for (const component of [
     "SectionsPanel",
     "EvaluationPanel",
@@ -15,9 +15,21 @@ test("planning details reuse catalog sections, ratings, syllabus and seat watchi
     "SyllabusPanel",
     "SeatWatchPanel",
     "CourseFees",
+    "CourseIdentityFacts",
+    "CourseSaveButton",
+    "PageShare",
   ])
     assert.match(source, new RegExp("<" + component));
-  assert.match(read("planning/course-inspector.tsx"), /<CourseDetailTabs/);
+  for (const path of [
+    "catalog/course-card.tsx",
+    "planning/course-inspector.tsx",
+  ]) {
+    assert.match(read(path), /<CourseDetailDrawer/);
+    assert.match(read(path), /<CourseDetailWorkspace/);
+  }
+  const drawer = read("catalog/course-detail-drawer.tsx");
+  for (const component of ["DrawerContent", "SheetContent"])
+    assert.match(drawer, new RegExp("<" + component));
 });
 test("planning workspaces guard outside dismissal and support deliberate mobile handle dismissal", () => {
   const source = read("ui/workspace-dialog.tsx");
@@ -34,11 +46,35 @@ test("planning workspaces guard outside dismissal and support deliberate mobile 
   const dialogs = board.match(/<PlanningDialog\b[^>]*?\bcloseOnly\b/g) ?? [];
   assert.equal(
     dialogs.length,
-    3,
-    "all three semester dialogs guard outside dismissal",
+    2,
+    "the planning and simulation dialogs still guard outside dismissal",
   );
   assert.match(
     read("planning/planning-surface.tsx"),
     /<WorkspaceDialog \{\.\.\.props\} \/>/,
   );
+});
+
+test("workspace filters, survey sessions, admin decisions and planner controls share site choices", () => {
+  for (const file of [
+    "admin/binding-filters",
+    "admin/rmp-admin-page",
+    "admin/rmp-grid-row",
+    "debug/ssle-preview",
+    "planning/requirement-map",
+    "ssle/month-calendar",
+    "ssle/primitives",
+  ]) {
+    const source = read(file + ".tsx");
+    assert.ok(source.includes("<ChoiceSelect"), file);
+    assert.ok(!/<select\b/.test(source), file);
+  }
+  for (const file of [
+    "planning/course-groups",
+    "planning/course-results",
+    "catalog/sections-panel",
+    "catalog/section-row",
+  ]) {
+    assert.ok(read(file + ".tsx").includes("<Checkbox"), file);
+  }
 });

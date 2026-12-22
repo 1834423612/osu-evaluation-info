@@ -57,6 +57,9 @@ import {
 } from "@/lib/planning/course-catalog";
 import {
   boardCourses,
+  canHideUnassigned,
+  setUnassignedHidden,
+  unassignedVisibility,
   addPlanningCourse,
   semesterLabel,
   nextSemester,
@@ -182,6 +185,7 @@ function CourseCard({
   inspect,
   loaded,
   remove,
+  hideUnassigned,
   choose,
   applyResults,
   annotate,
@@ -199,6 +203,7 @@ function CourseCard({
   compact?: boolean;
   secondary?: boolean;
   remove: (id: string) => void;
+  hideUnassigned?: () => void;
   choose: (row: BoardCourse) => void;
   applyResults?: (edits: ResultChange[]) => void;
   annotate: (
@@ -233,13 +238,16 @@ function CourseCard({
       sessionSections.map((section) => section.session).filter(Boolean),
     ),
   ];
-  const sessionLabel = c.session
+  const rawSession = c.session
     ? `Session ${c.session}`
     : sessionNames.length === 1
       ? sessionNames[0]
       : sessionNames.length > 1
         ? t("Multiple sessions", "多个可选 Session")
         : null;
+  const sessionLabel = /^Regular(?: Academic Term)?$/i.test(rawSession ?? "")
+    ? t("Regular", "常规学期")
+    : rawSession;
   const sessionDates = sessionSections
     .map(
       (section) =>
@@ -373,12 +381,18 @@ function CourseCard({
               {secondary && (
                 <CampusLabel value={context.campus} locale={locale} />
               )}
-              {(c.section || sessionLabel) && (
-                <small className="text-meta" title={sessionDates}>
-                  {c.section && `${t("Section", "班次")} ${c.section}`}
-                  {sessionLabel &&
-                    `${c.section ? " · " : ""}${sessionLabel === "Regular" ? t("Regular", "常规学期") : sessionLabel}`}
-                </small>
+              {c.section && (
+                <span className="whitespace-nowrap">
+                  {t("Section", "班次")} {c.section}
+                </span>
+              )}
+              {sessionLabel && (
+                <span
+                  className="max-w-full text-pretty wrap-anywhere"
+                  title={sessionDates || rawSession || undefined}
+                >
+                  {sessionLabel}
+                </span>
               )}
             </>
           )
@@ -493,6 +507,27 @@ function CourseCard({
         {row.protectedRecord && c.status === "planned" && (
           <span>{t("Recorded in another source", "其他来源已有修读记录")}</span>
         )}
+        {hideUnassigned && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ms-auto h-8 gap-1 text-meta text-muted-foreground has-[>svg]:px-1.5"
+            title={t(
+              "Hide from To arrange and keep the source record",
+              "从待安排隐藏，保留导入记录",
+            )}
+            aria-label={[
+              t("Hide from To arrange", "从待安排隐藏"),
+              c.subject,
+              c.number,
+            ].join(" ")}
+            onClick={hideUnassigned}
+          >
+            <Iconify iconify="lucide:eye-off" size={14} />
+            {t("Hide", "隐藏")}
+          </Button>
+        )}
         {!locked && (
           <div className="ms-auto flex min-w-0 items-center gap-1 @max-[300px]/course:gap-0">
             <ChoiceSelect
@@ -597,6 +632,7 @@ export function SemesterBoard({
     inspect,
     navigate,
     close: closeInspection,
+    opener: inspectionOpener,
   } = useCourseInspection();
   const [filter, setFilter] = useState("");
   const [foldedYears, setFoldedYears] = useState<number[]>([]);
@@ -624,7 +660,30 @@ export function SemesterBoard({
     });
     return () => cancelAnimationFrame(frame);
   }, [arrival, onArrive]);
-  const all = useMemo(() => boardCourses(plan), [plan]);
+  const { visible: all, hidden } = useMemo(
+    () => unassignedVisibility(plan, boardCourses(plan)),
+    [plan],
+  );
+  const restoreLabel = t("Restore hidden courses", "恢复已隐藏课程");
+  function toggleUnassigned(id: string, hide: boolean) {
+    update((current) => setUnassignedHidden(current, id, hide));
+    setMessage(
+      hide
+        ? t(
+            "Hidden from To arrange. Your source record is unchanged.",
+            "已从待安排隐藏，原始记录保留。",
+          )
+        : t("Restored to To arrange.", "课程已恢复到待安排。"),
+    );
+    requestAnimationFrame(() => {
+      const target = hide
+        ? document.querySelector<HTMLElement>("[data-restore-unassigned]")
+        : document.querySelector<HTMLElement>(
+            `[data-planned-id="${id}"] button`,
+          );
+      target?.focus({ preventScroll: true });
+    });
+  }
   const plannedIndex = useMemo(
     () =>
       createLocalTextIndex(all, ({ course }) => [
@@ -1351,6 +1410,28 @@ export function SemesterBoard({
                   locale={locale}
                   choose={chooseRequirement}
                 />
+                {hidden.length > 0 && (
+                  <ChoiceSelect
+                    data-restore-unassigned
+                    aria-label={restoreLabel}
+                    value=""
+                    className="gap-1.5 rounded-lg border-slate-200 px-2 py-1 text-meta text-slate-600 data-[size=default]:min-h-8"
+                    onValueChange={(id) => {
+                      if (id) toggleUnassigned(id, false);
+                    }}
+                  >
+                    <option value="">
+                      {restoreLabel} ({hidden.length})
+                    </option>
+                    {hidden.map(({ course }) => (
+                      <option key={course.id} value={course.id}>
+                        {[course.subject, course.number]
+                          .filter(Boolean)
+                          .join(" ") || course.title}
+                      </option>
+                    ))}
+                  </ChoiceSelect>
+                )}
                 {yearGroups.map(({ year, terms: yearTerms }) => (
                   <section className="grid min-w-0 gap-2" key={year}>
                     {year > 0 && (
@@ -1611,6 +1692,15 @@ export function SemesterBoard({
                                       }}
                                       loaded={loaded}
                                       remove={remove}
+                                      hideUnassigned={
+                                        canHideUnassigned(row)
+                                          ? () =>
+                                              toggleUnassigned(
+                                                row.course.id!,
+                                                true,
+                                              )
+                                          : undefined
+                                      }
                                       choose={choose}
                                       applyResults={applyResults}
                                       annotate={(id, status) =>
@@ -1876,42 +1966,31 @@ export function SemesterBoard({
                 />
               )}
             </PlanningDialog>
-            <PlanningDialog
-              wide
-              closeOnly
-              guard={false}
-              open={selected !== null}
-              onOpenChange={(open) => {
-                if (!open) closeInspection();
-              }}
-              title={t("Course details", "课程详情")}
-              description={
-                semesterLabel(inspectionTerm, locale) +
-                (inspectionCampus === semesterCampus(plan, inspectionTerm)
-                  ? ""
-                  : " · " + inspectionCampus)
-              }
-              closeLabel={t("Close", "关闭")}
-            >
+            {selected && (
               <PlanningCatalogProvider
                 campus={inspectionCampus}
                 term={boardTerm(inspectionTerm)}
               >
-                {selected && (
-                  <CourseInspector
-                    code={selected.code}
-                    requirementId={selected.requirementId}
-                    plan={plan}
-                    locale={locale}
-                    back={closeInspection}
-                    add={(code) =>
-                      add(code, selected.requirementId, selected.replacementId)
-                    }
-                    inspect={navigate}
-                  />
-                )}
+                <CourseInspector
+                  code={selected.code}
+                  requirementId={selected.requirementId}
+                  plan={plan}
+                  locale={locale}
+                  back={closeInspection}
+                  destination={
+                    semesterLabel(inspectionTerm, locale) +
+                    (inspectionCampus === semesterCampus(plan, inspectionTerm)
+                      ? ""
+                      : " · " + inspectionCampus)
+                  }
+                  opener={inspectionOpener}
+                  add={(code) =>
+                    add(code, selected.requirementId, selected.replacementId)
+                  }
+                  inspect={navigate}
+                />
               </PlanningCatalogProvider>
-            </PlanningDialog>
+            )}
             {narrow ? (
               <PlanningDialog
                 closeOnly

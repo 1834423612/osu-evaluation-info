@@ -233,9 +233,15 @@ export async function checkRequirementTree(
     .waitFor();
   await capturePanel(panel, "requirements-desktop-en");
   const programs = panel.getByRole("combobox", { name: /^Program/ });
-  await programs.selectOption({ label: "Statistics - STAT" });
+  await programs.click();
+  await page
+    .getByRole("option", { name: "Statistics - STAT", exact: true })
+    .click();
   await panel.getByRole("button", { name: /^Statistics core/ }).waitFor();
-  await programs.selectOption({ label: "Computer Science - CSE" });
+  await programs.click();
+  await page
+    .getByRole("option", { name: "Computer Science - CSE", exact: true })
+    .click();
   const root = panel.getByRole("button", { name: /^Core studies/ });
   const math = panel.getByRole("button", { name: /^Mathematics sequence/ });
   const calculus = panel.getByRole("button", { name: /^Calculus/ });

@@ -90,15 +90,12 @@ export function SemesterLine({
           </span>
         </div>
         {(title || meta) && (
-          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-meta leading-snug wrap-anywhere text-slate-600">
-            {title && <p>{title}</p>}
+          <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-meta leading-snug text-slate-600">
+            {title && (
+              <p className="min-w-0 text-pretty wrap-anywhere">{title}</p>
+            )}
             {meta && (
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-600">
-                {title && (
-                  <span aria-hidden="true" className="text-slate-400">
-                    ·
-                  </span>
-                )}
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-slate-500">
                 {meta}
               </div>
             )}

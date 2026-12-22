@@ -305,6 +305,8 @@ const planObject = z
           )
           .max(200)
           .optional(),
+        // A reversible display preference only. The imported courses stay intact.
+        hiddenUnassignedIds: z.array(reference).max(1000).optional(),
         sectionChoices: z
           .record(
             z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),

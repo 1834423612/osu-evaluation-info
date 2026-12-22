@@ -1,6 +1,12 @@
 "use client";
 import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { PageShare } from "@/components/sharing/page-share";
+import { CourseSaveButton } from "@/components/saved/course-save-button";
+import { TranslateText } from "@/components/translation/translate-text";
+import { SSLEDirectoryProvider } from "@/components/ssle/provider";
+import type { CatalogCourse } from "@/lib/catalog/types";
+import { cn } from "@/lib/utils";
 import { Iconify } from "@/components/ui/icons";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
@@ -61,7 +67,7 @@ const SyllabusPanel = dynamic(
   },
 );
 
-type DetailTab = "sections" | "ratings" | "syllabus";
+export type DetailTab = "sections" | "ratings" | "syllabus";
 type CourseDetailWorkspaceProps = {
   seatChecks: ReturnType<typeof useSectionAvailability>;
   detailSource: CourseDetailState["source"];
@@ -72,8 +78,9 @@ type CourseDetailWorkspaceProps = {
   detailId: string;
   focusSection: string | null;
   locale: Locale;
-  headerActions: ReactNode;
-  description: ReactNode;
+  saved: boolean;
+  onSave: (course: CatalogCourse) => void;
+  planning?: { actions: ReactNode; context: ReactNode };
   onClose: () => void;
   onRetry: () => void;
   onTabChange: (tab: DetailTab) => void;
@@ -101,8 +108,9 @@ function DetailWorkspaceView({
   detailId,
   focusSection,
   locale,
-  headerActions,
-  description,
+  saved,
+  onSave,
+  planning,
   onClose,
   onRetry,
   onTabChange,
@@ -140,16 +148,31 @@ function DetailWorkspaceView({
       short: text(locale, "Syllabus", "教学大纲"),
     },
   ];
+  const evaluation = (
+    <EvaluationPanel
+      courseId={current.id}
+      key={current.id}
+      selectedInstructor={ratingInstructor}
+      onInstructorChange={setRatingInstructor}
+      courseCode={code}
+      term={current.termCode || current.term}
+      campus={current.campusCode || current.campus}
+      onRetry={onRetry}
+      summary={current.evaluation}
+      locale={locale}
+      subject={current.subject}
+    />
+  );
   const detailContent = (
     <div
       id={detailId}
       ref={scrollPanelRef}
       data-scroll-panel
-      className="course-details min-h-0 min-w-0 flex-1 touch-pan-y scroll-pt-14 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]"
+      className="course-details min-h-0 w-full max-w-full min-w-0 flex-1 touch-pan-y scroll-pt-14 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]"
     >
       <Tabs
         value={tab}
-        className="w-full gap-0"
+        className="w-full min-w-0 gap-0"
         swipeable
         onValueChange={(value) => onTabChange(value as DetailTab)}
         onSwipeChange={(next) =>
@@ -181,7 +204,10 @@ function DetailWorkspaceView({
             ))}
           </RadixTabs.List>
         </div>
-        <TabsContent className="dw-tab-content min-w-0" value="sections">
+        <TabsContent
+          className="dw-tab-content max-w-full min-w-0 wrap-anywhere"
+          value="sections"
+        >
           <div
             role="region"
             aria-label={text(locale, "Course detail", "课程详情")}
@@ -196,7 +222,19 @@ function DetailWorkspaceView({
                 )}
               </p>
             ) : null}
-            <div className="dw-course-description mb-1">{description}</div>
+            <div className="dw-course-description mb-1">
+              <TranslateText
+                text={current.description}
+                locale={locale}
+                className={cn(
+                  "full-description max-w-[75ch] text-foreground",
+                  mobile
+                    ? "text-control leading-[1.6] [&_[data-translation-provider]]:[font-size:inherit]"
+                    : "text-body leading-relaxed [&_[data-translation-action]>span]:text-meta",
+                )}
+              />
+            </div>
+            {planning?.context}
             <Community
               target={{
                 kind: "course",
@@ -350,19 +388,16 @@ function DetailWorkspaceView({
             >
               <EvaluationSourcePicker course={current} locale={locale} />
               <TabsContent className="min-w-0" value="official">
-                <EvaluationPanel
-                  courseId={current.id}
-                  key={current.id}
-                  selectedInstructor={ratingInstructor}
-                  onInstructorChange={setRatingInstructor}
-                  courseCode={code}
-                  term={current.termCode || current.term}
-                  campus={current.campusCode || current.campus}
-                  onRetry={onRetry}
-                  summary={current.evaluation}
-                  locale={locale}
-                  subject={current.subject}
-                />
+                {planning ? (
+                  <SSLEDirectoryProvider
+                    term={current.termCode}
+                    catalog={[current]}
+                  >
+                    {evaluation}
+                  </SSLEDirectoryProvider>
+                ) : (
+                  evaluation
+                )}
               </TabsContent>
               <TabsContent className="min-w-0" value="rmp">
                 <RmpPanel
@@ -400,16 +435,22 @@ function DetailWorkspaceView({
         className="dw-header course-detail-header relative max-h-[36dvh] shrink-0 overflow-y-auto bg-card px-3 pt-3 pb-2 text-left @min-[24rem]/details:px-4 @min-[40rem]/details:px-5"
       >
         <div className="dw-eyebrow flex flex-wrap items-center gap-x-2 gap-y-1 pr-10 text-meta text-muted-foreground">
-          <strong className="inline-flex items-center gap-1.5 rounded-l-sm bg-[#ba0c2f] py-1 pr-4 pl-2 text-white [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">{code}</strong>
+          <strong className="inline-flex items-center gap-1.5 rounded-l-sm bg-[#ba0c2f] py-1 pr-4 pl-2 text-white [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">
+            {code}
+          </strong>
           <span>
             {localizedCampus(current.campusCode, locale) || current.campus}
           </span>
           {courseAcademicCareerLabel(current, locale) && (
-            <span className="border-l border-border pl-2">{courseAcademicCareerLabel(current, locale)}</span>
+            <span className="border-l border-border pl-2">
+              {courseAcademicCareerLabel(current, locale)}
+            </span>
           )}
           <span>{localizedTerm(current.term, locale)}</span>
         </div>
-        <Title className="dw-title mt-1! mr-7! mb-1! text-course-title font-bold tracking-tight wrap-anywhere @min-[25rem]/details:text-section-title">{current.title || code}</Title>
+        <Title className="dw-title mt-1! mr-7! mb-1! text-course-title font-bold tracking-tight wrap-anywhere @min-[25rem]/details:text-section-title">
+          {current.title || code}
+        </Title>
         <Description
           className="sr-only"
           id={mobile ? undefined : `${detailId}-description`}
@@ -427,16 +468,28 @@ function DetailWorkspaceView({
             className="dw-identity-facts"
           />
           <div className="dw-header-actions flex items-center gap-1 max-sm:[&_button]:size-8! max-sm:[&_button]:min-h-8! max-sm:[&_button]:min-w-8! max-sm:[&_button]:p-0! max-sm:[&_svg]:size-3.5!">
-            {headerActions}
+            <PageShare locale={locale} course={current} compact />
+            <CourseSaveButton
+              compact={mobile}
+              course={current}
+              saved={saved}
+              locale={locale}
+              onSave={onSave}
+            />
           </div>
         </div>
+        {planning?.actions}
         {
           <Button
             type="button"
             variant="ghost"
             className="dw-icon-button dw-close absolute top-2 right-2 rounded-full bg-card!"
             onClick={onClose}
-            aria-label={text(locale, "Close course details", "关闭课程详情")}
+            aria-label={
+              planning
+                ? text(locale, "Close", "关闭")
+                : text(locale, "Close course details", "关闭课程详情")
+            }
           >
             <Iconify iconify="lucide:x" size={19} />
           </Button>

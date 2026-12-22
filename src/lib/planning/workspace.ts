@@ -67,6 +67,56 @@ export function boardCourses(plan: Plan) {
       ? value + "|" + row.term + "|" + (info.get(row.course)?.partition ?? "")
       : value;
   };
+  // Recording a result scopes identities by term. An undated audit can still
+  // echo that one registration. Fold only the display row, never its evidence.
+  const dated = new Map<string, (typeof rows)[number] | null>();
+  for (const r of rows) {
+    const c = r.course;
+    const code = c.subject + " " + c.number;
+    if (c.kind !== "course" || r.term === "unassigned" || !scoped.has(code))
+      continue;
+    const prior = dated.get(code);
+    if (
+      prior === null ||
+      r.term === "credit" ||
+      c.repeated ||
+      c.status !== "completed" ||
+      c.evidenceRole !== "observation" ||
+      r.result?.conflict ||
+      (!c.bdpGrade && c.personalResult?.term !== r.term) ||
+      (prior &&
+        (identity(prior) !== identity(r) || prior.course.credits !== c.credits))
+    ) {
+      dated.set(code, null);
+    } else if (!prior || c.personalResult) {
+      dated.set(code, r);
+    }
+  }
+  function auditEcho(row: (typeof rows)[number]) {
+    const c = row.course;
+    if (
+      row.term !== "unassigned" ||
+      !row.source?.source.endsWith("-audit") ||
+      c.kind !== "course" ||
+      c.evidenceRole !== "observation" ||
+      c.status !== "in-progress" ||
+      c.repeated ||
+      c.personalResult ||
+      c.bdpGrade ||
+      c.userStatus
+    )
+      return false;
+    const match = dated.get(c.subject + " " + c.number);
+    if (!match) return false;
+    const completed = match.course;
+    const campus = completed.personalResult?.campus ?? match.semester.campus;
+    return (
+      (!row.semester.campus || row.semester.campus === campus) &&
+      (!c.section || c.section === completed.section) &&
+      (!c.session || c.session === completed.session) &&
+      (c.credits === null || c.credits === completed.credits)
+    );
+  }
   // Audits repeat transcript facts under requirements. The semester document supplies placement.
   const placedCodes = new Set(
     rows
@@ -112,6 +162,7 @@ export function boardCourses(plan: Plan) {
     (g) => g.kind === "alternatives",
   );
   return rows
+    .filter((r) => !auditEcho(r))
     .filter(
       (r) =>
         !alternatives.some(
@@ -162,6 +213,43 @@ export function boardCourses(plan: Plan) {
 }
 
 export type BoardCourse = ReturnType<typeof boardCourses>[number];
+
+/** Protected transcript rows cannot be deleted from an imported report.
+ * A student can dismiss them from To arrange without changing academic evidence. */
+export function canHideUnassigned(row: BoardCourse) {
+  return (
+    row.term === "unassigned" &&
+    row.course.kind === "course" &&
+    !!row.course.id &&
+    (row.protectedRecord ||
+      ["failed", "withdrawn", "dropped"].includes(row.course.status))
+  );
+}
+
+export function unassignedVisibility(plan: Plan, rows: BoardCourse[]) {
+  const ids = new Set(plan.schedule.hiddenUnassignedIds);
+  const hidden = rows.filter(
+    (r) => canHideUnassigned(r) && ids.has(r.course.id!),
+  );
+  const visible = hidden.length
+    ? rows.filter((r) => !canHideUnassigned(r) || !ids.has(r.course.id!))
+    : rows;
+  return { visible, hidden };
+}
+
+export function setUnassignedHidden(plan: Plan, id: string, hide: boolean) {
+  const rows = boardCourses(plan).filter(canHideUnassigned);
+  if (!rows.some((r) => r.course.id === id)) return plan;
+  const ids = new Set(plan.schedule.hiddenUnassignedIds);
+  const hiddenUnassignedIds = rows.flatMap(({ course }) =>
+    (course.id === id ? hide : ids.has(course.id!)) ? [course.id!] : [],
+  );
+  const schedule = { ...plan.schedule };
+  if (hiddenUnassignedIds.length)
+    schedule.hiddenUnassignedIds = hiddenUnassignedIds;
+  else delete schedule.hiddenUnassignedIds;
+  return planSchema.parse({ ...plan, schedule });
+}
 
 export function plannedPlacement(
   plan: Plan,

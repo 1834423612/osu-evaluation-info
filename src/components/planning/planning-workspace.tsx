@@ -238,6 +238,7 @@ function PlanningWorkspaceBody({
     inspect,
     navigate,
     close: closeInspection,
+    opener: inspectionOpener,
   } = useCourseInspection();
   const fingerprint = JSON.stringify(plan);
   useEffect(() => {
@@ -1193,37 +1194,22 @@ function PlanningWorkspaceBody({
               onReview={() => setTab("import")}
             />
           )}
-          <PlanningDialog
-            closeOnly
-            wide
-            open={!!inspected}
-            onOpenChange={(open) => {
-              if (!open) closeInspection();
-            }}
-            title={t("Course details", "课程详情")}
-            description={
-              inspected
-                ? `${inspected.code.subject} ${inspected.code.number} · ${destinationLabel(inspectionTerm, inspectionCampus)}`
-                : ""
-            }
-            closeLabel={t("Close", "关闭")}
-            guard={false}
-          >
-            {inspected && (
-              <CourseInspector
-                code={inspected.code}
-                blockedReason={
-                  inspected.requirementId ? undefined : obstacle(inspected.code)
-                }
-                requirementId={inspected.requirementId}
-                plan={plan}
-                locale={locale}
-                back={closeInspection}
-                add={(course) => addCourse(course, inspected.requirementId)}
-                inspect={navigate}
-              />
-            )}
-          </PlanningDialog>
+          {inspected && (
+            <CourseInspector
+              code={inspected.code}
+              blockedReason={
+                inspected.requirementId ? undefined : obstacle(inspected.code)
+              }
+              requirementId={inspected.requirementId}
+              plan={plan}
+              locale={locale}
+              back={closeInspection}
+              destination={destinationLabel(inspectionTerm, inspectionCampus)}
+              opener={inspectionOpener}
+              add={(course) => addCourse(course, inspected.requirementId)}
+              inspect={navigate}
+            />
+          )}
           {tab === "official" && (
             <SampleGallery
               locale={locale}

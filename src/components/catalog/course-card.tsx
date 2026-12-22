@@ -8,7 +8,7 @@ import { recordCourseOpen } from "@/lib/telemetry/client";
 import { CourseSaveButton } from "@/components/saved/course-save-button";
 import { PageShare } from "@/components/sharing/page-share";
 import { SearchMatch } from "./search-match";
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef } from "react";
 import { CourseDetailWorkspace } from "./course-detail-workspace";
 import { recordHistory } from "@/lib/history/store";
 import { useSearchParams } from "next/navigation";
@@ -25,30 +25,13 @@ import { localizedTerm, text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Drawer, DrawerContent } from "@/components/ui/drawer";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { CourseDetailDrawer } from "./course-detail-drawer";
 import { RatingSummary } from "@/components/evaluations/rating-summary";
 import { CourseSummary, MeetingPreview } from "./course-summary";
 import { TranslateText } from "@/components/translation/translate-text";
 import { RmpCoursePreview } from "@/components/rmp/rmp-course-preview";
 import { CourseFees, CourseIdentityFacts } from "./course-facts";
 import type { EnrollmentWatchInterval } from "@/hooks/use-preferences";
-const MOBILE_VIEWPORT = "(max-width: 800px)";
-function subscribeToViewport(onChange: () => void) {
-  const media = window.matchMedia(MOBILE_VIEWPORT);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-function isMobileViewport() {
-  return window.matchMedia(MOBILE_VIEWPORT).matches;
-}
-function useMobileViewport() {
-  return useSyncExternalStore(
-    subscribeToViewport,
-    isMobileViewport,
-    () => false,
-  );
-}
 export function CourseCard({
   course,
   showSearchMatch = false,
@@ -87,7 +70,6 @@ export function CourseCard({
   const corner = notice?.visible && !flag;
   const searchParams = useSearchParams();
   const { ref: cardRef, visible } = useCourseVisible();
-  const isMobile = useMobileViewport();
   const detailId = useId();
   const detailOpener = useRef<HTMLElement | null>(null);
   const isSelected = searchParams.get("course") === course.id;
@@ -205,7 +187,7 @@ export function CourseCard({
       window.history.pushState(nextState, "", url);
     else window.history.replaceState(nextState, "", url);
   }
-  function openTab(
+  async function openTab(
     next: "sections" | "ratings" | "syllabus",
     keepOpen = false,
     source?: "official" | "rmp",
@@ -218,7 +200,7 @@ export function CourseCard({
       closeDetails();
       return;
     }
-    if (tab && nextTab !== tab && !confirmDiscard()) return;
+    if (tab && nextTab !== tab && !(await confirmDiscard())) return;
     const params = new URLSearchParams(window.location.search);
     const needsHistoryEntry =
       params.get("course") !== course.id ||
@@ -239,7 +221,7 @@ export function CourseCard({
     if (needsHistoryEntry) updateDetailLocation(params);
     if (error) void loadDetail();
   }
-  function closeDetails() {
+  async function closeDetails() {
     if (!isSelected) return;
     if (window.history.state?.courseDetail === course.id) {
       const depth = window.history.state.courseDetailDepth;
@@ -248,7 +230,7 @@ export function CourseCard({
         return;
       }
     }
-    if (!confirmDiscard()) return;
+    if (!(await confirmDiscard())) return;
     const params = new URLSearchParams(window.location.search);
     params.delete("course");
     params.delete("detailTab");
@@ -290,54 +272,6 @@ export function CourseCard({
     else params.delete("ratingInstructor");
     updateDetailLocation(params, true);
   }
-  const detailContent = tab ? (
-    <CourseDetailWorkspace
-      mobile={isMobile}
-      detailId={detailId}
-      tab={tab}
-      locale={locale}
-      seatChecks={seatChecks}
-      detailSource={detailSource}
-      loading={loading}
-      error={error}
-      focusSection={focusSection}
-      onClose={closeDetails}
-      onRetry={() => void loadDetail()}
-      onTabChange={(value) => openTab(value, true)}
-      ratingSource={ratingSource}
-      setRatingSource={setRatingSource}
-      ratingInstructor={searchParams.get("ratingInstructor")}
-      setRatingInstructor={setRatingInstructor}
-      enrollmentWatch={enrollmentWatch}
-      enrollmentWatchInterval={enrollmentWatchInterval}
-      onEnrollmentWatchChange={onEnrollmentWatchChange}
-      onEnrollmentWatchIntervalChange={onEnrollmentWatchIntervalChange}
-      description={
-        <TranslateText
-          text={current.description}
-          locale={locale}
-          className={cn(
-            "full-description max-w-[75ch] text-foreground",
-            isMobile
-              ? "text-control leading-[1.6] [&_[data-translation-provider]]:[font-size:inherit]"
-              : "text-body leading-relaxed [&_[data-translation-action]>span]:text-meta",
-          )}
-        />
-      }
-      headerActions={
-        <>
-          <PageShare locale={locale} course={current} compact />
-          <CourseSaveButton
-            compact={isMobile}
-            course={current}
-            saved={saved}
-            locale={locale}
-            onSave={onSave}
-          />
-        </>
-      }
-    />
-  ) : null;
   return (
     <article
       ref={cardRef}
@@ -393,7 +327,7 @@ export function CourseCard({
             <div
               className={cn(
                 "course-eyeline flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1",
-                flag && "pt-1.5",
+                flag && "pt-3",
               )}
             >
               <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
@@ -568,93 +502,42 @@ export function CourseCard({
         }
         meetings={<MeetingPreview course={current} locale={locale} />}
       />
-      {isMobile ? (
-        <Drawer
-          open={Boolean(tab)}
-          onOpenChange={(open) => !open && closeDetails()}
-          shouldScaleBackground={false}
-          autoFocus
-          handleOnly
-        >
-          <DrawerContent
-            className="course-detail-drawer h-[94dvh] max-h-[94dvh] w-full max-w-full overflow-clip overscroll-none rounded-[16px_16px_0_0] border-border bg-white p-0 data-[vaul-drawer-direction=bottom]:max-h-[94dvh] [&::after]:hidden [&>[data-slot=drawer-handle]]:z-10 [&>[data-slot=drawer-handle]]:-mb-3 [@media_(hover:_none),_(pointer:_coarse)]:rounded-[17px_17px_0_0]"
-            onHandleDismiss={closeDetails}
-            handleLabel={text(
-              locale,
-              "Drag down to close course details",
-              "向下拖动关闭课程详情",
-            )}
-            onCloseAutoFocus={(event) => {
-              if (detailOpener.current?.isConnected) {
-                event.preventDefault();
-                detailOpener.current.focus({ preventScroll: true });
-              }
-            }}
-            onInteractOutside={(event) => {
-              const target = event.detail.originalEvent.target;
-              if (
-                target instanceof Element &&
-                target.closest(
-                  ".action-toast, [data-language-notice], [data-translation-popover], [data-page-share]",
-                )
-              )
-                event.preventDefault();
-            }}
-            onEscapeKeyDown={(event) => {
-              if (
-                event.target instanceof Element &&
-                event.target.closest("[data-trend-point]") &&
-                event.target
-                  .closest("[data-trend-chart]")
-                  ?.querySelector("[data-trend-tooltip]")
-              )
-                event.preventDefault();
-            }}
-          >
-            {detailContent}
-          </DrawerContent>
-        </Drawer>
-      ) : (
-        <Sheet
-          open={Boolean(tab)}
-          onOpenChange={(open) => !open && closeDetails()}
-        >
-          <SheetContent
-            side="right"
-            className={`course-detail-panel ${tab === "syllabus" ? "w-[min(1120px,_96vw)]" : "w-[min(760px,_91vw)]"} max-w-none gap-0 overflow-clip [border-left-color:var(--line)] bg-white p-0`}
-            showCloseButton={false}
-            aria-describedby={`${detailId}-description`}
-            onCloseAutoFocus={(event) => {
-              if (detailOpener.current?.isConnected) {
-                event.preventDefault();
-                detailOpener.current.focus({ preventScroll: true });
-              }
-            }}
-            onInteractOutside={(event) => {
-              const target = event.detail.originalEvent.target;
-              if (
-                target instanceof Element &&
-                target.closest(
-                  ".action-toast, [data-language-notice], [data-translation-popover], [data-page-share]",
-                )
-              )
-                event.preventDefault();
-            }}
-            onEscapeKeyDown={(event) => {
-              if (
-                event.target instanceof Element &&
-                event.target.closest("[data-trend-point]") &&
-                event.target
-                  .closest("[data-trend-chart]")
-                  ?.querySelector("[data-trend-tooltip]")
-              )
-                event.preventDefault();
-            }}
-          >
-            {detailContent}
-          </SheetContent>
-        </Sheet>
-      )}
+      <CourseDetailDrawer
+        tab={tab}
+        detailId={detailId}
+        locale={locale}
+        opener={detailOpener}
+        onClose={closeDetails}
+      >
+        {(isMobile) =>
+          tab && (
+            <CourseDetailWorkspace
+              mobile={isMobile}
+              detailId={detailId}
+              tab={tab}
+              locale={locale}
+              seatChecks={seatChecks}
+              detailSource={detailSource}
+              loading={loading}
+              error={error}
+              focusSection={focusSection}
+              onClose={closeDetails}
+              onRetry={() => void loadDetail()}
+              onTabChange={(value) => openTab(value, true)}
+              ratingSource={ratingSource}
+              setRatingSource={setRatingSource}
+              ratingInstructor={searchParams.get("ratingInstructor")}
+              setRatingInstructor={setRatingInstructor}
+              enrollmentWatch={enrollmentWatch}
+              enrollmentWatchInterval={enrollmentWatchInterval}
+              onEnrollmentWatchChange={onEnrollmentWatchChange}
+              onEnrollmentWatchIntervalChange={onEnrollmentWatchIntervalChange}
+              saved={saved}
+              onSave={onSave}
+            />
+          )
+        }
+      </CourseDetailDrawer>
     </article>
   );
 }

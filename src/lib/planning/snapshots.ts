@@ -57,6 +57,13 @@ export function mergeSnapshots(current: Plan, incoming: Plan): Plan {
             : undefined,
         })),
       ],
+      ...((left.schedule.hiddenUnassignedIds ||
+        right.schedule.hiddenUnassignedIds) && {
+        hiddenUnassignedIds: [
+          ...(left.schedule.hiddenUnassignedIds ?? []),
+          ...(right.schedule.hiddenUnassignedIds ?? []).map(id),
+        ],
+      }),
       sectionChoices: {
         ...right.schedule.sectionChoices,
         ...left.schedule.sectionChoices,
@@ -148,6 +155,11 @@ export function removeSnapshot(plan: Plan, documentId: string): Plan {
               ? g.selectedCourseId
               : null,
         })),
+      ...(plan.schedule.hiddenUnassignedIds && {
+        hiddenUnassignedIds: plan.schedule.hiddenUnassignedIds.filter(
+          (id) => !removedCourses.has(id),
+        ),
+      }),
       placements: plan.schedule.placements.filter(
         (p) => !removedCourses.has(p.courseId),
       ),
@@ -326,6 +338,11 @@ export function pruneAllocations(plan: Plan): Plan {
               ? g.selectedCourseId
               : null,
         })),
+      ...(plan.schedule.hiddenUnassignedIds && {
+        hiddenUnassignedIds: plan.schedule.hiddenUnassignedIds.filter((id) =>
+          courses.has(id),
+        ),
+      }),
       placements: plan.schedule.placements.filter((p) =>
         courses.has(p.courseId),
       ),

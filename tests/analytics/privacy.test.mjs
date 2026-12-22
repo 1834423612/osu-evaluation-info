@@ -261,6 +261,18 @@ test("root collectors cover every route and planning portals retain replay maski
     assert.match(content, /className=\{cn\(\s*"rr-block\s/);
     assert.match(content, /data-telemetry-private/);
   }
+  const inspector = await read("components/planning/course-inspector.tsx");
+  assert.match(inspector, /<CourseDetailDrawer\s+planning\b/);
+  const shared = await read("components/catalog/course-detail-drawer.tsx");
+  assert.match(shared, /"data-analytics-area": "planning_course_details"/);
+  assert.match(shared, /"data-telemetry-private": ""/);
+  for (const primitive of ["DrawerContent", "SheetContent"])
+    assert.ok(
+      shared
+        .split("<" + primitive)[1]
+        .split(">\n")[0]
+        .includes("{...context}"),
+    );
   for (const file of [
     "planning-workspace",
     "semester-board",
@@ -268,7 +280,7 @@ test("root collectors cover every route and planning portals retain replay maski
     "next-term",
     "requirement-map",
     "sample-gallery",
-    "course-inspector",
+
     "course-groups",
     "semester-simulation",
     "import-guide",
