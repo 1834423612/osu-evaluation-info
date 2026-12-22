@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef, useState } from "react";
+import { PlanningDialog } from "./planning-surface";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
@@ -38,6 +40,8 @@ export function RequirementLinks({
   review: ReviewLink;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const { course, term } = row;
   const id = course.id;
   if (
@@ -66,91 +70,116 @@ export function RequirementLinks({
     term !== "unassigned" &&
     !row.protectedRecord;
   const code = course.subject + " " + course.number;
+  const label = pending
+    ? t("Review assigned credits", "核对关联学分")
+    : t("Linked requirements", "已关联要求") + " · " + links.length;
   return (
-    <details
-      className="group/links mt-1 min-w-0 text-meta"
-      data-requirement-links
-      data-needs-review={pending}
-    >
-      <summary
-        className={`flex min-h-7 cursor-pointer list-none items-center gap-1.5 rounded-sm text-start font-medium focus-visible:outline-2 focus-visible:outline-primary ${pending ? "text-amber-800 dark:text-amber-300" : "text-teal-800 dark:text-teal-300"}`}
+    <>
+      <Button
+        ref={trigger}
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-haspopup="dialog"
+        data-requirement-links
+        data-needs-review={pending}
+        onClick={() => setOpen(true)}
+        className="mt-1 h-auto min-h-9 max-w-full gap-1.5 px-1 text-meta whitespace-normal text-teal-800 has-[>svg]:px-1 data-[needs-review=true]:text-amber-800"
       >
         <Iconify
           iconify={pending ? "lucide:circle-alert" : "lucide:link2"}
           size={14}
           aria-hidden
         />
-        {pending
-          ? t("Review assigned credits", "核对关联学分")
-          : t("Linked requirements", "已关联要求") + " · " + links.length}
-        <Iconify
-          className="ms-auto group-open/links:rotate-180"
-          iconify="lucide:chevron-down"
-          size={13}
-          aria-hidden
-        />
-      </summary>
-      <div className="mt-1 grid min-w-0 gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1.5 text-start">
-        {pending &&
-          (canCheck ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-auto max-w-full flex-wrap justify-start gap-1 text-left whitespace-normal"
-              onClick={() =>
-                review(id, {
-                  action: "check",
-                  proof: { term, campus, career: first.career, hours },
-                })
-              }
-            >
-              <Iconify iconify="lucide:check" size={14} aria-hidden />
-              {t("Use", "采用")} {hours} {t("credits", "学分")} ·{" "}
-              {semesterLabel(term, locale)} {campus}
-            </Button>
-          ) : (
-            <p className="leading-relaxed text-muted-foreground">
-              {t(
-                "No fixed credits verified for this semester, campus and level. Check the course or move it to another term.",
-                "当前学期、校区和学段尚无可核实的固定学分。请核对课程详情或调整学期。",
-              )}
-            </p>
-          ))}
-        {links.map((l) => (
-          <div key={l.id} className="flex min-w-0 items-center gap-1">
-            <div className="min-w-0 flex-1 leading-snug wrap-anywhere">
-              <span className="text-muted-foreground">{l.program}</span>
-              <p>{l.title}</p>
-            </div>
-            <PlanAction
-              locale={locale}
-              title={t("Unlink this requirement?", "解除这项关联？")}
-              description={t(
-                "The course stays in your plan. This requirement will no longer use it.",
-                "课程会保留在规划中，这项要求将不再使用它。",
-              )}
-              label={t("Unlink", "解除关联")}
-              item={code + " · " + l.program + " · " + l.title}
-              trigger={(open) => (
+        {label}
+        <Iconify iconify="lucide:chevron-right" size={14} aria-hidden />
+      </Button>
+      {open && (
+        <PlanningDialog
+          open
+          guard={false}
+          onOpenChange={setOpen}
+          title={code + " · " + label}
+          description={semesterLabel(term, locale) + " · " + campus}
+          closeLabel={t("Close", "关闭")}
+        >
+          <div className="grid min-w-0 gap-3 text-control">
+            {pending &&
+              (canCheck ? (
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
-                  className="shrink-0 px-1.5"
-                  onClick={open}
-                  aria-label={t("Unlink", "解除关联") + " " + l.title}
+                  variant="outline"
+                  className="h-auto max-w-full flex-wrap justify-start gap-1 text-left whitespace-normal"
+                  onClick={() => {
+                    review(id, {
+                      action: "check",
+                      proof: { term, campus, career: first.career, hours },
+                    });
+                    setOpen(false);
+                  }}
                 >
-                  {t("Unlink", "解除")}
+                  <Iconify iconify="lucide:check" size={14} aria-hidden />
+                  {t("Use", "采用")} {hours} {t("credits", "学分")} ·{" "}
+                  {semesterLabel(term, locale)} {campus}
                 </Button>
-              )}
-              confirm={() =>
-                review(id, { action: "release", requirementId: l.id })
-              }
-            />
+              ) : (
+                <p className="leading-relaxed text-muted-foreground">
+                  {t(
+                    "No fixed credits verified for this semester, campus and level. Check the course or move it to another term.",
+                    "当前学期、校区和学段尚无可核实的固定学分。请核对课程详情或调整学期。",
+                  )}
+                </p>
+              ))}
+            {links.map((l) => (
+              <div
+                key={l.id}
+                className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-3"
+              >
+                <div className="min-w-0 flex-1 leading-snug wrap-anywhere">
+                  <span className="text-meta text-slate-600">{l.program}</span>
+                  <p>{l.title}</p>
+                </div>
+                <PlanAction
+                  locale={locale}
+                  title={t("Unlink this requirement?", "解除这项关联？")}
+                  description={t(
+                    "The course stays in your plan. This requirement will no longer use it.",
+                    "课程会保留在规划中，这项要求将不再使用它。",
+                  )}
+                  label={t("Unlink", "解除关联")}
+                  item={code + " · " + l.program + " · " + l.title}
+                  trigger={(open) => (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="shrink-0 px-1.5"
+                      onClick={open}
+                      aria-label={t("Unlink", "解除关联") + " " + l.title}
+                    >
+                      {t("Unlink", "解除")}
+                    </Button>
+                  )}
+                  confirm={() => {
+                    const card =
+                      trigger.current?.closest<HTMLElement>(
+                        "[data-planned-id]",
+                      );
+                    review(id, { action: "release", requirementId: l.id });
+                    setOpen(false);
+                    // Unlinking the last rule removes the opener from the card.
+                    requestAnimationFrame(() => {
+                      if (!trigger.current?.isConnected && card?.isConnected)
+                        card.focus({ preventScroll: true });
+                    });
+                  }}
+                />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-    </details>
+        </PlanningDialog>
+      )}
+    </>
   );
 }

@@ -218,8 +218,9 @@ try {
           .getByRole("combobox", { name: "Move MATH 1151" })
           .click();
         await p.locator('[data-choice-value="Autumn2026"]').click();
-        await links.getByText("Review assigned credits").click();
-        await links.getByRole("button", { name: /Use 5 credits/ }).click();
+        const review = p.getByRole("dialog", { name: /MATH 1151/ });
+        await links.press("Enter");
+        await review.getByRole("button", { name: /Use 5 credits/ }).click();
         await p.waitForFunction((key) => {
           const plan = JSON.parse(localStorage.getItem(key));
           return plan.semesters
@@ -231,10 +232,11 @@ try {
                 c.catalogPlacement.hours === 5,
             );
         }, PLAN_STORAGE_KEY);
-        await links
-          .getByText("Linked requirements", { exact: false })
-          .waitFor();
-        await links.getByRole("button", { name: /Unlink/ }).click();
+        await review.waitFor({ state: "hidden" });
+        await links.filter({ hasText: "Linked requirements" }).waitFor();
+        assert.ok(await links.evaluate((el) => el === document.activeElement));
+        await links.press("Enter");
+        await review.getByRole("button", { name: /Unlink/ }).click();
         await p
           .getByRole("dialog")
           .getByRole("button", { name: "Unlink", exact: true })
@@ -261,6 +263,12 @@ try {
         });
         assert.equal(await assignedCard.count(), 1);
         assert.equal(await links.count(), 0);
+        await p.waitForFunction(
+          (id) =>
+            document.activeElement?.closest("[data-planned-id]")?.dataset
+              .plannedId === id,
+          assignment.courseId,
+        );
       }
       assert.deepEqual(errors, []);
       console.log("Board assignment passed", mode);

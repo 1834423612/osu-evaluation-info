@@ -386,6 +386,29 @@ async function createContext(
 
 async function checkCourseGroups(width, height, locale) {
   let plan = structuredClone(personal);
+  for (const [creditOrigin, subject] of [
+    ["transfer", "POLITSC"],
+    ["exam", "STAT"],
+  ]) {
+    plan.semesters.push({
+      documentId: plan.semesters[0].documentId,
+      term: null,
+      creditOrigin,
+      reportedCredits: 3,
+      courses: [
+        {
+          ...plan.semesters[0].courses[0],
+          id: "earlier-" + subject.toLowerCase(),
+          subject,
+          number: "1100",
+          term: null,
+          title: "Earlier course",
+          status: "completed",
+          credits: 3,
+        },
+      ],
+    });
+  }
   const ids = [];
   for (const [subject, number] of [
     ["COMPSTD", "1100"],
@@ -452,6 +475,12 @@ async function checkCourseGroups(width, height, locale) {
       exact: true,
     });
     await pick.waitFor();
+    for (const subject of ["POLITSC", "STAT"]) {
+      const entry = page.locator('[data-planned-id="earlier-' + subject.toLowerCase() + '"]');
+      await entry.getByText(subject + " 1100", { exact: true }).waitFor();
+      assert.equal(await entry.getByRole("combobox").count(), 0);
+      assert.equal(await entry.locator(".course-credits").innerText(), t("3 cr", "3 学分"));
+    }
     const collapsedHeight = (await pending.boundingBox()).height;
     const searchHeight = (
       await page
@@ -463,16 +492,24 @@ async function checkCourseGroups(width, height, locale) {
     await pending.screenshot({
       path: resolve(out, `requirements-closed-${width}.png`),
     });
-    await pending.locator(":scope > summary").focus();
-    await pending.locator(":scope > summary").press("Enter");
-    await pending.locator("details > summary").click();
-    const requirement = pending.getByRole("button", {
+    const requirements = pending.getByRole("button", {
+      name: /Requirements to arrange|待安排的学业要求/,
+    });
+    assert.equal(await pending.locator("details").count(), 0);
+    await requirements.press("Enter");
+    const picker = page.getByRole("dialog", {
+      name: t("Requirements to arrange", "待安排的学业要求"),
+    });
+    const requirement = picker.getByRole("button", {
       name: /Natural Science/,
     });
     const requirementHeight = (await requirement.boundingBox()).height;
-    await pending.screenshot({
+    await picker.screenshot({
       path: resolve(out, `requirements-open-${width}.png`),
     });
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
+    assert.ok(await requirements.evaluate((el) => el === document.activeElement));
     await group.screenshot({
       path: resolve(out, `alternative-courses-${width}.png`),
     });
@@ -529,6 +566,7 @@ async function checkCourseGroups(width, height, locale) {
       },
       { key: PLAN_STORAGE_KEY, id: ids[0] },
     );
+    await requirements.press("Enter");
     await requirement.click();
     await page
       .getByRole("navigation", { name: t("Search path", "搜索路径") })
@@ -967,6 +1005,21 @@ try {
     await page.screenshot({
       path: resolve(out, `sticky-${width}-${locale}.png`),
     });
+    const alternative = spring.getByRole("button", {
+      name: /Alternative course group|备选课程组/,
+    });
+    await alternative.press("Enter");
+    const editor = page.getByRole("dialog", {
+      name: t("Alternative course group", "备选课程组"),
+    });
+    await editor.getByRole("checkbox").first().check();
+    await page.keyboard.press("Escape");
+    await editor.waitFor({ state: "hidden" });
+    assert.ok(await alternative.evaluate((el) => el === document.activeElement));
+    await alternative.press("Enter");
+    assert.ok(await editor.getByRole("checkbox").first().isChecked());
+    await page.keyboard.press("Escape");
+    await editor.waitFor({ state: "hidden" });
     const yearButton = page.getByRole("button", { name: "2026 – 2027", exact: true });
     await yearButton.click();
     assert.equal(await spring.isVisible(), false);
@@ -1128,6 +1181,15 @@ try {
     await signed.page
       .getByRole("heading", { name: publicSnapshot.title, exact: true })
       .waitFor();
+    const sharedTerm = signed.page.getByRole("region", {
+      name: t("Spring 2027", "2027 春季"),
+      exact: true,
+    });
+    await sharedTerm.getByText("CSE 2221", { exact: true }).waitFor();
+    assert.equal(await sharedTerm.getByRole("combobox").count(), 0);
+    assert.equal(await sharedTerm.locator("details").count(), 0);
+    await sharedTerm.getByText(t("Section 0010", "班次 0010")).waitFor();
+    assert.match(await sharedTerm.locator("header").innerText(), /4/);
     await signed.page
       .getByRole("button", {
         name: t("Save to my account", "一键转存至我的账号"),
@@ -1167,6 +1229,44 @@ try {
     await signed.page.screenshot({
       path: resolve(out, `shared-plan-${width}-${locale}.png`),
     });
+    const secondShareId = "563189ce-e5a8-487d-a56f-ee24f1478c72";
+    const extended = {
+      ...publicSnapshot,
+      semesters: [
+        publicSnapshot.semesters[0],
+        { term: "Summer2027", campus: "COL", courses: [] },
+        {
+          term: "Autumn2027",
+          campus: "COL",
+          courses: [
+            { subject: "HISTORY", number: "2003", title: "A".repeat(350), credits: 3 },
+            { subject: "STAT", number: "3201", campus: "MNS", credits: null },
+          ],
+          placeholders: [{ title: "Local elective", credits: 5 }],
+        },
+      ],
+    };
+    await signed.page.route("**/api/planning/shares/read", (route) =>
+      route.fulfill({ json: { snapshot: extended, expiresAt: null } }),
+    );
+    await signed.page.goto(
+      new URL(`/planning/share/${secondShareId}#k=${capability}`, base).href,
+    );
+    const last = t("Autumn 2027", "2027 秋季");
+    const jump = signed.page.getByRole("navigation", {
+      name: t("Jump to semester", "跳转至学期"),
+    });
+    await jump.getByRole("button", { name: last, exact: true }).press("Enter");
+    const destination = signed.page.getByRole("region", { name: last, exact: true });
+    assert.ok(await destination.evaluate((e) => e === document.activeElement));
+    assert.equal(new URL(signed.page.url()).hash, "");
+    const total = destination.locator("header");
+    await total.getByText("3", { exact: true }).waitFor();
+    await total.getByText(t("known credits", "已知学分")).waitFor();
+    await destination.getByText(t("Pending", "待确认"), { exact: true }).waitFor();
+    await destination.getByText("Local elective").waitFor();
+    await destination.getByText(t("Mansfield", "曼斯菲尔德")).first().waitFor();
+    assert.ok(await destination.evaluate((e) => e.scrollWidth <= e.clientWidth + 1));
     assert.deepEqual(signed.errors, []);
     await signed.context.close();
     if (width !== 320) {

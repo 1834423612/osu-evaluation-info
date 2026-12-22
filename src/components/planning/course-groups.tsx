@@ -1,4 +1,5 @@
 "use client";
+import { PlanningDialog } from "./planning-surface";
 import { PlanAction } from "./plan-action";
 import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -26,6 +27,8 @@ type Props = {
 };
 export function PendingRequirements({ plan, locale, choose }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const [open, setOpen] = useState(false);
+  const title = t("Requirements to arrange", "待安排的学业要求");
   const pending = actionableRequirements(plan).filter(
     (r) =>
       !requirementCoverage(plan, r.id).fulfilled &&
@@ -33,76 +36,101 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
   );
   if (!pending.length) return null;
   return (
-    <details
-      className="group/pending min-w-0 border-y border-[#ead9ab] bg-[#fff5d9]/75"
-      data-analytics-area="planning_pending"
-    >
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-1 text-control font-medium hover:bg-[#ffefbf] focus-visible:-outline-offset-2 sm:min-h-9 [&::-webkit-details-marker]:hidden">
+    <div data-analytics-area="planning_pending">
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-10 w-full justify-start gap-2 rounded-xl border-slate-200 bg-white px-3 text-control font-medium text-slate-700 shadow-none"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
         <Iconify
           iconify="lucide:layers"
           size={16}
-          className="shrink-0 text-muted-foreground"
+          className="shrink-0 text-slate-500"
         />
-        {t("Requirements to arrange", "待安排的学业要求")}
-        <span className="text-meta font-normal text-muted-foreground tabular-nums">
+        {title}
+        <span className="text-meta font-normal text-slate-600 tabular-nums">
           {pending.length}
         </span>
         <Iconify
-          className="ms-auto shrink-0 text-muted-foreground group-open/pending:rotate-180"
-          iconify="lucide:chevron-down"
+          className="ms-auto shrink-0 text-slate-500"
+          iconify="lucide:chevron-right"
           size={16}
         />
-      </summary>
-      {planningPrograms(plan).map((p) => {
-        const rules = pending.filter((r) => r.programId === p.id);
-        return rules.length ? (
-          <details key={p.id} className="mx-3 border-t border-border">
-            <summary className="flex min-h-11 cursor-pointer items-center gap-2 py-1 text-control before:w-4 before:shrink-0 before:text-center before:text-primary before:[content:'+'] sm:min-h-9 [&::-webkit-details-marker]:hidden [details[open]>&]:before:content-['−']">
-              {p.title ?? p.code}
-              <span className="ml-auto text-meta text-muted-foreground tabular-nums">
-                {rules.length}
-              </span>
-            </summary>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2 pb-2">
-              {rules.map((r) => {
-                const coverage = requirementCoverage(plan, r.id);
-                return (
-                  <button
-                    className="flex min-h-11 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-border bg-card px-2.5 py-1.5 text-left text-meta hover:border-primary/50 hover:bg-muted"
-                    key={r.id}
-                    onClick={() => choose(r.id)}
-                  >
-                    <strong className="text-meta wrap-anywhere">
-                      {r.title?.split(/\s+[–—-]\s+Choose/i)[0] ??
-                        r.alternatives
-                          .map((c) => `${c.subject} ${c.number}`)
-                          .join(" / ")}
-                    </strong>
-                    <span className="flex w-full flex-wrap items-center gap-x-2 text-meta text-muted-foreground">
-                      <small className="text-meta tabular-nums empty:hidden">
-                        {r.kind === "any" &&
-                        plan.requirements.some(
-                          (child) => child.parentId === r.id,
-                        )
-                          ? t("Choose one course pathway", "选择一组课程方案")
-                          : coverage.minimumCourses > 0 &&
-                            `${coverage.count}/${coverage.minimumCourses} ${t("courses", "门课程")}`}
-                        {coverage.minimumCredits > 0 &&
-                          `${coverage.minimumCourses > 0 ? " · " : ""}${coverage.credits}/${coverage.minimumCredits} ${t("credits", "学分")}`}
-                      </small>
-                      <span className="inline-flex items-center gap-1 text-primary">
-                        <Iconify iconify="lucide:plus" size={12} />
-                        {t("Choose courses", "选择课程")}
-                      </span>
+      </Button>
+      {open && (
+        <PlanningDialog
+          open
+          guard={false}
+          onOpenChange={setOpen}
+          title={title}
+          description={t(
+            "Choose a requirement to find courses.",
+            "选择一项学业要求，查找可用的课程。",
+          )}
+          closeLabel={t("Close", "关闭")}
+        >
+          <div className="grid gap-4">
+            {planningPrograms(plan).map((p) => {
+              const rules = pending.filter((r) => r.programId === p.id);
+              return rules.length ? (
+                <section key={p.id} className="min-w-0">
+                  <h3 className="mb-2 flex items-center gap-2 text-control font-semibold wrap-anywhere">
+                    {p.title ?? p.code}
+                    <span className="ml-auto text-meta text-muted-foreground tabular-nums">
+                      {rules.length}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-          </details>
-        ) : null;
-      })}
-    </details>
+                  </h3>
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2 pb-2">
+                    {rules.map((r) => {
+                      const coverage = requirementCoverage(plan, r.id);
+                      return (
+                        <button
+                          className="flex min-h-11 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-meta hover:border-primary/50 hover:bg-muted"
+                          key={r.id}
+                          onClick={() => {
+                            setOpen(false);
+                            choose(r.id);
+                          }}
+                        >
+                          <strong className="text-meta wrap-anywhere">
+                            {r.title?.split(/\s+[–—-]\s+Choose/i)[0] ??
+                              r.alternatives
+                                .map((c) => `${c.subject} ${c.number}`)
+                                .join(" / ")}
+                          </strong>
+                          <span className="flex w-full flex-wrap items-center gap-x-2 text-meta text-muted-foreground">
+                            <small className="text-meta tabular-nums empty:hidden">
+                              {r.kind === "any" &&
+                              plan.requirements.some(
+                                (child) => child.parentId === r.id,
+                              )
+                                ? t(
+                                    "Choose one course pathway",
+                                    "选择一组课程方案",
+                                  )
+                                : coverage.minimumCourses > 0 &&
+                                  `${coverage.count}/${coverage.minimumCourses} ${t("courses", "门课程")}`}
+                              {coverage.minimumCredits > 0 &&
+                                `${coverage.minimumCourses > 0 ? " · " : ""}${coverage.credits}/${coverage.minimumCredits} ${t("credits", "学分")}`}
+                            </small>
+                            <span className="inline-flex items-center gap-1 text-primary">
+                              <Iconify iconify="lucide:plus" size={12} />
+                              {t("Choose courses", "选择课程")}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : null;
+            })}
+          </div>
+        </PlanningDialog>
+      )}
+    </div>
   );
 }
 export function SemesterGroups({
@@ -118,6 +146,8 @@ export function SemesterGroups({
   update: (fn: (p: Plan) => Plan) => void;
 } & Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const [open, setOpen] = useState(false);
+  const title = t("Alternative course group", "备选课程组");
   const [selected, setSelected] = useState<string[]>([]),
     [error, setError] = useState("");
   const projection = resultPlan(plan);
@@ -146,7 +176,10 @@ export function SemesterGroups({
     candidates.some((c) => c.id === id),
   );
   return (
-    <div className="grid gap-2" data-analytics-area="planning_groups">
+    <div
+      className="mt-2 grid min-w-0 gap-2 empty:hidden"
+      data-analytics-area="planning_groups"
+    >
       {groups
         .filter((g) => (g.term?.replace(/ /g, "") ?? "unassigned") === term)
         .map((g) => {
@@ -157,7 +190,7 @@ export function SemesterGroups({
           return (
             <article
               key={g.id}
-              className="flex min-w-0 flex-col items-stretch gap-[7px] rounded-[9px] bg-card p-2.5 text-left text-meta [border:1px_dashed_color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&[data-filled='true']]:[border-style:solid] [&[data-kind='alternatives']]:[border-color:#8b78bc] [&[data-kind='alternatives']]:[background:color-mix(in_srgb,_#a99add_8%,_var(--surface))]"
+              className="flex min-w-0 flex-col items-stretch gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-meta data-[kind=alternatives]:border-violet-200 data-[kind=alternatives]:bg-violet-50/70"
               data-kind={g.kind}
               data-filled={coverage?.fulfilled ?? Boolean(g.selectedCourseId)}
             >
@@ -193,7 +226,7 @@ export function SemesterGroups({
                 />
               </header>
               {coverage && (
-                <small className="flex items-center gap-[5px] text-muted-foreground">
+                <small className="flex items-center gap-1.5 text-meta text-slate-600 tabular-nums">
                   {coverage.minimumCourses > 0 &&
                     `${coverage.count}/${coverage.minimumCourses} ${t("courses", "门课程")}`}
                   {coverage.minimumCredits > 0 &&
@@ -210,7 +243,7 @@ export function SemesterGroups({
                   return g.kind === "alternatives" ? (
                     <span
                       key={id}
-                      className="inline-flex max-w-full items-stretch rounded-md border border-[#b8acd0] bg-[color-mix(in_srgb,#a99add_14%,var(--surface))]"
+                      className="inline-flex max-w-full items-stretch rounded-lg border border-violet-300 bg-white"
                     >
                       <Button
                         variant="ghost"
@@ -230,7 +263,7 @@ export function SemesterGroups({
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        className="h-auto rounded-s-none border-s border-[#b8acd0] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        className="h-auto rounded-s-none border-s border-violet-300 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         disabled={locked}
                         title={t("Move out of group", "移出备选组")}
                         aria-label={`${t("Move out of group", "移出备选组")} ${c.subject} ${c.number}`}
@@ -255,7 +288,7 @@ export function SemesterGroups({
               </div>
               {!locked && g.kind === "alternatives" && (
                 <ChoiceSelect
-                  className="inline-flex min-h-7 cursor-pointer items-center gap-[5px] self-start rounded-[5px] p-[5px_7px] text-meta [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))]"
+                  className="cursor-pointer self-start rounded-lg border-slate-200 bg-white px-2 py-1 text-meta hover:bg-slate-50 data-[size=default]:min-h-9"
                   aria-label={t("Add alternative course", "添加备选课程")}
                   value=""
                   onValueChange={(courseId) => {
@@ -293,7 +326,7 @@ export function SemesterGroups({
                 </button>
               )}
               <ChoiceSelect
-                className="inline-flex min-h-7 cursor-pointer items-center gap-[5px] self-start rounded-[5px] p-[5px_7px] text-meta [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))]"
+                className="cursor-pointer self-start rounded-lg border-slate-200 bg-white px-2 py-1 text-meta hover:bg-slate-50 data-[size=default]:min-h-9"
                 disabled={locked}
                 aria-label={t("Move group to semester", "移动分组学期")}
                 value={term}
@@ -318,84 +351,108 @@ export function SemesterGroups({
           );
         })}
       {term !== "unassigned" && candidates.length > 1 && (
-        <details className="group/alternatives mb-2 rounded-[7px] bg-card p-[0_10px] [border:1px_solid_var(--line)]">
-          <summary className="flex min-h-10 cursor-pointer items-center gap-[5px] p-[7px_0] text-meta text-muted-foreground [list-style:none] [&::-webkit-details-marker]:hidden">
-            <Iconify
-              iconify="lucide:plus"
-              size={15}
-              className="group-open/alternatives:rotate-45"
-            />
-            {t("Alternative course group", "备选课程组")}
-            <span className="ms-auto tabular-nums">
-              {eligibleSelection.length} / {candidates.length}
-            </span>
-          </summary>
-          <p className="text-meta text-muted-foreground">
-            {t(
-              "Select two or more courses, then choose one for this semester.",
-              "先选至少两门课程组成备选组，再确定本学期修读哪一门。",
-            )}
-          </p>
-          <div className="m-[8px_0] flex max-h-40 flex-col gap-0.5 overflow-auto overscroll-contain text-meta">
-            {candidates.map((c) => (
-              <label
-                className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-1.5 hover:bg-muted has-checked:bg-success-soft"
-                key={c.id}
-              >
-                <input
-                  type="checkbox"
-                  className="size-4 shrink-0 accent-primary"
-                  checked={selected.includes(c.id!)}
-                  onChange={(e) =>
-                    setSelected((ids) =>
-                      e.target.checked
-                        ? [...ids, c.id!]
-                        : ids.filter((id) => id !== c.id),
-                    )
-                  }
-                />
-                {c.subject} {c.number}
-                {c.title && (
-                  <span
-                    className="min-w-0 flex-1 truncate text-muted-foreground"
-                    title={c.title}
-                  >
-                    {c.title}
-                  </span>
-                )}
-              </label>
-            ))}
-          </div>
+        <>
           <Button
             type="button"
+            variant="ghost"
             size="sm"
-            className="mb-2"
-            disabled={eligibleSelection.length < 2}
-            onClick={() => {
-              try {
-                const next = createAlternativeGroup(
-                  plan,
-                  eligibleSelection,
-                  term,
-                  browserUuid,
-                );
-                update(() => next);
-                setSelected([]);
-                setError("");
-              } catch {
-                setError(
-                  t(
-                    "Choose at least two available planned courses.",
-                    "请选择至少两门未分组的计划课程。",
-                  ),
-                );
-              }
-            }}
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+            className="w-full justify-start gap-1.5 rounded-lg bg-slate-50 px-2 text-meta font-medium text-slate-600 hover:bg-slate-100"
           >
-            {t("Create group", "创建备选组")}
+            <Iconify iconify="lucide:plus" size={15} />
+            {title}
+            <span className="ms-auto tabular-nums">
+              {eligibleSelection.length ? eligibleSelection.length + " / " : ""}
+              {candidates.length}
+            </span>
           </Button>
-          <p role="status">{error}</p>
-        </details>
+          {open && (
+            <PlanningDialog
+              open
+              onOpenChange={setOpen}
+              title={title}
+              guard={false}
+              description={
+                semesterLabel(term, locale) +
+                " · " +
+                t(
+                  "Select two or more courses, then choose one for this semester.",
+                  "先选至少两门课程组成备选组，再确定本学期修读哪一门。",
+                )
+              }
+              closeLabel={t("Close", "关闭")}
+            >
+              <div className="grid gap-3">
+                <div className="grid divide-y divide-slate-200 text-control">
+                  {candidates.map((c) => (
+                    <label
+                      className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 font-semibold hover:bg-slate-50 has-checked:bg-success-soft"
+                      key={c.id}
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 shrink-0 accent-primary"
+                        checked={selected.includes(c.id!)}
+                        onChange={(e) =>
+                          setSelected((ids) =>
+                            e.target.checked
+                              ? [...ids, c.id!]
+                              : ids.filter((id) => id !== c.id),
+                          )
+                        }
+                      />
+                      {c.subject} {c.number}
+                      {c.title && (
+                        <span
+                          className="min-w-0 flex-1 text-meta font-normal wrap-anywhere text-muted-foreground"
+                          title={c.title}
+                        >
+                          {c.title}
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mb-2"
+                  disabled={eligibleSelection.length < 2}
+                  onClick={() => {
+                    try {
+                      const next = createAlternativeGroup(
+                        plan,
+                        eligibleSelection,
+                        term,
+                        browserUuid,
+                      );
+                      update(() => next);
+                      setOpen(false);
+                      setSelected([]);
+                      setError("");
+                    } catch {
+                      setError(
+                        t(
+                          "Choose at least two available planned courses.",
+                          "请选择至少两门未分组的计划课程。",
+                        ),
+                      );
+                    }
+                  }}
+                >
+                  {t("Create group", "创建备选组")}
+                </Button>
+                <p
+                  className="text-meta text-primary empty:hidden"
+                  role="status"
+                >
+                  {error}
+                </p>
+              </div>
+            </PlanningDialog>
+          )}
+        </>
       )}
     </div>
   );
