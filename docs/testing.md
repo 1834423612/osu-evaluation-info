@@ -44,6 +44,8 @@ Integration tests check components together, including SQL, transactions and rec
 ### Public major pathways
 
 ```sh
+node --test tests/lists/course-finder.test.mjs tests/lists/plan-match.test.mjs tests/lists/course-selections.test.mjs tests/lists/substitution-options.test.mjs tests/lists/substitution-publication.test.mjs
+node tests/lists/plan-match.browser.mjs "$origin"
 node --test tests/lists/pathway-publication.test.mjs tests/lists/study.test.mjs
 node tests/lists/review.browser.mjs "$origin"
 node --test tests/lists/pathways.test.mjs tests/lists/pathway-comparison.test.mjs tests/lists/semester-layout.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
@@ -51,9 +53,13 @@ node tests/lists/pathways.browser.mjs "$origin"
 LIST_ALL_PATHWAYS=1 node tests/lists/pathways.browser.mjs "$origin"
 ```
 
+The additional tests check release scoping, paired Surveys, linked labs, accumulated hours, duplicate prevention and personal course matching. Author search exercises official and indexed results, failure recovery and older offerings. Use the same isolated server and Playwright settings as the other list tests. The browser cases use synthetic private data and local publication reads. Optional `LIST_SCREENSHOTS` writes screenshots to a directory you choose.
+
+To refresh alternatives, set `PLANNING_DATABASE_URL` to the matching public planning reference and run `node scripts/planning/substitution-generate.mjs "$SNAPSHOT" "$OUTPUT"` with a checked BDP export and a new local output file. The transaction is read-only. Review the JSONL and scope before replacing `data/planning/pathway-substitutions.jsonl`. Starting with v2.7, the same publication command below verifies and adds a fifth table, `pathway_substitution`. Grant the app read access when using a separate deployment role. Switch the data before deploying the app. Roll the app back first when reverting to a release without choices.
+
 Use the isolated local database seeded by `pnpm dev:db`. The publication tests use PGlite to check insert, readback, duplicate publication, activation and damaged data. The study tests round-trip 30 programs, 189 variants and 1,197 alternative selections through the author schema. Browser tests exercise empty selection, explicit comparison, private plan matching, campus and year changes, renaming, creating from a template and reloading. `tests/lists/review.browser.mjs` saves synthetic lists in PGlite and reads local public evidence.
 
-For deployment, use the deployment's PostgreSQL credentials and exact `PLANNING_SCHEMA`. Run the following with `NODE_ENV=production`. The plan is offline. Status reads the database. Review the release digest and previous active ID, use `none` for a first publication and a fresh private backup path. Backup uses pg_dump and verifies the archive. Publish adds four tables and switches the pointer only after verifying every record. Releases remain available without automatic deletion. Activate rechecks a retained release and requires the current digest. Before the first switch back, use the previous application if there is no earlier database release. Preserve author snapshots when rolling back and suspend edits by clients without study support.
+For deployment, use the deployment's PostgreSQL credentials and exact `PLANNING_SCHEMA`. Run the following with `NODE_ENV=production`. The plan is offline. Status reads the database. Review the release digest and previous active ID, use `none` for a first publication and a fresh private backup path. Backup uses pg_dump and verifies the archive. Publish adds five tables and switches the pointer only after verifying every record. Releases remain available without automatic deletion. Activate rechecks a retained release and requires the current digest. Before the first switch back, use the previous application if there is no earlier database release. Preserve author snapshots when rolling back and suspend edits by clients without study support.
 
 ```sh
 node scripts/planning/pathway-database.mjs plan

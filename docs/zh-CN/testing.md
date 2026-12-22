@@ -44,6 +44,8 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 ### 公开专业课单
 
 ```sh
+node --test tests/lists/course-finder.test.mjs tests/lists/plan-match.test.mjs tests/lists/course-selections.test.mjs tests/lists/substitution-options.test.mjs tests/lists/substitution-publication.test.mjs
+node tests/lists/plan-match.browser.mjs "$origin"
 node --test tests/lists/pathway-publication.test.mjs tests/lists/study.test.mjs
 node tests/lists/review.browser.mjs "$origin"
 node --test tests/lists/pathways.test.mjs tests/lists/pathway-comparison.test.mjs tests/lists/semester-layout.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
@@ -51,9 +53,13 @@ node tests/lists/pathways.browser.mjs "$origin"
 LIST_ALL_PATHWAYS=1 node tests/lists/pathways.browser.mjs "$origin"
 ```
 
+新增测试检查数据版本、半学分 Survey 配套、实验搭配、学分合计、重复占用与逐门匹配。建课单检索覆盖官方和索引结果、失败重试及历史开课。沿用课单测试的隔离服务器和 Playwright 配置。浏览器使用合成的个人数据，读取本地发布库。可设置 `LIST_SCREENSHOTS` 写截图到指定目录。
+
+刷新替换数据时，将 `PLANNING_DATABASE_URL` 指向同版公开规划资料库。使用已核对的 BDP 快照目录和新的本地输出路径运行 `node scripts/planning/substitution-generate.mjs "$SNAPSHOT" "$OUTPUT"`。数据库事务只读。核对 JSONL 和适用范围后再更新 `data/planning/pathway-substitutions.jsonl`。从 v2.7 开始，下方发布命令同时校验并新增第五张表 `pathway_substitution`。部署账号与应用账号不同时，请授予应用读取权限。先发布数据再部署应用。回退到不含备选的旧数据前先回退应用。
+
 使用 `pnpm dev:db` 播种的隔离数据库。发布测试在 PGlite 验证导入、回读、重复发布、版本切换和损坏数据拒绝。自建课单测试往返检查 30 个专业、189 个方案及 1,197 次备选替换。浏览器检查空选、手动对比、对照私人规划、切换校区与年份、改名、模板创建和刷新。 `tests/lists/review.browser.mjs` 在 PGlite 写入合成课单并读取本地公开证据。
 
-部署使用目标环境的 PostgreSQL 凭据、准确的 `PLANNING_SCHEMA` 和 `NODE_ENV=production`。plan 离线生成摘要，status 只读查询。核对目标摘要及当前活动版本，首次填 `none`，备份路径须为新的私有文件。backup 调用 pg_dump 并验证归档。publish 增量创建四张表，完整回读核对后才切换。保留各版本，不自动删除。activate 核对保留版本并要求当前摘要。首次发布没有前一版时可切回原应用。回退须保留作者快照，避免不支持学期字段的旧客户端覆盖编辑。
+部署使用目标环境的 PostgreSQL 凭据、准确的 `PLANNING_SCHEMA` 和 `NODE_ENV=production`。plan 离线生成摘要，status 只读查询。核对目标摘要及当前活动版本，首次填 `none`，备份路径须为新的私有文件。backup 调用 pg_dump 并验证归档。publish 增量创建五张表，完整回读核对后才切换。保留各版本，不自动删除。activate 核对保留版本并要求当前摘要。首次发布没有前一版时可切回原应用。回退须保留作者快照，避免不支持学期字段的旧客户端覆盖编辑。
 
 ```sh
 node scripts/planning/pathway-database.mjs plan

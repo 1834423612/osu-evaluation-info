@@ -8,6 +8,10 @@
 
 打开 `/lists?pathways=all#pathways` 的**专业课单**，按专业、课号或情景查找。2026 年 12 月 21 日收录 30 个 Columbus 本科专业的 189 份 AI 编排示例，按 2026 秋季入学至 2030 春季规划。专业选取参考 [IPEDS 学位授予量与原始样例](benchmark.md)，每个专业列出对应版本、方向、院系依据及需复核的条件。录取、分级、成绩、实习、重叠计入和个人 BDP 仍须确认。Fisher 的 [2027 秋季新要求](https://fisher.osu.edu/undergraduate/academics/curriculum-requirements)另行适用。
 
+- 点课程下方的**可替换**，查看开课校区、学期、成绩和选课限制。例如参考版本的 [Fisher 要求](https://fisher.osu.edu/undergraduate/admissions/current-buckeyes)允许 MATH 1131 或 1151，最低成绩 C。其他专业和入学年份要按自己的 BDP 核对。跨学院 Survey 可以填入个人规划，学院是否认可需另行确认。CFAES 两门半学分课一起替换。
+- **拼好课**提供指定的讲课与实验搭配，或规则允许的组合。请看合计学分及限制。累计学分池的三门组合仍需核实。[通识要求](https://www.ugeducation.osu.edu/academics/general-education-ge)还可能规定搭配或门数。重新打开分享链接会按当前发布数据核对所选备选课。
+- 在**我的规划**中查看已完成、调到其他学期、还缺和待核对的课程。学期变动会注明从哪学期移到哪学期。遇到多种匹配或学分不明会单独提示。两个版本对比也会展示每项差异对应的课。
+- 从空白课单开始，选学期，输入课号、课名或教师，遇到可变学分再选具体数值。优先采用当期开课信息，索引和历史结果请看来源学期。过往教师和评分不能确定本学期的授课安排。自动补充的内容可以修改，也可手动录入。
 - 标题旁可选校区和入学年份，默认哥伦布主校区。修改会影响草稿和下载，班次记录和课程规则保留原始范围。请核对[分校课程与转校区要求](https://campuschange.osu.edu/faqs.html)。[Fisher 要求](https://fisher.osu.edu/undergraduate/academics/curriculum-requirements)按开始 BSBA 的学期确定。2027 秋改革将[提前商科课，增加实践、AI 与数据分析](https://fisher.osu.edu/news/built-whats-next-fishers-mission-disrupt-undergraduate-education)。截至 2026 年 12 月 22 日，新课表仍待公布。
 - **对比方案**从 0/2 开始。在导航下的两个选择框或版本卡手动加入 A、B，点**对比**查看同学期双条图、学分增减和调课。带有明确对比参数的链接直接打开那一对。**我的规划**按真实学期对照本机主规划或独立方案，未知学分待核。个人选择不会写进网址、下载或公开课单。
 - **图例**解释 BDP（学位规划）和 GE（通识教育）。F2 指数学、定量推理或数据分析，S1 指入门研讨课。**存为独立方案**可保留默认名称或改名。
