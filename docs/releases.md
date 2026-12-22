@@ -72,6 +72,15 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.4.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.4.0) | 2026-12-21 | `v2.4.0` | Major pathways, summer transfer and SSLE roster sync |
 | [v2.5.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.5.0) | 2026-12-21 | `v2.5.0` | Four-year plan comparison and semester browsing |
 | [v2.6.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.6.0) | 2026-12-22 | `v2.6.0` | Build and compare semester plans |
+| [v2.7.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.7.0) | 2026-12-22 | `v2.7.0` | Course alternatives, personal gaps and faster list creation |
+
+## v2.7.0 — Course alternatives, personal gaps and faster list creation
+
+- Review course alternatives, cross-college Surveys and linked course bundles. The December 22 review covers the 30 published majors and 189 versions. The displayed BDP and catalog dates apply. A draft substitution does not confer credit or authorize enrollment.
+- Compare individual courses across terms, check remaining work and see what is still uncertain. Start a list with a course or instructor search and review suggested fields.
+- Publish the matching PostgreSQL snapshot before updating the app. The [operator guide](testing.md) covers backup, activation and rollback. Existing personal plans keep their original data.
+
+[v2.6.0 → v2.7.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.6.0...v2.7.0)
 
 ## v2.6.0 — Build and compare semester plans
 

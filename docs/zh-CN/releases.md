@@ -72,6 +72,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v2.4.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.4.0) | 2026-12-21 | `v2.4.0` | 专业课单、暑期外修与 SSLE 名单同步 |
 | [v2.5.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.5.0) | 2026-12-21 | `v2.5.0` | 四年课单对比与学期浏览 |
 | [v2.6.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.6.0) | 2026-12-22 | `v2.6.0` | 自建学期课单与逐学期对比 |
+| [v2.7.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.7.0) | 2026-12-22 | `v2.7.0` | 换课与拼好课、个人规划查缺和快速建课单 |
+
+## v2.7.0 — 换课与拼好课、个人规划查缺和快速建课单
+
+- 按专业查看课程替换、跨学院 Survey 和组合方案。12 月 22 日核查覆盖已发布的 30 个专业、189 个版本。请留意各自的 BDP 与开课记录日期，规划填入不会授予学分或选课资格。
+- 逐门对照学期变动、还缺的课和待确认项。新建课单可按课号、课名或教师搜索，再核对自动填写的内容。
+- 部署前先发布匹配的 PostgreSQL 数据版本。备份、切换与回退步骤见[操作指南](testing.md)。保留现有个人规划。
+
+[v2.6.0 → v2.7.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.6.0...v2.7.0)
 
 ## v2.6.0 — 自建学期课单与逐学期对比
 
