@@ -27,6 +27,8 @@ import { currentSemester, semesterLabel } from "@/lib/planning/workspace";
 import { newYorkDate } from "@/lib/calendar/dates";
 import {
   loadTimetable,
+  timetableOptions,
+  saveTimetableSections,
   registeredTerms,
   timetableSelection,
   readSharedTimetable,
@@ -43,6 +45,8 @@ import {
 import { copyLink } from "@/lib/saved/share-links";
 import { text, type Locale } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
+import { ExportDialog } from "./export-dialog";
+import { SectionPicker, type PickSections } from "./section-picker";
 import { WeeklySchedule, TermRoster } from "./weekly-schedule";
 
 function frame(children: React.ReactNode) {
@@ -69,7 +73,8 @@ export function MyTimetable() {
 }
 function PrivateSchedule({ account }: { account: string | null }) {
   const { locale } = usePreferences();
-  const { plan, ready, storageError, persist } = usePlanningWorkspace(account);
+  const { plan, ready, storageError, persist, setPlan } =
+    usePlanningWorkspace(account);
   const terms = useMemo(
     () => (ready ? registeredTerms(plan) : []),
     [plan, ready],
@@ -88,7 +93,7 @@ function PrivateSchedule({ account }: { account: string | null }) {
   const [result, set] = useState<{
     term: string;
     selection: string;
-    table?: Timetable;
+    table?: Awaited<ReturnType<typeof loadTimetable>>;
   }>();
   useEffect(() => {
     if (!term || !ready || storageError) return;
@@ -126,8 +131,63 @@ function PrivateSchedule({ account }: { account: string | null }) {
       ))}
     </ChoiceSelect>
   ) : null;
+  const [editing, edit] = useState<{
+    code: string;
+    campus: string;
+    selection: string;
+    term: string;
+  } | null>(null);
+  const options = useMemo(
+    () =>
+      current?.table?.catalog.flatMap((c) => {
+        const item = timetableOptions(plan, term, c);
+        return item &&
+          item.available.some(
+            (s) => ![...item.locked].some((l) => l.component === s.component),
+          )
+          ? [item]
+          : [];
+      }) ?? [],
+    [current, plan, term],
+  );
+  const active =
+    editing?.selection === selection && editing.term === term
+      ? options.find(
+          (o) => o.code === editing.code && o.campus === editing.campus,
+        )
+      : null;
   return frame(
     <>
+      {active && (
+        <SectionPicker
+          locale={locale}
+          data={active}
+          onClose={() => edit(null)}
+          onApply={(numbers) => {
+            try {
+              setPlan((prev) =>
+                saveTimetableSections(
+                  prev,
+                  term,
+                  selection,
+                  active.code,
+                  active.campus,
+                  numbers,
+                ),
+              );
+              edit(null);
+            } catch {
+              notify(
+                t(
+                  "Your plan changed. Refresh and try again.",
+                  "主规划已有变化，请刷新后重试。",
+                ),
+                "error",
+              );
+            }
+          }}
+        />
+      )}
       <Heading locale={locale} action={select} />
       {ready && account && !term && (
         <div className="flex justify-end">
@@ -173,6 +233,12 @@ function PrivateSchedule({ account }: { account: string | null }) {
           table={current.table}
           locale={locale}
           refresh={refresh}
+          canPick={(code, campus) =>
+            options.some((o) => o.code === code && o.campus === campus)
+          }
+          pickSections={(code, campus) =>
+            edit({ code, campus, selection, term })
+          }
           persist={persist}
         />
       ) : (
@@ -316,6 +382,8 @@ type Props = {
   busyOnly?: boolean;
   refresh?: () => void;
   persist?: () => Promise<boolean>;
+  pickSections?: PickSections;
+  canPick?: (code: string, campus: string) => boolean;
 };
 function ScheduleBody({
   table,
@@ -323,6 +391,8 @@ function ScheduleBody({
   busyOnly = false,
   refresh,
   persist,
+  pickSections,
+  canPick,
 }: Props) {
   const t = (a: string, b: string) => text(locale, a, b);
   const dates = weekStarts(table),
@@ -338,8 +408,7 @@ function ScheduleBody({
   const [dialog, show] = useState<"share" | "export" | "availability" | null>(
     null,
   );
-  const [saving, save] = useState(false);
-  const [privacy, redact] = useState("schedule");
+
   const input = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState("");
   const staticValue = busyFragment(week);
@@ -354,31 +423,9 @@ function ScheduleBody({
     t("Week " + (i + 1), "第 " + (i + 1) + " 周") +
     " · " +
     weekRange(value, locale);
-  async function download(format: "pdf" | "png") {
-    if (saving) return;
-    save(true);
-    try {
-      const { downloadWeek } = await import("@/lib/timetable/export");
-      await downloadWeek({
-        table,
-        week:
-          privacy === "busy" && staticValue
-            ? timetableWeek(readBusy(staticValue), week.monday)
-            : week,
-        locale,
-        busyOnly: busyOnly || privacy === "busy",
-        format,
-      });
-      show(null);
-    } catch {
-      notify(
-        t("Could not create the file. Try again.", "文件生成失败，请重试。"),
-        "error",
-      );
-    } finally {
-      save(false);
-    }
-  }
+  const pending = table.courses.filter(
+    (c) => c.unresolved && canPick?.(c.code, c.campus),
+  );
   const icon = (name: string) => (
     <Iconify iconify={"lucide:" + name} size={16} />
   );
@@ -501,14 +548,30 @@ function ScheduleBody({
             "Some sections need confirmation. Their times may be missing.",
             "有班次待核对，时间可能不完整。",
           )}
-          {privateView && (
-            <a
-              href="/planning"
-              className="font-semibold underline underline-offset-2"
-            >
-              {t("Check sections", "核对班次")}
-            </a>
-          )}
+          {privateView &&
+            (pending.length && pickSections ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {pending.map((c) => (
+                  <Button
+                    key={c.campus + c.code}
+                    size="sm"
+                    variant="outline"
+                    className="rounded-lg border-amber-300 bg-white/80 text-meta text-amber-950"
+                    onClick={() => pickSections(c.code, c.campus)}
+                  >
+                    {c.code} · {t("Pick section", "选班次")}
+                    {icon("chevron-right")}
+                  </Button>
+                ))}
+              </div>
+            ) : (
+              <a
+                href="/planning"
+                className="font-semibold underline underline-offset-2"
+              >
+                {t("Check your plan", "核对主规划")}
+              </a>
+            ))}
         </div>
       )}
       <div
@@ -519,7 +582,11 @@ function ScheduleBody({
         }
       >
         <WeeklySchedule {...{ table, week, locale, busyOnly }} />
-        {!busyOnly && <TermRoster {...{ table, week, locale, busyOnly }} />}
+        {!busyOnly && (
+          <TermRoster
+            {...{ table, week, locale, busyOnly, canPick, pickSections }}
+          />
+        )}
       </div>
       {privateView && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-muted-foreground">
@@ -601,57 +668,15 @@ function ScheduleBody({
           <span role="status">{status}</span>
         </div>
       </WorkspaceDialog>
-      <WorkspaceDialog
-        open={dialog === "export"}
-        onOpenChange={(v) => {
-          if (!v) show(null);
-        }}
-        title={t("Export this week", "导出本周课表")}
-        description={title + " · " + t("Eastern time", "美东时间")}
-        closeLabel={t("Close", "关闭")}
-        detectFormChanges={false}
-      >
-        <div className="grid gap-4" data-telemetry-private>
-          {!busyOnly && (
-            <ChoiceSelect
-              aria-label={t("File contents", "文件内容")}
-              value={privacy}
-              onValueChange={redact}
-            >
-              <option value="schedule">
-                {t("Class times and course list", "上课时间和课程列表")}
-              </option>
-              <option value="busy">{t("Busy times only", "仅忙碌时段")}</option>
-            </ChoiceSelect>
-          )}
-          <p className="text-control text-muted-foreground">
-            {t(
-              "Files are created on this device. They exclude grades, rooms and instructors.",
-              "文件在本机生成，隐藏成绩、教室和教师。",
-            )}
-          </p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(["pdf", "png"] as const).map((format) => (
-              <Button
-                key={format}
-                disabled={saving}
-                variant={format === "pdf" ? "default" : "outline"}
-                onClick={() => void download(format)}
-              >
-                {icon(format === "pdf" ? "file-down" : "download")}
-                {format === "pdf"
-                  ? "PDF · US Letter"
-                  : t("PNG image", "PNG 图片")}
-              </Button>
-            ))}
-          </div>
-          {saving && (
-            <p role="status" className="text-meta">
-              {t("Preparing file…", "正在生成…")}
-            </p>
-          )}
-        </div>
-      </WorkspaceDialog>
+      {dialog === "export" && (
+        <ExportDialog
+          table={table}
+          week={week}
+          locale={locale}
+          busyOnly={busyOnly}
+          onClose={() => show(null)}
+        />
+      )}
     </div>
   );
 }

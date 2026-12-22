@@ -71,7 +71,11 @@ export function timetableWeek(table: Timetable, monday: string) {
   const meetings = timetableLanes(
     table.meetings
       .filter((m) => dates.includes(m.date) && !closed[dayIndex(m.date)])
-      .map((m, i) => ({ ...m, id: String(i), day: dayIndex(m.date) })),
+      .map((m: TimetableMeeting & { weeks?: number[] }, i) => ({
+        ...m,
+        id: String(i),
+        day: dayIndex(m.date),
+      })),
   );
   const days = meetings.some((m) => m.day > 4) ? 7 : 5;
   const start = Math.max(
@@ -85,12 +89,64 @@ export function timetableWeek(table: Timetable, monday: string) {
   const busy = meetings.reduce((s, m) => s + m.end - m.start, 0);
   return { monday, dates, meetings, start, end, days, closed, busy };
 }
+// Overlay classes on the same weekday for a semester handout. Never pick a
+// representative week: a Monday holiday or a late-start lab would disappear.
+export function termPattern(table: Timetable) {
+  const monday = weekOf(table.start);
+  const grouped = new Map<
+    string,
+    { meeting: TimetableMeeting; weeks: Set<number> }
+  >();
+  for (const m of table.meetings) {
+    if (
+      m.date < table.start ||
+      m.date > table.end ||
+      isNoClassDate(m.date, table.holidays)
+    )
+      continue;
+    const day = dayIndex(m.date);
+    const key = [m.code, m.campus, day, m.start, m.end, m.online].join("|");
+    let block = grouped.get(key);
+    if (!block) {
+      block = {
+        meeting: { ...m, date: shiftDate(monday, day) },
+        weeks: new Set(),
+      };
+      grouped.set(key, block);
+    }
+    block.weeks.add(
+      1 + Math.floor((Date.parse(m.date) - Date.parse(monday)) / (7 * dayMs)),
+    );
+  }
+  return timetableWeek(
+    {
+      ...table,
+      holidays: [],
+      meetings: Array.from(grouped.values(), ({ meeting, weeks }) => ({
+        ...meeting,
+        weeks: [...weeks].sort((a, b) => a - b),
+      })),
+    },
+    monday,
+  );
+}
+export function teachingWeeks(numbers: number[], locale: Locale) {
+  const runs: string[] = [];
+  for (let i = 0; i < numbers.length; i++) {
+    const first = numbers[i];
+    while (numbers[i + 1] === numbers[i] + 1) i++;
+    runs.push(first === numbers[i] ? String(first) : first + "–" + numbers[i]);
+  }
+  return locale === "zh"
+    ? "第 " + runs.join("、") + " 周"
+    : "W" + runs.join(", ");
+}
 export type Week = ReturnType<typeof timetableWeek>;
 export type Block = Week["meetings"][number];
 
 // The URL of a static week contains Monday and merged busy intervals only.
 // It never serializes course numbers, locations, personal labels or tokens.
-export function busyFragment(week: Week) {
+function busyRuns(week: Week) {
   const runs: { day: number; start: number; end: number }[] = [];
   for (const { day, start, end } of week.meetings) {
     const prev = runs.at(-1);
@@ -98,6 +154,40 @@ export function busyFragment(week: Week) {
       prev.end = Math.max(end, prev.end);
     else runs.push({ day, start, end });
   }
+  return runs;
+}
+export function exportWeek(
+  table: Timetable,
+  monday: string,
+  wholeTerm: boolean,
+  busyOnly: boolean,
+): Week {
+  const week = wholeTerm ? termPattern(table) : timetableWeek(table, monday);
+  if (!busyOnly) return week;
+  const meetings = busyRuns(week).map(({ day, start, end }, index) => ({
+    day,
+    id: String(index),
+    date: week.dates[day],
+    start,
+    end,
+    lane: 0,
+    lanes: 1,
+    code: "",
+    campus: "",
+    classNumber: "",
+    section: "",
+    component: "",
+    mode: "",
+    location: "",
+    online: false,
+    session: "",
+    instructors: [],
+    weeks: undefined,
+  }));
+  return { ...week, meetings };
+}
+export function busyFragment(week: Week) {
+  const runs = busyRuns(week);
   if (!runs.length || runs.length > 100) return null;
   return [
     "1",

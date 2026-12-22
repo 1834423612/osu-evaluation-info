@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   busyFragment,
+  exportWeek,
+  teachingWeeks,
   readBusy,
   weekOf,
   weekStarts,
@@ -23,6 +25,41 @@ const meeting = (date, start, end) => ({
   instructors: ["Name"],
   location: "Private",
   campus: "COL",
+});
+test("semester handout keeps split sessions, holidays, overlapping availability and never doubles weekly repeats", () => {
+  const table = {
+    ...base,
+    start: "2026-10-26",
+    end: "2026-11-16",
+    holidays: [
+      {
+        date: "2026-11-02",
+        end: "2026-11-02",
+        noClasses: true,
+        kind: "holiday",
+        title: "No classes",
+      },
+    ],
+    meetings: ["2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16"]
+      .map((date) => meeting(date, 550, 605))
+      .concat([
+        { ...meeting("2026-11-15", 600, 660), code: "LAB 1100" },
+        { ...meeting("2026-11-16", 600, 645), code: "Second class" },
+      ]),
+  };
+  const rendered = exportWeek(table, "2026-11-02", true, false);
+  assert.equal(rendered.meetings.length, 3);
+  assert.equal(rendered.days, 7);
+  assert.deepEqual(rendered.meetings[0].weeks, [1, 3, 4]);
+  assert.equal(teachingWeeks(rendered.meetings[0].weeks, "zh"), "第 1、3–4 周");
+  assert.equal(
+    exportWeek(table, "2026-11-02", false, false).meetings.length,
+    0,
+  );
+  const busy = exportWeek(table, "2026-11-02", true, true);
+  assert.equal(busy.meetings.length, 2);
+  assert.equal(busy.meetings[0].end, 645);
+  assert.doesNotMatch(JSON.stringify(busy), /Private|MATH|Name|COL|LAB/);
 });
 test("weeks keep all seven wall dates across DST, and include real weekend classes", () => {
   assert.deepEqual(weekStarts(base), [

@@ -132,6 +132,15 @@ const reports = courses.map(
       : { status: "planned", userStatus: "registered" }),
   }),
 );
+// Two classes for the same course. There is no defensible default.
+courses[0].sections.push({
+  ...courses[0].sections[0],
+  classNumber: "84531",
+  section: "0020",
+  instructors: [{ name: "Second Instructor" }],
+  meetings: [{ ...courses[0].sections[0].meetings[0], days: [1] }],
+});
+reports[0].section = undefined;
 const plan = planSchema.parse({
   ...emptyPlan(),
   semesters: [
@@ -183,7 +192,12 @@ try {
     });
     await isolate(ctx, origin, "guest", locale, new Set());
     await ctx.addInitScript(
-      ({ key, value }) => localStorage.setItem(key, value),
+      ({ key, value }) => {
+        if (!sessionStorage.getItem("seeded")) {
+          localStorage.setItem(key, value);
+          sessionStorage.setItem("seeded", "1");
+        }
+      },
       { key: PLAN_STORAGE_KEY, value: JSON.stringify(plan) },
     );
     await ctx.route(origin + "/api/calendar/academic*", (r) =>
@@ -231,7 +245,26 @@ try {
       await p.getByRole("option", { name: /2026/ }).click();
     }
     const grid = p.locator("[data-week-grid]");
+    const dialog = p.getByRole("dialog");
     await grid.waitFor();
+    assert.equal(await grid.locator('[data-meeting="MATH 1151"]').count(), 0);
+    await button("MATH 1151 · " + t("Pick section", "选班次")).click();
+    await dialog.getByRole("searchbox").fill("84531");
+    await dialog.getByText(/Second Instructor/).waitFor();
+    await dialog.getByRole("searchbox").fill("Test instructor");
+    const pick = dialog.getByRole("button", { name: /10235/ });
+    assert.ok(
+      await pick.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+      "section details fit the choice",
+    );
+    await shot("sections");
+    await dialog.getByRole("button", { name: /10235/ }).click();
+    await dialog
+      .getByRole("button", { name: t("Save to main plan", "保存到主规划") })
+      .click();
+    await grid.locator('[data-meeting="MATH 1151"]').first().waitFor();
+    await p.reload();
+    await grid.locator('[data-meeting="MATH 1151"]').first().waitFor();
     await shot("week");
     assert.equal(await grid.locator("[data-meeting]").count(), 10);
     await main
@@ -244,7 +277,7 @@ try {
       .waitFor();
     assert.equal(await main.locator("select:visible").count(), 0);
     await grid.locator('[data-meeting="MATH 1151"]').first().click();
-    const dialog = p.getByRole("dialog");
+
     await dialog.getByText("Test instructor").waitFor();
     await shot("detail");
     await dialog.getByRole("button", { name: t("Done", "完成") }).click();
@@ -269,16 +302,30 @@ try {
       .last()
       .click();
     await dialog.waitFor({ state: "hidden" });
+    await button(t("Export", "导出")).click();
+    const image = dialog.locator("img");
+    await image.waitFor();
+    const single = await image.getAttribute("src");
+    assert.ok(single.startsWith("data:image/png"));
+    await shot("export-week");
+    await dialog
+      .getByRole("radio", { name: t("Whole semester", "整个学期") })
+      .click();
+    await image.waitFor();
+    const full = await image.getAttribute("src");
+    assert.notEqual(single, full);
+    await shot("export-term");
     if (width === 390 || width === 1366)
       for (const format of ["png", "pdf"]) {
-        await button(t("Export", "导出")).click();
         const pending = p.waitForEvent("download", { timeout: 45000 });
         await dialog
           .getByRole("button", { name: format === "png" ? /PNG/ : /PDF/ })
           .click();
         const file = await pending;
+        assert.match(file.suggestedFilename(), /Autumn2026/);
         const bytes = await readFile(await file.path());
         if (format === "png") {
+          assert.equal(bytes.toString("base64"), full.split(",")[1]);
           assert.equal(bytes.readUInt32BE(16), 2200);
           assert.equal(bytes.readUInt32BE(20), 1700);
         } else {
@@ -293,6 +340,18 @@ try {
         }
         if (out) await writeFile(out + "/" + width + "-print." + format, bytes);
       }
+    await dialog.getByRole("combobox").click();
+    await p
+      .getByRole("option", { name: t("Busy times only", "仅忙碌时段") })
+      .click();
+    await image.waitFor();
+    assert.notEqual(await image.getAttribute("src"), full);
+    await shot("export-busy");
+    await dialog
+      .getByRole("button", { name: t("Close", "关闭"), exact: true })
+      .last()
+      .click();
+    await dialog.waitFor({ state: "hidden" });
     await term.click();
     await p.getByRole("option", { name: /2027/ }).click();
     await main.getByText("MATH 1152", { exact: true }).first().waitFor();

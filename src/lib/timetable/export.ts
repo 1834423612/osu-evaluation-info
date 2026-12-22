@@ -3,6 +3,8 @@ import type { Timetable } from "../calendar/timetable.ts";
 import { semesterLabel } from "../planning/workspace.ts";
 import {
   clockTime,
+  teachingWeeks,
+  weekStarts,
   courseInk,
   timeSlot,
   weekdayNames,
@@ -15,7 +17,7 @@ type Options = {
   week: Week;
   locale: Locale;
   busyOnly: boolean;
-  format: "png" | "pdf";
+  wholeTerm: boolean;
 };
 const width = 1100,
   height = 850; // landscape US Letter, 100 logical units / inch
@@ -29,7 +31,7 @@ const canvasPage = () => {
   ctx.scale(scale, scale);
   return { canvas, ctx };
 };
-function renderPages({ week, locale, table, busyOnly }: Options) {
+function renderPages({ week, locale, table, busyOnly, wholeTerm }: Options) {
   const t = (a: string, b: string) => text(locale, a, b),
     names = weekdayNames(locale);
   const pages: HTMLCanvasElement[] = [];
@@ -86,9 +88,14 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
     line(heading, 62, 63, 470, 28, true);
     line(
       [
-        busyOnly ? "" : semesterLabel(table.term, locale),
-        weekRange(week.monday, locale),
-        busyOnly ? week.monday.slice(0, 4) : "",
+        !busyOnly || wholeTerm ? semesterLabel(table.term, locale) : "",
+        wholeTerm
+          ? t(
+              "Typical week · see week numbers for exceptions",
+              "全学期周表 · 非每周上课的时段标注周次",
+            )
+          : weekRange(week.monday, locale),
+        busyOnly && !wholeTerm ? week.monday.slice(0, 4) : "",
       ]
         .filter(Boolean)
         .join("   /   "),
@@ -108,7 +115,9 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
       true,
     );
     line(
-      t("Weekly snapshot", "单周课表快照") +
+      (wholeTerm
+        ? t("Semester overview", "学期总览")
+        : t("Weekly snapshot", "单周课表快照")) +
         "   ·   " +
         String(pages.length).padStart(2, "0"),
       850,
@@ -136,7 +145,15 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
       false,
       grey,
     );
-    line("WahO!   /   " + week.monday, 894, 814, 168, 13, true, grey);
+    line(
+      wholeTerm ? "WahO!" : "WahO!   /   " + week.monday,
+      894,
+      814,
+      168,
+      13,
+      true,
+      grey,
+    );
   }
   startPage(firstPage);
   const n = week.days,
@@ -149,7 +166,9 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
   for (let j = 0; j < n; j++) {
     const x = left + j * each;
     line(
-      names[j] + "   " + week.dates[j].slice(5).replace("-", "/"),
+      wholeTerm
+        ? names[j]
+        : names[j] + "   " + week.dates[j].slice(5).replace("-", "/"),
       x + 10,
       134,
       each - 13,
@@ -167,6 +186,7 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
     box(left, y, 1058 - left, 1, "#e9e6e3");
     line(clockTime(m), 42, y + 5, 51, 13, false, grey);
   }
+  const termWeeks = wholeTerm ? weekStarts(table).length : 0;
   const footnotes: string[] = [];
   for (const block of week.meetings) {
     const { start, end, day, lane, lanes, code, campus } = block;
@@ -180,8 +200,18 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
     box(x, y, w, h, fill, Math.min(6, h / 3));
     box(x, y, 3, h, accent, 1);
     const label = busyOnly ? t("Busy", "忙碌") : code;
+    const weeks =
+      wholeTerm && !busyOnly && block.weeks && block.weeks.length < termWeeks
+        ? teachingWeeks(block.weeks, locale)
+        : "";
+    const extra = weeks && ctx.measureText(weeks).width > w - 14;
+    const ref = weeks && (extra || h < 43);
+    if (h < 29 || w < 105 || ref) {
+      footnotes.push(
+        [names[day], timeSlot(block), label, weeks].filter(Boolean).join("  "),
+      );
+    }
     if (h < 29 || w < 105) {
-      footnotes.push(names[day] + "  " + timeSlot(block) + "   " + label);
       if (h >= 12 && w > 20)
         line(
           "#" + footnotes.length,
@@ -193,12 +223,22 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
           color,
         );
     } else {
-      line(label, x + 8, y + h / 2 - 1, w - 12, 13, true, color);
+      const shift = weeks && !ref ? 6 : 0;
+      line(
+        label + (ref ? "  #" + footnotes.length : ""),
+        x + 8,
+        y + h / 2 - 1 - shift,
+        w - 12,
+        13,
+        true,
+        color,
+      );
+      if (shift) line(weeks, x + 8, y + h / 2 + 18, w - 12, 11, false, color);
       line(
         timeSlot(block) +
           (!busyOnly && block.online ? t("  ·  Online", "  ·  线上") : ""),
         x + 8,
-        y + h / 2 + 12,
+        y + h / 2 + 12 - shift,
         w - 12,
         12,
         false,
@@ -297,53 +337,55 @@ function renderPages({ week, locale, table, busyOnly }: Options) {
   }
   return pages;
 }
-export async function downloadWeek(options: Options) {
+export async function renderSchedule(options: Options) {
   await document.fonts.ready;
   const pages = renderPages(options);
-  const file =
-    (options.busyOnly ? "Busy" : "Schedule") +
-    "-" +
-    options.week.monday +
+  try {
+    const images = pages.map((page) => page.toDataURL("image/png"));
+    if (images.some((image) => !image.startsWith("data:image/png")))
+      throw Error("Image unavailable");
+    const file =
+      (options.busyOnly ? "Busy" : "Schedule") +
+      "-" +
+      (options.wholeTerm ? options.table.term : options.week.monday);
+    return { images, file };
+  } finally {
+    for (const page of pages) page.width = page.height = 0;
+  }
+}
+export async function saveSchedule(
+  preview: Awaited<ReturnType<typeof renderSchedule>>,
+  format: "png" | "pdf",
+  page: number,
+) {
+  const { file, images } = preview;
+  const anchor = document.createElement("a");
+  anchor.download =
+    file +
+    (format === "png" && images.length > 1 ? "-" + (page + 1) : "") +
     "." +
-    options.format;
-  let blob: Blob;
-  if (options.format === "pdf") {
+    format;
+  if (format === "png") anchor.href = images[page];
+  else {
     const pdf = (await import("pdfmake/build/pdfmake")).default;
     const fonts = (await import("pdfmake/build/vfs_fonts")).default;
     pdf.addVirtualFileSystem(fonts);
-    blob = await pdf
+    const blob = await pdf
       .createPdf({
         info: { title: file },
         pageSize: "LETTER",
         pageOrientation: "landscape",
         pageMargins: [0, 0, 0, 0],
-        content: pages.map((page, i) => ({
-          image: page.toDataURL("image/png"),
+        content: images.map((image, i) => ({
+          image,
           width: 791.9,
           ...(i ? { pageBreak: "before" as const } : {}),
         })),
       })
       .getBlob();
-  } else {
-    const target =
-      pages.length === 1 ? pages[0] : document.createElement("canvas");
-    if (pages.length > 1) {
-      target.width = pages[0].width;
-      target.height = pages[0].height * pages.length;
-      const ctx = target.getContext("2d");
-      if (!ctx) throw Error("Canvas unavailable");
-      pages.forEach((page, i) => ctx.drawImage(page, 0, i * page.height));
-    }
-    blob = await new Promise<Blob>((resolve, reject) =>
-      target.toBlob(
-        (b) => (b ? resolve(b) : reject(Error("No image"))),
-        "image/png",
-      ),
-    );
+    const url = URL.createObjectURL(blob);
+    anchor.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  const anchor = document.createElement("a");
-  anchor.download = file;
-  anchor.href = URL.createObjectURL(blob);
   anchor.click();
-  setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
 }

@@ -373,7 +373,16 @@ export function WeeklySchedule(props: View) {
   );
 }
 
-export function TermRoster({ table, locale, week }: View) {
+export function TermRoster({
+  table,
+  locale,
+  week,
+  pickSections,
+  canPick,
+}: View & {
+  pickSections?: (code: string, campus: string) => void;
+  canPick?: (code: string, campus: string) => boolean;
+}) {
   const t = (a: string, b: string) => text(locale, a, b);
   const key = (r: TimetableSection | TimetableCourse) =>
     r.code + "|" + r.campus;
@@ -484,6 +493,22 @@ export function TermRoster({ table, locale, week }: View) {
                       <span className="leading-snug wrap-anywhere text-muted-foreground">
                         {piecesLabels.join(" · ")}
                       </span>
+                    )}
+                    {pickSections && canPick?.(row.code, row.campus) && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="h-auto w-fit justify-start p-0 text-meta"
+                        aria-label={
+                          row.code + " · " + t("Select section", "选择班次")
+                        }
+                        onClick={() => pickSections(row.code, row.campus)}
+                      >
+                        {course?.unresolved
+                          ? t("Choose section", "补选班次")
+                          : t("Change section", "更换班次")}
+                        <Iconify iconify="lucide:chevron-right" size={14} />
+                      </Button>
                     )}
                     {s.rows === timed && !times.length && (
                       <span className="text-amber-800">

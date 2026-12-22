@@ -153,24 +153,71 @@ export function timetableSelection(
   );
 }
 
+// Keep official imports intact. The picker stores explicit class numbers
+// alongside the main plan's existing semester simulation choices.
+export function saveTimetableSections(
+  plan: Plan,
+  term: string,
+  selection: string,
+  code: string,
+  campus: string,
+  numbers: string[],
+) {
+  if (timetableSelection(plan, term) !== selection)
+    throw Error("Registration changed");
+  const seat = registeredCourses(plan, term).find(
+    (r) => r.code === code && r.campus === campus,
+  );
+  if (
+    !seat ||
+    numbers.length > 12 ||
+    numbers.some((n) => !/^[a-zA-Z0-9-]{1,80}$/.test(n))
+  )
+    throw Error("Invalid registration");
+  const byTerm = plan.schedule.sectionChoices ?? {};
+  const choices = { ...byTerm[term] };
+  if (numbers.length) choices[code] = [...new Set(numbers)];
+  else delete choices[code];
+  return {
+    ...plan,
+    schedule: {
+      ...plan.schedule,
+      sectionChoices: { ...byTerm, [term]: choices },
+    },
+  };
+}
 function selectedSections(item: Registration, course?: CatalogCourse) {
   const selected = new Set<CatalogSection>();
-  if (!course) return { selected, unresolved: true };
+  if (!course)
+    return {
+      selected,
+      unresolved: true,
+      locked: new Set<CatalogSection>(),
+      available: [] as CatalogSection[],
+    };
   const available = course.sections.filter(
     (s) =>
       (!s.termCode || s.termCode === course.termCode) &&
       (!s.campusCode || s.campusCode.toUpperCase() === item.campus),
   );
   let unresolved = false;
+  let unmatched = false;
   // Match a recorded section exactly. Saved explicit class numbers can add a
   // lab or recitation, never silently replace a recorded seat in that component.
   for (const value of item.sections) {
-    const matches = available.filter(
+    let matches = available.filter(
       (s) => s.classNumber === value || s.section === value,
     );
+    // "0100" in a report and "100" in the roster can be the same
+    // section. Never normalize class numbers or choose between duplicates.
+    if (!matches.length && /^\d+$/.test(value))
+      matches = available.filter(
+        (s) => /^\d+$/.test(s.section) && Number(s.section) === Number(value),
+      );
     if (matches.length === 1) selected.add(matches[0]);
-    else unresolved = true;
+    else unmatched = true;
   }
+  const locked = new Set(selected);
   const components = new Set([...selected].map((s) => s.component));
   const chosen = new Map<string, CatalogSection[]>();
   for (const number of item.choices) {
@@ -199,7 +246,43 @@ function selectedSections(item: Registration, course?: CatalogCourse) {
     !course.sectionsPartial
   )
     selected.add(available[0]);
-  return { selected, unresolved: unresolved || !selected.size };
+  // Distinguish a missing discussion/lab from an untimed selected class.
+  const assigned = new Set([...selected].map((s) => s.component));
+  const hasGaps = available.some((s) => !assigned.has(s.component));
+  return {
+    selected,
+    locked,
+    available,
+    unresolved:
+      unresolved ||
+      !selected.size ||
+      hasGaps ||
+      (unmatched && !item.choices.length),
+  };
+}
+export function timetableOptions(
+  plan: Plan,
+  term: string,
+  course: CatalogCourse,
+) {
+  const seat = registeredCourses(plan, term).find(
+    (r) =>
+      r.subject === course.subject &&
+      r.catalog === course.catalogNumber &&
+      r.campus === course.campusCode.toUpperCase() &&
+      course.termCode === semesterCatalogCode(term),
+  );
+  if (!seat) return null;
+  const { available, locked, selected } = selectedSections(seat, course);
+  return {
+    code: seat.code,
+    campus: seat.campus,
+    available,
+    locked,
+    selected,
+    choices: seat.choices,
+    partial: !!course.sectionsPartial,
+  };
 }
 function datePart(value: string | null) {
   const date = value?.slice(0, 10);
@@ -446,7 +529,8 @@ export async function loadTimetable(
   plan: Plan,
   term: string,
   signal?: AbortSignal,
-): Promise<Timetable> {
+): Promise<Timetable & { catalog: CatalogCourse[] }> {
+  const catalog: CatalogCourse[] = [];
   const days = await fetch("/api/calendar/academic", { signal })
     .then(async (r) =>
       r.ok ? academicDaySchema.array().parse((await r.json()).days) : [],
@@ -460,14 +544,18 @@ export async function loadTimetable(
         signal,
         cache: "no-store",
       });
-      return response.ok ? ((await response.json()).course ?? null) : null;
+      const course: CatalogCourse | null = response.ok
+        ? ((await response.json()).course ?? null)
+        : null;
+      if (course) catalog.push(course);
+      return course;
     } catch {
       signal?.throwIfAborted();
       return null;
     }
   });
   signal?.throwIfAborted();
-  return data;
+  return { ...data, catalog };
 }
 export async function readSharedTimetable(
   hash: string,

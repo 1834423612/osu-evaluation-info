@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { emptyPlan } from "../../src/lib/planning/model.ts";
 import {
   registeredTerms,
+  timetableSelection,
+  saveTimetableSections,
+  timetableOptions,
   projectTimetable,
   publicTimetable,
   timetableCalendar,
@@ -58,6 +61,55 @@ const holiday = {
   categories: [],
 };
 
+test("complete missing sections by number without changing grade evidence or another term", () => {
+  const p = plan();
+  p.semesters[0].courses = [{ ...row, section: "10" }];
+  p.schedule.sectionChoices = {
+    Spring2027: { "MATH 1151": ["11111"] },
+    [term]: { "PSYCH 1100": ["9631"] },
+  };
+  const lab = {
+    ...section,
+    classNumber: "65432",
+    section: "0030",
+    component: "Lab",
+    meetings: [
+      { ...meeting, days: [2], startTime: "11:00 am", endTime: "11:55 am" },
+    ],
+  };
+  const data = {
+    ...course,
+    sections: [section, lab, { ...lab, section: "0040", classNumber: "74567" }],
+  };
+  const before = projectTimetable(p, term, [data], []);
+  assert.equal(before.courses[0].unresolved, true);
+  assert.equal(before.courses[0].sections.length, 1);
+  assert.equal(timetableOptions(p, term, data).locked.size, 1);
+  assert.equal(timetableOptions(p, term, { ...data, termCode: "1272" }), null);
+  const key = timetableSelection(p, term);
+  const changed = saveTimetableSections(p, term, key, "MATH 1151", "COL", [
+    "65432",
+  ]);
+  assert.equal(changed.semesters, p.semesters);
+  assert.deepEqual(
+    changed.schedule.sectionChoices.Spring2027,
+    p.schedule.sectionChoices.Spring2027,
+  );
+  assert.deepEqual(changed.schedule.sectionChoices[term]["PSYCH 1100"], [
+    "9631",
+  ]);
+  assert.throws(() =>
+    saveTimetableSections(changed, term, key, "MATH 1151", "COL", ["74567"]),
+  );
+  const after = projectTimetable(changed, term, [data], []);
+  assert(!after.courses[0].unresolved);
+  assert(after.meetings.some((m) => m.classNumber === "65432"));
+  assert(!after.meetings.some((m) => m.classNumber === "74567"));
+  assert.doesNotMatch(
+    JSON.stringify(publicTimetable(after, false)),
+    /65432|74567|9631/,
+  );
+});
 test("only actual in-progress or explicitly registered courses in real terms are shown", () => {
   const p = plan();
   p.semesters.push(
