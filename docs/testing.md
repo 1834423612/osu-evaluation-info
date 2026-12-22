@@ -2,6 +2,18 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Flexible course lists and schedules linked to your plan
+
+The offline suites cover semester moves, presentation preferences, matching and recalibration across the published sample versions, course estimates, catalog credit ranges and simulation links. Browser checks use synthetic users, isolated browser contexts and local fixtures. The list editor suite uses PGlite and reads the local pathway publication. Prepare the local app and Playwright as described below. No real accounts or registration changes are needed. Set LIST_SCREENSHOTS, TIMETABLE_SCREENSHOTS or SECTION_SCREENSHOTS to an output directory for the corresponding browser run.
+
+```sh
+node --test tests/lists/studio.test.mjs tests/lists/study-completion.test.mjs tests/lists/pathway-estimates.test.mjs tests/lists/course-selections.test.mjs tests/calendar/timetable-source.test.mjs tests/planning/section-links.test.mjs
+origin=http://127.0.0.1:3000
+node tests/lists/review.browser.mjs "$origin"
+node tests/calendar/timetable-source.browser.mjs "$origin"
+node tests/planning/section-links.browser.mjs "$origin"
+```
+
 ## Stable semester planning and class schedule previews
 
 Use Node 24 and Playwright with an isolated local app and the published example dataset. Unit tests cover award origin, year removal, duplicate audits, mixed sections and bundle credit totals. Browser tests use disposable contexts, synthetic accounts and local catalog reads. They exercise stale replies across tabs, focus and real list changes, reloading a removed year, section correction, export previews and mobile SSLE boundaries. Optional screenshot directories are SSLE_OUTPUT, YEAR_SCREENSHOTS, GPA_SCREENSHOTS, LIST_SCREENSHOTS and TIMETABLE_SCREENSHOTS.

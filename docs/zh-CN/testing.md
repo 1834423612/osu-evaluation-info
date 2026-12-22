@@ -2,6 +2,18 @@
 
 [English](../testing.md) · 简体中文
 
+## 课单自由编排与规划班次联动
+
+离线测试覆盖学期移动、读者版式、各示例版本补全和校准、预排参考学分、目录学分区间及班次联动。浏览器测试使用模拟账号、独立浏览器环境和本地样例，编辑器测试会使用 PGlite 并读取本地专业课单数据。按下文准备本地网站和 Playwright，不操作真实账号或学校注册。可分别用 LIST_SCREENSHOTS、TIMETABLE_SCREENSHOTS、SECTION_SCREENSHOTS 指定截图目录。
+
+```sh
+node --test tests/lists/studio.test.mjs tests/lists/study-completion.test.mjs tests/lists/pathway-estimates.test.mjs tests/lists/course-selections.test.mjs tests/calendar/timetable-source.test.mjs tests/planning/section-links.test.mjs
+origin=http://127.0.0.1:3000
+node tests/lists/review.browser.mjs "$origin"
+node tests/calendar/timetable-source.browser.mjs "$origin"
+node tests/planning/section-links.browser.mjs "$origin"
+```
+
 ## 学年管理与整学期课表预览
 
 使用 Node 24、Playwright 和已有专业课单数据的隔离本地应用。单元测试覆盖学分来源、移除学年、重复报告、混合分区和拼课总分。浏览器测试使用临时上下文、模拟账号和本地目录读取，覆盖跨页过期响应、重新聚焦与真实课单更新、移除学年后重载、班次校正、导出预览和手机 SSLE 提醒切换。可选截图目录变量包括 SSLE_OUTPUT、YEAR_SCREENSHOTS、GPA_SCREENSHOTS、LIST_SCREENSHOTS 和 TIMETABLE_SCREENSHOTS。

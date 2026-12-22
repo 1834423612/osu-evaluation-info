@@ -4,7 +4,11 @@ English · [简体中文](../zh-CN/planning/calendars.md)
 
 ## Your weekly class schedule
 
-Open **Study → Class schedule** at `/timetable`. Select a term and week. This reads registered and in-progress courses from your main plan. For a missing section, select the course and search by class number, instructor or time. Match it to your registration before saving to the main plan. Imported sections stay fixed. This site does not log in to Buckeye Link. Timed online classes appear on the grid. Asynchronous and unresolved classes remain visible separately. Times use Eastern time. Published no-class dates remove the affected meetings. An office closure alone does not cancel a class.
+Open **Study → Class schedule** at `/timetable`. Select the plan, semester and week. The main plan defaults to registered courses. Independent drafts include planned courses by default. Live links and subscriptions use only registered courses from the main plan. The timetable never signs in to Buckeye Link.
+
+Check the credit source in the course table. Variable credits show a range. Unknown amounts stay out of the total. A newly copied list can supply a planning estimate when the roster is incomplete. Estimates do not count as earned credit or toward GPA. Older copies may lack these values.
+
+Select a section by class number, instructor or time. The same selection appears in the chosen plan and starts fixed in a simulation. Confirm any replacement before applying it to that plan. Imported sections stay fixed. Selecting a section does not register you. Online meetings with a time appear on the grid. Asynchronous or unresolved courses appear separately. Times are Eastern. Published no-class days remove the affected meetings.
 
 The export opens on the semester view. Choose the current week if needed. Select **Include rooms & section details** to include available rooms, sections and class numbers. **Busy times only** hides course details. Zoom in on a phone to check the preview. The term view uses teaching weeks for exceptions, without a month grid. Download the PNG or landscape US Letter PDF. A mobile browser may also offer image saving on long press. A link with busy times only is a fixed copy of that week. Anyone with it can read the intervals, and copies cannot be revoked. For a live link, sync your plan and use the verified-account sharing controls. Choose whether to include locations. Review or revoke access from the same page. Recipients can retain what they have downloaded.
 
