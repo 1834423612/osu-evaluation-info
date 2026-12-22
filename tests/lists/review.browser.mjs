@@ -149,6 +149,15 @@ try {
     page.on("dialog", (d) => d.accept());
     page.setDefaultTimeout(12000);
     const button = (name) => page.getByRole("button", { name, exact: true });
+    // Radix dispatches the return-focus event on the next task after unmount.
+    // Keep the exact original trigger, including when more than one Details button exists.
+    const expectReturnFocus = async (opener) => {
+      await page.waitForFunction(
+        (element) => element.isConnected && document.activeElement === element,
+        opener,
+        { timeout: 2000 },
+      );
+    };
     const shot = async (name) => {
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(250);
@@ -631,6 +640,7 @@ try {
         .first()
         .click();
       const details = button(t("Details", "详情")).first();
+      const detailOpener = await details.elementHandle();
       await details.press("Enter");
       const coursePanel = page.getByRole("dialog", {
         name: "MATH 1151",
@@ -647,6 +657,7 @@ try {
       const discuss = coursePanel.getByRole("button", {
         name: /Community discussion · MATH 1151|站内讨论 · MATH 1151/,
       });
+      const discussionOpener = await discuss.elementHandle();
       await discuss.press("Enter");
       const discussion = page.getByRole("dialog", {
         name: t("Community discussion", "站内讨论"),
@@ -657,10 +668,10 @@ try {
       await page.keyboard.press("Escape");
       await discussion.waitFor({ state: "hidden" });
       await coursePanel.waitFor();
-      assert.ok(await discuss.evaluate((e) => document.activeElement === e));
+      await expectReturnFocus(discussionOpener);
       await catalogLink.press("Escape");
       await coursePanel.waitFor({ state: "hidden" });
-      assert.ok(await details.evaluate((e) => document.activeElement === e));
+      await expectReturnFocus(detailOpener);
       await page.getByText("Read chapter 1", { exact: true }).waitFor();
       const original = await as("other", { action: "create", ...base });
       const branch = await as(me, {
