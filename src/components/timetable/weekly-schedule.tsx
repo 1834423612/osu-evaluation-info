@@ -14,6 +14,7 @@ import {
   type Block,
 } from "@/lib/timetable/week";
 import { newYorkDate } from "@/lib/calendar/dates";
+import { creditAmount, creditNote } from "@/lib/timetable/credits";
 
 type View = { table: Timetable; week: Week; locale: Locale; busyOnly: boolean };
 function meetingPlace(
@@ -38,7 +39,14 @@ export function WeeklySchedule(props: View) {
     names = weekdayNames(locale);
   const [list, setList] = useState(false);
   const blocks = week.meetings;
-  const getLabel = (m: Block) => m.code || t("Busy", "忙碌");
+  const record = (m: Block) =>
+    table.courses.find((c) => c.code === m.code && c.campus === m.campus);
+  const getLabel = (m: Block) =>
+    m.code
+      ? m.code +
+        (record(m)?.registered === false ? t(" · Planned", " · 预排") : "")
+      : t("Busy", "忙碌");
+  const selected = detail ? record(detail) : undefined;
   const min = week.start,
     end = week.end;
   const scale = (end - min > 780 ? 47 : 60) / 60;
@@ -246,6 +254,9 @@ export function WeeklySchedule(props: View) {
                       <button
                         key={m.id}
                         data-meeting={m.code || "busy"}
+                        data-planned={
+                          record(m)?.registered === false || undefined
+                        }
                         type="button"
                         aria-label={label}
                         onClick={() => inspect(m)}
@@ -260,6 +271,8 @@ export function WeeklySchedule(props: View) {
                         className={cn(
                           "@container absolute flex cursor-pointer flex-col justify-center gap-0.5 overflow-hidden rounded-md border-l-[3px] px-0.5 text-left outline-offset-1 transition-[filter] hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 sm:px-1.5 lg:px-2",
                           tight && "sm:px-1 lg:px-1",
+                          record(m)?.registered === false &&
+                            "border border-dashed",
                         )}
                       >
                         {m.code && h >= 50 && (
@@ -332,6 +345,14 @@ export function WeeklySchedule(props: View) {
               </h3>
             )}
             {[
+              selected?.registered !== undefined &&
+                [
+                  creditAmount(selected) &&
+                    creditAmount(selected) + t(" cr", " 学分"),
+                  creditNote(selected, locale),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
               meetingPlace(detail, t),
               [
                 detail.campus,

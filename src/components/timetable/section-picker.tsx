@@ -49,11 +49,18 @@ function summary(section: CatalogSection, locale: Locale) {
 export function SectionPicker({
   data,
   locale,
+  source,
+  mode = "registered",
+  saving = false,
   onClose,
   onApply,
 }: {
   data: Options;
   locale: Locale;
+  /** Name of an explicitly selected independent plan. Omit for the main plan. */
+  source?: string;
+  mode?: "preview" | "registered";
+  saving?: boolean;
   onClose: () => void;
   onApply: (choices: string[]) => void;
 }) {
@@ -92,16 +99,26 @@ export function SectionPicker({
     <WorkspaceDialog
       open
       title={data.code + " · " + t("Confirm sections", "确认班次")}
-      description={
-        data.campus +
-        " · " +
-        t(
-          "Use the class numbers from Buckeye Link. This only changes your main plan.",
-          "请按 Buckeye Link 的注册记录选择，只更新本站主规划。",
-        )
-      }
+      description={[
+        data.campus,
+        source ?? t("Main plan", "主规划"),
+        mode === "preview" && !data.registered
+          ? t(
+              "Planned only. Picking a section does not register you.",
+              "仅供预排，选班次不会注册课程。",
+            )
+          : mode === "preview" && source === undefined
+            ? t(
+                "This registered course also updates your main schedule.",
+                "这是主规划已注册课程，修改也会更新已注册课表。",
+              )
+            : t(
+                "Match the class numbers in Buckeye Link.",
+                "请按 Buckeye Link 的注册记录核对班号。",
+              ),
+      ].join(" · ")}
       onOpenChange={(v) => {
-        if (!v) onClose();
+        if (!v && !saving) onClose();
       }}
       closeLabel={t("Close", "关闭")}
       detectFormChanges={false}
@@ -227,10 +244,12 @@ export function SectionPicker({
           ) : (
             <Button
               size="sm"
-              disabled={!changed || numbers.length > 12}
+              disabled={saving || !changed || numbers.length > 12}
               onClick={() => onApply(numbers)}
             >
-              {t("Save to main plan", "保存到主规划")}
+              {source !== undefined
+                ? t("Save to this plan", "保存到此方案")
+                : t("Save to main plan", "保存到主规划")}
             </Button>
           )}
         </div>

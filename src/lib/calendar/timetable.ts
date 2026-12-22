@@ -1,7 +1,17 @@
 import type { CatalogCourse, CatalogSection } from "../catalog/types.ts";
 import type { Plan } from "../planning/model.ts";
 import { resultPlan } from "../planning/course-results.ts";
-import { academicCampus, termOrder } from "../planning/schedule.ts";
+import {
+  academicCampus,
+  placedCatalogEvidence,
+  termOrder,
+} from "../planning/schedule.ts";
+import {
+  matchesOffering,
+  pathwayReference,
+  type CreditRange,
+} from "../planning/course-catalog.ts";
+import { assignmentCareer } from "../planning/reference-model.ts";
 import {
   meetingSlots,
   semesterCatalogCode,
@@ -32,6 +42,9 @@ export type TimetableCourse = {
   title: string;
   campus: string;
   credits: number | null;
+  registered?: boolean;
+  creditSource?: "record" | "plan" | "catalog" | "reference";
+  creditRange?: CreditRange;
   sections: TimetableSection[];
   unresolved: boolean;
 };
@@ -41,6 +54,9 @@ export type TimetableMeeting = TimetableSection & {
   end: number;
 };
 export type Timetable = {
+  /** Never publish a private projection, even when every row happens to be registered. */
+  preview?: true;
+  independent?: true;
   term: string;
   start: string;
   end: string;
@@ -51,21 +67,27 @@ export type Timetable = {
   academicAvailable: boolean;
 };
 export const semesterPattern = /^(Autumn|Spring|Summer)20\d{2}$/;
-type Registration = {
+export type Registration = {
   term: string;
   code: string;
   campus: string;
   subject: string;
   catalog: string;
   credits: number | null;
+  registered: boolean;
+  creditSource?: TimetableCourse["creditSource"];
+  draft?: { hours: number | null; title?: string };
+  career?: string;
   sections: string[];
   choices: string[];
 };
 
 // A board can merge status across repeated courses. Use each actual attempt's
-// identity, status and term together. Never inspect alternate scenario drafts.
-function registrations(plan: Plan) {
+// identity, status and term together. Operate on one explicitly selected
+// plan. Never enumerate a workspace's other scenarios or register a draft.
+export function registrations(plan: Plan, includePlanned = false) {
   const root = resultPlan(plan);
+  const proof = placedCatalogEvidence(root);
   const placements = new Map(
     root.schedule.placements.map((p) => [p.courseId, p.term]),
   );
@@ -91,11 +113,14 @@ function registrations(plan: Plan) {
         (c.userStatus && c.userStatus !== "registered") ||
         !(
           c.status === "in-progress" ||
-          (c.status === "planned" && c.userStatus === "registered")
+          (c.status === "planned" &&
+            (includePlanned || c.userStatus === "registered"))
         )
       )
         continue;
       const id = c.status === "planned" ? c.id : undefined;
+      const registered =
+        c.status === "in-progress" || c.userStatus === "registered";
       const group = id ? groups.get(id) : undefined;
       if (group && group.selectedCourseId !== id) continue;
       const original = semester.term ?? c.term;
@@ -110,17 +135,65 @@ function registrations(plan: Plan) {
       const code = c.subject + " " + c.number,
         campus = academicCampus(root, c, term, semester);
       const key = [term, campus, code].join("|");
-      const item = seats.get(key) ?? {
-        term,
-        campus,
-        code,
-        subject: c.subject,
-        catalog: c.number,
-        credits: c.credits,
-        sections: [] as string[],
-        choices: root.schedule.sectionChoices?.[term]?.[code] ?? [],
-      };
+      const existing = seats.get(key);
+      if (existing?.registered && !registered) continue;
+      const placement = id ? proof.get(id) : undefined;
+      const documentId = c.documentId ?? semester.documentId;
+      const careers = new Set(
+        root.programs
+          .filter((p) => documentId && p.documentId === documentId)
+          .map(assignmentCareer)
+          .filter(Boolean),
+      );
+      // Moved manual estimates carry no credit evidence in the new term.
+      const credits =
+        c.status === "in-progress"
+          ? c.credits
+          : (placement?.hours ?? (c.catalogPlacement ? null : c.credits));
+      const hours =
+        includePlanned && !registered
+          ? pathwayReference(c, term, campus)
+          : null;
+      const manualTitle =
+        includePlanned &&
+        !registered &&
+        !c.pathwayEstimate &&
+        c.title &&
+        root.documents.some(
+          (d) => d.id === documentId && d.source === "manual",
+        );
+      const item: Registration =
+        existing && existing.registered === registered
+          ? existing
+          : {
+              term,
+              campus,
+              code,
+              subject: c.subject,
+              catalog: c.number,
+              registered,
+              credits,
+              ...((hours !== null || manualTitle) && {
+                draft: { hours, title: c.title },
+              }),
+              creditSource:
+                credits === null
+                  ? undefined
+                  : c.status === "in-progress"
+                    ? "record"
+                    : "plan",
+              career:
+                placement?.career ??
+                (careers.size === 1 ? [...careers][0] : undefined),
+              sections: [] as string[],
+              choices: root.schedule.sectionChoices?.[term]?.[code] ?? [],
+            };
+      if (item.credits === null && credits !== null) {
+        item.credits = credits;
+        item.creditSource = c.status === "in-progress" ? "record" : "plan";
+      }
       if (
+        registered &&
         c.section &&
         (!original || original.replaceAll(" ", "") === term) &&
         !item.sections.includes(c.section)
@@ -133,20 +206,30 @@ function registrations(plan: Plan) {
     (a, b) => a.code.localeCompare(b.code) || a.campus.localeCompare(b.campus),
   );
 }
-export function registeredTerms(plan: Plan) {
-  return [...new Set(registrations(plan).map((r) => r.term))].sort(termOrder);
+export function registeredTerms(plan: Plan, includePlanned = false) {
+  return [
+    ...new Set(registrations(plan, includePlanned).map((r) => r.term)),
+  ].sort(termOrder);
 }
-export function registeredCourses(plan: Plan | null, term: string) {
-  return plan ? registrations(plan).filter((r) => r.term === term) : [];
+export function registeredCourses(
+  plan: Plan | null,
+  term: string,
+  includePlanned = false,
+) {
+  return plan
+    ? registrations(plan, includePlanned).filter((r) => r.term === term)
+    : [];
 }
 export function timetableSelection(
   plan: Plan | null | undefined,
   term: string,
+  includePlanned = false,
 ) {
   return JSON.stringify(
-    registeredCourses(plan ?? null, term).map((r) => [
+    registeredCourses(plan ?? null, term, includePlanned).map((r) => [
       r.code,
       r.campus,
+      ...(includePlanned ? [r.registered] : []),
       [...r.sections].sort(),
       [...r.choices].sort(),
     ]),
@@ -154,7 +237,7 @@ export function timetableSelection(
 }
 
 // Keep official imports intact. The picker stores explicit class numbers
-// alongside the main plan's existing semester simulation choices.
+// alongside the selected plan's existing semester simulation choices.
 export function saveTimetableSections(
   plan: Plan,
   term: string,
@@ -162,14 +245,19 @@ export function saveTimetableSections(
   code: string,
   campus: string,
   numbers: string[],
+  includePlanned = false,
 ) {
-  if (timetableSelection(plan, term) !== selection)
+  if (timetableSelection(plan, term, includePlanned) !== selection)
     throw Error("Registration changed");
-  const seat = registeredCourses(plan, term).find(
-    (r) => r.code === code && r.campus === campus,
+  const seats = registeredCourses(plan, term, true).filter(
+    (r) => r.code === code,
+  );
+  const seat = seats.find(
+    (r) => r.campus === campus && (includePlanned || r.registered),
   );
   if (
     !seat ||
+    seats.length !== 1 ||
     numbers.length > 12 ||
     numbers.some((n) => !/^[a-zA-Z0-9-]{1,80}$/.test(n))
   )
@@ -264,19 +352,37 @@ export function timetableOptions(
   plan: Plan,
   term: string,
   course: CatalogCourse,
+  includePlanned = false,
 ) {
-  const seat = registeredCourses(plan, term).find(
+  const seat = registeredCourses(plan, term, includePlanned).find(
     (r) =>
       r.subject === course.subject &&
       r.catalog === course.catalogNumber &&
       r.campus === course.campusCode.toUpperCase() &&
       course.termCode === semesterCatalogCode(term),
   );
-  if (!seat) return null;
-  const { available, locked, selected } = selectedSections(seat, course);
+  return seat ? timetableOptionsForSeat(seat, course) : null;
+}
+export function timetableOptionsForSeat(
+  seat: Registration,
+  course: CatalogCourse,
+) {
+  if (
+    seat.subject !== course.subject ||
+    seat.catalog !== course.catalogNumber ||
+    seat.campus !== course.campusCode.toUpperCase() ||
+    semesterCatalogCode(seat.term) !== course.termCode
+  )
+    return null;
+  const { available, locked, selected, unresolved } = selectedSections(
+    seat,
+    course,
+  );
   return {
     code: seat.code,
     campus: seat.campus,
+    registered: seat.registered,
+    unresolved,
     available,
     locked,
     selected,
@@ -296,6 +402,7 @@ export function projectTimetable(
   term: string,
   catalog: CatalogCourse[],
   days: AcademicDay[],
+  includePlanned = false,
 ): Timetable {
   const termCode = semesterCatalogCode(term);
   const courses: TimetableCourse[] = [],
@@ -304,7 +411,7 @@ export function projectTimetable(
     dates: string[] = [];
   const year = term.slice(-4);
   const closures = days.filter((d) => isNoClassDate(d.date, [d]));
-  for (const r of registeredCourses(plan, term)) {
+  for (const r of registeredCourses(plan, term, includePlanned)) {
     const roster = catalog.find(
       (c) =>
         c.subject === r.subject &&
@@ -315,12 +422,47 @@ export function projectTimetable(
     const { selected, unresolved } = selectedSections(r, roster);
     const course: TimetableCourse = {
       code: r.code,
-      title: roster?.title || r.code,
+      title: roster?.title || r.draft?.title || r.code,
       campus: r.campus,
+      registered: r.registered,
+      creditSource: r.creditSource,
       credits: r.credits,
       sections: [],
       unresolved,
     };
+    if (
+      course.credits === null &&
+      roster &&
+      Number.isFinite(roster.creditsMin) &&
+      Number.isFinite(roster.creditsMax) &&
+      roster.creditsMin >= 0 &&
+      roster.creditsMax >= roster.creditsMin &&
+      roster.creditsMax <= 99 &&
+      matchesOffering(
+        {
+          subject: r.subject,
+          number: r.catalog,
+          term: termCode,
+          campus: r.campus,
+          career: r.career,
+        },
+        roster,
+      )
+    ) {
+      course.creditSource = "catalog";
+      if (roster.creditsMin === roster.creditsMax)
+        course.credits = roster.creditsMin;
+      else
+        course.creditRange = { min: roster.creditsMin, max: roster.creditsMax };
+    }
+    if (
+      course.credits === null &&
+      !course.creditRange &&
+      r.draft?.hours != null
+    ) {
+      course.creditSource = "reference";
+      course.credits = r.draft.hours;
+    }
     courses.push(course);
     for (const s of selected) {
       const section: TimetableSection = {
@@ -396,6 +538,7 @@ export function projectTimetable(
   const start = dates[0] ?? year + "-" + bounds[0],
     end = dates.at(-1) ?? year + "-" + bounds[1];
   return {
+    ...(includePlanned && { preview: true as const }),
     term,
     start,
     end,
@@ -409,12 +552,22 @@ export function projectTimetable(
   };
 }
 
+function assertPublicScope(data: Timetable) {
+  if (
+    data.preview ||
+    data.independent ||
+    data.courses.some((c) => c.registered === false)
+  )
+    throw Error("Private schedule");
+}
+
 // Explicit public allowlist. Nothing from a private calendar, plan title,
 // document, grade, instructor, private annotation or enrollment record passes.
 export function publicTimetable(
   data: Timetable,
   locations: boolean,
 ): Timetable {
+  assertPublicScope(data);
   const section = (s: TimetableSection): TimetableSection => ({
     code: s.code,
     campus: s.campus,
@@ -461,6 +614,7 @@ export function publicTimetable(
   };
 }
 export function timetableCalendar(data: Timetable) {
+  assertPublicScope(data);
   const seen = new Map<string, number>();
   const events: CalendarEvent[] = data.meetings.map((m) => {
     const key = [
@@ -504,8 +658,9 @@ export async function resolveTimetable(
   term: string,
   days: AcademicDay[],
   lookup: TimetableLookup,
+  includePlanned = false,
 ) {
-  const seats = registeredCourses(plan, term);
+  const seats = registeredCourses(plan, term, includePlanned);
   if (seats.length > 40) throw Error("Too many registrations in this term");
   const catalog: CatalogCourse[] = [];
   const code = semesterCatalogCode(term);
@@ -523,12 +678,14 @@ export async function resolveTimetable(
     }
   }
   await Promise.all([next(), next(), next()]);
-  return projectTimetable(plan, term, catalog, days);
+  return projectTimetable(plan, term, catalog, days, includePlanned);
 }
 export async function loadTimetable(
   plan: Plan,
   term: string,
   signal?: AbortSignal,
+  includePlanned = false,
+  independent = false,
 ): Promise<Timetable & { catalog: CatalogCourse[] }> {
   const catalog: CatalogCourse[] = [];
   const days = await fetch("/api/calendar/academic", { signal })
@@ -537,25 +694,35 @@ export async function loadTimetable(
     )
     .catch(() => []);
   signal?.throwIfAborted();
-  const data = await resolveTimetable(plan, term, days, async (item) => {
-    try {
-      const query = new URLSearchParams({ ...item, mode: "snapshot" });
-      const response = await fetch("/api/catalog/course?" + query, {
-        signal,
-        cache: "no-store",
-      });
-      const course: CatalogCourse | null = response.ok
-        ? ((await response.json()).course ?? null)
-        : null;
-      if (course) catalog.push(course);
-      return course;
-    } catch {
-      signal?.throwIfAborted();
-      return null;
-    }
-  });
+  const data = await resolveTimetable(
+    plan,
+    term,
+    days,
+    async (item) => {
+      try {
+        const query = new URLSearchParams({ ...item, mode: "snapshot" });
+        const response = await fetch("/api/catalog/course?" + query, {
+          signal,
+          cache: "no-store",
+        });
+        const course: CatalogCourse | null = response.ok
+          ? ((await response.json()).course ?? null)
+          : null;
+        if (course) catalog.push(course);
+        return course;
+      } catch {
+        signal?.throwIfAborted();
+        return null;
+      }
+    },
+    includePlanned,
+  );
   signal?.throwIfAborted();
-  return { ...data, catalog };
+  return {
+    ...data,
+    catalog,
+    ...(independent && { independent: true as const }),
+  };
 }
 export async function readSharedTimetable(
   hash: string,

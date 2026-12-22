@@ -16,6 +16,7 @@ export const indivisible = (key: string) =>
   key === "personalResult" ||
   key === "studyGoal" ||
   key === "catalogPlacement" ||
+  key === "pathwayEstimate" ||
   key === "draftCampus" ||
   key === "studySuggestion";
 

@@ -14,9 +14,11 @@ import {
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
+import { creditAmount, creditNote } from "@/lib/timetable/credits";
 
 type CourseView = { table: Timetable; locale: Locale };
 type RosterProps = CourseView & {
+  planningHref?: string;
   pickSections?: (code: string, campus: string) => void;
   canPick?: (code: string, campus: string) => boolean;
 };
@@ -48,6 +50,7 @@ function mode(s: TimetableSection, locale: Locale) {
 }
 export function TermTotals({ table, locale }: CourseView) {
   const known = table.courses.filter((c) => c.credits !== null);
+  const estimated = known.filter((c) => c.creditSource === "reference");
   const total = +known.reduce((n, c) => n + (c.credits ?? 0), 0).toFixed(2);
   const count = table.courses.length;
   return (
@@ -66,6 +69,22 @@ export function TermTotals({ table, locale }: CourseView) {
       <span>
         {count} {text(locale, count === 1 ? "course" : "courses", "门课")}
       </span>
+      {!!estimated.length && (
+        <span>
+          {estimated.length}{" "}
+          {text(
+            locale,
+            estimated.length === 1 ? "plan estimate" : "plan estimates",
+            "门为规划参考",
+          )}
+        </span>
+      )}
+      {known.length < count &&
+        table.courses.some((c) => c.registered !== undefined) && (
+          <span>
+            {count - known.length} {text(locale, "to verify", "门学分待核实")}
+          </span>
+        )}
     </div>
   );
 }
@@ -96,6 +115,7 @@ export function Untimed({
   groups,
   pickSections,
   canPick,
+  planningHref,
 }: RosterProps & { groups: ReturnType<typeof untimedCourses> }) {
   const t = (a: string, b: string) => text(locale, a, b);
   return (
@@ -127,7 +147,11 @@ export function Untimed({
                   (s) => s.online === online && key(s) === key(c),
                 );
                 const meta = [
-                  c.credits !== null ? c.credits + " " + t("cr", "学分") : "",
+                  c.registered === false ? t("Planned", "预排") : "",
+                  creditAmount(c)
+                    ? creditAmount(c) + " " + t("cr", "学分")
+                    : "",
+                  c.creditSource === "reference" ? creditNote(c, locale) : "",
                   ...new Set(sections.map((s) => session(s.session, locale))),
                   ...new Set(
                     sections.map((s) =>
@@ -181,10 +205,10 @@ export function Untimed({
                         </Button>
                       ) : pickSections ? (
                         <a
-                          href="/planning"
+                          href={planningHref}
                           className="block py-1 text-meta font-semibold text-primary underline"
                         >
-                          {t("Check your plan", "核对主规划")}
+                          {t("Check your plan", "核对规划")}
                         </a>
                       ) : null)}
                   </li>
@@ -289,7 +313,16 @@ export function TermRoster({
             <tbody
               key={code}
               data-term-course={course.code}
-              className="block border-t border-slate-200 p-3 even:bg-[#fcfdfd] md:table-row-group md:p-0"
+              data-course-campus={course.campus}
+              tabIndex={details ? -1 : undefined}
+              data-registration={
+                details
+                  ? course.registered
+                    ? "registered"
+                    : "planned"
+                  : undefined
+              }
+              className="block border-t border-slate-200 p-3 even:bg-[#fcfdfd] focus:bg-blue-50 focus:-outline-offset-2 md:table-row-group md:p-0"
             >
               {(sections.length ? sections : [null]).map((s, i) => {
                 const slots = s
@@ -318,6 +351,21 @@ export function TermRoster({
                           </span>
                           <span className="ml-2 text-meta font-normal text-slate-500 md:ml-0 md:block md:pl-3">
                             {course.campus}
+                            {table.preview && (
+                              <span
+                                className={
+                                  course.registered
+                                    ? "text-teal-800"
+                                    : "text-[#584193]"
+                                }
+                              >
+                                {" "}
+                                ·{" "}
+                                {course.registered
+                                  ? t("Registered", "已注册")
+                                  : t("Planned", "预排")}
+                              </span>
+                            )}
                           </span>
                           {pickSections &&
                             !course.unresolved &&
@@ -350,10 +398,18 @@ export function TermRoster({
                             rowSpan={sections.length || 1}
                             className="col-start-2 row-start-1 text-right font-semibold tabular-nums md:text-left"
                           >
-                            {course.credits ?? "—"}
+                            {creditAmount(course) || "—"}
                             <span className="md:hidden">
                               {" "}
                               {t("cr", "学分")}
+                            </span>
+                            <span
+                              data-credit-source={
+                                course.creditSource ?? "unknown"
+                              }
+                              className="mt-0.5 block text-meta font-normal text-slate-600"
+                            >
+                              {creditNote(course, locale)}
                             </span>
                           </td>
                         )}

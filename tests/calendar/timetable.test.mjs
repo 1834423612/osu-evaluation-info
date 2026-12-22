@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { emptyPlan } from "../../src/lib/planning/model.ts";
 import {
   registeredTerms,
+  registeredCourses,
   timetableSelection,
   saveTimetableSections,
   timetableOptions,
@@ -85,6 +86,7 @@ test("complete missing sections by number without changing grade evidence or ano
   assert.equal(before.courses[0].unresolved, true);
   assert.equal(before.courses[0].sections.length, 1);
   assert.equal(timetableOptions(p, term, data).locked.size, 1);
+  assert.equal(timetableOptions(p, term, data).unresolved, true);
   assert.equal(timetableOptions(p, term, { ...data, termCode: "1272" }), null);
   const key = timetableSelection(p, term);
   const changed = saveTimetableSections(p, term, key, "MATH 1151", "COL", [
@@ -110,6 +112,77 @@ test("complete missing sections by number without changing grade evidence or ano
     /65432|74567|9631/,
   );
 });
+test("a preview can choose a draft section without locking it or registering it", () => {
+  const p = plan();
+  p.semesters[0].courses = [
+    { ...row, id: "planned", status: "planned", credits: null },
+  ];
+  assert.deepEqual(registeredTerms(p), []);
+  assert.deepEqual(registeredTerms(p, true), [term]);
+  const options = timetableOptions(p, term, course, true);
+  assert.equal(options.locked.size, 0);
+  assert.equal(options.registered, false);
+  const key = timetableSelection(p, term, true);
+  const updated = saveTimetableSections(
+    p,
+    term,
+    key,
+    "MATH 1151",
+    "COL",
+    ["54321"],
+    true,
+  );
+  assert.deepEqual(registeredCourses(updated, term), []);
+  assert.equal(registeredCourses(updated, term, true)[0].registered, false);
+  assert.equal(
+    projectTimetable(updated, term, [course], []).meetings.length,
+    0,
+  );
+  const preview = projectTimetable(updated, term, [course], [], true);
+  assert.ok(preview.meetings.length);
+  assert.throws(() => publicTimetable(preview, false));
+  assert.throws(() => timetableCalendar(preview));
+  assert.equal(timetableSelection(updated, term), timetableSelection(p, term));
+  assert.equal(updated.semesters[0].courses[0].userStatus, undefined);
+});
+
+test("fill missing credits only from the same offering, preserve the record and distinguish variable credit", () => {
+  const p = plan();
+  const catalog = {
+    ...course,
+    academicCareer: "Undergraduate",
+    creditsMin: 5,
+    creditsMax: 5,
+  };
+  const project = (data = {}) =>
+    projectTimetable(p, term, [{ ...catalog, ...data }], []).courses[0];
+  assert.equal(project({ creditsMin: 4, creditsMax: 4 }).credits, 5);
+  p.semesters[0].courses = [{ ...row, credits: null }];
+  assert.equal(project().credits, 5);
+  assert.equal(project().creditSource, "catalog");
+  const variable = project({ creditsMin: 1 });
+  assert.equal(variable.credits, null);
+  assert.deepEqual(variable.creditRange, { min: 1, max: 5 });
+  for (const bad of [
+    { creditsMin: 6 },
+    { creditsMax: 101 },
+    { creditsMin: -1 },
+    { termCode: "1272" },
+    { campusCode: "MNS" },
+    { archive: {} },
+    { academicCareers: ["Undergraduate", "Graduate"] },
+    { sections: [] },
+    { courseIds: ["1", "2"] },
+  ]) {
+    assert.equal(project(bad).credits, null);
+    assert.equal(project(bad).creditRange, undefined);
+  }
+  assert.equal(p.semesters[0].courses[0].credits, null);
+  const pub = publicTimetable(projectTimetable(p, term, [catalog], []), false);
+  assert.equal(pub.courses[0].credits, null);
+  assert.ok(!("creditSource" in pub.courses[0]));
+});
+
 test("only actual in-progress or explicitly registered courses in real terms are shown", () => {
   const p = plan();
   p.semesters.push(

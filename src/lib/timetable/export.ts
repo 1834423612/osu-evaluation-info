@@ -151,6 +151,8 @@ function renderPages(options: SheetOptions) {
           ),
         ].join(" / ");
     const subtitle = [
+      !busyOnly && table.independent ? t("Independent plan", "独立方案") : "",
+      !busyOnly && table.preview ? t("Preview", "预排") : "",
       campus,
       wholeTerm ? "" : weekRange(week.monday, locale),
       t("Eastern time", "美东时间"),

@@ -1,11 +1,13 @@
 "use client";
 import {
+  Suspense,
   useState,
   useEffect,
   useRef,
   useSyncExternalStore,
   useMemo,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
 import { AppFooter } from "@/components/layout/app-footer";
@@ -22,14 +24,21 @@ import { usePlanningWorkspace } from "@/components/planning/use-planning-workspa
 import {
   planningScope,
   subscribePlanningScope,
+  updatePlanningLocal,
 } from "@/lib/planning/client-sync";
-import { currentSemester, semesterLabel } from "@/lib/planning/workspace";
+import { semesterLabel } from "@/lib/planning/workspace";
+import {
+  timetableSource,
+  timetablePath,
+  semesterPlanPath,
+  saveScopedSections,
+} from "@/lib/timetable/source";
+import { SourceBar } from "./source-bar";
 import { newYorkDate } from "@/lib/calendar/dates";
 import {
   loadTimetable,
-  timetableOptions,
-  saveTimetableSections,
-  registeredTerms,
+  timetableOptionsForSeat,
+  registeredCourses,
   timetableSelection,
   readSharedTimetable,
   type Timetable,
@@ -75,36 +84,55 @@ export function MyTimetable() {
     planningScope,
     () => null,
   );
-  return <PrivateSchedule account={account} key={JSON.stringify(account)} />;
-}
-function PrivateSchedule({ account }: { account: string | null }) {
-  const { locale } = usePreferences();
-  const { plan, ready, storageError, persist, setPlan } =
-    usePlanningWorkspace(account);
-  const terms = useMemo(
-    () => (ready ? registeredTerms(plan) : []),
-    [plan, ready],
+  return (
+    <Suspense>
+      <PrivateWorkspace account={account} key={JSON.stringify(account)} />
+    </Suspense>
   );
-  const [picked, pick] = useState("");
+}
+function PrivateWorkspace({ account }: { account: string | null }) {
+  const query = useSearchParams();
+  const workspace = usePlanningWorkspace(account);
+  return (
+    <PrivateSchedule
+      account={account}
+      workspace={workspace}
+      key={query.toString()}
+    />
+  );
+}
+function PrivateSchedule({
+  account,
+  workspace,
+}: {
+  account: string | null;
+  workspace: ReturnType<typeof usePlanningWorkspace>;
+}) {
+  const { locale } = usePreferences();
+  const query = useSearchParams();
+  const { ready, storageError, persist } = workspace;
+  const scope = useMemo(
+    () => timetableSource(workspace.plan, query),
+    [workspace.plan, query],
+  );
+  const { id, plan, terms, preview } = scope;
+  const term = scope.term && terms.includes(scope.term) ? scope.term : "";
+  const planningHref = semesterPlanPath(id, scope.term);
+  const [saving, setSaving] = useState(false);
   const [manage, showManage] = useState(false);
-  const term = terms.includes(picked)
-    ? picked
-    : terms.includes(currentSemester())
-      ? currentSemester()
-      : terms[0];
   const [attempt, retry] = useState(0);
   // A sync acknowledgement replaces the plan object while a share dialog
   // is open. Keep the current week mounted when registrations are identical.
-  const selection = term ? timetableSelection(plan, term) : "";
+  const selection = term ? timetableSelection(plan, term, preview) : "";
   const [result, set] = useState<{
     term: string;
     selection: string;
     table?: Awaited<ReturnType<typeof loadTimetable>>;
   }>();
   useEffect(() => {
-    if (!term || !ready || storageError) return;
+    if (!plan || !term || !ready || storageError) return;
     const controller = new AbortController();
-    loadTimetable(plan, term, controller.signal).then(
+    loadTimetable(plan, term, controller.signal, preview, id !== null).then(
       (table) => {
         if (!controller.signal.aborted) set({ term, selection, table });
       },
@@ -113,7 +141,7 @@ function PrivateSchedule({ account }: { account: string | null }) {
       },
     );
     return () => controller.abort();
-  }, [term, ready, plan, storageError, attempt, selection]);
+  }, [term, ready, plan, storageError, attempt, selection, preview, id]);
   const current =
     result && result.term === term && result.selection === selection
       ? result
@@ -123,73 +151,138 @@ function PrivateSchedule({ account }: { account: string | null }) {
     retry((x) => x + 1);
   };
   const t = (a: string, b: string) => text(locale, a, b);
-  const select = term ? (
-    <ChoiceSelect
-      aria-label={t("Semester", "学期")}
-      className="max-w-full rounded-xl bg-white text-control font-semibold sm:text-card-title"
-      value={term}
-      onValueChange={pick}
-    >
-      {terms.map((v) => (
-        <option key={v} value={v}>
-          {semesterLabel(v, locale)}
-        </option>
-      ))}
-    </ChoiceSelect>
-  ) : null;
+  const select =
+    scope.term && plan && ready ? (
+      <ChoiceSelect
+        aria-label={t("Semester", "学期")}
+        className="max-w-full rounded-xl bg-white text-control font-semibold sm:text-card-title"
+        value={scope.term}
+        onValueChange={(v) =>
+          window.history.replaceState(null, "", timetablePath(id, v, preview))
+        }
+      >
+        {!term && (
+          <option value={scope.term}>
+            {semesterLabel(scope.term, locale)}
+          </option>
+        )}
+        {terms.map((v) => (
+          <option key={v} value={v}>
+            {semesterLabel(v, locale)}
+          </option>
+        ))}
+      </ChoiceSelect>
+    ) : null;
   const [editing, edit] = useState<{
     code: string;
     campus: string;
     selection: string;
     term: string;
-  } | null>(null);
-  const options = useMemo(
-    () =>
-      current?.table?.catalog.flatMap((c) => {
-        const item = timetableOptions(plan, term, c);
-        return item &&
-          item.available.some(
-            (s) => ![...item.locked].some((l) => l.component === s.component),
-          )
-          ? [item]
-          : [];
-      }) ?? [],
-    [current, plan, term],
+  } | null>();
+  const options = useMemo(() => {
+    if (!plan || !current?.table) return [];
+    const seats = registeredCourses(plan, term, true);
+    return current.table.catalog.flatMap((c) => {
+      const targets = seats.filter(
+        (r) => r.subject === c.subject && r.catalog === c.catalogNumber,
+      );
+      if (targets.length !== 1 || (!preview && !targets[0].registered))
+        return [];
+      const item = timetableOptionsForSeat(targets[0], c);
+      return item &&
+        item.available.some(
+          (s) => ![...item.locked].some((l) => l.component === s.component),
+        )
+        ? [item]
+        : [];
+    });
+  }, [current, plan, term, preview]);
+  const linked = options.filter(
+    (o) =>
+      o.code === query.get("course") &&
+      (!query.get("campus") || query.get("campus") === o.campus),
   );
   const active =
-    editing?.selection === selection && editing.term === term
-      ? options.find(
-          (o) => o.code === editing.code && o.campus === editing.campus,
-        )
-      : null;
+    editing === undefined && linked.length === 1 && query.get("term") === term
+      ? linked[0]
+      : editing?.selection === selection && editing.term === term
+        ? options.find(
+            (o) => o.code === editing.code && o.campus === editing.campus,
+          )
+        : null;
+  // An imported section can be completely locked. A planning-page link
+  // should still land on that course rather than an unrelated time block.
+  const arrived = useRef(false);
+  useEffect(() => {
+    const code = query.get("course");
+    if (
+      !code ||
+      arrived.current ||
+      active ||
+      !current?.table ||
+      query.get("term") !== term
+    )
+      return;
+    const matches = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-term-course]"),
+    ).filter(
+      (row) =>
+        row.dataset.termCourse === code &&
+        (!query.has("campus") ||
+          query.get("campus") === row.dataset.courseCampus),
+    );
+    if (matches.length !== 1) return;
+    const frame = requestAnimationFrame(() => {
+      arrived.current = true;
+      matches[0].focus({ preventScroll: true });
+      matches[0].scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, current, query, term]);
   return frame(
     <>
       {active && (
         <SectionPicker
           locale={locale}
           data={active}
+          key={selection}
+          mode={preview ? "preview" : "registered"}
+          source={scope.title}
+          saving={saving}
           onClose={() => edit(null)}
-          onApply={(numbers) => {
+          onApply={async (numbers) => {
+            if (saving) return;
+            setSaving(true);
             try {
-              setPlan((prev) =>
-                saveTimetableSections(
-                  prev,
-                  term,
+              await updatePlanningLocal(account, (latest) => {
+                if (
+                  !latest ||
+                  planningScope() !== account ||
+                  location.pathname !== "/timetable" ||
+                  new URLSearchParams(location.search).toString() !==
+                    query.toString()
+                )
+                  throw Error("Changed scope");
+                return saveScopedSections(
+                  latest,
+                  { id, term, preview },
                   selection,
                   active.code,
                   active.campus,
                   numbers,
-                ),
-              );
+                );
+              });
               edit(null);
             } catch {
               notify(
                 t(
-                  "Your plan changed. Refresh and try again.",
-                  "主规划已有变化，请刷新后重试。",
+                  "Could not save these sections. Check your plan and storage, then try again.",
+                  "未能保存这些班次，请检查当前方案和本地存储后重试。",
                 ),
                 "error",
               );
+            } finally {
+              setSaving(false);
             }
           }}
         />
@@ -205,7 +298,15 @@ function PrivateSchedule({ account }: { account: string | null }) {
           </>
         }
       />
-      {ready && account && !term && (
+      {ready && !storageError && (
+        <SourceBar
+          workspace={workspace.plan}
+          scope={scope}
+          locale={locale}
+          table={current?.table}
+        />
+      )}
+      {ready && account && scope.canPublish && !term && (
         <div className="flex justify-end">
           <Button variant="outline" size="sm" onClick={() => showManage(true)}>
             {t("Manage shared links", "管理分享链接")}
@@ -224,20 +325,57 @@ function PrivateSchedule({ account }: { account: string | null }) {
         <Failure locale={locale} retry={() => window.location.reload()} />
       ) : !ready || (term && !current) ? (
         <Loading locale={locale} />
+      ) : !plan ? (
+        <section className="grid justify-items-center gap-3 rounded-2xl border border-border bg-white px-4 py-14 text-center">
+          <h2 className="text-section-title font-semibold">
+            {t("Plan unavailable", "方案不可用")}
+          </h2>
+          <p>
+            {t(
+              "This plan may have been deleted. Choose another plan above.",
+              "该方案可能已被删除，请在上方选择其他规划。",
+            )}
+          </p>
+          <Button
+            variant="outline"
+            onClick={() =>
+              window.history.replaceState(null, "", timetablePath(null))
+            }
+          >
+            {t("View main plan", "查看主规划")}
+          </Button>
+        </section>
       ) : !term ? (
         <section className="grid justify-items-center rounded-2xl border border-border bg-white px-4 py-12 text-center sm:py-20">
           <CalendarArtwork />
           <h2 className="mt-4 text-section-title font-semibold">
-            {t("No registered courses yet", "还没有已注册课程")}
+            {terms.length
+              ? t(
+                  "No matching courses this semester",
+                  "本学期没有符合条件的课程",
+                )
+              : preview
+                ? t("No courses scheduled", "还没有已排课程")
+                : t("No registered courses yet", "还没有已注册课程")}
           </h2>
           <p className="mt-2 max-w-lg text-control text-pretty text-muted-foreground">
-            {t(
-              "In your main plan, mark your courses as registered and confirm their sections. In-progress courses also appear here.",
-              "在主规划将课程标为已注册，并核对班次。进行中的课程也会在这里显示。",
-            )}
+            {terms.length
+              ? t(
+                  "Choose another semester or change which courses to show.",
+                  "请选择其他学期，或切换课程显示范围。",
+                )
+              : preview
+                ? t(
+                    "Place a course in a semester to see it here.",
+                    "先在所选规划中将课程安排到学期。",
+                  )
+                : t(
+                    "Mark courses as registered in the selected plan, or include planned courses to preview a schedule.",
+                    "在当前规划中将课程标为已注册，或切换到含计划课的预排。",
+                  )}
           </p>
           <Button asChild className="mt-5">
-            <a href="/planning">
+            <a href={planningHref}>
               {t("Open semester plan", "打开学期规划")}
               <Iconify iconify="lucide:arrow-right" />
             </a>
@@ -255,7 +393,8 @@ function PrivateSchedule({ account }: { account: string | null }) {
           pickSections={(code, campus) =>
             edit({ code, campus, selection, term })
           }
-          persist={persist}
+          planningHref={planningHref}
+          persist={scope.canPublish ? persist : undefined}
         />
       ) : (
         <Failure locale={locale} retry={refresh} />
@@ -418,6 +557,7 @@ type Props = {
   busyOnly?: boolean;
   refresh?: () => void;
   persist?: () => Promise<boolean>;
+  planningHref?: string;
   pickSections?: PickSections;
   canPick?: (code: string, campus: string) => boolean;
 };
@@ -427,6 +567,7 @@ function ScheduleBody({
   busyOnly = false,
   refresh,
   persist,
+  planningHref,
   pickSections,
   canPick,
 }: Props) {
@@ -453,7 +594,7 @@ function ScheduleBody({
       ? location.origin + "/timetable/share#week=" + staticValue
       : "";
   const title = weekRange(anchor, locale);
-  const privateView = !!persist;
+  const privateView = !!pickSections;
   const hasUnknown = table.courses.some((c) => c.unresolved);
   const weekLabel = (value: string, i: number) =>
     t("Week " + (i + 1), "第 " + (i + 1) + " 周") +
@@ -547,16 +688,18 @@ function ScheduleBody({
                 <span className="max-[375px]:hidden">{icon("share2")}</span>
                 {t("Busy times", "分享忙闲")}
               </Button>
-              <Button
-                size="sm"
-                className="max-sm:ml-auto"
-                onClick={() => show("share")}
-              >
-                <span className="max-[375px]:hidden">
-                  {icon("calendar-days")}
-                </span>
-                {t("Share & sync", "分享订阅")}
-              </Button>
+              {persist && (
+                <Button
+                  size="sm"
+                  className="max-sm:ml-auto"
+                  onClick={() => show("share")}
+                >
+                  <span className="max-[375px]:hidden">
+                    {icon("calendar-days")}
+                  </span>
+                  {t("Share & sync", "分享订阅")}
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -581,7 +724,9 @@ function ScheduleBody({
       >
         <WeeklySchedule {...{ table, week, locale, busyOnly }} />
         {sidebar && (
-          <Untimed {...{ table, groups, locale, pickSections, canPick }} />
+          <Untimed
+            {...{ table, groups, locale, pickSections, canPick, planningHref }}
+          />
         )}
       </div>
       {!busyOnly && (
@@ -589,7 +734,7 @@ function ScheduleBody({
       )}
       {privateView && (
         <div className="flex flex-wrap justify-end gap-4 text-meta font-medium text-primary">
-          <a href="/planning">{t("Semester plan", "学期规划")}</a>
+          <a href={planningHref}>{t("Semester plan", "学期规划")}</a>
           <a href="/calendar">{t("My calendars", "我的日程")}</a>
         </div>
       )}

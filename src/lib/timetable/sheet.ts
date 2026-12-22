@@ -1,5 +1,6 @@
 import type { Timetable, TimetableCourse } from "../calendar/timetable.ts";
 import { type Locale, text } from "../i18n.ts";
+import { creditAmount, creditNote } from "./credits.ts";
 import {
   teachingWeeks,
   timeSlot,
@@ -33,7 +34,7 @@ export function sheetLayout({
     courses.every((c) => c.credits !== null) && courses.length
       ? Number(courses.reduce((sum, c) => sum + (c.credits ?? 0), 0).toFixed(2))
       : null;
-  const hasCredits = courses.some((c) => c.credits !== null);
+  const hasCredits = courses.some((c) => creditAmount(c));
   const hasNumbers =
     details &&
     courses.some((c) => c.sections.some((s) => s.section || s.classNumber));
@@ -83,7 +84,8 @@ export function sheetLayout({
         course: { code: c.code, title: c.title },
         pending: missing,
         summary: [
-          c.credits === null ? "" : c.credits + t(" cr", " 学分"),
+          creditAmount(c) ? creditAmount(c) + t(" cr", " 学分") : "",
+          c.creditSource === "reference" ? creditNote(c, locale) : "",
           ...sessions,
         ]
           .filter(Boolean)
@@ -128,9 +130,13 @@ export function sheetLayout({
       ),
     );
     return [
-      [c.code],
+      c.creditSource === "reference"
+        ? [c.code, creditNote(c, locale)]
+        : c.registered === false
+          ? [c.code, t("Planned", "预排")]
+          : [c.code],
       [c.title === c.code ? "—" : c.title],
-      ...(hasCredits ? [[c.credits === null ? "—" : String(c.credits)]] : []),
+      ...(hasCredits ? [[creditAmount(c) || "—"]] : []),
       ...(hasNumbers
         ? [
             uniq(c.sections.map((s) => s.section)),

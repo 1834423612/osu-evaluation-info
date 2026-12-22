@@ -9,7 +9,7 @@ import {
   semesterCampus,
   type BoardCourse,
 } from "./workspace.ts";
-import { courseCampus } from "./schedule.ts";
+import { academicCampus, courseCampus } from "./schedule.ts";
 import { semesterCatalogCode } from "./simulation.ts";
 import type { Plan, PlanCourse } from "./model.ts";
 
@@ -123,7 +123,10 @@ export function planningCourseLookup(
     term: /^(Autumn|Spring|Summer)20\d{2}$/.test(term)
       ? semesterCatalogCode(term)
       : "",
-    campus: courseCampus(plan, course, term),
+    campus:
+      course.status === "in-progress"
+        ? academicCampus(plan, course, term, row.semester)
+        : courseCampus(plan, course, term),
   };
 }
 
@@ -232,6 +235,32 @@ export async function fixedCatalogCredits(
   } catch {
     return null;
   }
+}
+
+/** Workload display only, scoped to the original draft and placement. */
+export function pathwayReference(
+  course: PlanCourse,
+  term: string,
+  campus: string,
+) {
+  const ref = course.pathwayEstimate;
+  if (
+    !ref ||
+    course.kind !== "course" ||
+    course.evidenceRole !== "observation" ||
+    course.status !== "planned" ||
+    course.userStatus ||
+    course.personalResult ||
+    course.bdpGrade ||
+    course.catalogPlacement ||
+    course.studySuggestion ||
+    course.credits !== null ||
+    ref.term !== term ||
+    ref.campus !== campus ||
+    ref.code !== course.subject + " " + course.number
+  )
+    return null;
+  return ref.hours;
 }
 
 export function planningCredits(

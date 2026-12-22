@@ -174,17 +174,32 @@ export function copyPathway(
     uuid,
   );
   const plan = copied.scenarios!.at(-1)!.plan;
-  // A survey is an editable one-of group in the *draft*. It never produces
-  // audit allocations, a passing grade, a registration or earned hours.
+  // Only the private copy receives workload estimates. They do not travel
+  // with a plan share and never enter an academic record's credits.
   for (const term of terms) {
     const semester = plan.semesters.find((s) => s.term === term.term);
-    for (const item of term.items.filter(
-      (i) => i.survey && !i.transfer && !i.reserved,
-    )) {
+    const home = plan.schedule.campuses?.[term.term] ?? "COL";
+    for (const item of term.items) {
+      if (item.transfer || item.reserved) continue;
       const course = semester?.courses.find(
         (c) => c.subject + " " + c.number === item.code,
       );
       if (!course?.id) continue;
+      // A manually authored course has its own hours, but an unobserved
+      // alternative can inherit an unrelated original course's hours.
+      if (
+        (item.observed || item.code === item.original) &&
+        (item.evidenceCampus ?? (item.observed ? "COL" : home)) === home &&
+        (item.credits > 0 || (item.observed && item.credits === 0)) &&
+        item.credits <= 99
+      )
+        course.pathwayEstimate = {
+          code: item.code,
+          term: term.term,
+          campus: home,
+          hours: item.credits,
+        };
+      if (!item.survey) continue;
       (plan.schedule.groups ??= []).push({
         id: uuid(),
         kind: "alternatives",

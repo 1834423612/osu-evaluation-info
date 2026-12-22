@@ -202,6 +202,18 @@ export const courseSchema = z
     kind: z.enum(["course", "placeholder"]),
     evidenceRole: z.enum(["observation", "option", "unknown"]).optional(),
     credits,
+    // Private workload estimate only. Never use it as enrollment, a catalog
+    // match, earned credit, or hours for a result.
+    pathwayEstimate: z
+      .object({
+        code: z
+          .string()
+          .regex(/^[A-Z][A-Z& ]{1,11} \d{4}(?:\.\d{1,2})?[A-Z]?$/),
+        term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
+        campus: z.enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"]),
+        hours: z.number().min(0).max(99),
+      })
+      .optional(),
     // A local reminder only. It cannot certify hours or a rule assignment.
     studySuggestion: z
       .object({
