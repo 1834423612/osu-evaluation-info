@@ -522,6 +522,11 @@ export function ListsWorkspace({
   const { locale } = usePreferences();
   const [recovered, setRecovered] = useState(0);
   const { data: session, isPending, refetch } = authClient.useSession();
+  // Better Auth marks a guest pending again during even a routine session
+  // check. Only gate the first read. A changed identity still replaces the
+  // entire keyed subtree immediately, including any private content.
+  const [resolved, setResolved] = useState(!isPending);
+  if (!isPending && !resolved) setResolved(true);
   const verified = !!session?.user.emailVerified;
   const key = verified ? "account:" + session.user.id : "guest";
   // Refresh independently of list reads. The same verified account keeps its
@@ -547,7 +552,7 @@ export function ListsWorkspace({
         className="rr-block max-w-none bg-[#fffdf8] pt-0 sm:pt-0"
         data-telemetry-private
       >
-        {isPending ? (
+        {!resolved ? (
           <StateNotice>{text(locale, "Loading…", "正在读取…")}</StateNotice>
         ) : id ? (
           <ListView

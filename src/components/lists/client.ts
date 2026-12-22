@@ -182,30 +182,44 @@ export function useListRead<T>(query: string, paused = false) {
         }
       }
     }
-    const visible = () => {
-      if (!document.hidden) void refresh();
+    let invalidated = false;
+    const invalidate = () => {
+      if (document.hidden) invalidated = true;
+      else {
+        invalidated = false;
+        void refresh();
+      }
+    };
+    const onVisibility = () => {
+      if (invalidated && !document.hidden) invalidate();
+    };
+    const onRestore = (event: PageTransitionEvent) => {
+      if (event.persisted) invalidate();
+    };
+    const poll = () => {
+      if (!busy && !document.hidden) void refresh();
     };
     void refresh();
-    const timer = setInterval(visible, query.startsWith("id=") ? 10000 : 30000);
+    const timer = setInterval(poll, query.startsWith("id=") ? 10000 : 30000);
     let channel: BroadcastChannel | undefined;
     if (typeof BroadcastChannel !== "undefined") {
       try {
         channel = new BroadcastChannel(channelName);
-        channel.onmessage = visible;
+        channel.onmessage = (event) => {
+          if (event.data === "refresh") invalidate();
+        };
       } catch {
         /* Fall back to polling. */
       }
     }
-    window.addEventListener("focus", visible);
-    window.addEventListener("pageshow", visible);
-    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", onRestore);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       controller.abort();
       clearInterval(timer);
       channel?.close();
-      window.removeEventListener("focus", visible);
-      window.removeEventListener("pageshow", visible);
-      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", onRestore);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [query, paused, revision]);
   return {
