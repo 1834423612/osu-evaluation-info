@@ -14,6 +14,7 @@ export function CalendarSubscription({
   token,
   locale,
   otherClients = false,
+  systemLabel,
   intentProof,
   onCopy = (input) =>
     copyShareField(input, locale, { resource: "calendar", id, intentProof }),
@@ -22,6 +23,7 @@ export function CalendarSubscription({
   token: string;
   locale: Locale;
   otherClients?: boolean;
+  systemLabel?: string;
   intentProof?: string;
   onCopy?: (input: HTMLInputElement | null) => Promise<unknown>;
 }) {
@@ -91,7 +93,7 @@ export function CalendarSubscription({
                 }}
               >
                 <Iconify iconify="lucide:globe2" size={14} />
-                {t("System calendar", "系统日历")}
+                {systemLabel ?? t("System calendar", "系统日历")}
               </a>
             </Button>
           </>
