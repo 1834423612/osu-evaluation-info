@@ -74,6 +74,17 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.6.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.6.0) | 2026-12-22 | `v2.6.0` | Build and compare semester plans |
 | [v2.7.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.7.0) | 2026-12-22 | `v2.7.0` | Course alternatives, personal gaps and faster list creation |
 | [v2.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.8.0) | 2026-12-22 | `v2.8.0` | Class schedules, GPA and navigation |
+| [v2.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.9.0)   | 2026-12-22 | `v2.9.0`      | Stable semester planning and class schedule previews        |
+
+## v2.9.0 — Stable semester planning and class schedule previews
+
+- **Planning**. Remove a year from the board, preview affected terms and restore it later. Matching audit copies keep the same hidden status after reordering. Tabs no longer trigger one another's background sync.
+- **GPA**. Transfer and exam awards have their own group. The calculator separates OSU hours from earned credit and shows two course-specific rounding examples.
+- **Class schedule**. Confirm ambiguous sections in your main plan. Preview a week or the whole term before downloading PNG or Letter PDF.
+- **Course lists**. Arrange terms and custom sections together. Build two- or three-course alternatives and see any extra hours. Returning to an open tab keeps the list in place. SSLE reminders use a compact mobile layout.
+- **Upgrade**. Save open edits and refresh all tabs. Format 7 reads versions 1–6. The backup and development writers require format 7 even for clears. No SQL migration is needed. Keep format 7 data and pause outdated writers during rollback. See [verification](testing.md).
+
+[v2.8.0 → v2.9.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.8.0...v2.9.0)
 
 ## v2.8.0 — Class schedules, GPA and navigation
 
