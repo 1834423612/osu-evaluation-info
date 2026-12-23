@@ -5,6 +5,8 @@ import { planningSchema } from "../../src/lib/planning/namespace.ts";
 import {
   fetchSsleRoster,
   noPublishedSsleRoster,
+  skippedSsleRoster,
+  pendingSsleCalendar,
 } from "./ssle-roster-source.mjs";
 import { applySsleRoster, prepareSsleRoster } from "./ssle-roster-archive.mjs";
 
@@ -40,7 +42,7 @@ async function archive() {
 
 async function preview() {
   const roster = await fetchSsleRoster();
-  if (roster === noPublishedSsleRoster) return roster;
+  if (skippedSsleRoster(roster)) return roster;
   const { metadata, rowCount, snapshotId } = prepareSsleRoster(roster);
   return {
     term: metadata.term,
@@ -56,4 +58,8 @@ console.log(JSON.stringify({ schema, apply, ...result }));
 if (result === noPublishedSsleRoster && process.env.GITHUB_ACTIONS === "true")
   console.warn(
     "::warning::The Registrar lists no SSLE campuses or departments outside the published survey period. Skipped without changing the archive.",
+  );
+if (result === pendingSsleCalendar && process.env.GITHUB_ACTIONS === "true")
+  console.warn(
+    "::warning::The roster has future activation dates beyond the published survey calendar. Retaining the previous archive until a term is verified.",
   );

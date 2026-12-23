@@ -23,6 +23,7 @@ import {
   getSSLEGlobalNotice,
   SSLE_ROSTER_SOURCE,
   type SSLELifecycleInput,
+  type SSLERelease,
   type SSLEDataStatus,
   type SSLECourse,
   type SSLECatalogCourse,
@@ -45,15 +46,19 @@ function useSchedule() {
   const { locale } = usePreferences();
   const controls = usePreviewClock();
   const { preview } = controls;
-  const calendar = useSSLERead<{ days: AcademicDay[] }>(
-    "/api/calendar/academic?scope=ssle",
-  );
+  const calendar = useSSLERead<{
+    days: AcademicDay[];
+    au26Release?: SSLERelease | null;
+  }>("/api/calendar/academic?scope=ssle");
   const days = calendar.data?.days ?? noDays;
+  const release = preview ? null : calendar.data?.au26Release;
   const cycles = useMemo(() => {
     const windows = buildSSLEWindows(days);
-    return Array.from(
-      new Set(days.flatMap((day) => (day.ssle ? [day.ssle.term] : []))),
-    ).map((term) => {
+    const terms = new Set(
+      days.flatMap((day) => (day.ssle ? [day.ssle.term] : [])),
+    );
+    if (release) terms.add("Autumn 2026");
+    return Array.from(terms).map((term) => {
       const termCode = getSSLECatalogTermCode(term)!;
       const reports = days.filter(
         (day) => day.ssle?.term === term && day.ssle.action === "reports",
@@ -74,6 +79,7 @@ function useSchedule() {
             : null,
           reportsSourceUrl: report?.ssle?.sourceUrl ?? null,
         },
+        release: termCode === "1268" ? release : null,
         publications:
           preview?.term === termCode && preview.course
             ? [
@@ -91,7 +97,7 @@ function useSchedule() {
         calendarFreshness: calendar.error ? "stale" : "current",
       } satisfies SSLELifecycleInput;
     });
-  }, [days, locale, calendar.error, preview]);
+  }, [days, locale, calendar.error, preview, release]);
   const clock = useSSLEClock(emptyCycle, {
     controlledNow: preview ? new Date(preview.stamp) : undefined,
   });
@@ -132,6 +138,12 @@ export function SSLEProvider({ children }: { children: ReactNode }) {
         input,
         notice: getSSLEGlobalNotice(input, state.now!),
       }))
+      // A late report must not hide a later term’s time-sensitive survey.
+      .sort(
+        (a, b) =>
+          Number(a.notice.phase === "delayed") -
+          Number(b.notice.phase === "delayed"),
+      )
       .find(
         ({ notice }) =>
           notice.visible &&
@@ -146,6 +158,11 @@ export function SSLEProvider({ children }: { children: ReactNode }) {
             now={state.now}
             onBoundary={state.refresh}
             scheduleHref={"/ssle?term=" + active.input.cycle.termCode}
+            ratingsHref={
+              state.preview
+                ? undefined
+                : "/?term=" + active.input.cycle.termCode
+            }
             frozen={!!state.preview}
             onDismiss={
               state.preview

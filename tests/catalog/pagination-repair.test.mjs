@@ -144,6 +144,109 @@ test("incomplete or inflated session totals cannot prove coverage", async () => 
   }
 });
 
+const leaf = {
+  ...graduate,
+  query: { ...graduate.query, "class-session": "1s" },
+};
+function leafPage(ids) {
+  const data = sessionPage({ p: "1" });
+  data.filters.at(-1).items = [{ term: "1s", count: 3, selected: true }];
+  const group = data.courses[0];
+  group.sections = ids.map((classNumber) => ({
+    ...group.sections[0],
+    classNumber,
+  }));
+  return data;
+}
+
+test("an unsplittable session retries once from page one and never merges two incomplete passes", async () => {
+  for (const last of ["11", "10"]) {
+    const calls = [];
+    const pages = [["10", "11"], ["10"], ["12", "10"], [last]];
+    const result = recoverSubject([leaf], old, async (q) => {
+      calls.push(q);
+      return leafPage(pages.shift());
+    });
+    if (last === "11") {
+      const out = await result;
+      assert.deepEqual(
+        out.sections.map((s) => s.class_number),
+        ["12"],
+      );
+      assert.equal(out.duplicates, 0);
+    } else {
+      await assert.rejects(result, /without a complete disjoint facet/);
+    }
+    assert.deepEqual(
+      calls,
+      ["1", "2", "1", "2"].map((p) => ({ ...leaf.query, p })),
+    );
+  }
+});
+
+test("leaf retry keeps earlier campus evidence and rejects changed pages, filters and identities", async () => {
+  for (const [alter, expected] of [
+    [
+      (d) => {
+        d.courses[0].sections[0].secCampus = "WST";
+      },
+      /campus counts/,
+    ],
+    [
+      (d) => {
+        d.totalPages = 1;
+      },
+      /Page count changed/,
+    ],
+    [
+      (d) => {
+        d.filters.at(-1).items[0].selected = false;
+      },
+      /facet scope/,
+    ],
+    [
+      (d) => {
+        d.filters.at(-1).items[0].count = 4;
+      },
+      /session count/,
+    ],
+    [
+      (d) => {
+        d.courses[0].sections[0].classNumber = "99";
+      },
+      /Conflicting official/,
+    ],
+  ]) {
+    const pages = [["10", "11"], ["10"], ["10", "12"], ["11"]];
+    await assert.rejects(
+      recoverSubject([leaf], old, async () => {
+        const data = leafPage(pages.shift());
+        if (pages.length <= 1) data.filters.splice(2, 1); // No new campus evidence.
+        if (pages.length === 1) alter(data);
+        return data;
+      }),
+      expected,
+    );
+  }
+});
+
+test("a leaf retry cannot reset or exceed the subject's 128-request budget", async () => {
+  let calls = 0;
+  const many = Array(33).fill(partition);
+  await assert.rejects(
+    recoverSubject(many, [], async ({ p }) => {
+      const n = Math.floor(calls++ / 4) * 3 + 100;
+      const ids =
+        p === "1"
+          ? [String(n), String(n + 1)]
+          : [String(calls % 4 ? n : n + 2)];
+      return page(ids, { total: 3, pages: 2, facets: false });
+    }),
+    /request budget/,
+  );
+  assert.equal(calls, 128);
+});
+
 test("drift in either direction triggers the bounded index rebuild even when other counts mask it", async () => {
   for (const count of [1, 3]) {
     await assert.rejects(

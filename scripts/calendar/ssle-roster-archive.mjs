@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { planningSchema } from "../../src/lib/planning/namespace.ts";
 import { ssleRosterSchemaSql } from "../planning/ssle-roster-schema.mjs";
-import { noPublishedSsleRoster } from "./ssle-roster-source.mjs";
+import { skippedSsleRoster } from "./ssle-roster-source.mjs";
 
 const label = z.string().min(1);
 const partition = z.object({
@@ -121,7 +121,7 @@ export async function applySsleRoster(db, schema, fetchRoster) {
     ]);
     const before = exists.rows[0].name ? await latestRevision(db, name) : null;
     const roster = await fetchRoster();
-    if (roster === noPublishedSsleRoster) return roster;
+    if (skippedSsleRoster(roster)) return roster;
     const { metadata, rowCount, snapshotId, rowJson } =
       prepareSsleRoster(roster);
     const { term, sourceUrl, accurateAsOf, campuses, departments, partitions } =

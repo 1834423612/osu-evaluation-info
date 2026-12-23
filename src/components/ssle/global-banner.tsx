@@ -169,6 +169,68 @@ export type SSLEBannerProps = {
   scheduleHref?: string;
   ratingsHref?: string;
 };
+function PublicationConfetti({ revision }: { revision: string }) {
+  const layer = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    const root = layer.current;
+    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    // Defer until mount settles, including Strict Mode and restored dismissals.
+    let active = true;
+    const key = "ssle:celebrated";
+    const celebrate = () => {
+      if (!active) return;
+      try {
+        if (localStorage.getItem(key) === revision) return;
+        localStorage.setItem(key, revision);
+      } catch {
+        return;
+      }
+      const colors = ["#b42342", "#197568", "#ee9113", "#5761ab"];
+      const distance = root.clientHeight + 20;
+      for (let i = 0; i < 32; i++) {
+        const piece = document.createElement("i");
+        piece.className = "absolute -top-3 h-2.5 w-1.5";
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.left = ((i + Math.random()) * 100) / 32 + "%";
+        root.appendChild(piece);
+        const fall = piece.animate(
+          [
+            { transform: "translate(0, 0) rotate(0deg)" },
+            {
+              transform: `translate(${Math.random() * 80 - 40}px, ${distance}px) rotate(540deg)`,
+            },
+          ],
+          {
+            duration: 900 + Math.random() * 600,
+            delay: Math.random() * 400,
+            easing: "ease-in",
+          },
+        );
+        fall.onfinish = () => piece.remove();
+      }
+    };
+    const frame = requestAnimationFrame(() => {
+      // Serialize the read and write across tabs. Skip the decoration on
+      // browsers without Web Locks or where storage access is blocked.
+      void navigator.locks?.request(key, celebrate).catch(() => {});
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      root.replaceChildren();
+    };
+  }, [revision]);
+  return (
+    <span
+      ref={layer}
+      aria-hidden="true"
+      data-ssle-confetti
+      className="pointer-events-none absolute inset-0 overflow-hidden"
+    />
+  );
+}
+
 /** Mount once above AppShell navigation. Persist dismissal by dismissKey, never globally. */
 export function SSLEGlobalBanner({
   notice,
@@ -186,15 +248,17 @@ export function SSLEGlobalBanner({
   const opening = notice.phase === "open";
   const updating = notice.phase === "updated";
   const style =
-    notice.phase === "closing"
-      ? "bg-[#ffe5ad] text-[#482d17]"
-      : updating
-        ? "bg-[#d9eed7] text-[#204937]"
-        : opening
-          ? "bg-[#196354] text-white"
-          : notice.phase === "before-open"
-            ? "bg-[#424c81] text-white"
-            : "bg-[#275368] text-white";
+    notice.phase === "delayed"
+      ? "bg-[#ffe2be] text-[#572e12]"
+      : notice.phase === "closing"
+        ? "bg-[#ffe5ad] text-[#482d17]"
+        : updating
+          ? "bg-[#d9eed7] text-[#204937]"
+          : opening
+            ? "bg-[#196354] text-white"
+            : notice.phase === "before-open"
+              ? "bg-[#424c81] text-white"
+              : "bg-[#275368] text-white";
   const actionText =
     notice.action === "survey"
       ? en
@@ -270,7 +334,8 @@ export function SSLEGlobalBanner({
       ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : separateDeadlines ? (en ? "First deadline" : "最早截止") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
       : notice.description;
   const release = notice.phase === "release-day";
-  const simple = release || updating;
+  const pending = notice.phase === "delayed" || notice.phase === "syncing";
+  const simple = release || updating || pending;
   const detail =
     release && notice.target
       ? (en ? "Today · " : "今天 · ") + formatSurveyMoment(notice.target, en)
@@ -325,17 +390,40 @@ export function SSLEGlobalBanner({
       <div
         className={cn(
           "mx-auto grid max-w-[1416px] items-center gap-x-2 gap-y-1.5 md:flex md:gap-4",
-          simple
+          simple && !pending
             ? "grid-cols-[minmax(0,1fr)_auto_auto]"
             : "grid-cols-[minmax(0,1fr)_auto]",
         )}
       >
-        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 md:flex-1">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-current/10 max-[360px]:hidden">
-            <Iconify icon={surveyPhaseIcon(notice.phase)} size={18} />
+        <div
+          className={cn(
+            "col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 md:flex-1",
+            pending && "max-md:row-span-2 max-md:row-start-1",
+          )}
+        >
+          <span
+            className={cn(
+              "grid size-8 shrink-0 place-items-center rounded-full bg-current/10",
+              pending ? "max-md:hidden" : "max-[360px]:hidden",
+            )}
+          >
+            {notice.phase === "delayed" ? (
+              <span
+                aria-hidden
+                className="size-3.5 rounded-full bg-orange-600"
+              />
+            ) : (
+              <Iconify icon={surveyPhaseIcon(notice.phase)} size={18} />
+            )}
           </span>
           <div className="min-w-0 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
             <p className="m-0 text-control leading-snug font-semibold text-balance">
+              {notice.phase === "delayed" && (
+                <span
+                  aria-hidden
+                  className="mr-1.5 inline-block size-2.5 rounded-full bg-orange-600 md:hidden"
+                />
+              )}
               {title}
             </p>
             <p className="m-0 mt-0.5 text-[0.8125rem] leading-snug text-pretty tabular-nums lg:mt-0 lg:border-l lg:border-current/30 lg:pl-3">
@@ -367,7 +455,8 @@ export function SSLEGlobalBanner({
         <div
           className={cn(
             "col-start-2 flex justify-end",
-            simple ? "row-start-1" : "row-start-2",
+            simple && !pending ? "row-start-1" : "row-start-2",
+            pending && "max-md:self-end",
           )}
         >
           {action}
@@ -378,13 +467,17 @@ export function SSLEGlobalBanner({
             onClick={() => onDismiss(notice.dismissKey)}
             className={cn(
               "row-start-1 -mr-1 size-9! justify-self-end rounded-full bg-transparent text-inherit hover:bg-current/10",
-              simple ? "col-start-3" : "col-start-2",
+              simple && !pending ? "col-start-3" : "col-start-2",
+              pending && "max-md:self-start",
             )}
           >
             <Iconify icon="lucide:x" size={17} />
           </SSLEIconButton>
         )}
       </div>
+      {updating && !frozen && notice.publicationRevision && (
+        <PublicationConfetti revision={notice.dismissKey} />
+      )}
     </aside>
   );
 }

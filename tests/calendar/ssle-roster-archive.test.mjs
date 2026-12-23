@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
-import { noPublishedSsleRoster } from "../../scripts/calendar/ssle-roster-source.mjs";
+import {
+  noPublishedSsleRoster,
+  pendingSsleCalendar,
+} from "../../scripts/calendar/ssle-roster-source.mjs";
 import {
   applySsleRoster,
   prepareSsleRoster,
@@ -62,6 +65,10 @@ test("an unpublished roster neither initializes the archive nor changes an exist
     );
     const saved = await applySsleRoster(db, schema, async () => snapshot);
     assert.equal((await skip()).changed, false);
+    assert.equal(
+      await applySsleRoster(db, schema, async () => pendingSsleCalendar),
+      pendingSsleCalendar,
+    );
     assert.deepEqual(
       (
         await db.query(

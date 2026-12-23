@@ -76,6 +76,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v2.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.8.0) | 2026-12-22 | `v2.8.0` | 独立课程表、GPA 计算器与导航调整 |
 | [v2.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.9.0)   | 2026-12-22 | `v2.9.0`  | 学年管理与整学期课表预览               |
 | [v2.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.10.0) | 2026-12-22 | `v2.10.0` | 课单自由编排与规划班次联动 |
+| [v2.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.11.0) | 2026-12-23 | `v2.11.0` | AU 26 教学评价进度与课程数据同步修复 |
+
+## v2.11.0 — AU 26 教学评价进度与课程数据同步修复
+
+- SSLE 横幅分别显示等待、同步和已发布。预计报告日为 12 月 22 日，2026 年 12 月 23 日检查时学生端尚无 AU 26 记录。采集核验并入库后才会播放彩带。
+- 春季名单提前上线时保留旧归档，等待官方日历确认。课程目录和大纲遇到分页变动会有限重试，不拼接不完整的快照。请刷新旧标签页以加载新横幅。
+- 运维人员需配置 Actions Secrets 中的 `SSLE_BLUE_URL` 和 `DATABASE_URL`。采集器首次运行时在现有评价库创建 `osu_eval.ssle_release`，无需迁移个人数据或转换备份。
+
+[v2.10.0 → v2.11.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.10.0...v2.11.0)
 
 ## v2.10.0 — 课单自由编排与规划班次联动
 

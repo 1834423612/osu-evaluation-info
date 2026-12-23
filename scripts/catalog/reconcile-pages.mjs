@@ -86,8 +86,7 @@ function splitScope(query, expected, data) {
     alternatives.push({ cost, dimension, values });
   }
   const best = alternatives.sort((a, b) => a.cost - b.cost)[0];
-  if (!best)
-    invalid("Unresolved page overlap without a complete disjoint facet.");
+  if (!best) return null;
   return best.values.map(({ term, count }) => ({
     query: { ...query, [best.dimension]: term },
     expected_sections: count,
@@ -123,7 +122,10 @@ const empty = () => ({
 export async function recoverSubject(partitions, existing, search) {
   let budget = 128;
   const staged = new Map(existing.map((row) => [row.class_number, row]));
-  async function read({ query, expected_sections, campusEvidence: known }) {
+  async function read(
+    { query, expected_sections, campusEvidence: known },
+    retryPages = null,
+  ) {
     const partition = {
       query,
       expected_sections,
@@ -131,7 +133,7 @@ export async function recoverSubject(partitions, existing, search) {
     };
     const rows = empty();
     let first,
-      pages,
+      pages = retryPages,
       hits = 0;
     for (let p = 1; p <= (pages ?? 1); p++) {
       if (--budget < 0) invalid("Coverage reread exceeded its request budget.");
@@ -170,10 +172,8 @@ export async function recoverSubject(partitions, existing, search) {
             1,
           );
       }
-      if (p === 1) {
-        first = data;
-        pages = page.totalPages;
-      }
+      if (p === 1) first = data;
+      pages ??= page.totalPages;
       if (pages !== page.totalPages)
         invalid("Page count changed during replay.");
       hits += page.sectionCount;
@@ -216,9 +216,18 @@ export async function recoverSubject(partitions, existing, search) {
       rows.duplicates = hits - rows.sections.size;
       return rows;
     }
+    if (retryPages !== null)
+      invalid("Unresolved page overlap without a complete disjoint facet.");
+    const children = splitScope(query, expected_sections, first);
+    if (!children) {
+      // Tied results can move between pages. Give an unsplittable leaf one
+      // clean pass from page one, carrying forward evidence but never rows.
+      if (pages > budget)
+        invalid("Coverage reread exceeded its request budget.");
+      return read({ query, expected_sections, campusEvidence: known }, pages);
+    }
     const fresh = empty();
-    for (const part of splitScope(query, expected_sections, first))
-      combine(fresh, await read(part));
+    for (const part of children) combine(fresh, await read(part));
     verifyCampuses(known, fresh.campuses);
     return fresh;
   }

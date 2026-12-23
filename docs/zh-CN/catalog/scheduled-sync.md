@@ -16,7 +16,9 @@
 
 所有学期搜索清单通过验证后才发布目录。独立进程按块提交最后课程游标和暂存事件，最后一次事务发布整个学期。预算耗尽时，Actions 摘要报告已提交课程数和游标，下次从该处继续。存储压缩单独处理符合条件的历史记录。见[存储迁移](operations.md#共享归档迁移)。
 
-课程工作流仅由计划触发。可在本地按有限预算重试。
+用 `gh workflow run <filename> --ref master -f apply=true` 对 `osu-catalog-sync.yml`、`osu-syllabus-sync.yml` 或 `ssle-roster.yml` 执行一次主分支重试。这样会使用最新修复，沿用定时任务的数据库和并发组。未明确指定写入时，目录和大纲任务跳过，名单仅作只读检查。
+
+目录多页重叠且无法继续拆分时，在原请求预算内独立重读一次。新大纲任务遇到总数或分页大小变化时，保留旧页证据，从发现阶段重新开始一次。再次不一致仍会阻止发布。以下命令可在本地按有限预算回填历史。
 
 ```sh
 node scripts/catalog/backfill_changes.mjs --max-batches 1 --max-seconds 60
@@ -54,7 +56,17 @@ node scripts/calendar/sync-ssle.mjs --apply
 
 默认命令仅预览官方数据。写入时使用现有的 `DATABASE_URL` 和规划库命名空间。
 
+## AU 26 学生端评价
+
+注册处预计在美东时间 2026 年 12 月 22 日向教师发布报告。次日起横幅提示等待发布。Blue 首次返回有效的 AU 26 记录后显示同步中。数据验证通过并提交入库后，发布横幅显示 14 天，允许动效的浏览器只播放一次彩带。
+
+`master` 上的 `ssle-release.yml` 每两个小时在 UTC 偶数小时的第 17 分钟运行，也可手动触发，两种方式都会写入 PostgreSQL。请在仓库 Actions Secrets 中配置私密 Canvas 入口 `SSLE_BLUE_URL` 和已有评价库的 `DATABASE_URL`。不要把链接写入源码、命令参数或日志。经授权并注入这两个环境变量后，依次执行 `python -m pip install -r scripts/evaluations/requirements.txt` 和 `python scripts/evaluations/sync_ssle.py`。
+
+采集器在现有 `osu_eval` 中执行 `db/schemas/ssle-release.sql`。查询 `osu_eval.ssle_release` 中 `term_label = 'AU 26'` 的 `expected_date`、`first_detected_at`、`synced_at`、`row_count` 和 `course_count` 即可核对三个时间及数量。零条结果不改变状态。发生错误时任务失败，下次重试保留首次检测时间并重新采集该学期。非空时完整采集两次，忽略行序后数据必须一致。发布前检查来源总数、学期、字段、重复记录及库内有效行数。完成后跳过 Blue 请求，可停用工作流以停止调度。
+
 ## 参与 SSLE 的班次
+
+2026 年 12 月 23 日，名单已出现春季激活日期，但注册处日历仍只列出秋季。若名单完整且数据日期一致，采样日期晚于秋季的最后一个窗口，所有激活日期均在未来且落在下一春季范围内，任务返回 `roster-awaiting-calendar` 并提示保留旧归档。开始激活后证据仍缺失或冲突，任务会报错。
 
 [注册处班次名单](https://registrar-apps.osu.edu/ssle/onlinesslelist2.asp)按夜更新。独立工作流 `ssle-roster.yml` 每天美东时间 06:43 检查全部校区，在哥伦布校区逐系查询。无需账号、Cookie 或 HAR。可在仓库根目录运行：
 

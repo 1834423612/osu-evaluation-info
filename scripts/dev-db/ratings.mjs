@@ -18,6 +18,7 @@ export async function seed(db) {
   validateSandbox(process.env);
   for (const schema of [
     "evaluations",
+    "ssle-release",
     "people-directory",
     "people-directory-evidence",
     "rmp",

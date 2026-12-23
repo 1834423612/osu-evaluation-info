@@ -3,6 +3,7 @@ import { cleanSyllabusHtml } from "../../src/lib/syllabus/content.ts";
 import { cleanOfficialSyllabusHtml } from "../../src/lib/syllabus/official-render.ts";
 
 export class SyllabusIndexChangedError extends Error {}
+export class SyllabusPaginationChangedError extends SyllabusIndexChangedError {}
 
 export async function saveTerms(client, terms) {
   if (!terms.length)
@@ -74,14 +75,15 @@ export async function savePage(client, runId, term, page, result) {
         [runId, term.id],
       )
     ).rows[0];
+    if (partition.next_page !== page)
+      throw new SyllabusIndexChangedError("Syllabus checkpoint page mismatch.");
     if (
-      partition.next_page !== page ||
-      (partition.expected_count !== null &&
-        (partition.expected_count !== result.total ||
-          partition.page_size !== result.pageSize))
+      partition.expected_count !== null &&
+      (partition.expected_count !== result.total ||
+        partition.page_size !== result.pageSize)
     )
-      throw new SyllabusIndexChangedError(
-        "Syllabus pagination changed; the previous publication is preserved.",
+      throw new SyllabusPaginationChangedError(
+        `Syllabus pagination changed on page ${page + 1}: total ${partition.expected_count} to ${result.total}, page size ${partition.page_size} to ${result.pageSize}; the previous publication is preserved.`,
       );
     if (
       result.total === 0 &&

@@ -28,6 +28,7 @@ export function sandboxEnvironment(
     ...parent,
     NODE_ENV: "development",
     DATABASE_URL: url,
+    SSLE_BLUE_URL: "",
     DATABASE_TLS_ENDPOINT: "",
     PGSSLROOTCERT: "",
     PGREQUIREAUTH: "",

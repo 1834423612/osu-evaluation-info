@@ -19,6 +19,7 @@ import {
   savePage,
   saveTerms,
   SyllabusIndexChangedError,
+  SyllabusPaginationChangedError,
   termIsAvailableForSync,
   extendRunTerms,
 } from "./store.mjs";
@@ -113,13 +114,27 @@ export function pacedFetch(
   };
 }
 
-export async function syncSyllabus(
+export async function syncSyllabus(options, dependencies) {
+  try {
+    return await runSweep(options, dependencies, options.newRun);
+  } catch (error) {
+    if (!(error instanceof SyllabusPaginationChangedError) || !options.newRun)
+      throw error;
+    // Page observations are immutable. Start once from discovery with a new
+    // run id, before document checks. A second drift follows normal failure handling.
+    console.warn(error.message, "Restarting the syllabus index sweep once.");
+    return runSweep(options, dependencies, false);
+  }
+}
+
+async function runSweep(
   options,
   {
     createClient = createCatalogClient,
     fetcher: providedFetcher,
     createBudget = syllabusBudget,
   } = {},
+  restartOnDrift,
 ) {
   async function readItem(read) {
     const budget = createBudget(options.itemTimeoutSeconds);
@@ -135,7 +150,7 @@ export async function syncSyllabus(
     console.log(JSON.stringify(discovered, null, 2));
     return;
   }
-  loadCatalogEnvironment();
+  if (createClient === createCatalogClient) loadCatalogEnvironment();
   const client = createClient("osu-syllabus-sync");
   let locked = false,
     runId,
@@ -287,6 +302,8 @@ export async function syncSyllabus(
             "UPDATE osu_syllabus.sync_runs SET status='failed' WHERE id=$1",
             [runId],
           );
+          if (restartOnDrift && error instanceof SyllabusPaginationChangedError)
+            throw error;
           failedIndexes.push(term.id);
           console.error(
             JSON.stringify({ runId, term: term.id, error: error.message }),
@@ -298,7 +315,7 @@ export async function syncSyllabus(
     }
     if (options.indexOnly) {
       await client.query(
-        "UPDATE osu_syllabus.sync_runs SET status='partial' WHERE id=$1",
+        "UPDATE osu_syllabus.sync_runs SET status='partial' WHERE id=$1 AND status='running'",
         [runId],
       );
       if (failedIndexes.length)
