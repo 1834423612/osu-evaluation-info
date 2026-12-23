@@ -76,6 +76,15 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.8.0) | 2026-12-22 | `v2.8.0` | Class schedules, GPA and navigation |
 | [v2.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.9.0)   | 2026-12-22 | `v2.9.0`      | Stable semester planning and class schedule previews        |
 | [v2.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.10.0) | 2026-12-22 | `v2.10.0` | Flexible course lists and schedules linked to your plan |
+| [v2.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.11.0) | 2026-12-23 | `v2.11.0` | AU 26 evaluation status and more reliable course data updates |
+
+## v2.11.0 — AU 26 evaluation status and more reliable course data updates
+
+- The SSLE banner distinguishes a delayed report, synchronization and publication. The December 22 report date has passed. A December 23, 2026 check found no AU 26 student results. The site celebrates only after a verified import.
+- The roster archive waits for matching spring dates. Catalog and syllabus updates retry unstable pages without combining incomplete snapshots. Refresh open tabs to load the new banner.
+- Operators should configure Actions secrets `SSLE_BLUE_URL` and `DATABASE_URL`. The first collector run creates `osu_eval.ssle_release` in the existing evaluation database. No personal data migration or backup conversion is required.
+
+[v2.10.0 → v2.11.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.10.0...v2.11.0)
 
 ## v2.10.0 — Flexible course lists and schedules linked to your plan
 
