@@ -1221,6 +1221,8 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 
 ## SSLE 日期和提醒
 
+安装 `scripts/evaluations/requirements.txt` 后执行 `python3 -m unittest discover -s tests/evaluations -p 'test_*.py'`。[采集器测试](../../tests/evaluations/test_sync_ssle.py)使用临时文件验证 Blue 学期筛选、零条结果、首次检测、分页缺失、重复记录和错误脱敏，不访问网络或数据库。`node --test tests/calendar/ssle.test.mjs` 验证美东跨日、同步条件和发布过期。使用本地合成数据运行 `node tests/calendar/ssle-banner.browser.mjs http://127.0.0.1:3000`，通过 Playwright 和模拟日历响应检查中英文横幅、不同宽度、键盘关闭和减少动态效果偏好。可用 `SSLE_OUTPUT` 指定截图目录。
+
 `node --test tests/calendar/ssle*.test.mjs` 使用离线来源样例和内存 PostgreSQL，检查日期提取、时区、学期结束后的归档、源故障和提醒边界。`tests/catalog/evaluation-tabs.browser.mjs` 用模拟日期检查双语课程提醒、官方报告日边界，以及评价来源切换。
 
 班次解析与归档回归位于 `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs`，包含于上述命令。使用固定的注册处表单样例和内存 PostgreSQL，检查空分区、多教师、同日修订、历史学期、回滚及重复写入。

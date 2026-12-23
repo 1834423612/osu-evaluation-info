@@ -942,6 +942,44 @@ def count_loaded(cur, run_id: int) -> int:
     return int(cur.fetchone()[0])
 
 
+def load_run(cur, file_path, validation, run_id, source_id, *, refresh=True):
+    """Load a validated file atomically within the caller's transaction."""
+    print(f"[db] staging {validation['rows']:,} rows...")
+    create_staging_table(cur)
+    staged = copy_to_staging(cur, file_path)
+    if staged != validation["rows"]:
+        raise RuntimeError(
+            f"second-pass row count changed: validated "
+            f"{validation['rows']}, staged {staged}"
+        )
+
+    print("[db] normalizing/upserting...")
+    normalize_staging(cur, run_id, source_id)
+    loaded = count_loaded(cur, run_id)
+    if loaded != validation["rows"]:
+        raise RuntimeError(
+            f"raw loaded rows {loaded} != validated rows "
+            f"{validation['rows']}"
+        )
+
+    if refresh:
+        print("[db] refreshing materialized views...")
+        refresh_views(cur)
+
+    cur.execute(
+        """
+        UPDATE osu_eval.ingest_run
+        SET rows_read = %s,
+            rows_loaded = %s,
+            status = 'completed',
+            completed_at = clock_timestamp(),
+            error_message = NULL
+        WHERE id = %s
+        """,
+        (validation["rows"], loaded, run_id),
+    )
+
+
 def import_file(args, validation: Dict[str, Any]) -> None:
     psycopg = require_psycopg()
 
@@ -976,40 +1014,7 @@ def import_file(args, validation: Dict[str, Any]) -> None:
         try:
             with conn.transaction():
                 with conn.cursor() as cur:
-                    print(f"[db] staging {validation['rows']:,} rows...")
-                    create_staging_table(cur)
-                    staged = copy_to_staging(cur, file_path)
-                    if staged != validation["rows"]:
-                        raise RuntimeError(
-                            f"second-pass row count changed: validated "
-                            f"{validation['rows']}, staged {staged}"
-                        )
-
-                    print("[db] normalizing/upserting...")
-                    normalize_staging(cur, run_id, source_id)
-                    loaded = count_loaded(cur, run_id)
-                    if loaded != validation["rows"]:
-                        raise RuntimeError(
-                            f"raw loaded rows {loaded} != validated rows "
-                            f"{validation['rows']}"
-                        )
-
-                    if not args.no_refresh:
-                        print("[db] refreshing materialized views...")
-                        refresh_views(cur)
-
-                    cur.execute(
-                        """
-                        UPDATE osu_eval.ingest_run
-                        SET rows_read = %s,
-                            rows_loaded = %s,
-                            status = 'completed',
-                            completed_at = now(),
-                            error_message = NULL
-                        WHERE id = %s
-                        """,
-                        (validation["rows"], loaded, run_id),
-                    )
+                    load_run(cur, file_path, validation, run_id, source_id, refresh=not args.no_refresh)
 
             print(
                 f"[ok] import completed: run={run_id}, rows={validation['rows']:,}"

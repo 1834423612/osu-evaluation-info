@@ -49,6 +49,7 @@ SENSITIVE_QUERY_PARAMETERS = {
     "api_key",
     "apikey",
     "auth",
+    "blockid",
     "authorization",
     "password",
     "secret",
@@ -131,7 +132,9 @@ def post_json(session: requests.Session, url: str, payload: dict, retries: int =
     last_exc = None
     for attempt in range(retries):
         try:
-            r = session.post(url, json=payload, timeout=(15, 90))
+            r = session.post(url, json=payload, timeout=(15, 90), allow_redirects=False)
+            if r.is_redirect:
+                raise RuntimeError("Unexpected redirect from Blue")
             if r.status_code == 429:
                 retry_after = r.headers.get("Retry-After")
                 delay = float(retry_after) if retry_after else min(2 ** attempt, 20)
@@ -164,12 +167,16 @@ def parse_grid(d):
     if not headers:
         raise ValueError("Could not parse grid headers")
 
+    # A term without results has one placeholder cell spanning the whole table.
+    empty = re.fullmatch(r"Total Items\s*0", str(d[2]).strip()) is not None
     rows = []
     for tr in soup.find_all("tr"):
         if tr is header_row:
             continue
         cells = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
         if not cells:
+            continue
+        if empty and len(cells) == 1 and tr.find("td", colspan=True):
             continue
         if len(cells) != len(headers):
             raise ValueError(
@@ -214,29 +221,24 @@ def parse_args():
     return args
 
 
-def main():
-    args = parse_args()
-    if args.page_size < 1 or args.page_size > 100:
-        raise SystemExit("Use --page-size between 1 and 100; 100 is the largest size exposed by the UI.")
-    if args.workers < 1 or args.workers > 8:
-        raise SystemExit("Use --workers between 1 and 8; 2-4 is recommended.")
-
-    view_url = args.url
+def open_grid(bootstrap, view_url, page_size):
+    """Resolve the current data source. Canvas links can omit the optional user id."""
     parsed_view = urlparse(view_url)
     q = parse_qs(parsed_view.query)
     try:
         public_block_id = q["blockid"][0]
-        user_id = q["userid"][0]
+        user_id = q.get("userid", [""])[0]
     except (KeyError, IndexError) as exc:
-        raise SystemExit("The URL must contain both blockid= and userid= parameters.") from exc
+        raise SystemExit("The URL must contain a blockid= parameter.") from exc
     lang = q.get("lng", ["en"])[0]
 
     base = f"{parsed_view.scheme}://{parsed_view.netloc}/osubpi"
     ws = base + "/fbview-WebService.asmx"
 
-    bootstrap = make_session(view_url)
     # Load once to mirror a normal browser visit and obtain any cookies if Blue adds them later.
-    r = bootstrap.get(view_url, timeout=(15, 90))
+    r = bootstrap.get(view_url, timeout=(15, 90), allow_redirects=False)
+    if r.is_redirect:
+        raise RuntimeError("Unexpected redirect from Blue")
     r.raise_for_status()
 
     info_outer = post_json(
@@ -292,9 +294,24 @@ def main():
             "strFilter": ["", "", "ddlFbvColumnSelectorLvl1", ""],
             "sortCallbackFunc": "__getFbvGrid",
             "userid": user_id,
-            "pageSize": args.page_size,
+            "pageSize": page_size,
         }
 
+    return ws, info, payload
+
+
+def main():
+    args = parse_args()
+    if args.page_size < 1 or args.page_size > 100:
+        raise SystemExit("Use --page-size between 1 and 100; 100 is the largest size exposed by the UI.")
+    if args.workers < 1 or args.workers > 8:
+        raise SystemExit("Use --workers between 1 and 8; 2-4 is recommended.")
+
+    view_url = args.url
+    bootstrap = make_session(view_url)
+    ws, info, payload = open_grid(bootstrap, view_url, args.page_size)
+    numeric_block_id = str(info["blockId"])
+    datasource_id = str(info["Datasource1ID"])
     first_outer = post_json(bootstrap, ws + "/getFbvGrid", payload(1))
     first = first_outer["d"]
     headers, first_rows, total = parse_grid(first)

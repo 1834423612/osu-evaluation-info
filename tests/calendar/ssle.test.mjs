@@ -255,3 +255,41 @@ test("overlapping SSLE batches retain separate states until term reports", async
   assert.deepEqual(at("2026-12-09").sessions.map(s => s.phase), ["closing", "closing"]);
   assert.equal(at("2026-12-22").sessions, undefined);
 });
+
+test("AU 26 waits past Eastern report day until a verified import, without changing other terms", async () => {
+  const { getSSLEGlobalNotice, buildSSLEWindows } = await import("../../src/lib/calendar/ssle-lifecycle.ts");
+  const cycle = {
+    termCode: "1268",
+    windows: buildSSLEWindows(autumn),
+    reportsAt: { date: report.date, time: null, timeZoneLabel: null },
+  };
+  const at = (time, release = null, term = "1268") =>
+    getSSLEGlobalNotice(
+      { cycle: { ...cycle, termCode: term }, calendarFreshness: "current", release },
+      new Date(time),
+    );
+  assert.equal(at("2026-12-23T04:59:59Z").phase, "release-day");
+  const waiting = at("2026-12-23T05:00:00Z");
+  assert.equal(waiting.phase, "delayed");
+  assert.equal(waiting.title, "AU2026 教学评价等待发布");
+  assert.equal(waiting.countdown, null);
+  assert.equal(waiting.tone, "amber");
+  const detected = { expectedDate: report.date, firstDetectedAt: "2027-01-04T10:00:00Z" };
+  const now = "2027-01-04T11:00:00Z";
+  assert.equal(at(now).phase, "delayed");
+  const syncing = at(now, detected);
+  assert.equal(syncing.phase, "syncing");
+  assert.notEqual(syncing.dismissKey, waiting.dismissKey);
+  assert.equal(syncing.publicationRevision, null);
+  const complete = { ...detected, syncedAt: now, rowCount: 12, courseCount: 5 };
+  for (const invalid of [{rowCount: 0}, {courseCount: 0}, {syncedAt: "2027-01-04T09:00:00Z"}, {syncedAt: "2027-01-04T12:00:00Z"}])
+    assert.equal(at(now, { ...complete, ...invalid }).phase, "syncing");
+  assert.equal(at(now, { ...complete, firstDetectedAt: null }).phase, "delayed");
+  assert.equal(at(now, complete, "1272").visible, false);
+  const published = at(now, complete);
+  assert.equal(published.phase, "updated");
+  assert.equal(published.updatedAt, now);
+  assert.equal(published.updatedCourseCount, 5);
+  assert.notEqual(published.dismissKey, syncing.dismissKey);
+  assert.equal(at("2027-01-18T11:00:00Z", complete).visible, false);
+});

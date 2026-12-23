@@ -705,6 +705,8 @@ export type SSLELifecyclePhase =
   | "awaiting-release"
   | "release-soon"
   | "release-day"
+  | "delayed"
+  | "syncing"
   | "updated"
   | "quiet"
   | "unknown";
@@ -727,7 +729,16 @@ export type SSLELifecycleNotice = {
   totalSections: number | null;
   updatedCourseCount: number | null;
 };
+/** Aggregate evidence only. It cannot mark individual courses as updated. */
+export type SSLERelease = {
+  expectedDate: string;
+  firstDetectedAt: string | null;
+  syncedAt: string | null;
+  rowCount: number | null;
+  courseCount: number | null;
+};
 export type SSLELifecycleInput = {
+  release?: SSLERelease | null;
   cycle: SSLECycle;
   publications?: readonly SSLEPublication[];
   calendarFreshness: SSLEFreshness;
@@ -1043,13 +1054,14 @@ function reportNotice(
       : en
         ? "The official report date has arrived. New ratings have yet to be confirmed."
         : "已到官方报告安排日期，本站尚未确认新评价数据。",
-    compactLabel: before || phase === "release-day"
-      ? en
-        ? `${short} · ${dateShort(target)} SSLE reports`
-        : `${short} · ${dateShort(target)} SSLE 报告发布`
-      : en
-        ? `${short} SSLE pending`
-        : `${short} SSLE 待更新`,
+    compactLabel:
+      before || phase === "release-day"
+        ? en
+          ? `${short} · ${dateShort(target)} SSLE reports`
+          : `${short} · ${dateShort(target)} SSLE 报告发布`
+        : en
+          ? `${short} SSLE pending`
+          : `${short} SSLE 待更新`,
     target,
     countdown: before || dayDelta === 0 ? countdown : null,
     action: "schedule",
@@ -1112,6 +1124,86 @@ export function getSSLEGlobalNotice(
   };
 }
 
+function au26ReleaseNotice(
+  input: SSLELifecycleInput,
+  now: Date,
+  policy: SSLELifecyclePolicy,
+): SSLELifecycleNotice | null {
+  const { cycle, release } = input;
+  if (cycle.termCode !== "1268") return null;
+  const expected = release?.expectedDate ?? cycle.reportsAt?.date;
+  if (!expected || !lifecycleValidDate(expected)) return null;
+  const en = cycle.locale === "en";
+  const base = emptyNotice(cycle);
+  const detected = Date.parse(release?.firstDetectedAt ?? "");
+  if (Number.isFinite(detected) && detected <= now.getTime()) {
+    const synced = Date.parse(release?.syncedAt ?? "");
+    const count = release?.courseCount ?? 0;
+    if (
+      release?.syncedAt &&
+      synced >= detected &&
+      synced <= now.getTime() &&
+      Number.isSafeInteger(count) &&
+      count > 0 &&
+      (release.rowCount ?? 0) >= count
+    ) {
+      const expiresAt = synced + policy.updatedDays * SSLE_DAY;
+      if (now.getTime() >= expiresAt) return base;
+      const title = en
+        ? "AU2026 course evaluations published"
+        : "AU2026 教学评价已发布";
+      return {
+        ...base,
+        phase: "updated",
+        visible: true,
+        tone: "green",
+        title,
+        compactLabel: title,
+        action: "ratings",
+        updatedAt: release.syncedAt,
+        updatedCourseCount: count,
+        expiresAt,
+        publicationRevision: release.syncedAt,
+        dismissKey: "1268:updated:" + release.syncedAt,
+      };
+    }
+    const title = en
+      ? "Syncing AU2026 course evaluations"
+      : "AU2026 教学评价同步中";
+    return {
+      ...base,
+      phase: "syncing",
+      visible: true,
+      tone: "blue",
+      title,
+      compactLabel: title,
+      action: "schedule",
+      dismissKey: "1268:syncing",
+      description: en
+        ? "New results are available from Ohio State. We’re collecting and checking them before publication."
+        : "已检测到新评价数据，正在采集并核验完整性。核验完成后将在本站发布。",
+    };
+  }
+  // A report date is an all-day Eastern event, not a midnight release guarantee.
+  if (newYorkDate(now) <= expected) return null;
+  const title = en
+    ? "Awaiting AU2026 course evaluations"
+    : "AU2026 教学评价等待发布";
+  return {
+    ...base,
+    phase: "delayed",
+    visible: true,
+    tone: "amber",
+    title,
+    compactLabel: title,
+    action: "schedule",
+    dismissKey: "1268:delayed:" + expected,
+    description: en
+      ? "The expected report date has passed. Student results are still pending. We’ll keep checking and sync them when available."
+      : "已超过学校预计报告发布日期，学生端评价数据尚未更新。我们正在持续关注，数据发布后将及时同步。",
+  };
+}
+
 function primaryGlobalNotice(
   input: SSLELifecycleInput,
   now: Date,
@@ -1136,6 +1228,9 @@ function primaryGlobalNotice(
     return scheduledNotice(cycle, active[0].window, now, "closing", true);
   const publication = publishedNotice(input, now, policy);
   if (publication) return publication;
+  if (latestPublication(input, now)) return emptyNotice(cycle);
+  const releaseNotice = au26ReleaseNotice(input, now, policy);
+  if (releaseNotice) return releaseNotice;
   if (input.calendarFreshness !== "current")
     return emptyNotice(cycle, "unknown");
   if (active.length) {
@@ -1170,7 +1265,6 @@ function primaryGlobalNotice(
       withinNotice(countdown, policy.preOpenDays),
     );
   }
-  if (latestPublication(input, now)) return emptyNotice(cycle);
   if (rows.some((row) => row.state.phase === "unknown"))
     return emptyNotice(cycle, "unknown");
   if (rows.length && rows.every((row) => row.state.phase === "closed"))

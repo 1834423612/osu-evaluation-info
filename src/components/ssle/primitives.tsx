@@ -93,6 +93,8 @@ export function surveyToneClass(phase: SSLELifecyclePhase) {
 }
 export function surveyPhaseIcon(phase: SSLELifecyclePhase) {
   if (phase === "updated") return "lucide:circle-check";
+  if (phase === "delayed") return "lucide:clock3";
+  if (phase === "syncing") return "lucide:refresh-cw";
   if (phase === "closing") return "lucide:clock3";
   if (phase === "open") return "lucide:circle-check";
   if (phase === "before-open") return "lucide:calendar-clock";
@@ -106,6 +108,8 @@ function surveyPhaseLabel(phase: SSLELifecyclePhase, en = false) {
     closing: en ? "Closing soon" : "即将截止",
     "awaiting-release": en ? "Awaiting reports" : "等待发布",
     "release-soon": en ? "Reports soon" : "即将发布",
+    delayed: en ? "Waiting for results" : "等待发布",
+    syncing: en ? "Syncing" : "同步中",
     "release-day": en ? "Report day" : "官方发布日",
     updated: en ? "Updated" : "评价已更新",
     quiet: en ? "Ended" : "已结束",

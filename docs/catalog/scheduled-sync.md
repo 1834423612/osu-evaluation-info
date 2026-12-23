@@ -54,6 +54,14 @@ node scripts/calendar/sync-ssle.mjs --apply
 
 The default command previews official data. Apply uses the existing `DATABASE_URL` and planning namespace.
 
+## AU 26 student results
+
+The Registrar scheduled instructor reports for December 22, 2026 (Eastern). The banner shows a delay from the following day until Blue supplies a valid AU 26 row. Detection starts syncing. Only a verified, committed import enables the 14-day publication banner and one celebration per browser with motion enabled.
+
+On `master`, `ssle-release.yml` runs at minute 17 every two hours UTC or by manual dispatch. Both modes write to PostgreSQL. Configure repository Actions secrets `SSLE_BLUE_URL` (private Canvas view) and `DATABASE_URL` (existing evaluation database). Never put the link in source, command arguments or logs. For an authorized run with those variables injected, use `python -m pip install -r scripts/evaluations/requirements.txt` then `python scripts/evaluations/sync_ssle.py`.
+
+The collector initializes `db/schemas/ssle-release.sql` in the existing `osu_eval` schema. Read `expected_date`, `first_detected_at`, `synced_at`, `row_count` and `course_count` from `osu_eval.ssle_release` for `term_label = 'AU 26'`. Zero hits leave the state unchanged. Errors fail the run. A retry preserves first detection and repeats the full term scan. The transaction checks source totals, term and row validity, distinct identities and active imported rows before publication. Completed runs skip Blue. Disable the workflow after completion to stop scheduling jobs.
+
 ## Participating SSLE classes
 
 The [Registrar’s class roster](https://registrar-apps.osu.edu/ssle/onlinesslelist2.asp) updates nightly. The independent `ssle-roster.yml` workflow checks every campus and each Columbus department daily at 06:43 America/New_York. The public form requires no account, cookies or HAR file. From the repository root:

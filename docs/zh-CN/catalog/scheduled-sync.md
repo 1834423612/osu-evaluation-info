@@ -54,6 +54,14 @@ node scripts/calendar/sync-ssle.mjs --apply
 
 默认命令仅预览官方数据。写入时使用现有的 `DATABASE_URL` 和规划库命名空间。
 
+## AU 26 学生端评价
+
+注册处预计在美东时间 2026 年 12 月 22 日向教师发布报告。次日起横幅提示等待发布。Blue 首次返回有效的 AU 26 记录后显示同步中。数据验证通过并提交入库后，发布横幅显示 14 天，允许动效的浏览器只播放一次彩带。
+
+`master` 上的 `ssle-release.yml` 每两个小时在 UTC 偶数小时的第 17 分钟运行，也可手动触发，两种方式都会写入 PostgreSQL。请在仓库 Actions Secrets 中配置私密 Canvas 入口 `SSLE_BLUE_URL` 和已有评价库的 `DATABASE_URL`。不要把链接写入源码、命令参数或日志。经授权并注入这两个环境变量后，依次执行 `python -m pip install -r scripts/evaluations/requirements.txt` 和 `python scripts/evaluations/sync_ssle.py`。
+
+采集器在现有 `osu_eval` 中执行 `db/schemas/ssle-release.sql`。查询 `osu_eval.ssle_release` 中 `term_label = 'AU 26'` 的 `expected_date`、`first_detected_at`、`synced_at`、`row_count` 和 `course_count` 即可核对三个时间及数量。零条结果不改变状态。发生错误时任务失败，下次重试保留首次检测时间并重新采集该学期。发布前检查来源总数、学期、字段、重复记录及库内有效行数。完成后跳过 Blue 请求，可停用工作流以停止调度。
+
 ## 参与 SSLE 的班次
 
 [注册处班次名单](https://registrar-apps.osu.edu/ssle/onlinesslelist2.asp)按夜更新。独立工作流 `ssle-roster.yml` 每天美东时间 06:43 检查全部校区，在哥伦布校区逐系查询。无需账号、Cookie 或 HAR。可在仓库根目录运行：

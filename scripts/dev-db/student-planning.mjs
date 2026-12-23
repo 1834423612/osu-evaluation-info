@@ -125,6 +125,11 @@ export async function seedPlanning(db, courses) {
         },
       });
     }
+    if (termCode === "1268")
+      await db.query(
+        "UPDATE osu_eval.ssle_release SET expected_date = $1 WHERE term_label = 'AU 26'",
+        [offsetDay(21)],
+      );
     const rows = courses
       .filter((c) => c.termCode === termCode)
       .flatMap((c) =>
