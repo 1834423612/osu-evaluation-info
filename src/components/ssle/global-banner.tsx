@@ -176,8 +176,10 @@ function PublicationConfetti({ revision }: { revision: string }) {
     if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
       return;
     // Defer until mount settles, including Strict Mode and restored dismissals.
-    const frame = requestAnimationFrame(() => {
-      const key = "ssle:celebrated";
+    let active = true;
+    const key = "ssle:celebrated";
+    const celebrate = () => {
+      if (!active) return;
       try {
         if (localStorage.getItem(key) === revision) return;
         localStorage.setItem(key, revision);
@@ -207,8 +209,14 @@ function PublicationConfetti({ revision }: { revision: string }) {
         );
         fall.onfinish = () => piece.remove();
       }
+    };
+    const frame = requestAnimationFrame(() => {
+      // Serialize the read and write across tabs. Skip the decoration on
+      // browsers without Web Locks or where storage access is blocked.
+      void navigator.locks?.request(key, celebrate).catch(() => {});
     });
     return () => {
+      active = false;
       cancelAnimationFrame(frame);
       root.replaceChildren();
     };

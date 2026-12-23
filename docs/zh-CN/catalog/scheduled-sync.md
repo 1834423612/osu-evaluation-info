@@ -62,7 +62,7 @@ node scripts/calendar/sync-ssle.mjs --apply
 
 `master` 上的 `ssle-release.yml` 每两个小时在 UTC 偶数小时的第 17 分钟运行，也可手动触发，两种方式都会写入 PostgreSQL。请在仓库 Actions Secrets 中配置私密 Canvas 入口 `SSLE_BLUE_URL` 和已有评价库的 `DATABASE_URL`。不要把链接写入源码、命令参数或日志。经授权并注入这两个环境变量后，依次执行 `python -m pip install -r scripts/evaluations/requirements.txt` 和 `python scripts/evaluations/sync_ssle.py`。
 
-采集器在现有 `osu_eval` 中执行 `db/schemas/ssle-release.sql`。查询 `osu_eval.ssle_release` 中 `term_label = 'AU 26'` 的 `expected_date`、`first_detected_at`、`synced_at`、`row_count` 和 `course_count` 即可核对三个时间及数量。零条结果不改变状态。发生错误时任务失败，下次重试保留首次检测时间并重新采集该学期。发布前检查来源总数、学期、字段、重复记录及库内有效行数。完成后跳过 Blue 请求，可停用工作流以停止调度。
+采集器在现有 `osu_eval` 中执行 `db/schemas/ssle-release.sql`。查询 `osu_eval.ssle_release` 中 `term_label = 'AU 26'` 的 `expected_date`、`first_detected_at`、`synced_at`、`row_count` 和 `course_count` 即可核对三个时间及数量。零条结果不改变状态。发生错误时任务失败，下次重试保留首次检测时间并重新采集该学期。非空时完整采集两次，忽略行序后数据必须一致。发布前检查来源总数、学期、字段、重复记录及库内有效行数。完成后跳过 Blue 请求，可停用工作流以停止调度。
 
 ## 参与 SSLE 的班次
 

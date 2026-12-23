@@ -76,6 +76,25 @@ class ReleaseTests(unittest.TestCase):
                     sync.collect(pages, self.path, self.detected)
         self.assertEqual(self.detected.call_count, 5)
 
+    def test_publication_requires_two_matching_snapshots_even_at_equal_totals(self):
+        for second in ([row("101"), row("102")], [], [row("101"), row()]):
+            connect = MagicMock()
+            connection = connect.return_value.__enter__.return_value
+            connection.execute.return_value.fetchone.return_value = (None,)
+            page = Mock(side_effect=[
+                (self.fields, [row(), row("101")], 2),
+                (self.fields, second, len(second)),
+            ])
+            with patch.object(sync, "term_pages", return_value=(None, page)), patch.object(sync, "publish") as publish:
+                if second == [row("101"), row()]:
+                    self.assertEqual(sync.sync(connect, "unused"), "synced")
+                    publish.assert_called_once()
+                else:
+                    with self.assertRaisesRegex(ValueError, "between complete scans"):
+                        sync.sync(connect, "unused")
+                    publish.assert_not_called()
+                self.assertEqual(page.call_count, 2)
+
     def test_completed_release_never_repolls(self):
         connection = MagicMock()
         connection.execute.return_value.fetchone.return_value = ("done",)

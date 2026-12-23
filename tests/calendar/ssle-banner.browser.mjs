@@ -155,6 +155,41 @@ try {
         ),
     );
     assert.equal(await banner.locator("[data-ssle-confetti] i").count(), 0);
+    if (locale === "zh") {
+      const second = await ctx.newPage();
+      await second.clock.install({ time: new Date("2026-12-25T15:00:00Z") });
+      await page.evaluate(() => localStorage.removeItem("ssle:celebrated"));
+      await ctx.addInitScript(() => {
+        const animate = Element.prototype.animate;
+        window.celebrations = 0;
+        Element.prototype.animate = function (...args) {
+          if (this.closest("[data-ssle-confetti]")) window.celebrations++;
+          return animate.apply(this, args);
+        };
+      });
+      await Promise.all([page.reload(), second.goto(origin + "/timetable")]);
+      const counts = await Promise.all(
+        [page, second].map(async (tab) => {
+          await tab
+            .locator('[data-phase="updated"] [data-ssle-confetti]')
+            .waitFor({ state: "attached" });
+          return tab.evaluate(async () => {
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+            return navigator.locks.request(
+              "ssle:celebrated",
+              () => window.celebrations,
+            );
+          });
+        }),
+      );
+      assert.deepEqual(
+        counts.sort((a, b) => a - b),
+        [0, 32],
+      );
+      await second.close();
+    }
     await banner.getByRole("button").click();
     await banner.waitFor({ state: "hidden" });
     await ctx.close();

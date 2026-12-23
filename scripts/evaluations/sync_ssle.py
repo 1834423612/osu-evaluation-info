@@ -62,7 +62,7 @@ def term_pages(session, view_url):
     return dataset, page
 
 
-def collect(page, path, detected):
+def collect(page, path, detected=None):
     """Record first evidence even when a later page or the final import fails."""
     count = 0
     with path.open("w", encoding="utf-8") as output:
@@ -79,7 +79,7 @@ def collect(page, path, detected):
                 row = dict(zip(headers, cells, strict=True))
                 if row["Term"] != TERM:
                     raise ValueError("Blue did not honor the term filter")
-                if count == 0:
+                if count == 0 and detected is not None:
                     db.normalize_row(row, 1)
                     detected()
                 output.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -153,8 +153,15 @@ def sync(connect, view_url):
         with blue.make_session(view_url) as session:
             dataset, page = term_pages(session, view_url)
             validation = collect(page, path, detected)
-        if not validation:
-            return "no results"
+            if not validation:
+                return "no results"
+            # Stable totals alone do not rule out replacements during a scan.
+            # Compare complete validated rows independent of the grid's tie order.
+            check = path.with_name("confirmation.jsonl")
+            if not collect(page, check) or sorted(
+                row.row_hash for row in db.iter_normalized_rows(path)
+            ) != sorted(row.row_hash for row in db.iter_normalized_rows(check)):
+                raise ValueError("AU 26 changed between complete scans")
         with connect() as conn:
             publish(conn, path, dataset, validation)
         return "synced"
