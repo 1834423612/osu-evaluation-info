@@ -26,7 +26,7 @@ it("catalog tests never pick up an implicit remote application database", () => 
   );
 });
 
-it("catalog automation only accepts the four-hour scheduled event", async () => {
+it("catalog automation only accepts the four-hour schedule or an explicit master retry", async () => {
   const source = (
     await readFile(
       new URL("../../.github/workflows/osu-catalog-sync.yml", import.meta.url),
@@ -37,15 +37,20 @@ it("catalog automation only accepts the four-hour scheduled event", async () => 
   assert.ok(events, "explicit workflow trigger block required");
   assert.deepEqual(
     [...events.matchAll(/^  ([a-z_]+):/gm)].map((match) => match[1]),
-    ["schedule"],
+    ["schedule", "workflow_dispatch"],
   );
   assert.match(events, /cron: ["']17 \*\/4 \* \* \*["']/);
   assert.match(events, /timezone: ["']America\/New_York["']/);
   assert.doesNotMatch(
     source,
-    /^\s*(?:push|pull_request|workflow_dispatch|repository_dispatch|workflow_call):/m,
+    /^\s*(?:push|pull_request|repository_dispatch|workflow_call):/m,
   );
-  assert.match(source, /if: github\.event_name == 'schedule'/);
+  assert.match(events, /apply:[\s\S]*type: boolean[\s\S]*default: false/);
+  assert.ok(
+    source.includes(
+      "if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.apply)",
+    ),
+  );
   assert.match(source, /cancel-in-progress: false/);
   assert.doesNotMatch(source, /run:.*catalog:migrate/);
   assert.doesNotMatch(

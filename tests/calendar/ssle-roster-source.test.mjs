@@ -429,3 +429,50 @@ test("attempts every partition after permanent failures and reports each failed 
     [3, 3, 3, 3, 1, 1, 1, 1, 1],
   );
 });
+
+test("a complete spring roster ahead of the calendar waits without guessing a term", async () => {
+  const now = new Date("2026-12-23T14:00:00Z");
+  const { fetchImpl } = simulate((key, html) =>
+    html
+      .replaceAll("11/28/2026", key === "MNS/" ? "01/11/2027" : "04/15/2027")
+      .replaceAll("12/07/2026", "12/22/2026"),
+  );
+  const early = await fetchSsleRoster({ fetchImpl, calendarDays, now });
+  assert.equal(early.reason, "roster-awaiting-calendar");
+  assert.equal(early.changed, false);
+  assert.equal(early.skipped, true);
+  const spring = [
+    { date: "2027-04-15", ssle: { term: "Spring 2027", action: "opens" } },
+    { date: "2027-04-23", ssle: { term: "Spring 2027", action: "closes" } },
+  ];
+  assert.equal(
+    (
+      await fetchSsleRoster({
+        fetchImpl,
+        calendarDays: [...calendarDays, ...spring],
+        now,
+      })
+    ).term,
+    "Spring 2027",
+  );
+  for (const dates of [
+    [],
+    calendarDays.slice(0, 1),
+    [
+      ...calendarDays,
+      ...spring.map((d) => ({ ...d, date: d.date.replace("15", "16") })),
+    ],
+  ])
+    await assert.rejects(
+      fetchSsleRoster({ fetchImpl, calendarDays: dates, now }),
+      /did not match/,
+    );
+  await assert.rejects(
+    fetchSsleRoster({
+      fetchImpl,
+      calendarDays,
+      now: new Date("2027-01-11T05:00:00Z"),
+    }),
+    /did not match/,
+  );
+});

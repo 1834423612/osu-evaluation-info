@@ -16,6 +16,13 @@ export const noPublishedSsleRoster = Object.freeze({
   reason: "roster-not-published",
   sourceUrl,
 });
+export const pendingSsleCalendar = Object.freeze({
+  ...noPublishedSsleRoster,
+  reason: "roster-awaiting-calendar",
+});
+export function skippedSsleRoster(value) {
+  return value === noPublishedSsleRoster || value === pendingSsleCalendar;
+}
 const headers = [
   "Date SSLEs Activated",
   "Last Name",
@@ -253,6 +260,30 @@ async function requestPage(fetchImpl, partition, parse) {
   }
 }
 
+// The Registrar can switch “This Term” to spring before linking spring dates.
+// Never infer a term for publication from the month or a partial calendar.
+function aheadOfCalendar(rows, days, today) {
+  const springYear = Number(rows[0].activationDate.slice(0, 4));
+  const autumn = "Autumn " + (springYear - 1);
+  const boundaries = days.filter(
+    (day) => day.ssle && day.ssle.action !== "reports",
+  );
+  const windows = buildSSLEWindows(days);
+  const vintage = rows[0].accurateAsOf;
+  return (
+    windows.length * 2 === boundaries.length &&
+    windows.some((w) => w.term === autumn) &&
+    windows.every((w) => w.closes.date < vintage) &&
+    vintage <= today &&
+    rows.every(
+      ({ activationDate }) =>
+        activationDate > today &&
+        activationDate >= springYear + "-01-01" &&
+        activationDate <= springYear + "-05-31",
+    )
+  );
+}
+
 function identifyTerm(rows, calendarDays) {
   const activations = new Set(rows.map((row) => row.activationDate));
   const matched = new Set(
@@ -376,10 +407,9 @@ export async function fetchSsleRoster({
       "Expected one nonempty SSLE roster vintage across all partitions: " +
         [...vintages].join(", "),
     );
-  const term = identifyTerm(
-    rows,
-    calendarDays ?? (await fetchSsleDates({ fetchImpl })),
-  );
+  const days = calendarDays ?? (await fetchSsleDates({ fetchImpl }));
+  if (aheadOfCalendar(rows, days, newYorkDate(now))) return pendingSsleCalendar;
+  const term = identifyTerm(rows, days);
   return {
     term,
     sourceUrl,

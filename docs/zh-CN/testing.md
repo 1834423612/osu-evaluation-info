@@ -618,7 +618,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/catalog/term-archives.integration.test.mjs](../../tests/catalog/term-archives.integration.test.mjs) | 集成   | 学期消失、删改和历史恢复                                                                             |
 | [tests/catalog/transactions.test.mjs](../../tests/catalog/transactions.test.mjs)                           | 单元   | 事务提交、回滚与版本边界                                                                             |
 | [tests/catalog/watch-selection.test.mjs](../../tests/catalog/watch-selection.test.mjs)                     | 单元   | 班次监控选择与本机偏好                                                                               |
-| [tests/catalog/workflow.test.mjs](../../tests/catalog/workflow.test.mjs)                                   | 单元   | 计划任务和同步运行约束                                                                               |
+| [tests/catalog/workflow.test.mjs](../../tests/catalog/workflow.test.mjs)                                   | 单元   | 目录计划任务与主分支手动重试限制                                                                               |
 
 | [tests/catalog/changes.test.mjs](../../tests/catalog/changes.test.mjs) | 单元 | 变化筛选和固定游标校验 |
 | [tests/catalog/changes.integration.test.mjs](../../tests/catalog/changes.integration.test.mjs) | 集成 | 完整快照变化、基线、噪声和只追加保护 |
@@ -1220,6 +1220,8 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 `SYLLABUS_DATABASE_TEST=1 node --test tests/syllabus/refresh-cache.integration.test.mjs` 使用临时 schema 验证连续两轮读取所有正文、单文档超时和缺失索引的恢复。课程目录的对应命令为 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs`。两者使用 `DATABASE_URL` 和模拟来源。运行 `python3 -m unittest discover -s tests/rmp` 验证失败教师隔离；设置 `RMP_COLLECTOR_TEST_DSN` 后还会创建并删除独立测试数据库，验证游标恢复和零评价教师。校历双来源失败测试使用模拟 HTTP，运行 `node --test tests/calendar/academic-sync.test.mjs`。
 
 ## SSLE 日期和提醒
+
+离线用例覆盖日历发布前的春季名单、目录有限重读和大纲分页变化后的一次重新采集。安装依赖后执行 `node --test tests/calendar/ssle-roster-*.test.mjs tests/catalog/{pagination-repair,workflow}.test.mjs tests/syllabus/revision-storage.test.mjs`。PGlite 数据相互隔离，外部 PostgreSQL 用例需要显式测试库。
 
 安装 `scripts/evaluations/requirements.txt` 后执行 `python3 -m unittest discover -s tests/evaluations -p 'test_*.py'`。[采集器测试](../../tests/evaluations/test_sync_ssle.py)使用临时文件验证 Blue 学期筛选、零条结果、首次检测、分页缺失、重复记录和错误脱敏，不访问网络或数据库。`node --test tests/calendar/ssle.test.mjs` 验证美东跨日、同步条件和发布过期。使用本地合成数据运行 `node tests/calendar/ssle-banner.browser.mjs http://127.0.0.1:3000`，通过 Playwright 和模拟日历响应检查中英文横幅、不同宽度、键盘关闭和减少动态效果偏好。可用 `SSLE_OUTPUT` 指定截图目录。
 
