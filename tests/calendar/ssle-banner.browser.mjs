@@ -101,7 +101,13 @@ try {
         );
       for (const width of [320, 390, 768, 1340]) {
         await page.setViewportSize({ width, height: 844 });
-        await page.evaluate(() => document.fonts.ready);
+        // Let responsive layout and font selection settle after crossing breakpoints.
+        await page.evaluate(async () => {
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+          await document.fonts.ready;
+        });
         const metrics = await banner.evaluate((el) => {
           const action = el.querySelector("a");
           const title = el.querySelector("p");
@@ -157,9 +163,15 @@ try {
     assert.equal(await banner.locator("[data-ssle-confetti] i").count(), 0);
     if (locale === "zh") {
       const second = await ctx.newPage();
+      await second.emulateMedia({ reducedMotion: "no-preference" });
       await second.clock.install({ time: new Date("2026-12-25T15:00:00Z") });
       await page.evaluate(() => localStorage.removeItem("ssle:celebrated"));
       await ctx.addInitScript(() => {
+        const request = navigator.locks.request.bind(navigator.locks);
+        navigator.locks.request = (name, ...args) => {
+          if (name === "ssle:celebrated") window.requestedCelebration = true;
+          return request(name, ...args);
+        };
         const animate = Element.prototype.animate;
         window.celebrations = 0;
         Element.prototype.animate = function (...args) {
@@ -173,15 +185,13 @@ try {
           await tab
             .locator('[data-phase="updated"] [data-ssle-confetti]')
             .waitFor({ state: "attached" });
-          return tab.evaluate(async () => {
-            await new Promise((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(resolve)),
-            );
-            return navigator.locks.request(
+          await tab.waitForFunction(() => window.requestedCelebration);
+          return tab.evaluate(() =>
+            navigator.locks.request(
               "ssle:celebrated",
               () => window.celebrations,
-            );
-          });
+            ),
+          );
         }),
       );
       assert.deepEqual(
