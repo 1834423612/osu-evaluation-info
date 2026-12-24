@@ -1,6 +1,6 @@
 import type { CatalogCourse, CatalogSection } from "../catalog/types.ts";
 import type { Plan } from "../planning/model.ts";
-import { resultPlan } from "../planning/course-results.ts";
+import { displayResultPlan } from "../planning/course-results.ts";
 import {
   academicCampus,
   placedCatalogEvidence,
@@ -86,7 +86,7 @@ export type Registration = {
 // identity, status and term together. Operate on one explicitly selected
 // plan. Never enumerate a workspace's other scenarios or register a draft.
 export function registrations(plan: Plan, includePlanned = false) {
-  const root = resultPlan(plan);
+  const root = displayResultPlan(plan);
   const proof = placedCatalogEvidence(root);
   const placements = new Map(
     root.schedule.placements.map((p) => [p.courseId, p.term]),

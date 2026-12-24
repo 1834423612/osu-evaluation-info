@@ -42,13 +42,40 @@ function distinct(items: (string | undefined)[]) {
 
 // A read-only view. Never attach an inferred outcome to the private source or
 // rewrite a PDF's placement. A dated attempt is the boundary for comparison.
-export function projectResults(plan: Plan) {
+export function projectResults(
+  plan: Plan,
+  viewMode: "display" | "evidence" = "display",
+) {
   plan = separateCredits(plan);
   const info = new Map<PlanCourse, ResultInfo>();
   const scoped = new Set<string>();
+  const sources = new Set(
+    plan.documents
+      .filter((doc) => doc.source !== "manual" && !doc.transferTranscript)
+      .map((doc) => doc.id),
+  );
+  const first = new Map<string, string>();
   for (const s of plan.semesters)
-    for (const c of s.courses)
+    for (const c of s.courses) {
       if (c.personalResult || c.bdpGrade) scoped.add(code(c));
+      if (
+        viewMode !== "display" ||
+        sources.size < 2 ||
+        s.creditOrigin === "exam" ||
+        s.creditOrigin === "transfer" ||
+        !(s.term || c.term) ||
+        c.kind !== "course" ||
+        c.evidenceRole !== "observation" ||
+        !c.subject ||
+        !c.number
+      )
+        continue;
+      const source = c.documentId ?? s.documentId;
+      if (!source || !sources.has(source)) continue;
+      const prior = first.get(code(c));
+      if (prior && prior !== source) scoped.add(code(c));
+      else first.set(code(c), source);
+    }
   if (!scoped.size || projected.has(plan)) return { view: plan, info, scoped };
   const placements = new Map(
     plan.schedule.placements.map((p) => [p.courseId, p.term]),
@@ -103,6 +130,43 @@ export function projectResults(plan: Plan) {
     const note = manual?.c.personalResult;
     const reports = rows.filter(({ c }) => reported(c) !== undefined);
     if (!manual && !reports.some((x) => x.c.bdpGrade)) {
+      // An audit can report "taken" before a letter grade is available.
+      // Reconcile that registration in the read-only view. Do not promote a
+      // manual draft, a moved choice or a different attempt by code alone.
+      const observed =
+        viewMode === "display"
+          ? rows.filter(
+              ({ s, c, term }) =>
+                sources.has(c.documentId ?? s.documentId ?? "") &&
+                (s.term ?? c.term)?.replaceAll(" ", "") === term &&
+                !c.personalResult,
+            )
+          : [];
+      const ids = new Set(
+        observed.map(({ s, c }) => c.documentId ?? s.documentId),
+      );
+      const outcomes = new Set(
+        observed.map(({ c }) => reported(c)).filter(Boolean),
+      );
+      const status =
+        outcomes.size === 1
+          ? [...outcomes][0]
+          : !outcomes.size &&
+              observed.some(({ c }) => c.status === "in-progress")
+            ? "in-progress"
+            : undefined;
+      if (status && ids.size > 1 && ids.size === observed.length) {
+        for (const item of observed) {
+          if (
+            item.c.status === status ||
+            !["planned", "in-progress"].includes(item.c.status)
+          )
+            continue;
+          const course = { ...item.c, status };
+          replacement.set(item.c, { ...item, c: course });
+          if (partition) info.set(course, { partition });
+        }
+      }
       for (const row of rows) {
         if (partition) info.set(row.c, { partition });
       }
@@ -195,7 +259,10 @@ export function projectResults(plan: Plan) {
   return { view, info, scoped };
 }
 
-export const resultPlan = (plan: Plan) => projectResults(plan).view;
+// A corroborating report can close a registration on the board or calendar.
+// It cannot retroactively confirm another audit's requirement assignment.
+export const displayResultPlan = (plan: Plan) => projectResults(plan).view;
+export const resultPlan = (plan: Plan) => projectResults(plan, "evidence").view;
 
 export function hasGroupResult(plan: Plan, group: { courseIds: string[] }) {
   return resultPlan(plan).semesters.some((s) =>

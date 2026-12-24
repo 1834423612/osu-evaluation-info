@@ -1,5 +1,14 @@
 import { browserUuid } from "../uuid.ts";
-import { planSchema, type Plan, type PlanCourse } from "./model.ts";
+import { isAuditSupplement } from "./audit-groups.ts";
+import { type Plan, type PlanCourse } from "./model.ts";
+import { parseImportPlan } from "./import-limits.ts";
+import {
+  matchingReports,
+  profileVariant,
+  prepareReportRefresh,
+  projectedUpdates,
+  reportEvidence,
+} from "./report-refresh.ts";
 import {
   mergeSnapshots,
   removeSnapshot,
@@ -13,8 +22,14 @@ const programIdentity = (p: Program) => [
   p.catalogTerm,
 ];
 function reportKey(plan: Plan, document: Plan["documents"][number]) {
-  const programs = plan.programs
-    .filter((p) => p.documentId === document.id)
+  // Transfer transcripts have no retained school or student identity.
+  // Only an exact duplicate can match. Never replace the student plan.
+  if (document.transferTranscript) return "transfer:" + document.id;
+  const sections = plan.programs.filter((p) => p.documentId === document.id);
+  const primary = sections.filter((p) => !isAuditSupplement(p));
+  // Newly printed GE or language sections do not create a second copy of
+  // an existing degree. Each section keeps its own program and rule keys.
+  const programs = (primary.length ? primary : sections)
     .map((p) => JSON.stringify(programIdentity(p)))
     .sort();
   return JSON.stringify([
@@ -300,17 +315,58 @@ function stableIds(
       );
   }
 }
-/** Fresh reports replace the same report type/version. Local placements and choices follow matching academic identities. */
 export function replaceImportedReports(current: Plan, incoming: Plan) {
+  return refreshImportedReports(current, incoming).plan;
+}
+/** Fresh reports replace the same report type/version. Local placements and choices follow matching academic identities. */
+export function refreshImportedReports(current: Plan, incoming: Plan) {
+  const pdf =
+    incoming.documents.length === 1 ? incoming.documents[0] : undefined;
   const keys = new Set(
     incoming.documents
-      .filter((d) => d.source !== "manual")
+      .filter((d) => d.source !== "manual" && !d.transferTranscript)
       .map((d) => reportKey(incoming, d)),
   );
-  const replaced = current.documents.filter((d) =>
+  let replaced = current.documents.filter((d) =>
     keys.has(reportKey(current, d)),
   );
-  if (!replaced.length) return mergeSnapshots(current, incoming);
+  if (
+    pdf?.source === "student-plan" &&
+    !pdf.transferTranscript &&
+    !replaced.length
+  ) {
+    const match = profileVariant(current, incoming);
+    if (match) replaced = [match];
+  }
+  if (pdf && (pdf.transferTranscript || replaced.length > 1)) {
+    const candidates = pdf.transferTranscript
+      ? current.documents.filter((d) => d.transferTranscript)
+      : replaced;
+    const evidence = reportEvidence(incoming, pdf);
+    if (candidates.some((doc) => reportEvidence(current, doc) === evidence))
+      return { kind: "unchanged" as const, plan: current, updated: 0 };
+    if (!pdf.transferTranscript) {
+      const matched = matchingReports(current, candidates, incoming);
+      replaced = matched.length === 1 ? matched : [];
+    }
+  }
+  if (!replaced.length) {
+    const plan = mergeSnapshots(current, incoming);
+    return {
+      kind: "added" as const,
+      plan,
+      updated:
+        pdf && !pdf.transferTranscript ? projectedUpdates(current, plan) : 0,
+    };
+  }
+  let changes = 0;
+  if (replaced.length === 1 && incoming.documents.length === 1) {
+    const refresh = prepareReportRefresh(current, replaced[0], incoming);
+    if (refresh.kind !== "refreshed")
+      return { kind: refresh.kind, plan: current, updated: 0 };
+    changes = refresh.updated;
+    incoming = refresh.incoming;
+  }
   let retained = current;
   for (const document of replaced)
     retained = removeSnapshot(retained, document.id);
@@ -425,6 +481,21 @@ export function replaceImportedReports(current: Plan, incoming: Plan) {
       new Set(retained.programs.map((p) => p.id)),
     ),
   );
+  // Course ids are stable again. Restore only still-matching preferences.
+  if (current.schedule.hiddenUnassignedIds) {
+    next.schedule.hiddenUnassignedIds = [
+      ...new Set([
+        ...(next.schedule.hiddenUnassignedIds ?? []),
+        ...current.schedule.hiddenUnassignedIds.filter((id) =>
+          courseMap.has(id),
+        ),
+      ]),
+    ];
+  }
   keepLocalResults(next, detached);
-  return planSchema.parse(pruneAllocations(next));
+  return {
+    kind: "refreshed" as const,
+    plan: parseImportPlan(pruneAllocations(next)),
+    updated: changes,
+  };
 }

@@ -1,4 +1,6 @@
 "use client";
+import { AuditRole, auditName } from "./audit-identity";
+import { AuditOverview } from "./audit-overview";
 import { progressProgram } from "@/lib/planning/programs";
 import { calculateGpa, displayGpa } from "@/lib/gpa/calculation";
 import { courseCampus } from "@/lib/planning/schedule";
@@ -11,7 +13,6 @@ import {
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { FeatureSyncStatus } from "@/components/sync/feature-sync-status";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
-import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
 import {
   type CSSProperties,
@@ -60,6 +61,12 @@ import {
   removeReportSource,
 } from "@/lib/planning/report-sources";
 import { importPlanningFiles } from "@/lib/planning/batch-import";
+import {
+  batchLimits,
+  planningBatches,
+  importLimits,
+} from "@/lib/planning/import-limits";
+import { ImportRecovery, type Recovery } from "./import-recovery";
 import { readPlanBackup } from "@/lib/planning/backup";
 import { ImportGuard } from "@/lib/planning/import-guard";
 import {
@@ -178,9 +185,8 @@ function PlanningWorkspaceBody({
     ? referenceMode === "mine"
     : plan.requirements.length > 0;
   const shown = useMemo(
-    () =>
-      tab === "map" && mine ? progressProgram(plan, progressId) : undefined,
-    [tab, mine, plan, progressId],
+    () => progressProgram(plan, progressId),
+    [plan, progressId],
   );
   const savedReference = plan.programs.find(
     (p) => p.reference && !plan.hiddenPrograms?.includes(p.code ?? ""),
@@ -200,6 +206,7 @@ function PlanningWorkspaceBody({
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useActionNotice();
   const [progress, setProgress] = useState("");
+  const [recovery, setRecovery] = useState<Recovery | null>(null);
   const [backup, setBackup] = useState<Plan | null>(null);
   const backupInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null),
@@ -262,18 +269,39 @@ function PlanningWorkspaceBody({
     setBusy(false);
     setPlan((p) => pruneAllocations(fn(p)));
   }
-  async function importFiles(files: File[]) {
+  async function importFiles(
+    files: File[],
+    autoSplit = false,
+    selected = profile.current,
+  ) {
     if (!files.length) return;
     cancelAssignments();
-    const token = guard.current.start(),
-      choice = profile.current ? importProfile(profile.current) : null;
+    const token = guard.current.start();
     profile.current = null;
-    setBusy(true);
     setMessage("");
+    const limits = batchLimits(files);
+    if (!autoSplit && limits.length) {
+      setRecovery({
+        kind: "batch",
+        limits,
+        files,
+        profile: selected,
+        target: activePlan,
+        batches: planningBatches(files).length,
+      });
+      if (fileInput.current) fileInput.current.value = "";
+      return;
+    }
+    const choice = selected ? importProfile(selected) : null;
+    const recoverable = new Map<number, Plan>();
+    setRecovery(null);
+    setBusy(true);
     try {
       const result = await importPlanningFiles(files, {
         existing: plan,
         replace: false,
+        autoSplit,
+        recover: (file, plan) => recoverable.set(file, plan),
         signal: token.signal,
         extract: async (file) =>
           (
@@ -285,41 +313,90 @@ function PlanningWorkspaceBody({
               choice?.auditMode ?? "unknown",
             )
           ).plan,
-        progress: (done, total) => {
+        progress: (done, total, batch, batches) => {
           if (guard.current.current(token.generation))
-            setProgress(`${done}/${total}`);
+            setProgress(
+              (batches > 1
+                ? t(
+                    `Batch ${batch}/${batches} · `,
+                    `第 ${batch}/${batches} 批 · `,
+                  )
+                : "") + `${done}/${total}`,
+            );
         },
       });
       if (!guard.current.current(token.generation)) return;
-      setPlan(result.plan);
+      const { imported, updated, unchanged, stale, failed, empty } = result;
+      const recognized = imported + unchanged + stale;
+      if (result.issues.length)
+        setRecovery({
+          kind: "results",
+          target: activePlan,
+          issues: result.issues,
+          plans: recoverable,
+          imported,
+        });
+      if (imported) {
+        setPlan(result.plan);
+        if (result.plan.requirements.length) setReferenceMode("mine");
+        setTab("board");
+      }
       trackUmamiEvent("planning_import", {
         area: "planning_reports",
         operation: "pdf",
-        status: result.imported
-          ? result.failed
+        status: recognized
+          ? failed || empty
             ? "partial"
             : "success"
           : "empty",
-        count: result.imported,
+        count: imported,
         path: "/planning",
       });
-      if (result.imported) setTab("board");
+      if (!recognized) {
+        if (result.issues.length) return;
+        setMessage(
+          t(
+            "No academic records found. Choose a BDP text PDF or a plan backup.",
+            "未找到学业记录，请选择 BDP 文本 PDF 或规划备份。",
+          ),
+        );
+        return;
+      }
       setMessage(
-        result.imported
-          ? t(
-              `${result.imported} reports imported. Your plan is ready.`,
-              `已导入 ${result.imported} 份报告，课程规划已生成。`,
-            ) +
-              (result.failed
-                ? t(
-                    ` ${result.failed} files could not be read.`,
-                    ` ${result.failed} 个文件无法读取。`,
-                  )
-                : "")
-          : t(
-              "No academic records found. Choose a BDP text PDF or a plan backup.",
-              "未找到学业记录，请选择 BDP 文本 PDF 或规划备份。",
+        [
+          imported &&
+            t(
+              `${imported} report${imported === 1 ? "" : "s"} imported.`,
+              `已导入 ${imported} 份报告。`,
             ),
+          updated &&
+            t(
+              `Updated ${updated} course${updated === 1 ? "" : "s"}.`,
+              `已更新 ${updated} 门课程。`,
+            ),
+          unchanged &&
+            t(
+              `Skipped ${unchanged} duplicate report${unchanged === 1 ? "" : "s"}.`,
+              `跳过 ${unchanged} 份重复报告。`,
+            ),
+          stale &&
+            t(
+              `Skipped ${stale} older report${stale === 1 ? "" : "s"} or incomplete ${stale === 1 ? "copy" : "copies"}. Kept existing results.`,
+              `跳过 ${stale} 份旧报告或信息较少的副本，已保留原有结果。`,
+            ),
+          failed &&
+            t(
+              `${failed} file${failed === 1 ? " needs" : "s need"} attention.`,
+              `${failed} 个文件需要处理。`,
+            ),
+          empty &&
+            t(
+              `${empty} file${empty === 1 ? "" : "s"} contained no academic records.`,
+              `${empty} 个文件未找到学业记录。`,
+            ),
+        ]
+          .filter(Boolean)
+          .join(locale === "zh" ? "" : " "),
       );
     } catch {
       if (guard.current.current(token.generation))
@@ -332,8 +409,8 @@ function PlanningWorkspaceBody({
       if (guard.current.current(token.generation))
         setMessage(
           t(
-            "Import failed. Use up to 12 files, 60 MB total; each PDF must be under 20 MB.",
-            "导入失败。每次最多 12 个文件、合计 60 MB，单份 PDF 不超过 20 MB。",
+            "The import stopped. Check your current plan and try one BDP PDF at a time.",
+            "导入中断。请先核对当前规划，再逐份导入 BDP PDF。",
           ),
         );
     } finally {
@@ -381,10 +458,34 @@ function PlanningWorkspaceBody({
       );
     }
   }
+  function oversizedBackup(size: number, archive?: Blob) {
+    setRecovery({
+      kind: "results",
+      target: activePlan,
+      issues: [
+        {
+          file: 1,
+          kind: "limit",
+          limits: [{ key: "json", actual: size, maximum: importLimits.json }],
+        },
+      ],
+      plans: new Map(),
+      imported: 0,
+      archive,
+    });
+  }
   function exportBackup() {
-    const url = URL.createObjectURL(
-      new Blob([serializePlan(workspace.plan)], { type: "application/json" }),
-    );
+    const type = "application/json";
+    const serialized = serializePlan(workspace.plan);
+    let blob = new Blob([serialized], { type });
+    if (blob.size > importLimits.json) {
+      blob = new Blob([JSON.stringify(JSON.parse(serialized))], { type });
+      if (blob.size > importLimits.json) {
+        oversizedBackup(blob.size, blob);
+        return;
+      }
+    }
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = "course-atlas-plan.json";
@@ -396,7 +497,12 @@ function PlanningWorkspaceBody({
     cancelAssignments();
     const token = guard.current.start();
     setMessage("");
+    setRecovery(null);
     try {
+      if (file.size > importLimits.json) {
+        oversizedBackup(file.size);
+        return;
+      }
       const incoming = await readPlanBackup(file, token.signal);
       if (guard.current.current(token.generation)) setBackup(incoming);
     } catch {
@@ -696,6 +802,7 @@ function PlanningWorkspaceBody({
               active={activePlan}
               select={(id) => {
                 guard.current.invalidate();
+                setRecovery(null);
                 setReferenceMode(null);
                 choose(null);
                 setExampleProgram(undefined);
@@ -766,6 +873,32 @@ function PlanningWorkspaceBody({
               {message}
             </p>
           )}
+          {recovery && recovery.target === activePlan && !busy && (
+            <ImportRecovery
+              state={recovery}
+              locale={locale}
+              onDismiss={() => setRecovery(null)}
+              onBatch={(files, selected) =>
+                void importFiles(files, true, selected)
+              }
+              canCreate={(workspace.plan.scenarios?.length ?? 0) < 20}
+              create={(incoming) => {
+                const titles = new Set(
+                  workspace.plan.scenarios?.map((s) => s.title),
+                );
+                let ordinal = 1;
+                const titleFor = (n: number) =>
+                  t("BDP report " + n, "BDP 报告 " + n);
+                while (titles.has(titleFor(ordinal))) ordinal++;
+                const title = titleFor(ordinal);
+                const id = browserUuid();
+                workspace.setPlan((current) =>
+                  createScenario(current, title, id, incoming),
+                );
+                return title;
+              }}
+            />
+          )}
           {storageError && (
             <p
               role="alert"
@@ -834,15 +967,18 @@ function PlanningWorkspaceBody({
           </nav>
           {ready && tab === "board" && (
             <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-control">
-              {savedReference && (
-                <span className="mr-auto min-w-0 text-meta font-medium wrap-anywhere text-muted-foreground">
-                  BDP ·{" "}
-                  {
-                    plan.programs.find((p) => p.reference === savedReference)
-                      ?.title
-                  }{" "}
-                  · {savedReference.label}
-                </span>
+              {shown && (
+                <div
+                  className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta font-medium text-muted-foreground"
+                  data-telemetry-private
+                >
+                  <AuditRole plan={plan} program={shown} locale={locale} />
+                  <span className="min-w-0 wrap-anywhere">
+                    {shown.reference && "BDP · "}
+                    {auditName(shown, locale)}
+                    {shown.reference && " · " + shown.reference.label}
+                  </span>
+                </div>
               )}
               <Button
                 asChild
@@ -872,13 +1008,16 @@ function PlanningWorkspaceBody({
                 <Iconify iconify="lucide:git-branch" size={16} />
                 {t("Browse requirements", "查找专业要求")}
               </Button>
-              <Button variant="outline" onClick={() => openPrograms(true)}>
+              <Button
+                variant="outline"
+                onClick={() => openPrograms(true, shown)}
+              >
                 <Iconify iconify="lucide:calendar-days" size={16} />
                 {t("Balance semesters", "多学期排课")}
               </Button>
             </div>
           )}
-          {!!rows.length && tab === "board" && (
+          {(!!rows.length || !!plan.programs.length) && tab === "board" && (
             <details
               className="mb-3 border-b border-border pb-2"
               aria-label={t("Plan overview", "规划概览")}
@@ -890,7 +1029,7 @@ function PlanningWorkspaceBody({
                   style={
                     {
                       "--d-value": Math.round(
-                        (100 * counts.completed) / rows.length,
+                        (100 * counts.completed) / Math.max(1, rows.length),
                       ),
                       "--d-size": "2rem",
                       "--d-thickness": "3px",
@@ -915,19 +1054,19 @@ function PlanningWorkspaceBody({
                   <span
                     className="bg-[#267063]"
                     style={{
-                      width: `${(counts.completed * 100) / rows.length}%`,
+                      width: `${(counts.completed * 100) / Math.max(1, rows.length)}%`,
                     }}
                   />
                   <span
                     className="bg-[#d38a30]"
                     style={{
-                      width: `${(counts["in-progress"] * 100) / rows.length}%`,
+                      width: `${(counts["in-progress"] * 100) / Math.max(1, rows.length)}%`,
                     }}
                   />
                   <span
                     className="bg-[#7767a7]"
                     style={{
-                      width: `${(counts.planned * 100) / rows.length}%`,
+                      width: `${(counts.planned * 100) / Math.max(1, rows.length)}%`,
                     }}
                   />
                 </span>
@@ -937,92 +1076,18 @@ function PlanningWorkspaceBody({
                   className="ms-auto shrink-0 group-open:rotate-180 motion-safe:transition-transform"
                 />
               </summary>
-              <div className="my-4 grid gap-[9px]">
-                {Array.from(
-                  plan.programs
-                    .filter((p) => p.code)
-                    .reduce((programs, program) => {
-                      const previous = programs.get(program.code!);
-                      programs.set(program.code!, {
-                        ...program,
-                        appliedVersion:
-                          program.appliedVersion ??
-                          previous?.appliedVersion ??
-                          null,
-                        catalogTerm:
-                          program.catalogTerm ?? previous?.catalogTerm ?? null,
-                        declaration:
-                          program.declaration === "unknown"
-                            ? (previous?.declaration ?? "unknown")
-                            : program.declaration,
-                      });
-                      return programs;
-                    }, new Map<string, Plan["programs"][number]>())
-                    .values(),
-                )
-                  .filter((p) => !plan.hiddenPrograms?.includes(p.code!))
-                  .map((p) => (
-                    <div
-                      key={p.code}
-                      className="flex min-w-0 items-center gap-[9px] max-[700px]:grid max-[700px]:grid-cols-[16px_minmax(0,_1fr)_28px] max-[700px]:items-start max-[700px]:gap-[5px_8px] [&_>_span:first-of-type]:min-w-0 max-[700px]:[&_>_span:first-of-type]:col-[2] [&_>_svg]:[flex:none] [&_>_svg]:text-muted-foreground max-[700px]:[&_>_svg]:mt-[3px] [&_button]:ml-auto [&_button]:shrink-0 [&_button]:text-muted-foreground max-[700px]:[&_button]:col-[3] max-[700px]:[&_button]:row-[1] max-[700px]:[&_button]:p-1 [&_small]:ml-2.5 [&_small]:text-meta [&_small]:text-muted-foreground max-[700px]:[&_small]:m-[4px_0_0] max-[700px]:[&_small]:block [&_strong]:text-control [&_strong]:font-semibold [&_strong]:wrap-anywhere"
-                    >
-                      <BookOpen size={16} />
-                      <span>
-                        <strong>{p.title ?? p.code}</strong>
-                        {p.appliedVersion && (
-                          <small>
-                            {t("Applied version", "适用版本")}{" "}
-                            {p.appliedVersion}
-                          </small>
-                        )}
-                      </span>
-                      {p.declaration === "undeclared" && (
-                        <span className="shrink-0 rounded-[4px] p-[4px_6px] text-meta text-muted-foreground [background:var(--subtle-surface)] max-[700px]:col-[2] max-[700px]:row-[2] max-[700px]:[justify-self:start]">
-                          {t("Not declared", "目标专业 · 未正式注册")}
-                        </span>
-                      )}
-                      <Button
-                        variant="outline"
-                        aria-label={`${t("Hide program", "隐藏专业")} ${p.title ?? p.code}`}
-                        onClick={() =>
-                          update((current) => ({
-                            ...current,
-                            hiddenPrograms: [
-                              ...(current.hiddenPrograms ?? []),
-                              p.code!,
-                            ],
-                          }))
-                        }
-                      >
-                        <Iconify iconify="lucide:eye-off" size={14} />
-                      </Button>
-                    </div>
-                  ))}
-                {!!plan.hiddenPrograms?.length && (
-                  <ChoiceSelect
-                    aria-label={t("Show hidden programs", "显示已隐藏专业")}
-                    value=""
-                    onValueChange={(code) =>
-                      update((current) => ({
-                        ...current,
-                        hiddenPrograms: current.hiddenPrograms?.filter(
-                          (c) => c !== code,
-                        ),
-                      }))
-                    }
-                  >
-                    <option value="">
-                      {t("Show hidden program…", "恢复显示专业…")}
-                    </option>
-                    {plan.hiddenPrograms.map((code) => (
-                      <option key={code} value={code}>
-                        {plan.programs.find((p) => p.code === code)?.title ??
-                          code}
-                      </option>
-                    ))}
-                  </ChoiceSelect>
-                )}
-              </div>
+              <AuditOverview
+                plan={plan}
+                locale={locale}
+                setHidden={(code, hidden) =>
+                  update((current) => ({
+                    ...current,
+                    hiddenPrograms: hidden
+                      ? [...(current.hiddenPrograms ?? []), code]
+                      : current.hiddenPrograms?.filter((c) => c !== code),
+                  }))
+                }
+              />
               <div className="flex h-1.5 overflow-hidden rounded-full bg-border/60 sm:hidden [&_[data-status=completed]]:bg-[#267063] [&_[data-status=in-progress]]:bg-[#d38a30] [&_[data-status=planned]]:bg-[#7767a7]">
                 {(
                   ["completed", "in-progress", "planned", "unknown"] as const
@@ -1062,6 +1127,11 @@ function PlanningWorkspaceBody({
               arrival={arrival}
               onArrive={setArrival}
               assignmentSignal={assignmentSignal}
+              initialProgram={progressId}
+              onProgram={(id) => {
+                focusProgram(id);
+                if (id) setReferenceMode("mine");
+              }}
               plan={plan}
               locale={locale}
               update={update}

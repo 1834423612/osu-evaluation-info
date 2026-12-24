@@ -1,11 +1,12 @@
 import { planSchema, type Plan } from "./model.ts";
+import { parseImportPlan } from "./import-limits.ts";
 import { auditRequirement } from "./programs.ts";
 import { allocationEvidence } from "./academic-evidence.ts";
 import { referenceCoverages, referenceProgress } from "./reference-coverage.ts";
 /** Keep every source observation. Matching course codes never imply matching requirements. */
 export function mergeSnapshots(current: Plan, incoming: Plan): Plan {
   const left = planSchema.parse(current),
-    right = planSchema.parse(incoming);
+    right = parseImportPlan(incoming);
   let ordinal = 1;
   while (left.documents.some((d) => d.id.startsWith(`import-${ordinal}-`)))
     ordinal++;
@@ -131,7 +132,7 @@ export function mergeSnapshots(current: Plan, incoming: Plan): Plan {
       })),
     ],
   };
-  return planSchema.parse(merged);
+  return parseImportPlan(merged);
 }
 export function removeSnapshot(plan: Plan, documentId: string): Plan {
   const removedCourses = new Set(
