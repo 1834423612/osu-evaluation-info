@@ -543,6 +543,17 @@ try {
       await ack.check();
       await match.check();
       assert.equal(await ack.isChecked(), false);
+      const impact = matches.locator("[data-study-link-impact]");
+      assert.match(await impact.innerText(), /new plan|新方案/i);
+      assert.match(await impact.innerText(), /1/);
+      assert.match(await matches.innerText(), /without moving|不改变学期/);
+      assert.match(await matches.innerText(), /Required Foundation Courses/);
+      await matches
+        .getByRole("button", { name: /Clear selection|清空勾选/ })
+        .click();
+      assert.equal(await match.isChecked(), false);
+      assert.match(await impact.innerText(), /no links|不新增关联/i);
+      await match.check();
       await capture("matches", matches);
       await ack.check();
       await button(programs, /Create plan with|新建方案并加入/).click();

@@ -3,6 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useLayoutEffect, useRef, useState } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { StudyCourseLinks } from "./study-course-links";
 import { StudySettings } from "./study-settings";
 import { initialPace, parsePace } from "./study-pace";
 import {
@@ -98,7 +99,6 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
       </Button>
     </div>
   );
-  const nodeTitle = new Map(tree.nodes.map((node) => [node.path, node.title]));
   const review = useRef<HTMLDivElement>(null);
   useLayoutEffect(
     () => () => {
@@ -360,64 +360,18 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
                 className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-4 text-control"
               >
                 {matches.length > 0 && (
-                  <fieldset
-                    data-match-options
-                    className="m-0 grid min-w-0 gap-2 border-0 p-0"
+                  <StudyCourseLinks
+                    locale={locale}
+                    matches={matches}
+                    selected={selectedLinks}
+                    copy={copy}
                     disabled={active}
-                  >
-                    <legend className="font-semibold">
-                      {t("Link existing courses", "关联已有课程")} ·{" "}
-                      {links.length} / {matches.length}
-                    </legend>
-                    <p className="my-1 text-meta leading-relaxed text-muted-foreground">
-                      {t(
-                        "The preview considered these records. Select only the matches to count in your plan. Their status stays unchanged.",
-                        "预览已考虑这些记录。仅勾选的关联会计入方案进度，修读状态保持不变。",
-                      )}
-                    </p>
-                    <div className="grid max-h-64 divide-y divide-border overflow-y-auto rounded-md border border-border">
-                      {matches.map((match) => (
-                        <label
-                          key={match.courseId}
-                          className="flex cursor-pointer items-start gap-2 p-2.5 focus-within:bg-muted/60 hover:bg-muted/60"
-                        >
-                          <Checkbox
-                            className="mt-1"
-                            disabled={active}
-                            checked={selectedLinks.includes(match.courseId)}
-                            onCheckedChange={(nextChecked) => {
-                              setSelectedLinks(
-                                nextChecked
-                                  ? [...selectedLinks, match.courseId]
-                                  : selectedLinks.filter(
-                                      (id) => id !== match.courseId,
-                                    ),
-                              );
-                              setAcknowledge(false);
-                            }}
-                          />
-                          <span className="grid min-w-0 gap-0.5 wrap-anywhere">
-                            <span className="flex flex-wrap items-baseline gap-x-2">
-                              <strong className="font-medium">
-                                {match.code}
-                              </strong>
-                              <span className="text-meta text-muted-foreground">
-                                {match.status === "completed"
-                                  ? t("Completed", "已修")
-                                  : match.status === "in-progress"
-                                    ? t("In progress", "在修")
-                                    : t("Planned", "计划中")}{" "}
-                                · {semesterLabel(match.term, locale)}
-                              </span>
-                            </span>
-                            <span className="text-meta text-muted-foreground">
-                              {nodeTitle.get(match.path) ?? match.path}
-                            </span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
+                    nodes={tree.nodes}
+                    onChange={(ids) => {
+                      setSelectedLinks(ids);
+                      setAcknowledge(false);
+                    }}
+                  />
                 )}
                 {current.input.options.degree && (
                   <p className="m-0 text-meta text-muted-foreground">
