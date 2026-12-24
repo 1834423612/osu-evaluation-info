@@ -8,12 +8,22 @@ import { programRequirements, requirementCodes } from "./programs.ts";
 import { termOrder } from "./schedule.ts";
 import {
   nextTermEvidence,
+  termCampusReview,
   type NextTermSource,
 } from "./next-term-reference.ts";
 import { sequenceHints } from "./public-samples.ts";
 import { assignmentCareer, type SampleDetail } from "./reference-model.ts";
 import { courseEligibility, type Eligibility } from "./eligibility.ts";
 
+import {
+  draftLimit,
+  orderCandidates,
+  searchTermBundles,
+  validHours,
+  type Demand,
+} from "./recommendation-bundles.ts";
+import { scale, units } from "./reference-optimizer.ts";
+import type { SearchReport } from "./solver-status.ts";
 export type SampleCourse = {
   subject: string;
   number: string;
@@ -51,6 +61,7 @@ export type PlanningCandidate = {
   conflict: boolean;
   rating?: Rating;
   score: number;
+  breakdown?: ReturnType<typeof scoreBreakdown>;
 };
 export type RecommendationOptions = {
   programId: string;
@@ -66,7 +77,7 @@ export type RecommendationOptions = {
   requirementCandidates?: Record<string, { subject: string; number: string }[]>;
   catalogCredits?: Record<
     string,
-    { min: number; max: number; description?: string }
+    { min: number; max: number; description?: string; identity?: string }
   >;
   manualCatalog?: {
     campus: string;
@@ -76,8 +87,52 @@ export type RecommendationOptions = {
   eligibility?: Record<string, Eligibility>;
   preferredSubjects?: string[];
   ratingPriority?: boolean;
+  preferVerifiedWorkload?: boolean;
 };
 
+export function scoreBreakdown(
+  c: PlanningCandidate,
+  options: RecommendationOptions,
+) {
+  const metric = options.ratings?.[c.key];
+  const usable =
+    metric &&
+    ["SEI", "SSLE"].includes(metric.instrument) &&
+    Number.isFinite(metric.score) &&
+    metric.score >= 1 &&
+    metric.score <= 5 &&
+    Number.isSafeInteger(metric.responses) &&
+    metric.responses > 0;
+  const rating = usable ? metric : undefined;
+  const value = rating
+    ? ((rating.score * rating.responses + 3.6 * 20) / (rating.responses + 20) -
+        1) /
+      4
+    : 0.65;
+  return {
+    rawScore:
+      (c.ruleIds.length ? 45 : c.unreviewed ? 15 : 0) +
+      (c.sampleMatch ? 25 : c.sample ? 8 : 0) +
+      (c.planned ? 10 : 0) +
+      (options.preferredSubjects?.includes(c.subject) ? 25 : 0) +
+      value * (options.ratingPriority ? 40 : 15) -
+      (c.conflict ? 20 : 0),
+    sourceRef: c.ruleIds,
+    reasonCode: c.ruleIds.length
+      ? "option"
+      : c.unreviewed
+        ? "review"
+        : "manual",
+    rating: rating ?? ("missing" as const),
+  };
+}
+
+// Keep revision evidence in memory. A preview never exports plan data,
+// source rules, grades or publication tokens into a saved draft.
+const previews = new WeakMap<PlanningCandidate, string>();
+function previewKey(plan: Plan, options: RecommendationOptions) {
+  return JSON.stringify([plan, options]);
+}
 /** Local ranking consumes prerequisite evidence supplied by the catalog eligibility check. */
 export function recommendCourses(plan: Plan, options: RecommendationOptions) {
   if (
@@ -87,7 +142,7 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
   )
     throw Error("Choose a target semester after the current semester");
   if (
-    !Number.isFinite(options.maxCredits) ||
+    !validHours(options.maxCredits) ||
     options.maxCredits < 1 ||
     options.maxCredits > 30 ||
     !Number.isInteger(options.maxQuantitative) ||
@@ -106,7 +161,17 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     : options.catalogCredits;
   const eligibility = program?.reference ? undefined : options.eligibility;
   const manual = program?.reference ? undefined : options.manualCatalog;
+  const campusReview =
+    reference?.campusReview ??
+    termCampusReview(
+      plan,
+      program,
+      options.currentTerm,
+      options.targetTerm,
+      manual?.career,
+    );
   const rows = academicRows(plan);
+  const workload = academicRows(plan, undefined, "workload");
   if (manual && semesterCampus(plan, options.targetTerm) !== manual.campus)
     throw Error("catalog_mismatch");
   // Free-text catalogs cannot verify standing, permission or simultaneous
@@ -225,12 +290,12 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     }
     return candidate;
   };
+  const demands = new Map<string, Demand>();
   for (const rule of programRequirements(plan, options.programId)) {
     if (program?.reference && !reference?.allowed.has(rule.id)) continue;
     if (!program?.reference && rule.referenceRule) continue;
-    let satisfied = ["satisfied", "planned"].includes(
-      requirementProgress(plan, rule.id).state,
-    );
+    const progress = requirementProgress(plan, rule.id);
+    let satisfied = ["satisfied", "planned"].includes(progress.state);
     let parent = rule.parentId;
     const seen = new Set<string>();
     while (parent && !seen.has(parent)) {
@@ -252,24 +317,42 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
         requirementCoverage(plan, rule.id).fulfilled)
     )
       continue;
-    for (const code of [
-      ...(rule.alternatives.length
-        ? requirementCodes(rule, plan).filter(
-            (c) => c.evidenceRole === "option",
-          )
-        : rule.hierarchyReviewed
-          ? requirementCodes(rule, plan)
-          : []),
-      ...(reference ? [] : (options.requirementCandidates?.[rule.id] ?? [])),
-    ]) {
+    const isManual =
+      plan.documents.find((d) => d.id === rule.documentId)?.source === "manual";
+    // A printed heading, reported observation or catalog category cannot
+    // authorize a personal audit option. Keep those in manual browsing.
+    const entries = [
+      ...requirementCodes(rule, plan).filter(
+        (code) => code.evidenceRole === "option",
+      ),
+      ...(isManual && !reference
+        ? (options.requirementCandidates?.[rule.id] ?? [])
+        : []),
+    ];
+    if (reference || rule.hierarchyReviewed) {
+      const minimum = rule.minimumCourses ?? (rule.minimumCredits ? 0 : 1);
+      demands.set(rule.id, {
+        count: Math.max(0, minimum - progress.distinctCourses),
+        amount: Math.max(
+          0,
+          units(rule.minimumCredits ?? 0) - units(progress.knownCredits),
+        ),
+        options: new Set(entries.map((c) => c.subject + " " + c.number)).size,
+        exactCourses: rule.referenceRule?.exactCourses,
+        exactCredits: rule.referenceRule?.exactCredits,
+      });
+    }
+    for (const code of entries) {
       if (
         reference &&
         !reference.allowed.get(rule.id)?.has(code.subject + " " + code.number)
       )
         continue;
       const candidate = get(code.subject, code.number);
-      if (reference || rule.hierarchyReviewed) candidate.ruleIds.push(rule.id);
-      else candidate.unreviewed = true;
+      if (reference || rule.hierarchyReviewed) {
+        if (!candidate.ruleIds.includes(rule.id))
+          candidate.ruleIds.push(rule.id);
+      } else candidate.unreviewed = true;
     }
   }
   for (const facts of observations.values())
@@ -288,17 +371,24 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     const range = catalogCredits?.[candidate.key];
     if (
       range &&
-      Number.isFinite(range.min) &&
-      Number.isFinite(range.max) &&
+      validHours(range.min) &&
+      validHours(range.max) &&
       range.min >= 0 &&
       range.max <= 99 &&
       range.min <= range.max
     )
       candidate.credits = range.min === range.max ? range.min : null;
   }
+  const rejected: { key: string; reason: string }[] = [];
   const candidates = [...pool.values()]
     .filter((c) => {
-      if (reference && !reference.eligible.has(c.key)) return false;
+      if (reference && !reference.eligible.has(c.key)) {
+        rejected.push({
+          key: c.key,
+          reason: reference.fixed[c.key] ? "route_or_eligibility" : "offering",
+        });
+        return false;
+      }
       c.eligibility = manual
         ? manualStatus(c.key, c.subject)
         : eligibility?.[c.key];
@@ -311,55 +401,31 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
       if (
         (manual || eligibility) &&
         !["eligible", "conditional"].includes(c.eligibility ?? "unknown")
-      )
+      ) {
+        rejected.push({ key: c.key, reason: c.eligibility ?? "unknown" });
         return false;
+      }
       const facts = observations.get(c.key) ?? [];
       // Positive attendance evidence excludes a course even when a plan export
       // labels the same registration as planned. Unknown never overrides completion.
-      return (
-        !facts.length ||
-        !facts.some(
-          (f) => f.status === "completed" || f.status === "in-progress",
-        )
+      const attempt = facts.find(
+        (f) => f.status === "completed" || f.status === "in-progress",
       );
+      if (attempt) rejected.push({ key: c.key, reason: attempt.status });
+      return !attempt;
     })
     .map((c) => {
-      const rating = options.ratings?.[c.key];
-      const usable =
-        rating &&
-        Number.isFinite(rating.score) &&
-        rating.score >= 1 &&
-        rating.score <= 5 &&
-        Number.isFinite(rating.responses) &&
-        rating.responses > 0;
-      const ratingValue = usable
-        ? ((rating.score * rating.responses + 3.6 * 20) /
-            (rating.responses + 20) -
-            1) /
-          4
-        : 0.65;
-      return {
+      const breakdown = scoreBreakdown(c, options);
+      const candidate: PlanningCandidate = {
         ...c,
-        ...(usable ? { rating } : {}),
-        score:
-          (c.ruleIds.length ? 45 : c.unreviewed ? 15 : 0) +
-          (c.sampleMatch ? 25 : c.sample ? 8 : 0) +
-          (c.planned ? 10 : 0) +
-          (options.preferredSubjects?.includes(c.subject) ? 25 : 0) +
-          ratingValue * (options.ratingPriority ? 40 : 15) -
-          (c.conflict ? 20 : 0),
+        ...(campusReview.length ? { eligibility: "conditional" as const } : {}),
+        breakdown,
+        score: breakdown.rawScore,
       };
+      if (breakdown.rating !== "missing") candidate.rating = breakdown.rating;
+      return candidate;
     })
     .sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
-  // A bounded beam search balances credit capacity, prefix limits and repeated
-  // alternatives. Unknown/conflicting credits are ranked but excluded from packs.
-  type State = {
-    items: PlanningCandidate[];
-    credits: number;
-    quant: number;
-    covered: Set<string>;
-    score: number;
-  };
   const quantitative = new Set(
     options.quantitativeSubjects.map((s) => s.toUpperCase()),
   );
@@ -367,7 +433,7 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     string,
     { values: Set<number | null>; quantitative: boolean }
   >();
-  for (const [index, row] of rows.entries()) {
+  for (const [index, row] of workload.entries()) {
     if (row.term !== options.targetTerm) continue;
     const code =
       row.course.subject && row.course.number
@@ -379,7 +445,7 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     const value =
       catalog &&
       catalog.min === catalog.max &&
-      Number.isFinite(catalog.min) &&
+      validHours(catalog.min) &&
       catalog.min >= 0 &&
       catalog.max <= 99 &&
       row.course.kind === "course" &&
@@ -400,21 +466,17 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     existingQuantitative = 0;
   for (const entry of existing.values()) {
     if (entry.values.size === 1 && !entry.values.has(null))
-      existingCredits += [...entry.values][0]!;
+      existingCredits =
+        (units(existingCredits) + units([...entry.values][0]!)) / scale;
     else unresolvedExisting++;
     if (entry.quantitative) existingQuantitative++;
   }
-  const covered = new Set(
-    candidates.filter((c) => existing.has(c.key)).flatMap((c) => c.ruleIds),
-  );
   if (reference) {
-    // Avoid packing another option for a one-course choice already on the board.
-    // This only affects suggestions, never audit allocations.
     for (const id of reference.singleChoice) {
       if (
         [...existing.keys()].some((key) => reference.allowed.get(id)?.has(key))
       )
-        covered.add(id);
+        demands.delete(id);
     }
   }
   const codesById = new Map<string | undefined, string>(
@@ -430,108 +492,35 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
       (group) =>
         new Set(group.courseIds.map((courseId) => codesById.get(courseId))),
     );
-  let beam: State[] = [
-    {
-      items: [],
-      credits: existingCredits,
-      quant: existingQuantitative,
-      covered,
-      score: 0,
-    },
-  ];
-  for (const candidate of candidates
-    .filter(
-      (c) =>
-        !manualBlocked &&
-        !unresolvedExisting &&
-        !existing.has(c.key) &&
-        c.credits !== null &&
-        c.credits > 0 &&
-        !c.conflict,
-    )
-    .slice(0, 60)) {
-    const next = [...beam];
-    const exclusiveGroups = alternativeCodes.filter((codes) =>
-      codes.has(candidate.key),
-    );
-    for (const state of beam) {
-      if (
-        reference &&
-        state.items.some(
-          (other) =>
-            reference.exclusions.get(candidate.key)?.includes(other.key) ||
-            reference.exclusions.get(other.key)?.includes(candidate.key),
-        )
-      )
-        continue;
-      if (
-        exclusiveGroups.some(
-          (codes) =>
-            state.items.some((item) => codes.has(item.key)) ||
-            [...existing.keys()].some((key) => codes.has(key)),
-        )
-      )
-        continue;
-      const credits = state.credits + candidate.credits!,
-        quant = state.quant + Number(quantitative.has(candidate.subject));
-      if (
-        credits > options.maxCredits + 0.001 ||
-        quant > options.maxQuantitative
-      )
-        continue;
-      if (
-        reference &&
-        !reference.fitsRoute([
-          ...state.items.map((item) => item.key),
-          candidate.key,
-        ])
-      )
-        continue;
-      const newRules = candidate.ruleIds.filter((id) => !state.covered.has(id));
-      if (
-        reference &&
-        !newRules.length &&
-        candidate.ruleIds.every((id) => reference.singleChoice.has(id))
-      )
-        continue;
-      // No second degree-progress reward for another alternative in an already
-      // represented requirement. Applicability still needs advisor review.
-      const marginal =
-        candidate.score -
-        (candidate.ruleIds.length && !newRules.length ? 45 : 0);
-      next.push({
-        items: [...state.items, candidate],
-        credits,
-        quant,
-        covered: new Set([...state.covered, ...candidate.ruleIds]),
-        score: state.score + marginal,
-      });
-    }
-    const unique = new Map<string, State>();
-    for (const state of next) {
-      const key = [
-        state.credits,
-        state.quant,
-        [...state.covered].sort().join(","),
-        // Equal loads and rule IDs do not imply interchangeable corequisites.
-        reference &&
-          state.items
-            .filter((item) => reference.related.has(item.key))
-            .map((item) => item.key)
-            .join(","),
-      ].join("|");
-      if (!unique.has(key) || unique.get(key)!.score < state.score)
-        unique.set(key, state);
-    }
-    beam = [...unique.values()]
-      .sort((a, b) => b.score - a.score || b.credits - a.credits)
-      .slice(0, 128);
-  }
+  const possible = candidates.filter((c) => {
+    const reason = existing.has(c.key)
+      ? "already_scheduled"
+      : c.conflict
+        ? "conflicting_evidence"
+        : c.credits === null
+          ? "unknown_units"
+          : !c.credits
+            ? "zero_units"
+            : undefined;
+    if (reason) rejected.push({ key: c.key, reason });
+    return !reason && !manualBlocked && !unresolvedExisting;
+  });
+  const search = searchTermBundles({
+    candidates: possible,
+    demands,
+    reference,
+    existing: new Set(existing.keys()),
+    existingCredits,
+    existingQuantitative,
+    maxCredits: options.maxCredits,
+    maxQuantitative: options.maxQuantitative,
+    quantitative,
+    exclusive: alternativeCodes,
+    unresolved: !!unresolvedExisting || manualBlocked,
+  });
   const valid = (items: PlanningCandidate[]) =>
-    reference?.evaluate(items.map((item) => item.key));
-  const bundle = reference
-    ? beam.find((state) => state.items.length <= 24 && valid(state.items))
-    : beam[0];
+    reference?.evaluate(items.map((c) => c.key));
+  const bundle = search.bundles[0];
   const items = bundle?.items ?? [];
   const blockedByExisting =
     manualBlocked || (!!reference && !items.length && !valid([]));
@@ -545,7 +534,8 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
         !candidate.conflict &&
         candidate.credits !== null &&
         candidate.credits > 0 &&
-        existingCredits + candidate.credits <= options.maxCredits &&
+        units(existingCredits) + units(candidate.credits) <=
+          units(options.maxCredits) &&
         existingQuantitative + Number(quantitative.has(candidate.subject)) <=
           options.maxQuantitative
       );
@@ -558,31 +548,77 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     candidate.eligibility = alone ?? bundleStatus;
     return true;
   });
+  if (source || manual) {
+    const identity = previewKey(plan, options);
+    for (const item of possible) previews.set(item, identity);
+  }
+  const report: SearchReport = {
+    scope: "term",
+    result: items.length ? "feasible" : "unknown",
+    proof: items.length ? "witness" : "none",
+    optimal: false,
+    limitedBy: [...search.limited],
+    outputTruncated: search.bundles.length > 24,
+    evidence: {
+      eligibility: blockedByExisting
+        ? "blocked"
+        : !items.length
+          ? "unknown"
+          : bundleStatus === "conditional" ||
+              items.some((c) => c.eligibility === "conditional")
+            ? "conditional"
+            : source || manual
+              ? "confirmed"
+              : "unknown",
+      meeting: "unknown",
+      linkage: "unknown",
+      seat: "unknown",
+    },
+    counters: search.counters,
+    reasons: [
+      ...campusReview,
+      ...search.limited,
+      ...(search.draftLimitReached ? ["draft_limit"] : []),
+      ...(unresolvedExisting ? ["existing_units"] : []),
+    ].map((code) => ({ code, scope: "term", evidenceRefs: [] })),
+  };
   return {
     candidates: visible,
+    campusReview,
+    report,
+    rejected,
+    allocation: bundle?.allocation ?? [],
+    bundles: search.bundles,
+    draftLimitReached: search.draftLimitReached,
     blockedByExisting,
     conflict: blockedByExisting ? reference?.conflict() : undefined,
     locked: reference?.locked ?? lockedManual.map((c) => c.code),
     bundle: items,
     credits: bundle?.credits ?? existingCredits,
-    quantitative: bundle?.quant ?? existingQuantitative,
+    quantitative: bundle?.quantitative ?? existingQuantitative,
     existingCredits,
     unresolvedExisting,
   };
 }
 
 /** Explicit rating lookup allowlist: no personal source IDs, status or terms. */
-export function ratingRequest(candidates: PlanningCandidate[], campus: string) {
+export function ratingRequest(
+  candidates: PlanningCandidate[],
+  campus: string,
+  requested: ReadonlySet<string> = new Set(),
+) {
   if (!["COL", "LMA", "MNS", "MRN", "NWK", "WST"].includes(campus))
     throw Error("Invalid campus");
   return {
-    courses: candidates.slice(0, 24).map((c) => ({
-      id: c.key,
-      subject: c.subject,
-      catalogNumber: c.number,
-      campusCode: campus,
-      instructors: [],
-    })),
+    courses: orderCandidates(candidates.filter((c) => !requested.has(c.key)))
+      .slice(0, 24)
+      .map((c) => ({
+        id: c.key,
+        subject: c.subject,
+        catalogNumber: c.number,
+        campusCode: campus,
+        instructors: [],
+      })),
   };
 }
 
@@ -593,7 +629,11 @@ export function applyRecommendationBundle(
   id: () => string,
   options?: RecommendationOptions,
 ): Plan {
-  if (!/^(Autumn|Spring|Summer)20\d{2}$/.test(term) || items.length > 24)
+  if (
+    !/^(Autumn|Spring|Summer)20\d{2}$/.test(term) ||
+    items.length > draftLimit ||
+    new Set(items.map((c) => c.subject + " " + c.number)).size !== items.length
+  )
     throw Error("Invalid draft bundle");
   // Validate on the actual update snapshot, not just the earlier screen.
   if (!options && plan.programs.some((p) => p.reference))
@@ -616,13 +656,20 @@ export function applyRecommendationBundle(
         : !options.manualCatalog || !!program?.reference
     )
       throw Error("reference_mismatch");
+    const identity = previewKey(plan, options);
+    if (items.some((item) => previews.get(item) !== identity))
+      throw Error("invalid_placement");
     const fresh = recommendCourses(plan, options);
     const exact =
       items.length === 1
         ? fresh.candidates.filter(
             (c) => c.key === items[0].key && !c.combinedOnly,
           )
-        : fresh.bundle;
+        : (fresh.bundles.find(
+            (b) =>
+              b.items.length === items.length &&
+              b.items.every((c, i) => c.key === items[i].key),
+          )?.items ?? []);
     if (
       exact.length !== items.length ||
       exact.some(
