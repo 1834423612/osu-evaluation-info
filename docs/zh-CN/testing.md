@@ -238,6 +238,7 @@ node --test \
   tests/planning/study-catalog.test.mjs \
   tests/planning/study-comparison-report.test.mjs \
   tests/planning/study-comparison.test.mjs \
+  tests/planning/study-draft-move.test.mjs \
   tests/planning/study-examples.test.mjs \
   tests/planning/study-mix.test.mjs \
   tests/planning/study-pace.test.mjs \
@@ -249,6 +250,8 @@ node --test \
   tests/planning/study-settings.test.mjs \
   tests/planning/sync-study-goals.test.mjs
 ```
+
+草稿调课测试使用内存中的模拟记录，检查先修课受阻、五个分校有条件地到哥伦布修课、延后排课、受保护的课程及保存后重算的学分。无需启动服务，不写入学生数据。
 
 设置 `STUDY_REPORT_BROWSER=1`，用 Playwright 和 Chromium 检查中英双语离线报告和窄屏渲染。公开输入、六种情景、报告复核和保存后重算见[四年方案比较](planning/benchmark.md)。
 

@@ -238,6 +238,7 @@ node --test \
   tests/planning/study-catalog.test.mjs \
   tests/planning/study-comparison-report.test.mjs \
   tests/planning/study-comparison.test.mjs \
+  tests/planning/study-draft-move.test.mjs \
   tests/planning/study-examples.test.mjs \
   tests/planning/study-mix.test.mjs \
   tests/planning/study-pace.test.mjs \
@@ -249,6 +250,8 @@ node --test \
   tests/planning/study-settings.test.mjs \
   tests/planning/sync-study-goals.test.mjs
 ```
+
+The draft move tests use synthetic records in memory to check a blocked prerequisite chain, a conditional Columbus visit from each regional campus, a later placement, protected records and save/reopen totals. They need no server and write no student data.
 
 Set `STUDY_REPORT_BROWSER=1` to include the bilingual offline report and narrow-screen rendering checks with Playwright and Chromium. See [Four-year comparison](planning/benchmark.md) for public inputs, six runs, report verification and the save/reopen test.
 
