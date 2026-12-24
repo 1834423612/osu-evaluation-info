@@ -179,8 +179,8 @@ export function exportSteps(
             "constraints",
             t("Include the full rules", "包含完整规则"),
             t(
-              "Check Include all constraints. Also export Standard from the same view for declaration details.",
-              "勾选 Include all constraints。建议另存同视图的 Standard，用于核对专业申报状态。",
+              "Check Include all constraints to show restrictions on course choices.",
+              "勾选 Include all constraints，保留选课限制。",
             ),
           ),
         ]

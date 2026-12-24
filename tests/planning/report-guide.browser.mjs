@@ -446,16 +446,53 @@ async function check(context, width, locale, reduced) {
     const formats =
       transfer || student ? [] : ["Expanded", "Standard", "Compact"];
     assert.deepEqual(
-      await player.locator("[data-demo-format]").allTextContents(),
+      await player
+        .locator("[data-demo-format]")
+        .evaluateAll((buttons) =>
+          buttons.map((button) => button.dataset.demoFormat),
+        ),
       formats,
     );
+    const recommendation = player.getByRole("button", {
+      name: locale === "zh" ? /Expanded.*推荐/ : /Expanded.*recommended/i,
+    });
+    const note = player.locator("[data-format-note]");
+    assert.equal(await note.count(), formats.length ? 1 : 0);
+    assert.equal(await recommendation.count(), formats.length ? 1 : 0);
+    if (formats.length) {
+      assert.equal(await recommendation.getAttribute("aria-pressed"), "true");
+      assert.match(
+        await note.innerText(),
+        /Include all constraints.*Standard/s,
+      );
+    }
     for (const format of transfer
       ? ["Transfers"]
       : student
         ? ["Standard"]
         : formats) {
-      if (formats.length)
-        await player.locator('[data-demo-format="' + format + '"]').click();
+      if (formats.length) {
+        const button = player.locator('[data-demo-format="' + format + '"]');
+        await button.press("Enter");
+        assert.equal(await button.getAttribute("aria-pressed"), "true");
+        assert.equal(await player.locator("[data-demo-format] svg").count(), 1);
+        assert.ok(await recommendation.locator("svg").isVisible());
+        assert.match(await button.innerText(), new RegExp(format));
+        const hint = await note.innerText();
+        if (format === "Expanded") {
+          assert.match(hint, /Include all constraints.*Standard/s);
+          assert.match(await button.innerText(), /备选|options/i);
+        } else if (format === "Standard") {
+          assert.match(hint, /毕业审核|graduation clearance/i);
+          assert.match(await button.innerText(), /申报|program/i);
+        } else {
+          assert.match(hint, /毕业审核|graduation clearance/i);
+          assert.match(await button.innerText(), /进度|progress/i);
+        }
+        assert.ok(
+          await button.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        );
+      }
       await demoState(type, 1);
       const count = await player.locator("[data-demo-step]").count();
       assert.ok(count >= (transfer ? 4 : student ? 6 : 7));

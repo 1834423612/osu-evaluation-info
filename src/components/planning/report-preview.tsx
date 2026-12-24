@@ -387,11 +387,17 @@ function BdpDialog({ kind, frame, format, count }: Scene) {
   return (
     <div
       style={opening ? { opacity: "var(--reveal,1)" } : undefined}
-      className="absolute inset-0 z-10 grid items-start justify-items-center bg-[#121b2a]/40 px-2 pt-4 pb-1"
+      className={cn(
+        "absolute inset-0 z-10 grid items-start justify-items-center bg-[#121b2a]/40 px-2 pt-4 pb-1",
+        !plan && "@max-[24rem]:pt-2",
+      )}
     >
       <div
         style={opening ? reveal : undefined}
-        className="w-full max-w-96 rounded-md border border-slate-200 bg-white px-3 py-3 shadow-md @min-[24rem]:px-5"
+        className={cn(
+          "w-full max-w-96 rounded-md border border-slate-200 bg-white px-3 py-3 shadow-md @min-[24rem]:px-5",
+          !plan && "@max-[24rem]:py-2",
+        )}
       >
         <div className="mb-3 flex items-start justify-between gap-2 font-semibold">
           {plan ? "EXPORT PLAN TO PDF" : "AUDIT REPORT PRINTING OPTIONS"}
@@ -471,7 +477,7 @@ function BdpDialog({ kind, frame, format, count }: Scene) {
         ) : detailed ? (
           <div
             style={choosing ? reveal : undefined}
-            className="my-3 min-h-28 space-y-3"
+            className="my-3 min-h-24 space-y-3 @min-[24rem]:min-h-28"
           >
             <p className="text-pretty text-slate-600">
               Expanded PDF Audit Report
@@ -585,7 +591,10 @@ export function ReportPreview({
       aria-hidden="true"
       data-demo-scene={frame}
       data-contact-count={count}
-      className="@container relative h-80 overflow-hidden rounded-md border border-slate-300 bg-white text-meta leading-[1.3] text-[#253141] select-none @min-[24rem]:h-76"
+      className={cn(
+        "@container relative h-80 overflow-hidden rounded-md border border-slate-300 bg-white text-meta leading-[1.3] text-[#253141] select-none @min-[24rem]:h-76",
+        (kind === "official" || kind === "planned") && "@max-[24rem]:h-74",
+      )}
     >
       <BdpPage {...props} />
       {dialog && <BdpDialog {...props} />}
