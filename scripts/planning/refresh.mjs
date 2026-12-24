@@ -5,6 +5,12 @@ import { fileURLToPath } from "node:url";
 const { values } = parseArgs({
   options: {
     apply: { type: "boolean" },
+    "source-id": { type: "string" },
+    college: { type: "string" },
+    "request-budget": { type: "string" },
+    "auto-retry": { type: "boolean" },
+    offline: { type: "boolean" },
+    out: { type: "string" },
     discovery: { type: "boolean" },
     refresh: { type: "boolean" },
     retry: { type: "boolean" },
@@ -26,6 +32,44 @@ values.cache ??= values.discovery
   ? ".planning-cache"
   : ".planning-cache/samples";
 const root = fileURLToPath(new URL("../../", import.meta.url));
+const filters = [];
+for (const name of ["source-id", "college", "request-budget"]) {
+  if (values[name] !== undefined) filters.push("--" + name, values[name]);
+}
+if (
+  values["request-budget"] !== undefined &&
+  (!/^[1-9]\d{0,3}$/.test(values["request-budget"]) ||
+    Number(values["request-budget"]) > 8000)
+)
+  throw Error("Invalid request budget");
+if (values.discovery && values.college)
+  throw Error("College filtering requires registered samples");
+if (values.offline) {
+  if (
+    !values.out ||
+    values.apply ||
+    values["archive-local"] ||
+    values.discovery ||
+    values.refresh ||
+    values.retry ||
+    values["request-budget"] ||
+    values["auto-retry"]
+  )
+    throw Error(
+      "Use --offline --out <external directory> without collection or archive options",
+    );
+  const { audit } = await import("./knowledge/audit.mjs");
+  await audit({
+    out: values.out,
+    sourceId: values["source-id"],
+    college: values.college,
+  });
+  process.exit(0);
+}
+if (values.out) throw Error("--out is only valid for --offline");
+const filtered = values["source-id"] || values.college;
+if (filtered && values["archive-local"])
+  throw Error("Partial refresh cannot replace a complete archive");
 const commands = values.discovery
   ? [
       [
@@ -37,7 +81,9 @@ const commands = values.discovery
         values.limit,
         "--delay",
         values.delay,
+        ...filters,
         ...(values.refresh ? ["--refresh"] : []),
+        ...(values["auto-retry"] ? ["--auto-retry"] : []),
         ...(values.retry ? ["--retry"] : []),
       ],
       [process.execPath, "scripts/planning/extract-public.mjs", values.cache],
@@ -60,6 +106,7 @@ const commands = values.discovery
         values.cache,
         "--delay",
         values.delay,
+        ...filters,
         ...(values.refresh ? ["--refresh"] : []),
       ],
       [process.execPath, "scripts/planning/extract-public.mjs", values.cache],
@@ -71,6 +118,7 @@ const commands = values.discovery
         values.cache,
       ],
     ];
+if (filtered) commands.splice(1);
 if (values["archive-local"])
   for (const [action, ...files] of [
     ["init"],

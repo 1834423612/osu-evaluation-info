@@ -110,6 +110,7 @@ def document_metadata(record, blocks, label=''):
             'effectiveTerms': terms, 'appliedVersions': applied,
             'geSystems': ge_systems(title, text),
             'publicationStatus': 'draft' if re.search(r'\bdraft\b', title, re.I) else 'unknown',
+            'courseReferenceCount': len(codes), 'courseReferencesTruncated':len(codes)>1000,
             'courseReferences': [{'subject': s, 'number': n} for s, n in codes[:1000]],
             'pageCount': record.get('pageCount'), 'extractionStatus': 'unsupported' if record.get('extractionIssue') else 'references' if codes else 'unstructured',
             **({'extractionIssue':record['extractionIssue']} if record.get('extractionIssue') else {})}

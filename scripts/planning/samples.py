@@ -4,85 +4,60 @@ from inspected_pdf_adapter import structure_music, structure_engineering, struct
 import argparse
 import hashlib
 import json
-import subprocess
-import tempfile
-import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.error import HTTPError
 from cse_adapter import structure_cse
 from grid_adapter import structure_grid
 from html_schedule_adapter import structure_html
 from inventory import document_metadata, html_blocks
 from pdf_adapter import structure_math_schedule
 from structure import structure
-from sync import MAX_BYTES, PublicFetcher, atomic_json, official_url
+from sync import PublicFetcher, atomic_bytes, atomic_json, exclusive, official_url, validate_body, verified
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class SampleFetcher(PublicFetcher):
-    def raw(self, url, delay=None):
-        try:
-            return super().raw(url, delay)
-        except HTTPError as error:
-            if error.code != 403:
-                raise
-        # Some public Drupal pages reject urllib's HTTP transport. The first
-        # attempt already checked public DNS. This anonymous retry follows no
-        # redirects, reads no curl config and sends no cookies or credentials.
-        time.sleep(max(self.delay, delay or 0))
-        self.last_request = time.monotonic()
-        with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / 'source'
-            result = subprocess.run(['curl', '--disable', '--silent', '--show-error',
-                '--fail', '--max-time', '20', '--max-filesize', str(MAX_BYTES),
-                '--proto', '=https', '--max-redirs', '0',
-                '--output', str(target), '--write-out', '%{http_code}\n%{content_type}', url],
-                capture_output=True, text=True, timeout=25, check=True)
-            status, media = result.stdout.split('\n', 1)
-            if status != '200':
-                raise ValueError('Unexpected fallback status')
-            data = target.read_bytes()
-            if len(data) > MAX_BYTES:
-                raise ValueError('Source exceeds size limit')
-            return data, media.split(';')[0].strip()
-
-
-def fetch_sources(registry, folder, refresh, delay):
+def fetch_sources(registry, folder, refresh, delay, request_budget=2000):
     folder.mkdir(parents=True, exist_ok=True)
+    with exclusive(folder / '.sync.lock'):
+        return _fetch(registry, folder, refresh, delay, request_budget)
+
+
+def _fetch(registry, folder, refresh, delay, request_budget):
     checkpoint = folder / 'state.json'
     state = json.loads(checkpoint.read_text()) if checkpoint.exists() else {'sources': {}}
-    fetcher = SampleFetcher(delay)
+    fetcher = PublicFetcher(delay, budget=request_budget)
     failures = []
     urls = [s['url'] for s in registry['sources']]
-    urls.extend(s['downloadUrl'] for s in registry['sources'] if s.get('downloadUrl'))
+    attachments = [s['downloadUrl'] for s in registry['sources'] if s.get('downloadUrl')]
+    urls.extend(attachments)
     for value in dict.fromkeys(urls):
         url = official_url(value)
         old = state['sources'].get(url, {})
-        if old.get('sha256') and not refresh and (folder / old['sha256']).exists():
+        if old.get('status') == 'downloaded' and not refresh and verified(folder,old):
             continue
         checked = datetime.now(timezone.utc).isoformat()
         try:
             data, media, resolved = fetcher.fetch(url)
-            allowed = ('text/html', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-            if media not in allowed:
-                raise ValueError('Unexpected document type')
+            validate_body(data,media,word=value in attachments and value.endswith('.docx') and resolved == url)
+            if value in attachments and not media.endswith('.document'):
+                raise ValueError('Unexpected attachment type')
             digest = hashlib.sha256(data).hexdigest()
-            (folder / digest).write_bytes(data)
+            atomic_bytes(folder / digest,data)
             versions = old.get('versions', [])
             if old.get('sha256') and old['sha256'] != digest:
                 versions = versions + [{k: v for k, v in old.items() if k != 'versions'}]
             state['sources'][url] = {'url': url, 'resolvedUrl': resolved, 'sha256': digest,
                 'contentType': media, 'fetchedAt': checked, 'checkedAt': checked,
-                'status': 'downloaded', 'versions': versions}
+                'status': 'downloaded', 'versions': versions, 'reviewStatus':'pending',
+                'lastSuccess':{'url':url, 'sha256':digest, 'fetchedAt':checked}}
         except Exception as error:
             state['sources'][url] = {**old, 'url': url, 'checkedAt': checked,
                 'status': 'pending', 'failure': type(error).__name__}
             failures.append(url)
         atomic_json(checkpoint, state)
     if failures:
-        raise RuntimeError('Refresh incomplete. Existing outputs retained. Failed sources: ' + ', '.join(failures))
+        raise RuntimeError(f'Refresh incomplete. Existing outputs retained. Failed sources: {len(failures)}')
     print(json.dumps({'registeredSources': len(urls), 'cachedVersions': len(state['sources'])}))
 
 
@@ -176,13 +151,23 @@ if __name__ == '__main__':
     parser.add_argument('--cache', default='.planning-cache/samples')
     parser.add_argument('--refresh', action='store_true')
     parser.add_argument('--delay', type=float, default=2)
+    parser.add_argument('--request-budget', type=int, default=2000)
+    parser.add_argument('--source-id')
+    parser.add_argument('--college')
     args = parser.parse_args()
+    if not 1 <= args.request_budget <= 8000:
+        parser.error('request-budget must be 1..8000')
     if args.delay < 1:
         parser.error('delay must be at least one second')
     registry = json.loads((ROOT / 'data/planning/sample-sources.json').read_text())
     folder = Path(args.cache)
     if args.action == 'fetch':
-        fetch_sources(registry, folder, args.refresh, args.delay)
+        registry['sources'] = [item for item in registry['sources']
+                               if (not args.source_id or item['id'] == args.source_id)
+                               and (not args.college or item['college'] == args.college)]
+        if not registry['sources']:
+            parser.error('No registered sources match')
+        fetch_sources(registry, folder, args.refresh, args.delay, args.request_budget)
     else:
         candidates, directory = build_samples(registry, folder)
         atomic_json(ROOT / 'data/planning/curricula.json', candidates)
