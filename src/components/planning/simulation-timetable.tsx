@@ -60,7 +60,15 @@ export function SimulationTimetable({
   locale,
   academic = [],
   warnings = [],
+  metrics,
+  repair,
 }: {
+  metrics?: ReturnType<
+    typeof import("@/lib/planning/meeting-calendar").meetingMetrics
+  >;
+  repair?: ReturnType<
+    typeof import("@/lib/planning/simulation").simulateSchedule
+  >["alternatives"][number]["repair"];
   choices: SimulationChoice[];
   courses: CatalogCourse[];
   conflicts: SimulationConflict[];
@@ -75,6 +83,18 @@ export function SimulationTimetable({
   const weeks = sessionWeeks(choices).weeks;
   const week = weeks.includes(selectedWeek) ? selectedWeek : "";
   const frame = useMemo(() => timetableFrame(courses), [courses]);
+  // Keep the denominator fixed when the user cycles between sessions.
+  const comparisonWeeks = useMemo(
+    () =>
+      sessionWeeks(
+        courses.map((course) => ({
+          key: course.id,
+          sections: course.sections,
+        })),
+      ).weeks.length,
+    [courses],
+  );
+  const dated = metrics && !metrics.daily.some((d) => d.estimated);
   const duration = frame.end - frame.start;
   const hours = Array.from(
     { length: Math.floor(duration / 60) + 1 },
@@ -295,6 +315,96 @@ export function SimulationTimetable({
                         {day.title} · {day.date} — {day.end}
                       </p>
                     ))}
+                {metrics && metrics.daily.length > 0 && (
+                  <div
+                    className="my-2 grid gap-1 rounded-lg bg-muted p-2 text-meta tabular-nums"
+                    aria-live="polite"
+                  >
+                    <strong>{t("Schedule workload", "课表负担")}</strong>
+                    {dated && comparisonWeeks > 0 && (
+                      <p>
+                        {t(
+                          `Weekly average over ${comparisonWeeks} weeks`,
+                          `按共同的 ${comparisonWeeks} 周计算周均值`,
+                        )}
+                        {" · "}
+                        {Math.round(
+                          metrics.weekly.reduce(
+                            (sum, w) => sum + w.minutes,
+                            0,
+                          ) / comparisonWeeks,
+                        )}{" "}
+                        {t("min", "分钟")}
+                        {" · "}
+                        {(metrics.campusDays / comparisonWeeks).toFixed(1)}{" "}
+                        {t("days on campus", "天到校")}
+                      </p>
+                    )}
+                    <p>
+                      {t("Busiest week", "最忙一周")} · {metrics.peakMinutes}{" "}
+                      {t("min", "分钟")} · {t("Longest gap", "最长空档")} ·{" "}
+                      {metrics.longestGap} {t("min", "分钟")}
+                    </p>
+                    <p>
+                      {t("Most campus days per week", "单周最多到校")} ·{" "}
+                      {metrics.peakDays}
+                      {t("", " 天")}
+                    </p>
+                    <p>
+                      {t("No campus meetings", "固定无需到校")} ·{" "}
+                      {metrics.freeWeekdays
+                        .map(
+                          (d) =>
+                            t(
+                              "Mon Tue Wed Thu Fri",
+                              "周一 周二 周三 周四 周五",
+                            ).split(" ")[d],
+                        )
+                        .join(" / ") || t("None confirmed", "尚未确认")}
+                    </p>
+                    {metrics.daily.some((d) => d.uncertain) && (
+                      <p>
+                        {t(
+                          "Some locations need confirmation.",
+                          "部分上课地点待确认。",
+                        )}
+                      </p>
+                    )}
+                    {dated && metrics.campusDays > 0 && (
+                      <details>
+                        <summary className="cursor-pointer font-medium">
+                          {t(
+                            "Campus dates and daily span",
+                            "到校日期与每日在校跨度",
+                          )}{" "}
+                          · {metrics.campusDays}
+                        </summary>
+                        <ul className="grid max-h-32 gap-1 overflow-auto">
+                          {metrics.daily
+                            .filter((d) => d.onCampus)
+                            .map((d) => (
+                              <li key={d.date}>
+                                {d.date} · {d.span} {t("min", "分钟")}
+                              </li>
+                            ))}
+                        </ul>
+                      </details>
+                    )}
+                    {repair && (
+                      <p>
+                        {t(
+                          `Across ${repair.sample} options, ${repair.replaceable} sections have replacements and ${repair.locked} are locked.`,
+                          `在这 ${repair.sample} 个方案中，${repair.replaceable} 个班次有替代选择，${repair.locked} 个已锁定。`,
+                        )}{" "}
+                        {repair.lowerBound &&
+                          t(
+                            "Other replacements may exist.",
+                            "可能还有其他替代选择。",
+                          )}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {!!warnings.length && (
                   <ul className="m-[8px_0] pl-4.5 leading-[1.6]">
                     {warnings.map((warning, i) => (
