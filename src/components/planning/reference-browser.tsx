@@ -158,7 +158,7 @@ export function ReferenceBrowser(props: Props) {
   return (
     <section
       data-telemetry-private=""
-      className="rr-block @container/ref mr-5 min-w-0 sm:mr-3 xl:mr-9 2xl:mr-0"
+      className="rr-block @container/ref min-w-0"
       aria-label={t("Program requirements", "专业与项目要求")}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
