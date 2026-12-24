@@ -147,7 +147,7 @@ export function ReviewCampuses({
         className="flex min-w-0 flex-1 basis-56 items-center gap-2"
       >
         <Iconify
-          iconify={pending.length ? "lucide:map-pin" : "lucide:check-circle-2"}
+          iconify={pending.length ? "lucide:map-pin" : "lucide:circle-check"}
           size={17}
           className="shrink-0"
         />
