@@ -192,6 +192,9 @@ node --test \
   tests/planning/study-pace.test.mjs \
   tests/planning/study-relevance.test.mjs \
   tests/planning/study-route-edits.test.mjs \
+  tests/planning/report-campus.test.mjs \
+  tests/planning/study-recovery.test.mjs \
+  tests/planning/study-subjects.test.mjs \
   tests/planning/study-settings.test.mjs \
   tests/planning/sync-study-goals.test.mjs
 ```
@@ -205,7 +208,12 @@ node tests/planning/regional.browser.mjs
 node tests/planning/requirement-tree.browser.mjs
 node tests/planning/simulated-examples.browser.mjs
 node tests/planning/study-settings.browser.mjs
+node tests/planning/study-width.browser.mjs
+node tests/planning/study-recovery.browser.mjs
+PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 ```
+
+Unit tests cover PDF campus evidence, conflicting routes, subject suggestions and preview isolation. Browser tests use synthetic PDFs to check individual and bulk confirmations, widths from 320 to 1536 pixels, bilingual tags, course links and recovery. Recovery checks count solver runs, retain options, reset final consent and verify the original plan after saving a copy. Campus import uses loopback `PLANNING_TEST_BASE_URL` and writes captures to `PLANNING_SCREENSHOT_DIR` or the temporary directory.
 
 Regional tests check missing offerings, a planned campus change, retained location choices and keyboard navigation. Settings tests cover separate dates and clearing dependent values. Tree and example tests cover status, nesting, filtering, keyboard operation and loading failures.
 
