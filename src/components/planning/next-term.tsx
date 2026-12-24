@@ -17,8 +17,21 @@ import {
   type RecommendationOptions,
 } from "@/lib/planning/recommendation";
 import { text, type Locale } from "@/lib/i18n";
-import { usePlanningCatalog } from "./course-catalog";
-import { matchesOffering } from "@/lib/planning/course-catalog";
+import { runSimulation } from "@/lib/planning/simulation-client";
+import { availabilityStore } from "@/lib/catalog/availability-store";
+import { orderCandidates } from "@/lib/planning/recommendation-bundles";
+import {
+  checkTermSections,
+  termCatalogOptions,
+  recheckTermSections,
+  type TermSectionPreview,
+  manualOfferingIdentity,
+  verifyManualOfferings,
+} from "@/lib/planning/next-term-sections";
+import {
+  createPlanningCatalog,
+  matchesOffering,
+} from "@/lib/planning/course-catalog";
 import { referenceCareers } from "@/lib/planning/reference-model";
 import {
   planningPrograms,
@@ -30,7 +43,7 @@ import { readRequirementCourses } from "@/lib/planning/requirement-catalog";
 import { auditChoice } from "./audit-identity";
 import { requirementCatalogFilter } from "@/lib/planning/requirement-search";
 import { requirementProgress } from "@/lib/planning/snapshots";
-import { fetchCatalogResource } from "@/lib/catalog/browser-transport";
+import { fetchCatalogMetadata } from "@/lib/catalog/browser-transport";
 import {
   boardCourses,
   nextSemester,
@@ -87,7 +100,7 @@ export function NextTerm({
   const [localTarget, setLocalTarget] = useState(nextSemester);
   const targetTerm = initialTarget ?? localTarget;
   const setTargetTerm = onTargetChange ?? setLocalTarget;
-  const { reader } = usePlanningCatalog();
+  const [reader] = useState(() => createPlanningCatalog(fetchCatalogMetadata));
   const campus = semesterCampus(plan, targetTerm);
   const term = /^(Autumn|Spring|Summer)20\d{2}$/.test(targetTerm)
     ? semesterCatalogCode(targetTerm)
@@ -115,6 +128,7 @@ export function NextTerm({
         max: number;
         title?: string;
         description?: string;
+        identity?: string;
       }
     >;
   }>({ scope: "", credits: {} });
@@ -123,6 +137,7 @@ export function NextTerm({
   const [prefixes, setPrefixes] = useState("MATH STAT PHYSICS CHEM CSE");
   const [preferredSubjects, setPreferredSubjects] = useState<string[]>([]);
   const [ratingPriority, setRatingPriority] = useState(true);
+  const [preferVerifiedWorkload, setPreferVerifiedWorkload] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [detailsChecked, setDetailsChecked] = useState("");
   const [subjects, setSubjects] = useState<
@@ -172,7 +187,18 @@ export function NextTerm({
   ]
     .filter((value) => /^(Spring|Summer|Autumn)20\d{2}$/.test(value))
     .sort(termOrder);
-  const [ratings, setRatings] = useState<Record<string, Rating>>({});
+  const ratingScope = [catalogScope, source?.catalog.publication].join("|");
+  const [ratingState, setRatingState] = useState<{
+    scope: string;
+    values: Record<string, Rating>;
+    requested: string[];
+  }>();
+  const activeRatings =
+    ratingState?.scope === ratingScope ? ratingState : undefined;
+  const ratings = activeRatings?.values ?? {};
+  const requested = new Set(activeRatings?.requested);
+  const [page, setPage] = useState<{ scope: string; count: number }>();
+  const pageSize = page?.scope === catalogScope ? page.count : 60;
   const [visibleCount, setVisibleCount] = useState(12);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -180,19 +206,21 @@ export function NextTerm({
   useEffect(() => {
     request.current?.abort();
     queueMicrotask(() => {
-      setRatings({});
+      setRatingState(undefined);
       setMessage("");
       setBusy(false);
       setVisibleCount(12);
     });
     return () => request.current?.abort();
-  }, [catalogScope]);
+  }, [ratingScope]);
   const categoryRules =
     program?.reference || !term
       ? []
       : programRequirements(plan, program?.id ?? "").filter(
           (r) =>
             !r.referenceRule &&
+            plan.documents.find((d) => d.id === r.documentId)?.source ===
+              "manual" &&
             !requirementCodes(r, plan).length &&
             requirementCatalogFilter(r.title ?? "") &&
             requirementProgress(plan, r.id).state !== "satisfied",
@@ -224,7 +252,7 @@ export function NextTerm({
             await readRequirementCourses(
               title,
               catalog,
-              fetchCatalogResource,
+              fetchCatalogMetadata,
               controller.signal,
             ),
           ] as const,
@@ -239,18 +267,19 @@ export function NextTerm({
         rules: Object.fromEntries(
           rows.map(([id, title]) => [
             id,
-            (results.get(title)?.courses ?? []).map((c) => ({
-              subject: c.subject,
-              number: c.catalogNumber,
-            })),
+            termCatalogOptions(results.get(title)?.courses ?? [], {
+              ...catalog,
+              career,
+            }),
           ]),
         ),
       });
     });
     return () => controller.abort();
-  }, [categoriesKey, candidateScope, catalog]);
+  }, [categoriesKey, candidateScope, catalog, career]);
   const recommendationOptions = {
     preferredSubjects,
+    preferVerifiedWorkload: !!source && preferVerifiedWorkload,
     manualCatalog: program?.reference
       ? undefined
       : { campus, subjects, career: careerKey },
@@ -289,9 +318,11 @@ export function NextTerm({
       ? ""
       : [
           ...new Set([
-            ...(rawResult?.candidates
-              .slice(0, 60)
-              .map((c) => c.subject + " " + c.number) ?? []),
+            ...(rawResult
+              ? orderCandidates(rawResult.candidates)
+                  .slice(0, pageSize)
+                  .map((c) => c.subject + " " + c.number)
+              : []),
             ...boardCourses(plan)
               .filter(
                 (row) =>
@@ -338,6 +369,7 @@ export function NextTerm({
         return [
           code,
           {
+            identity: manualOfferingIdentity(course),
             min: detail.course.creditsMin,
             max: detail.course.creditsMax,
             title: detail.course.title,
@@ -362,6 +394,11 @@ export function NextTerm({
   const verifying = useRef<AbortController | null>(null);
   const [checking, setChecking] = useState(false);
   const selectionKey = JSON.stringify([
+    catalogScope,
+    preferVerifiedWorkload,
+    detailsChecked,
+    categoryState,
+    subjects,
     targetTerm,
     currentTerm,
     preferredSubjects,
@@ -373,37 +410,115 @@ export function NextTerm({
     sampleId,
     sampleYear,
   ]);
+  const scope = useMemo(
+    () => ({ plan, source, selectionKey }),
+    [plan, source, selectionKey],
+  );
+  const [checked, setChecked] = useState<{
+    scope: typeof scope;
+    value: TermSectionPreview;
+  }>();
+  const preview = checked?.scope === scope ? checked.value : undefined;
+  const chosen = preview?.selected;
   useLayoutEffect(
     () => () => {
       verifying.current?.abort();
     },
-    [plan, source, selectionKey],
+    [scope],
   );
-  async function addChecked(items: PlanningCandidate[]) {
-    if (!program?.reference) {
-      try {
-        apply(items, targetTerm, recommendationOptions);
-      } catch {
+  function services(signal: AbortSignal) {
+    return {
+      signal,
+      reader: createPlanningCatalog((url, init) =>
+        fetchCatalogMetadata(url, {
+          ...init,
+          cache: "no-store",
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+        }),
+      ),
+      availability: availabilityStore,
+      simulate: runSimulation,
+      async readKnowledge(url: string, signal: AbortSignal) {
+        const response = await fetch(url, {
+          signal,
+          cache: "no-store",
+          credentials: "omit",
+          referrerPolicy: "no-referrer",
+        });
+        if (!response.ok) throw Error("knowledge_unavailable");
+        return response.json();
+      },
+    };
+  }
+  async function checkSections() {
+    if (verifying.current || !result?.bundle.length) return;
+    const controller = new AbortController();
+    verifying.current = controller;
+    setChecking(true);
+    setMessage(
+      t(
+        "Checking meeting times and current seats…",
+        "正在核对上课时间与最新余位…",
+      ),
+    );
+    try {
+      const signal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(45000),
+      ]);
+      const value = await checkTermSections(
+        plan,
+        recommendationOptions,
+        services(signal),
+      );
+      signal.throwIfAborted();
+      setChecked({ scope, value });
+      setMessage("");
+    } catch {
+      if (!controller.signal.aborted)
         setMessage(
           t(
-            "Recheck the plan and available offerings before adding.",
-            "方案或开班信息有变，请重新核对后再添加。",
+            "Could not finish checking sections. Try again.",
+            "未能完成班次核对，请重试。",
           ),
         );
+    } finally {
+      if (verifying.current === controller) {
+        verifying.current = null;
+        setChecking(false);
+        if (controller.signal.aborted) setMessage("");
       }
-      return;
     }
-    if (!source || verifying.current || !items.length) return;
+  }
+  async function addChecked(items: PlanningCandidate[], checkedBundle = false) {
+    if (verifying.current || !items.length) return;
+    if (program?.reference && !source) return;
     const c = new AbortController();
     verifying.current = c;
     setChecking(true);
     setMessage(t("Rechecking the published catalog…", "正在复核已发布目录…"));
     try {
-      await reference.verify(
-        AbortSignal.any([c.signal, AbortSignal.timeout(25000)]),
-      );
-      if (c.signal.aborted) return;
-      apply(items, targetTerm, recommendationOptions);
+      const signal = AbortSignal.any([c.signal, AbortSignal.timeout(45000)]);
+      const confirmed =
+        checkedBundle && preview
+          ? await recheckTermSections(
+              plan,
+              recommendationOptions,
+              services(signal),
+              preview,
+            )
+          : items;
+      if (program?.reference) await reference.verify(signal);
+      else if (!checkedBundle)
+        await verifyManualOfferings(
+          plan,
+          recommendationOptions,
+          items,
+          services(signal),
+        );
+      signal.throwIfAborted();
+      apply(confirmed, targetTerm, recommendationOptions);
       setMessage("");
     } catch {
       if (!c.signal.aborted) {
@@ -413,7 +528,8 @@ export function NextTerm({
             "目录或方案有变，或暂时无法核验，请检查刷新的选项。",
           ),
         );
-        reference.retry();
+        setChecked(undefined);
+        if (program?.reference) reference.retry();
       }
     } finally {
       if (verifying.current === c) {
@@ -431,10 +547,11 @@ export function NextTerm({
     setBusy(true);
     setMessage("");
     try {
+      const body = ratingRequest(result.candidates, campus, requested);
       const response = await fetch("/api/evaluations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(ratingRequest(result.candidates, campus)),
+        body: JSON.stringify(body),
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(15000),
@@ -443,22 +560,27 @@ export function NextTerm({
       if (!response.ok) throw Error();
       const data = await response.json();
       const next: Record<string, Rating> = {};
-      for (const c of result.candidates.slice(0, 24)) {
-        const metric = data.summaries?.[c.key]?.primary;
+      for (const c of body.courses) {
+        const metric = data.summaries?.[c.id]?.primary;
         if (
           metric &&
           ["SEI", "SSLE"].includes(metric.instrument) &&
           Number.isFinite(metric.score) &&
           Number.isFinite(metric.responseCount)
         )
-          next[c.key] = {
+          next[c.id] = {
             score: metric.score,
             responses: metric.responseCount,
             instrument: metric.instrument,
           };
       }
       if (controller.signal.aborted) return;
-      setRatings(next);
+      if (request.current !== controller) return;
+      setRatingState({
+        scope: ratingScope,
+        values: { ...ratings, ...next },
+        requested: [...requested, ...body.courses.map((c) => c.id)],
+      });
       setMessage(
         Object.keys(next).length
           ? t("Ratings loaded for ", "已获取评分课程数：") +
@@ -683,6 +805,18 @@ export function NextTerm({
             onCheckedChange={setRatingPriority}
           />
         </label>
+        {source && (
+          <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-meta font-medium">
+            {t(
+              "Prefer sections with fewer documented weekly hours",
+              "班次核对时优先选择已核实周负担较低的班次",
+            )}
+            <Switch
+              checked={preferVerifiedWorkload}
+              onCheckedChange={setPreferVerifiedWorkload}
+            />
+          </label>
+        )}
       </div>
       {!result?.candidates.length && !!rawResult?.candidates.length && (
         <p role="status">
@@ -696,6 +830,15 @@ export function NextTerm({
                 "当前没有满足本学期先修证据的候选课程。请核对要求或调整偏好。",
               )}
         </p>
+      )}
+      {!!rawResult && rawResult.candidates.length > pageSize && (
+        <button
+          className="min-h-11 text-control text-primary"
+          type="button"
+          onClick={() => setPage({ scope: catalogScope, count: pageSize + 60 })}
+        >
+          {t("Check the next 60 catalog options", "核对接下来的 60 门目录候选")}
+        </button>
       )}
       <section className="m-[12px_0_18px]">
         <button
@@ -926,15 +1069,26 @@ export function NextTerm({
                 <CampusLabel value={campus} locale={locale} />
               </label>
               <button
-                disabled={busy || !result?.candidates.length}
+                disabled={
+                  busy ||
+                  checking ||
+                  !result?.candidates.some((c) => !requested.has(c.key))
+                }
                 onClick={() => void lookupRatings()}
                 className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
               >
                 {busy
                   ? t("Loading…", "加载中…")
-                  : t("Load ratings for top 24", "查询前 24 门的评分")}
+                  : requested.size
+                    ? t("Load more ratings", "查询更多评分")
+                    : t("Load up to 24 ratings", "查询最多 24 门的评分")}
               </button>
               <p className="min-w-45 [flex:1] text-meta leading-[1.6] text-muted-foreground">
+                {requested.size > 0 &&
+                  t(
+                    `Checked ${requested.size} courses. `,
+                    `已查询 ${requested.size} 门。 `,
+                  )}
                 {t(
                   "Sends only those course codes and campus to this site's evaluation service.",
                   "仅向本站评价服务发送这些课程代码和校区。",
@@ -1025,7 +1179,8 @@ export function NextTerm({
                 {t("Draft combination", "候选组合")}
               </h3>
               <strong className="text-page-title tracking-[-0.04em]">
-                {result.credits} / {maxCredits} {t("credits", "学分")}
+                {chosen?.credits ?? result.credits} / {maxCredits}{" "}
+                {t("credits", "学分")}
               </strong>
               <p className="m-[8px_0_0] text-meta leading-[1.8]">
                 {t(
@@ -1033,6 +1188,24 @@ export function NextTerm({
                   `已包含该学期现有 ${result.existingCredits} 学分。`,
                 )}
               </p>
+              {result.campusReview.length > 0 && (
+                <p
+                  role="status"
+                  data-campus-review=""
+                  className="my-2 text-control"
+                >
+                  {result.campusReview.includes("campus_transfer") &&
+                    t(
+                      "Confirm approval to transfer to Columbus before enrolling. ",
+                      "选课前请核实转到 Columbus 主校的批准状态。",
+                    )}
+                  {result.campusReview.includes("program_admission") &&
+                    t(
+                      "Confirm admission to your program separately.",
+                      "专业准入资格需另行核实。",
+                    )}
+                </p>
+              )}
               {result.unresolvedExisting > 0 && (
                 <p
                   className="m-[8px_0_0] text-meta leading-[1.8]"
@@ -1045,17 +1218,147 @@ export function NextTerm({
                 </p>
               )}
               <p className="m-[8px_0_0] text-meta leading-[1.8]">
-                {result.bundle.map((c) => c.key).join(" · ") ||
+                {(chosen?.items ?? result.bundle)
+                  .map((c) => c.key)
+                  .join(" · ") ||
                   t(
                     "No additional combination fits the current evidence and limits.",
                     "当前依据与上限下没有可追加的组合。",
                   )}
               </p>
+              {result.draftLimitReached && (
+                <p className="text-meta">
+                  {t(
+                    "Drafts hold up to 24 additions.",
+                    "每次草稿最多新增 24 门课。",
+                  )}
+                </p>
+              )}
+              {(result.report.limitedBy.length > 0 || preview?.limited) && (
+                <p className="text-meta">
+                  {t(
+                    "Only part of the search was checked. Other combinations may fit.",
+                    "仅检查了部分组合，仍可能有其他可行选择。",
+                  )}
+                </p>
+              )}
+              {preview && (
+                <p
+                  role="status"
+                  data-term-section-result={preview.status}
+                  className="mt-2 text-control"
+                >
+                  {chosen
+                    ? t(
+                        "Meeting times fit and seats were open at the last check. Adding a draft keeps your current sections.",
+                        "上次核对时上课时间可排开且有余位。加入草稿会保留当前班次。",
+                      )
+                    : preview.attempts.length &&
+                        preview.attempts.every((a) => a.status === "conflict")
+                      ? t(
+                          "The checked combinations conflict. Review your fixed classes and blocked times.",
+                          "已核对组合存在时间冲突，请检查固定班次和禁排时段。",
+                        )
+                      : t(
+                          "No combination confirmed yet. Check missing sections, times or seat information and retry.",
+                          "尚未确认组合。请检查缺失的班次、上课时间或余位后重试。",
+                        )}
+                  {preview.classes && (
+                    <span className="block break-words">
+                      {preview.classes.join(" · ")}
+                    </span>
+                  )}
+                  {preview.checkedAt && (
+                    <time
+                      dateTime={preview.checkedAt}
+                      className="block text-meta"
+                    >
+                      {new Date(preview.checkedAt).toLocaleString(
+                        locale === "en" ? "en-US" : "zh-CN",
+                      )}
+                    </time>
+                  )}
+                </p>
+              )}
+              {preview?.knowledge && (
+                <div className="mt-2 min-w-0 text-meta leading-relaxed">
+                  {preview.knowledge.status === "review" ? (
+                    t(
+                      "Current workload evidence is unavailable. The original ranking applies.",
+                      "本学期负担依据不足，已保留原排序。",
+                    )
+                  ) : (
+                    <>
+                      <p>
+                        {t("Before comparing weekly hours", "比较周负担前")} ·{" "}
+                        {preview.knowledge.before.join(" · ")}
+                      </p>
+                      <p>
+                        {t("After comparing weekly hours", "比较周负担后")} ·{" "}
+                        {preview.classes?.join(" · ")}
+                      </p>
+                      <p>
+                        {t(
+                          "Sections with verified hours",
+                          "已核实周负担的班次",
+                        )}{" "}
+                        {preview.knowledge.coverage.known}/
+                        {preview.knowledge.coverage.total}
+                      </p>
+                      <p className="break-all">
+                        {t("Knowledge release", "资料版本")}{" "}
+                        {preview.knowledge.release}
+                      </p>
+                      {preview.knowledge.sources.map((row) => (
+                        <a
+                          key={row.claim}
+                          className="block text-primary underline"
+                          href={row.source}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {row.course} · {row.classNumber} · {row.weeklyHours}{" "}
+                          {t("hours per week", "小时/周")}
+                        </a>
+                      ))}
+                      {preview.knowledge.conflicts.map((row) => (
+                        <a
+                          key={row.claim}
+                          className="block text-warning underline"
+                          href={row.source}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {row.course} ·{" "}
+                          {t(
+                            "Conflicting sources need review",
+                            "来源冲突，需复核",
+                          )}
+                        </a>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
+            {!!result.bundle.length && (
+              <button
+                type="button"
+                disabled={checking || busy}
+                onClick={() => void checkSections()}
+                className="min-h-11 text-control font-semibold text-primary disabled:opacity-55"
+              >
+                {t("Check sections and seats", "核对班次与余位")}
+              </button>
+            )}
             <button
               className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
-              disabled={checking || !result.bundle.length}
-              onClick={() => void addChecked(result!.bundle)}
+              disabled={
+                checking || !result.bundle.length || (!!preview && !chosen)
+              }
+              onClick={() =>
+                void addChecked(chosen?.items ?? result!.bundle, !!chosen)
+              }
             >
               <Iconify iconify="lucide:plus" size={16} />
               {t("Add combination to board", "将组合加入看板")}
@@ -1154,10 +1457,15 @@ export function NextTerm({
                   )}
                   {c.eligibility === "conditional" && (
                     <li>
-                      {t(
-                        "Requires successful completion of your current prerequisite",
-                        "需先通过当前正在修读的先修课",
-                      )}
+                      {result.campusReview.length
+                        ? t(
+                            "Check campus, program and prerequisite conditions before enrolling.",
+                            "选课前请核实校区、专业与先修条件。",
+                          )
+                        : t(
+                            "Requires successful completion of your current prerequisite",
+                            "需先通过当前正在修读的先修课",
+                          )}
                     </li>
                   )}
                   {c.conflict && (
@@ -1222,8 +1530,8 @@ export function NextTerm({
           className={`leading-[1.7] text-muted-foreground ${compact ? "text-meta" : "text-control"}`}
         >
           {t(
-            "Reviewed requirement option +45; unreviewed option +15; matching sample semester +25, another sample semester +8; existing planned course +10; preferred subject +25; evaluation 0–40 when prioritized, otherwise 0–15 using (score × responses + 3.6 × 20) / (responses + 20); conflicting observations −20. Missing ratings receive a neutral ranking baseline and remain labelled unknown. Instruments are never pooled. A 128-state beam search proposes a workload-limited combination; it does not guarantee the optimum or degree applicability.",
-            "已核对要求可选课 +45；未核对候选 +15；对应样表学期 +25，其他样表学期 +8；已有计划记录 +10；偏好科目 +25；评价优先时计 0–40 分，否则计 0–15 分，按 (评分 × 回答数 + 3.6 × 20) / (回答数 + 20) 收缩后排序；记录冲突 −20。缺失评价使用中性排序基准，仍显示未知。不同评价工具不混合。保留 128 个状态的束搜索提供受负担限制的组合，不保证全局最优或毕业适用性。",
+            "Reviewed requirement option +45; unreviewed option +15; matching sample semester +25, another sample semester +8; existing planned course +10; preferred subject +25; evaluation 0–40 when prioritized, otherwise 0–15 using (score × responses + 3.6 × 20) / (responses + 20); conflicting observations −20. Missing ratings receive a neutral ranking baseline and remain labelled unknown. Instruments are never pooled. The draft favors distinct requirement progress before ratings. Large searches retain up to 128 partial combinations. Confirm degree applicability separately.",
+            "已核对要求可选课 +45；未核对候选 +15；对应样表学期 +25，其他样表学期 +8；已有计划记录 +10；偏好科目 +25；评价优先时计 0–40 分，否则计 0–15 分，按 (评分 × 回答数 + 3.6 × 20) / (回答数 + 20) 收缩后排序；记录冲突 −20。缺失评价使用中性排序基准，仍显示未知。不同评价工具不混合。组合优先考虑不同要求的实际进度，再比较评价。较大搜索最多保留 128 个部分组合，是否计入毕业要求需另行核对。",
           )}
         </p>
         <p
