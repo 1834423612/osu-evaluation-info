@@ -309,8 +309,6 @@ function PlanningWorkspaceBody({
               file as File,
               choice?.source ?? "auto",
               token.signal,
-              choice?.origin ?? "export",
-              choice?.auditMode ?? "unknown",
             )
           ).plan,
         progress: (done, total, batch, batches) => {

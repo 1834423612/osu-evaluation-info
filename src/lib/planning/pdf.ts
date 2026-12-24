@@ -6,10 +6,7 @@ export async function extractPlan(
   file: File,
   _source: Plan["source"] | "auto",
   signal?: AbortSignal,
-  _origin: Plan["pdfOrigin"] = "export",
-  _auditMode: Plan["auditMode"] = "unknown",
 ) {
-  void _auditMode; // The document body determines its view.
   if (file.size > importLimits.size) throw Error("size:" + file.size);
   const data = new Uint8Array(await file.arrayBuffer());
   try {
