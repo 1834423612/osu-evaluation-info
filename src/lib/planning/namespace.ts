@@ -8,6 +8,18 @@ export function planningSchema(env: NodeJS.ProcessEnv = process.env) {
 }
 export function planningTable(
   table:
+    | "academic_source"
+    | "academic_source_scope"
+    | "source_attempt"
+    | "evidence_span"
+    | "academic_claim"
+    | "claim_evidence"
+    | "claim_review"
+    | "syllabus_feature"
+    | "knowledge_release"
+    | "knowledge_member"
+    | "knowledge_active"
+    | "knowledge_activation"
     | "source_document"
     | "curriculum_version"
     | "source_asset"

@@ -72,7 +72,7 @@ export const scenarios = [
   {
     seed: "student",
     routes:
-      "admin/analytics/contexts admin/analytics admin/diagnostics/detail admin/diagnostics calendar/academic calendar/feed.ics calendar/feed calendar/import calendar/links calendar/public diagnostics/cache diagnostics/context diagnostics/report page-links/[id] page-links planning/backup planning/curricula planning/education planning/reference planning/shares/read planning/shares planning/templates popular share-actions shares/[id]/events shares/[id] shares/read shares/resolve shares ssle/roster sync telemetry transfers/[id] transfers/request transfers",
+      "admin/analytics/contexts admin/analytics admin/diagnostics/detail admin/diagnostics calendar/academic calendar/feed.ics calendar/feed calendar/import calendar/links calendar/public diagnostics/cache diagnostics/context diagnostics/report page-links/[id] page-links planning/backup planning/curricula planning/education planning/reference planning/knowledge planning/shares/read planning/shares planning/templates popular share-actions shares/[id]/events shares/[id] shares/read shares/resolve shares ssle/roster sync telemetry transfers/[id] transfers/request transfers",
     minimum: {
       "osu_identity_dev.calendar_link": 6,
       "osu_identity_dev.sync_item": 60,

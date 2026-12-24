@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "directory": "directory.json",
+  "samples": "sample-directory.json",
+  "coverage": "partial",
+  "policy": {
+    "fetch": false,
+    "archive": false,
+    "excerpt": false,
+    "display": false
+  },
+  "ownerRole": "academic-evidence-reviewer",
+  "departments": [
+    {
+      "owner": "Registrar",
+      "parent": "Ohio State",
+      "aliases": [],
+      "retired": false,
+      "programs": []
+    },
+    {
+      "owner": "Business",
+      "parent": "Ohio State",
+      "aliases": ["Fisher"],
+      "retired": false,
+      "programs": ["57620cb4d496ab00", "ce820114ae375c78"]
+    },
+    {
+      "owner": "Engineering",
+      "parent": "Ohio State",
+      "aliases": [],
+      "retired": false,
+      "programs": ["f6105ce5bf14b31a"]
+    },
+    {
+      "owner": "Arts and Sciences",
+      "parent": "Ohio State",
+      "aliases": [],
+      "retired": false,
+      "programs": ["5e1737a9dbeee281"]
+    },
+    {
+      "owner": "Social Work",
+      "parent": "Ohio State",
+      "aliases": [],
+      "retired": false,
+      "programs": ["d38cae4c57a5e723"]
+    },
+    {
+      "owner": "Education and Human Ecology",
+      "parent": "Ohio State",
+      "aliases": [],
+      "retired": false,
+      "programs": ["f87e8f350ac5f1aa"]
+    }
+  ],
+  "programLinks": [
+    {
+      "program": "57620cb4d496ab00",
+      "bdp": 918,
+      "version": 30392,
+      "state": "pending"
+    },
+    {
+      "program": "ce820114ae375c78",
+      "bdp": 641,
+      "version": 26941,
+      "state": "pending"
+    },
+    {
+      "program": "f6105ce5bf14b31a",
+      "bdp": 403,
+      "version": 34253,
+      "state": "pending",
+      "samples": ["a133d9c2fbfeeae0"]
+    },
+    {
+      "program": "5e1737a9dbeee281",
+      "bdp": 1348,
+      "version": 35255,
+      "state": "pending"
+    },
+    {
+      "program": "d38cae4c57a5e723",
+      "bdp": 1484,
+      "version": 32489,
+      "state": "pending",
+      "samples": ["b5a6d9c6f5dec31b"]
+    }
+  ],
+  "sources": [
+    {
+      "key": "registrar-bdp",
+      "document": "a7331144170972ba9c1f01f2",
+      "owner": "Registrar",
+      "kind": "requirements",
+      "reviewDays": 30
+    },
+    {
+      "key": "registrar-order",
+      "document": "8b585e8afdfc766a55114e7a",
+      "owner": "Registrar",
+      "kind": "exceptions",
+      "reviewDays": 30
+    },
+    {
+      "key": "registrar-terms",
+      "document": "8e92b21cb79712f835a66316",
+      "owner": "Registrar",
+      "kind": "requirements",
+      "reviewDays": 30
+    },
+    {
+      "key": "fisher-core",
+      "document": "9a8e28fc06d19aa053c83654",
+      "owner": "Business",
+      "kind": "requirements",
+      "reviewDays": 7
+    },
+    {
+      "key": "fisher-admission",
+      "document": "821aa062e788f7473aca2c00",
+      "owner": "Business",
+      "kind": "admission",
+      "reviewDays": 7
+    }
+  ],
+  "authorityIndex": "https://oaa.osu.edu/about-office/campuses-and-colleges",
+  "campuses": [
+    {
+      "code": "COL",
+      "name": "Columbus",
+      "url": "https://osu.edu/",
+      "state": "pending"
+    },
+    {
+      "code": "LMA",
+      "name": "Lima",
+      "url": "https://lima.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "code": "MNS",
+      "name": "Mansfield",
+      "url": "https://mansfield.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "code": "MRN",
+      "name": "Marion",
+      "url": "https://osumarion.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "code": "NWK",
+      "name": "Newark",
+      "url": "https://newark.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "code": "WST",
+      "name": "CFAES Wooster",
+      "url": "https://wooster.osu.edu/",
+      "state": "pending"
+    }
+  ],
+  "officialColleges": [
+    {
+      "name": "Arts and Sciences",
+      "url": "https://artsandsciences.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Business",
+      "url": "https://fisher.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Dentistry",
+      "url": "https://dent.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Education and Human Ecology",
+      "url": "https://ehe.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Engineering",
+      "url": "https://engineering.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Food, Agricultural, and Environmental Sciences",
+      "url": "https://cfaes.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Public Affairs",
+      "url": "https://glenn.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Law",
+      "url": "https://moritzlaw.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Medicine",
+      "url": "https://medicine.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Nursing",
+      "url": "https://nursing.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Optometry",
+      "url": "https://optometry.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Pharmacy",
+      "url": "https://pharmacy.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Public Health",
+      "url": "https://cph.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Social Work",
+      "url": "https://csw.osu.edu/",
+      "state": "pending"
+    },
+    {
+      "name": "Veterinary Medicine",
+      "url": "https://vet.osu.edu/",
+      "state": "pending"
+    }
+  ]
+}
