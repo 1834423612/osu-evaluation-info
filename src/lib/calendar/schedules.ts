@@ -1,3 +1,4 @@
+import { explicitAsync, localDate } from "../planning/meeting-calendar.ts";
 import { newYorkTime } from "./dates.ts";
 export { newYorkTime } from "./dates.ts";
 import type { Plan } from "../planning/model.ts";
@@ -67,10 +68,9 @@ export function calendarFromSimulation(
     .flatMap((choice) =>
       choice.sections.flatMap((section) =>
         section.meetings.flatMap((meeting) =>
-          [
-            meeting.startDate?.slice(0, 10),
-            meeting.endDate?.slice(0, 10),
-          ].filter((value): value is string => !!value),
+          [localDate(meeting.startDate), localDate(meeting.endDate)].filter(
+            (value): value is string => !!value,
+          ),
         ),
       ),
     )
@@ -85,23 +85,19 @@ export function calendarFromSimulation(
       )
         throw Error("placement_changed");
       const suffix = campus && campus !== home ? " · " + campus : "";
-      if (
-        !section.meetings.some((meeting) => meetingSlots([meeting]).length) &&
-        /distance learning|^DL$/i.test(section.instructionMode)
-      )
-        flexible.push(choice.key + suffix);
+      if (explicitAsync(section)) flexible.push(choice.key + suffix);
       for (const [index, meeting] of simulationMeetings(
         section.meetings,
       ).entries()) {
         const slots = meetingSlots([meeting]);
-        const start = meeting.startDate?.slice(0, 10),
-          end = meeting.endDate?.slice(0, 10);
+        const start = localDate(meeting.startDate),
+          end = localDate(meeting.endDate);
         if (!start || !end) continue;
-        let cursor = new Date(start + "T12:00:00Z");
+        const cursor = new Date(start + "T12:00:00Z");
         for (
           let count = 0;
           count < 370 && cursor.toISOString().slice(0, 10) <= end;
-          count++, cursor = new Date(+cursor + 86400000)
+          count++, cursor.setUTCDate(cursor.getUTCDate() + 1)
         ) {
           const date = cursor.toISOString().slice(0, 10),
             day = (cursor.getUTCDay() + 6) % 7;

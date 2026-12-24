@@ -2,6 +2,57 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Planning search and evidence checks
+
+Use Node 24, Python with the project packages and a clean external report directory. Export PLANNING_ORTOOLS_PYTHON as the absolute path to Python with OR-Tools. Put PostgreSQL 18 tools including pg_dump and pg_restore on PATH. The strict check requires a non-root account and a free local port for an isolated temporary cluster. It fails on missing suites, skips, empty results and absent S, R or M case identifiers. The [knowledge audit](planning/knowledge.md) checks its separate K cases. The browser command requires a running local dev site and Playwright with Chromium as described below. It uses synthetic local history and mocked catalog responses.
+
+```sh
+export REPORT_DIR="$(mktemp -d)"
+KNOWLEDGE_PG18_TEST=1 node scripts/planning/check-suites.mjs
+node scripts/planning/audit-engine.mjs --suite exact --seed 20261223 --cases 1000 --out "$REPORT_DIR/exact"
+node scripts/planning/audit-engine.mjs --suite adversarial --seed 20261224 --cases 10000 --out "$REPORT_DIR/stress"
+node scripts/planning/audit-engine.mjs --suite mutation --out "$REPORT_DIR/mutation"
+node scripts/planning/audit-degree.mjs --seed 20261223 --cases 300 --cp --out "$REPORT_DIR/degree-cp"
+node scripts/planning/knowledge/audit.mjs --offline --fixtures tests/planning/knowledge --out "$REPORT_DIR/kb"
+node scripts/planning/knowledge/rehearse.mjs --local-ephemeral --out "$REPORT_DIR/restore"
+PLANNING_TEST_BASE_URL=http://127.0.0.1:3000 node tests/planning/section-witness.browser.mjs
+```
+
+Replay only a generated failure descriptor. Replace CASE with its case ID. The descriptor contains only the generator, seed, index and digest. Without failures the mutation suite checks reduction on an injected truncation. Use fresh output paths for each run. For the ten-seed check repeat exact with seeds 20261223 through 20261232.
+
+```sh
+node scripts/planning/audit-engine.mjs --replay "$REPORT_DIR/exact/failures/CASE.json" --shrink --out "$REPORT_DIR/replay"
+```
+
+The strict entry point runs these files individually. The separate [degree audit](planning/degree-search.md) counts both coverage modes per route.
+
+```text
+tests/planning/simulation-exact.test.mjs
+tests/planning/simulation-audit.test.mjs
+tests/planning/simulation-worker.test.mjs
+tests/planning/next-term-search.test.mjs
+tests/planning/next-term-sections.test.mjs
+tests/planning/recommendation-campuses.test.mjs
+tests/planning/reference-solver-impact.test.mjs
+tests/planning/reference-solver-knowledge.test.mjs
+tests/planning/reference-solver-mansfield.test.mjs
+tests/planning/reference-solver-oracle.test.mjs
+tests/planning/reference-solver-search.test.mjs
+tests/planning/reference-cp-sat.test.mjs
+tests/planning/knowledge-postgres.test.mjs
+tests/planning/knowledge-rules.test.mjs
+tests/planning/knowledge.integration.test.mjs
+tests/syllabus/workload.test.mjs
+tests/analytics/privacy.test.mjs
+tests/catalog/browser-transport.test.mjs
+```
+
+The campus and publication checks use a disposable PostgreSQL instance. Scope the local test flag to this command.
+
+```sh
+CATALOG_LOCAL_BENCHMARK=1 node --test tests/catalog/mirror-publication.test.mjs
+```
+
 ## BDP audits, report updates and large imports
 
 Offline tests use generated rows to check Standard, Compact, Expanded, Student Plan and transfer transcripts, source matching, public template filtering, stale writers and three majors with 3,600 choices. The browser tests need a local dev site, Playwright and Chromium. Use the Playwright setup below. These bilingual tests use synthetic PDFs and isolated local storage. They simulate report imports and downloads without changing a BDP account. Set PLANNING_TEST_OUTPUT for degree screenshots and PLANNING_SCREENSHOT_DIR for guide and recovery captures. Never commit real reports, names, extracted text or account screenshots.

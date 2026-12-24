@@ -86,7 +86,7 @@ const catalog = [
         section: "online",
         courseOfferingNumber: "1",
         termCode: "1272",
-        instructionMode: "Distance Learning",
+        instructionMode: "Asynchronous online",
         meetings: [],
       },
     ],

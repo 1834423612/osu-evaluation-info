@@ -1,3 +1,4 @@
+import { inspectLayout } from "./knowledge/layout.mjs";
 // Offline extraction of hash-verified public PDFs. Private files are never traversed.
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -38,7 +39,7 @@ for (const record of Object.values(state.sources)) {
         );
         if (
           cached.sha256 === source.sha256 &&
-          cached.parserVersion === "pdfjs-geometry-v2" &&
+          cached.parserVersion === "pdfjs-geometry-v3" &&
           (cached.status === "unsupported" ||
             (Array.isArray(cached.blocks) &&
               cached.blocks.length <= 30000 &&
@@ -81,10 +82,11 @@ for (const record of Object.values(state.sources)) {
         join(cache, "extracted", source.sha256 + ".json"),
         JSON.stringify({
           sha256: source.sha256,
-          parserVersion: "pdfjs-geometry-v2",
+          parserVersion: "pdfjs-geometry-v3",
           status: "extracted",
           extractedAt: new Date().toISOString(),
           pageCount: pdf.numPages,
+          layoutIssues: inspectLayout({ blocks, pageCount: pdf.numPages }),
           blocks,
         }) + "\n",
       );
@@ -97,7 +99,7 @@ for (const record of Object.values(state.sources)) {
           join(cache, "extracted", source.sha256 + ".json"),
           JSON.stringify({
             sha256: source.sha256,
-            parserVersion: "pdfjs-geometry-v2",
+            parserVersion: "pdfjs-geometry-v3",
             extractedAt: new Date().toISOString(),
             status: "unsupported",
             reason:

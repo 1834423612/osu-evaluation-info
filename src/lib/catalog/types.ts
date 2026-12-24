@@ -61,6 +61,8 @@ export type CatalogAvailability = {
   fetchedAt: string | null;
 };
 export type CatalogCourse = {
+  /** Present only when the source identifies a catalog release. */
+  publication?: string;
   archive?: {
     reason: "term-not-listed" | "not-in-latest-snapshot";
     snapshotAt: string;

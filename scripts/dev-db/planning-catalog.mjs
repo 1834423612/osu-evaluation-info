@@ -1,6 +1,43 @@
 import { campusRecords, syntheticCampusRows } from "./planning-mansfield.mjs";
 import { validateSandbox } from "./environment.mjs";
 
+// Keep the original class-number slots stable in existing local drafts.
+export const campusFixtures = {
+  COL: { name: "Columbus", slot: 0 },
+  LMA: { name: "Lima", slot: 3 },
+  MNS: { name: "Mansfield", slot: 2 },
+  MRN: { name: "Marion", slot: 4 },
+  NWK: { name: "Newark", slot: 5 },
+  WST: { name: "Wooster", slot: 6 },
+};
+
+// Independently checked against the release02 local archive. Only exact
+// campus rows are eligible, including the gaps for Wooster in autumn.
+async function regionalArchive(db) {
+  const {
+    rows: [batch],
+  } = await db.query(`
+ WITH matched AS (
+  SELECT o.term_code,o.campus_code,d.title,d.description,d.code,o.course_id,o.offering_number,
+    d.credits_min::text lo,d.credits_max::text hi,d.attributes,d.definition_id
+  FROM osu_planning_reference_20261212.course_definition d
+  JOIN osu_planning_reference_20261212.course_offering o USING(definition_id)
+  WHERE o.term_code IN ('1268','1272') AND d.status='A' AND d.career='Undergraduate' AND o.verification='exact_match'
+    AND o.campus_code IN ('LMA','MRN','NWK','WST')
+    AND d.code IN ('MATH 1151','ENGLISH 1110.01','PSYCH 1100','GENED 1201','CSE 1223','ECON 2001.01','CHEM 1210')
+ ), evidence AS (
+  SELECT jsonb_agg(to_jsonb(q) ORDER BY q.term_code,q.campus_code COLLATE "C",q.code COLLATE "C",q.course_id,q.offering_number) items FROM matched q
+ )
+ SELECT items,encode(sha256(convert_to(items::text,'UTF8')),'hex') digest FROM evidence`);
+  if (
+    batch?.digest !==
+      "a188bf985d245524ca96e387fd9f6e0bc270940f007e4ff701dd33bbe12d2d17" ||
+    batch.items.length !== 46
+  )
+    throw Error("Unverified development regional offerings");
+  return batch.items;
+}
+
 // Matched 135/135 identities, titles, descriptions, attributes and min/max
 // units against the isolated catalog release on 2026-12-12. Never import
 // terms not present in that comparison or use a definition as a fallback.
@@ -29,6 +66,7 @@ order by o.term_code, d.code collate "C",o.course_id
   const records = [
     ...result.items.map((item) => ({ ...item, campus_code: "COL" })),
     ...(await campusRecords(db)),
+    ...(await regionalArchive(db)),
   ];
   for (const item of records) {
     if (!terms.has(item.term_code)) terms.set(item.term_code, []);
@@ -42,7 +80,7 @@ order by o.term_code, d.code collate "C",o.course_id
     term.push(item);
   }
   console.log(
-    "[dev] release02 · 135 checked Columbus records and 91 checked campus records across 1268 and 1272 · synthetic meetings, seats and student histories",
+    "[dev] release02 · 135 Columbus records and 137 additional checked records across six campuses in 1268 and 1272 · synthetic meetings, seats and student histories",
   );
   return terms;
 }
@@ -122,6 +160,20 @@ export function catalogRows(offerings, archive, term) {
       departments,
     ))
       add(campus, row);
+    for (const campus of ["LMA", "MRN", "NWK", "WST"]) {
+      const labels = ["PSYCH 1100", "CHEM 1210", "ENGLISH 1110.01"];
+      if (campus !== "WST" || term === "1272")
+        labels.push("MATH 1151", "GENED 1201");
+      if (campus !== "WST") labels.push("ECON 2001.01");
+      if (campus === "NWK") labels.push("CSE 1223");
+      for (const code of labels) {
+        const source = rows.get(code)?.get("COL");
+        if (!source) throw Error("Missing synthetic course template " + code);
+        const row = source.slice(0, 6);
+        row[5] = "DEV · " + campus + " · " + row[2];
+        add(campus, row);
+      }
+    }
   } else {
     const legacy = new Set(
       offerings.slice(0, 3).map((row) => row[0] + " " + row[1]),

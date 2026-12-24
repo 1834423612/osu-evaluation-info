@@ -74,7 +74,7 @@ if __name__ == '__main__':
     args = p.parse_args()
     folder = Path(args.cache)
     state = json.loads((folder / 'state.json').read_text())
-    count = 0
+    rejected = []
     all_candidates = {}
     for record in state['sources'].values():
         if record.get('contentType') not in ('text/html', 'application/pdf') or not record.get('sha256'):
@@ -89,9 +89,13 @@ if __name__ == '__main__':
                 candidates = structure_math_schedule(evidence,record,metadata)
         else:
             candidates = structure((folder / record['sha256']).read_bytes(), record)
+        if not candidates:
+            rejected.append({'sha256':record['sha256'], 'media':record['contentType'],
+                             'reason':'unsupported-layout', 'reviewStatus':'pending'})
         for candidate in candidates:
             (folder / (candidate['id']+'.json')).write_text(json.dumps(candidate,indent=2)+'\n')
             all_candidates[candidate['id']] = candidate
+    (folder / 'layout-rejections.json').write_text(json.dumps(rejected,indent=2)+'\n')
     if args.output:
         Path(args.output).write_text(json.dumps(list(all_candidates.values()), ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     print(json.dumps({'pendingCandidates':len(all_candidates),'published':0}))

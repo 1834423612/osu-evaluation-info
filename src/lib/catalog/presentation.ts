@@ -47,7 +47,7 @@ export function isOnlineMeeting(
 ) {
   return (
     /\b(?:online|virtual)\b/i.test(meeting?.location ?? "") ||
-    /^(?:distance learning|online|fully online|DL)$/i.test(
+    /^(?:distance learning|online|fully online|DL|asynchronous online|synchronous online)$/i.test(
       instructionMode.trim(),
     )
   );

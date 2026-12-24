@@ -1,3 +1,15 @@
+export function resolveDiscoveryCampus(
+  campuses: { code: string }[],
+  selectedCampus: string,
+) {
+  // Snapshot counts can vary by term. A chosen location must never fall back.
+  const campus =
+    selectedCampus ||
+    campuses.find((entry) => entry.code === "COL")?.code ||
+    campuses[0]?.code;
+  return campuses.some((entry) => entry.code === campus) ? campus : undefined;
+}
+
 // Sections and instructors are grouped by code. Do not inherit the first
 // offering's career when another is missing it or disagrees.
 export const offeringSQL = `

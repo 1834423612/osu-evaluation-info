@@ -124,6 +124,7 @@ export function conflictLabel(conflict: SimulationConflict, locale: Locale) {
           )
         : t("Overlap", "时间重叠");
   return (
+    (conflict.date ? conflict.date + " " : "") +
     day +
     " " +
     (duration ? range : simulationTime(conflict.start)) +

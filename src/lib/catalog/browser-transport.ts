@@ -173,7 +173,11 @@ export function createCatalogTransport(
     }
   }
 
-  const requestLive: typeof fetch = async (input, init = {}) => {
+  const requestLive = async (
+    input: RequestInfo | URL,
+    init: RequestInit = {},
+    evaluations: boolean,
+  ) => {
     const local = new URL(String(input), "https://catalog.invalid");
     // Local generations contain all courses and facets, including live-search
     // examples. Never discover or probe a third-party endpoint in this mode.
@@ -207,7 +211,7 @@ export function createCatalogTransport(
           fetchedAt,
         });
       }
-      await enrich(result.courses, init.signal);
+      if (evaluations) await enrich(result.courses, init.signal);
       const available = result.courses.filter(
         (course) =>
           course.evaluation && course.evaluation.status !== "unavailable",
@@ -345,7 +349,7 @@ export function createCatalogTransport(
             ? [result.course]
             : []
           : result.courses;
-      await enrich(courses, signal);
+      if (evaluations) await enrich(courses, signal);
       if (resource === "catalog") {
         const count = courses.filter(
           (c) => c.evaluation && c.evaluation.status !== "unavailable",
@@ -360,14 +364,18 @@ export function createCatalogTransport(
     }
     return Response.json(result);
   };
-  const request: typeof fetch = (input, init) => {
+  const request = (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+    { evaluations = true } = {},
+  ) => {
     if (init?.signal?.aborted) return Promise.reject(init.signal.reason);
     const url = new URL(String(input), "https://catalog.invalid");
     const seats = url.pathname === PATHS.availability;
     return debugResponse(
       seats ? "seats" : "catalog",
       url.pathname + url.search,
-      () => requestLive(input, init),
+      () => requestLive(input, init, evaluations),
       () =>
         seats
           ? { availability: null }
@@ -397,3 +405,7 @@ export function createCatalogTransport(
 
 export const catalogTransport = createCatalogTransport();
 export const fetchCatalogResource = catalogTransport.request;
+
+/** Course and requirement checks must not implicitly submit a list for ratings. */
+export const fetchCatalogMetadata: typeof fetch = (input, init) =>
+  catalogTransport.request(input, init, { evaluations: false });

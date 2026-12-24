@@ -119,6 +119,29 @@ export function analyticsBeforeSend(
     /* Restricted storage does not break the application. */
   }
   if (!payload || typeof payload !== "object") return payload;
+  // Workspace titles, file names, tags and solver reports can contain imported
+  // records. Keep only transport fields and the static action data below.
+  if (planning) {
+    const transport = new Set([
+      "website",
+      "hostname",
+      "language",
+      "screen",
+      "url",
+      "referrer",
+      "name",
+      "path",
+    ]);
+    payload = Object.fromEntries(
+      Object.entries(payload).filter(([key, value]) =>
+        key === "data"
+          ? value && typeof value === "object" && !Array.isArray(value)
+          : transport.has(key) &&
+            typeof value === "string" &&
+            (key !== "name" || /^[a-z][a-z0-9_-]{0,79}$/.test(value)),
+      ),
+    );
+  }
   // Academic workspace events contain only static UI metadata, never imported data.
   if (planning && payload.data && typeof payload.data === "object") {
     const fields = new Set([
@@ -169,7 +192,11 @@ export function analyticsBeforeSend(
             return u.origin + u.pathname;
           const params = new URLSearchParams();
           for (const [k, x] of u.searchParams)
-            if (/^utm_(source|medium|campaign|term|content)$/i.test(k))
+            if (
+              !planning &&
+              !/^\/(planning|calendar)(?:\/|$)/.test(u.pathname) &&
+              /^utm_(source|medium|campaign|term|content)$/i.test(k)
+            )
               params.set(k, x.slice(0, 80));
           u.search = params.toString();
           u.hash = "";

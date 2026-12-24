@@ -24,6 +24,8 @@ export const documentSchema = z
     geSystems: z.array(z.enum(["GEN", "GEL"])).max(2),
     publicationStatus: z.enum(["draft", "published", "unknown"]),
     courseReferences: z.array(code).max(1000),
+    courseReferenceCount: z.number().int().nonnegative().optional(),
+    courseReferencesTruncated: z.boolean().optional(),
     pageCount: z.number().int().min(1).max(100).nullable(),
     extractionStatus: z.enum(["references", "unstructured", "unsupported"]),
     extractionIssue: z

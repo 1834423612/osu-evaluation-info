@@ -329,6 +329,7 @@ export function ruleRoutes(
   }
   let limited = false,
     operations = 0;
+  const counts = { generated: 0, duplicates: 0, discarded: 0 };
   function best(routes: Route[], n = width) {
     const seen = new Set<string>();
     const keep: Route[] = [];
@@ -340,12 +341,16 @@ export function ruleRoutes(
           .sort()
           .join("|") +
         "#" +
-        r.gaps.map((g) => g.path).join(",");
-      if (seen.has(signature)) continue;
+        JSON.stringify([r.gaps, r.checks]);
+      if (seen.has(signature)) {
+        counts.duplicates++;
+        continue;
+      }
       seen.add(signature);
       if (keep.length === n) {
         limited = true;
-        break;
+        counts.discarded++;
+        continue;
       }
       keep.push(r);
     }
@@ -393,6 +398,7 @@ export function ruleRoutes(
       const group = reconcile(members, n);
       const pending = new Map<string, Partial[]>();
       function add(choice: Partial) {
+        counts.generated++;
         if (!all && met(choice)) {
           done.push(choice.route);
           return;
@@ -471,11 +477,15 @@ export function ruleRoutes(
       if (truncated) break;
       active = [...pending.values()].flatMap((pool) => {
         pool.sort((a, b) => rank(a.route, b.route));
-        if (pool.length > width) limited = true;
+        if (pool.length > width) {
+          limited = true;
+          counts.discarded += pool.length - width;
+        }
         return pool.slice(0, width);
       });
       if (active.length > 256) {
         limited = true;
+        counts.discarded += active.length - 256;
         active.sort(
           (a, b) =>
             b.used - a.used ||
@@ -783,5 +793,5 @@ export function ruleRoutes(
       needs: route.needs.filter((n) => !n.reused),
     })!,
   );
-  return { routes, limited };
+  return { routes, limited, counts, operations };
 }

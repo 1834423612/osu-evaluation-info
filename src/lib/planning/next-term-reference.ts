@@ -11,7 +11,7 @@ import {
   type Selection,
   dependencies,
 } from "./reference-optimizer.ts";
-import { semesterCampus } from "./workspace.ts";
+import { semesterCampus, semesterCampusInfo } from "./schedule.ts";
 import { academicRows } from "./academic-evidence.ts";
 import { semesterCatalogCode } from "./simulation.ts";
 import {
@@ -73,6 +73,35 @@ function allowedCodes(plan: Plan, program: Program, tree: RefTree) {
   return { allowed, singleChoice };
 }
 
+/** A Columbus timetable only establishes that classes can fit. A campus
+ * switch and admission to the receiving program require separate evidence.
+ * An approval belongs to the saved program, origin and effective date. */
+export function termCampusReview(
+  plan: Plan,
+  program: Program | undefined,
+  current: string,
+  target: string,
+  career: string | undefined,
+) {
+  if (career !== "UGRD" || semesterCampus(plan, target) !== "COL") return [];
+  const location = semesterCampusInfo(plan, current);
+  const goal = program?.studyGoal;
+  const home =
+    location.source === "default" && goal ? goal.campus : location.campus;
+  // A conflicting profile falls back to COL for browsing only.
+  if (home === "COL" && location.source !== "conflict") return [];
+  const approved =
+    location.source !== "conflict" &&
+    goal?.campus === home &&
+    goal.campusApproved &&
+    goal.move &&
+    goal.move <= semesterCatalogCode(target);
+  return [
+    ...(!approved ? ["campus_transfer"] : []),
+    ...(goal?.admission !== "admitted" ? ["program_admission"] : []),
+  ];
+}
+
 /** A single-term draft never forecasts offerings or inherits an earlier printed credit value. */
 export function nextTermEvidence(
   plan: Plan,
@@ -80,6 +109,7 @@ export function nextTermEvidence(
   target: string,
   { tree, catalog }: NextTermSource,
   limits: {
+    currentTerm: string;
     maxCredits: number;
     maxQuantitative: number;
     quantitativeSubjects: string[];
@@ -98,20 +128,28 @@ export function nextTermEvidence(
     (tree.program.campuses.length && !tree.program.campuses.includes(campus))
   )
     throw Error("reference_mismatch");
-  const { profile: study, choices } = studyProblems({
-    tree,
-    catalog,
-    plan,
-    options: {
-      start: term,
-      count: 1,
-      summer: false,
-      forecast: false,
-      limit: limits.maxCredits,
-      heavyLimit: limits.maxQuantitative,
-      sensitive: limits.quantitativeSubjects,
+  const {
+    profile: study,
+    choices,
+    limited,
+    pinned,
+  } = studyProblems(
+    {
+      tree,
+      catalog,
+      plan,
+      options: {
+        start: term,
+        count: 1,
+        summer: false,
+        forecast: false,
+        limit: limits.maxCredits,
+        heavyLimit: limits.maxQuantitative,
+        sensitive: limits.quantitativeSubjects,
+      },
     },
-  });
+    { width: 120 },
+  );
   const career = referenceCareer(tree.program);
   if (!career) throw Error("unknown_career");
   const offerings = new Map<string, TermOffering | null>();
@@ -135,6 +173,13 @@ export function nextTermEvidence(
     fixed[key] = { min: row.credits, max: row.credits, title: row.title };
   }
   const { allowed, singleChoice } = allowedCodes(plan, program, tree);
+  const campusReview = termCampusReview(
+    plan,
+    program,
+    limits.currentTerm,
+    target,
+    tree.program.career,
+  );
 
   const inProgress = new Set<string>();
   const required = new Set<string>();
@@ -165,17 +210,44 @@ export function nextTermEvidence(
     }
   }
 
-  // A partial semester can only use one coherent requirement route. Prefer
-  // routes that retain completed or scheduled choices over replacements.
-  const routes = choices.map(({ route }) => ({
-    codes: new Set(route.needs.map((n) => n.code)),
-    matched: route.needs.filter((n) => Object.hasOwn(study.fixed, n.code))
-      .length,
-  }));
-  const matched = Math.max(...routes.map((r) => r.matched));
-  const retained = routes.filter((r) => r.matched === matched);
-  const fitsRoute = (codes: string[]) =>
-    retained.some((r) => codes.every((code) => r.codes.has(code)));
+  // A named, confirmed assignment constrains the route. Subject and
+  // example preferences only sort choices. Preserve existing enrollment
+  // where an alternative would consume that same single-choice slot.
+  const paths = new Map(
+    plan.requirements
+      .filter((r) => r.programId === program.id)
+      .map((r) => [r.referenceRule?.path, r.id]),
+  );
+  const routes = choices.map(
+    ({ route }) =>
+      new Map(
+        route.needs.flatMap((n) => {
+          const id = paths.get(n.path);
+          return id && allowed.get(id)?.has(n.code)
+            ? [[n.code, id] as const]
+            : [];
+        }),
+      ),
+  );
+  const commitments = new Set([...pinned.keys(), ...required]);
+  const applicable = [...commitments].filter((code) =>
+    routes.some((r) => r.has(code)),
+  );
+  const retained = routes.filter((route) =>
+    applicable.every((code) => route.has(code)),
+  );
+  const routeFor = (codes: string[]) =>
+    retained.find((r) => codes.every((code) => r.has(code)));
+  const fitsRoute = (codes: string[]) => !!routeFor(codes);
+  const depends = new Map(
+    [...slots].map(([code, slot]) => [
+      code,
+      slot.depends.flatMap(dependencies),
+    ]),
+  );
+  const lockDependencies = new Set(
+    study.locked.flatMap(({ slot }) => slot.depends.flatMap(dependencies)),
+  );
   const baseProblem: PlacementProblem = {
     variables: [],
     base: study.base,
@@ -244,6 +316,7 @@ export function nextTermEvidence(
       problem.variables.push({ code, slots: [slot], path: "", priority: 0 });
     }
     if (!verified(problem, selection)) return;
+    if (campusReview.length) return "conditional";
     return !inProgress.size ||
       verified({ ...problem, fixed: confirmed }, selection)
       ? "eligible"
@@ -278,6 +351,11 @@ export function nextTermEvidence(
   }
   return {
     allowed,
+    campusReview,
+    limited,
+    routeFor,
+    depends,
+    lockDependencies,
     singleChoice,
     fixed,
     eligible,

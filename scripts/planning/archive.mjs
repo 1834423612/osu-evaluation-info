@@ -1,3 +1,4 @@
+import { knowledgeSchemaSql } from "./knowledge/schema.mjs";
 import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
 import { pathwaySchemaSql } from "./pathway-schema.mjs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
@@ -54,6 +55,21 @@ export async function archiveDirectory(db, input, readAsset) {
         archiveJson(document),
       ],
     );
+    const check = await db.query(
+      "SELECT 1 FROM " +
+        planningTable("source_document") +
+        " d JOIN " +
+        planningTable("source_asset") +
+        " a ON a.source_id=d.id WHERE d.id=$1 AND d.source_url=$2 AND d.sha256=$3 AND d.media_type=$4 AND a.content=$5",
+      [
+        sourceId,
+        document.url,
+        document.sha256,
+        document.mediaType,
+        asset.content,
+      ],
+    );
+    if (!check.rows.length) throw Error("Immutable source mismatch");
     if (asset.extraction) {
       const parserVersion =
         asset.extraction.parserVersion ?? "legacy-unversioned";
@@ -62,6 +78,7 @@ export async function archiveDirectory(db, input, readAsset) {
       const evidence = {
         textStorage: "unicode-replacement-v1",
         pageCount: asset.extraction.pageCount,
+        layoutIssues: asset.extraction.layoutIssues,
         blocks: asset.extraction.blocks,
         status: asset.extraction.status ?? "extracted",
         ...(asset.extraction.reason
@@ -85,6 +102,17 @@ export async function archiveDirectory(db, input, readAsset) {
           serialized,
         ],
       );
+      if (
+        !(
+          await db.query(
+            "SELECT 1 FROM " +
+              planningTable("source_extraction") +
+              " WHERE id=$1 AND source_id=$2 AND parser_version=$3 AND evidence=$4::jsonb",
+            [id, sourceId, parserVersion, serialized],
+          )
+        ).rows.length
+      )
+        throw Error("Immutable extraction mismatch");
     }
   }
   const serialized = archiveJson(directory);
@@ -132,6 +160,17 @@ export async function archiveCurricula(db, input) {
         c.academicYear,
       ],
     );
+    if (
+      !(
+        await db.query(
+          "SELECT 1 FROM " +
+            planningTable("curriculum_version") +
+            " WHERE id=$1 AND source_id=$2 AND curriculum=$3::jsonb",
+          [c.id, sourceId, archiveJson(c)],
+        )
+      ).rows.length
+    )
+      throw Error("Immutable curriculum mismatch");
   }
   return { curricula: candidates.length };
 }
@@ -222,7 +261,10 @@ async function run() {
         "\n" +
         (await ssleRosterSchemaSql(planningSchema())) +
         "\n" +
-        (await pathwaySchemaSql());
+        (await pathwaySchemaSql()) +
+        (planningSchema() === "osu_planning_dev"
+          ? "\nSET LOCAL lock_timeout=\'3s\';\n" + (await knowledgeSchemaSql())
+          : "");
       if (db.exec) await db.exec(ddl);
       else await db.query(ddl);
     }

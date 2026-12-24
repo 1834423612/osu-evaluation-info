@@ -32,6 +32,7 @@ import { semesterCampus, semesterLabel } from "@/lib/planning/workspace";
 import { semesterCourseLookups } from "@/lib/planning/course-catalog";
 import {
   defaultSimulationPreferences,
+  hasScheduleWitness,
   sectionGroups,
   type simulateSchedule,
 } from "@/lib/planning/simulation";
@@ -49,7 +50,9 @@ import { CalendarPreview } from "@/components/calendar/calendar-preview";
 import { CalendarWeek } from "@/components/calendar/calendar-week";
 import { PlanningDialog } from "./planning-surface";
 import type { UserCalendar } from "@/lib/calendar/model";
-import type { AcademicDay } from "@/lib/calendar/academic";
+import { runSimulation } from "@/lib/planning/simulation-client";
+import type { RunSettings } from "@/lib/planning/simulation-protocol";
+import { isNoClassDate, type AcademicDay } from "@/lib/calendar/academic";
 import { browserUuid } from "@/lib/uuid";
 import { simulationCourseColors } from "@/lib/planning/simulation-colors";
 import { calendarTimeBounds } from "@/lib/calendar/week";
@@ -125,6 +128,7 @@ export function SemesterSimulation({
     scope: string;
     courses: CatalogCourse[];
     failed: string[];
+    publication?: string;
   } | null>(null);
   const [view, setView] = useState("settings");
   const [showPreferences, setShowPreferences] = useState(false);
@@ -201,7 +205,8 @@ export function SemesterSimulation({
     total: 0,
     failed: 0,
   });
-  const [busy, setBusy] = useState(false),
+  const [pendingScope, setPendingScope] = useState<string | null>(null),
+    busy = pendingScope === scope,
     [message, setMessage] = useState("");
   const [result, setResult] = useState<{
     fingerprint: string;
@@ -214,7 +219,26 @@ export function SemesterSimulation({
       root.current?.scrollIntoView({ block: "start", behavior: "instant" });
   }, [result]);
   const [optionIndex, setOptionIndex] = useState(0);
-  const worker = useRef<Worker | null>(null);
+  const [priority, setPriority] = useState<RunSettings["priority"]>("balanced");
+  const [seatPolicy, setSeatPolicy] =
+    useState<RunSettings["seatPolicy"]>("any");
+  const closed = useMemo(() => {
+    const dates = new Set<string>();
+    for (const day of academicDays) {
+      if (!day.noClasses) continue;
+      const d = new Date(day.date + "T12:00Z");
+      for (
+        let n = 0;
+        n < 370 && Number.isFinite(+d);
+        n++, d.setUTCDate(d.getUTCDate() + 1)
+      ) {
+        const date = d.toISOString().slice(0, 10);
+        if (date > day.end) break;
+        if (isNoClassDate(date, [day])) dates.add(date);
+      }
+    }
+    return [...dates];
+  }, [academicDays]);
   const request = useRef<AbortController | null>(null);
   const preferences =
     plan.schedule.simulationPreferences?.[term] ?? defaultSimulationPreferences;
@@ -249,6 +273,9 @@ export function SemesterSimulation({
   );
   const fingerprint = JSON.stringify([
     scope,
+    priority,
+    seatPolicy,
+    closed,
     preferences,
     selection,
     plan.schedule.sectionChoices?.[term],
@@ -298,9 +325,8 @@ export function SemesterSimulation({
   useEffect(
     () => () => {
       request.current?.abort();
-      worker.current?.terminate();
     },
-    [],
+    [scope],
   );
   function preference(next: typeof preferences) {
     update((p) => ({
@@ -347,14 +373,20 @@ export function SemesterSimulation({
   }
   async function run() {
     request.current?.abort();
-    worker.current?.terminate();
-    setBusy(true);
+    setPendingScope(scope);
     setPhase("courses");
     setProgress({ completed: 0, total: codes.length, failed: 0 });
     setMessage("");
     setSaveNotice("");
     setResult(null);
     const controller = new AbortController();
+    controller.signal.addEventListener(
+      "abort",
+      () => {
+        if (request.current === controller) setPendingScope(null);
+      },
+      { once: true },
+    );
     request.current = controller;
     let data = loaded;
     if (data?.scope === scope) {
@@ -374,7 +406,7 @@ export function SemesterSimulation({
               response.course.campusCode.toUpperCase() !== query.campus
             )
               throw Error();
-            return response.course;
+            return response;
           } finally {
             if (!controller.signal.aborted)
               setProgress((p) => ({ ...p, completed: p.completed + 1 }));
@@ -384,8 +416,17 @@ export function SemesterSimulation({
       if (controller.signal.aborted) return;
       data = {
         scope,
+        publication: JSON.stringify(
+          responses.map((r) =>
+            r.status === "fulfilled"
+              ? [r.value.course.id, r.value.fetchedAt]
+              : null,
+          ),
+        ),
         courses: responses.flatMap((r) =>
-          r.status === "fulfilled" ? [withoutCourseAvailability(r.value)] : [],
+          r.status === "fulfilled"
+            ? [withoutCourseAvailability(r.value.course)]
+            : [],
         ),
         failed: codes.filter((_, i) => responses[i].status === "rejected"),
       };
@@ -412,7 +453,7 @@ export function SemesterSimulation({
       };
     } catch {
       if (controller.signal.aborted) return;
-      setBusy(false);
+      setPendingScope(null);
       setMessage(
         t("Could not refresh sections. Try again.", "班次刷新失败，请重试。"),
       );
@@ -424,50 +465,36 @@ export function SemesterSimulation({
     const selected = simulationSections(plan, term, data.courses, trial);
     const runFingerprint = fingerprint;
     try {
-      const active = new Worker(
-        new URL("../../lib/planning/simulation.worker.ts", import.meta.url),
-        { type: "module" },
-      );
-      worker.current = active;
-      active.onmessage = (event) => {
-        if (worker.current !== active) return;
-        active.terminate();
-        worker.current = null;
-        setBusy(false);
-        if (event.data.error)
-          setMessage(t("Could not simulate. Try again.", "模拟失败，请重试。"));
-        else {
-          setOptionIndex(0);
-          setResult({ fingerprint: runFingerprint, value: event.data.result });
-          setView("result");
-        }
-      };
-      active.onerror = () => {
-        if (worker.current !== active) return;
-        active.terminate();
-        worker.current = null;
-        setBusy(false);
-        setMessage(t("Could not simulate. Try again.", "模拟失败，请重试。"));
-      };
-      active.postMessage({
-        courses: data.courses.map((c) =>
+      const value = await runSimulation(
+        data.courses.map((c) =>
           selected.blocked.has(c.subject + " " + c.catalogNumber)
             ? { ...c, sections: [] }
             : c,
         ),
-        fixed: selected.fixed,
+        selected.fixed,
         preferences,
-      });
-    } catch {
-      worker.current?.terminate();
-      worker.current = null;
-      setBusy(false);
-      setMessage(
-        t(
-          "Could not start local simulation. Try again.",
-          "本地模拟未能启动，请重试。",
-        ),
+        controller.signal,
+        data.publication,
+        {
+          closed,
+          priority,
+          seatPolicy,
+          previous: plan.schedule.sectionChoices?.[term],
+          engine:
+            process.env.NEXT_PUBLIC_PLANNING_BOUNDED === "1"
+              ? "bounded"
+              : "exact",
+        },
       );
+      if (controller.signal.aborted || request.current !== controller) return;
+      setPendingScope(null);
+      setOptionIndex(0);
+      setResult({ fingerprint: runFingerprint, value });
+      setView("result");
+    } catch {
+      if (controller.signal.aborted || request.current !== controller) return;
+      setPendingScope(null);
+      setMessage(t("Could not simulate. Try again.", "模拟失败，请重试。"));
     }
   }
   const conflicted = new Set(
@@ -539,10 +566,41 @@ export function SemesterSimulation({
               `${t("Confirm lecture/lab registration links", "请核对讲座与实验的注册关联")} · ${output.linked.join(" · ")}`,
             ]
           : []),
-        ...(output.capped
+        ...(output.report.outputTruncated
+          ? [t("Showing the first 24 schedules.", "仅展示排名前 24 的方案。")]
+          : []),
+        ...(output.report.result === "invalid_input"
           ? [
               t(
-                "Search is bounded; other combinations may exist.",
+                "Check duplicate courses or conflicting pins.",
+                "请检查重复课程或互斥的固定班次。",
+              ),
+            ]
+          : []),
+        ...(output.report.result === "infeasible" && !output.conflicts.length
+          ? [
+              t(
+                "No combination satisfies the selected filters.",
+                "没有组合满足当前筛选条件。",
+              ),
+            ]
+          : []),
+        ...(output.metrics.daily.some((d) => d.estimated) ||
+        !academicDays.length
+          ? [
+              t(
+                "Regular week estimate. Check dates and closures.",
+                "按常规周估算，请核对日期和停课日。",
+              ),
+            ]
+          : []),
+        ...(output.report.limitedBy.some(
+          (reason) =>
+            reason !== "missing_evidence" && reason !== "catalog_partial",
+        )
+          ? [
+              t(
+                "Search stopped early. Other combinations may exist.",
                 "本次组合搜索有数量限制，可能存在其他安排。",
               ),
             ]
@@ -554,30 +612,33 @@ export function SemesterSimulation({
     ? ""
     : output.conflicts.length
       ? t("Resolve the conflicts before saving.", "解决时间冲突后才能保存。")
-      : loaded?.failed.length ||
-          output.unavailable.length ||
-          !output.choices.length
+      : !hasScheduleWitness(output)
         ? t(
-            "Check unavailable sections and run again.",
-            "请核对缺失的班次，再运行一次模拟。",
+            "Check meeting times and dates before saving.",
+            "请先确认上课时间和日期再保存。",
           )
-        : !replaceId && (plan.schedule.calendars?.length ?? 0) >= 40
+        : loaded?.failed.length ||
+            output.unavailable.length ||
+            !output.choices.length
           ? t(
-              "40 groups saved. Choose a group to replace.",
-              "已保存 40 组课表，请选择要替换的课表。",
+              "Check unavailable sections and run again.",
+              "请核对缺失的班次，再运行一次模拟。",
             )
-          : replaceId && !replaceGroup
-            ? t("Choose a new destination.", "请重新选择保存位置。")
-            : "";
+          : !replaceId && (plan.schedule.calendars?.length ?? 0) >= 40
+            ? t(
+                "40 groups saved. Choose a group to replace.",
+                "已保存 40 组课表，请选择要替换的课表。",
+              )
+            : replaceId && !replaceGroup
+              ? t("Choose a new destination.", "请重新选择保存位置。")
+              : "";
   const review = useMemo(() => {
     if (
       !output ||
+      !hasScheduleWitness(output) ||
       !roster.size ||
       !loaded ||
-      output.conflicts.length ||
-      output.unavailable.length ||
-      loaded.failed.length ||
-      !output.choices.length
+      loaded.failed.length
     )
       return null;
     try {
@@ -587,7 +648,15 @@ export function SemesterSimulation({
     }
   }, [plan, term, loaded, output, roster.size]);
   async function applyToTimetable(pending: SectionChanges) {
-    if (!output || !simulation || writing.current) return;
+    if (
+      !output ||
+      !simulation ||
+      !review ||
+      !hasScheduleWitness(output) ||
+      !simulation.alternatives[activeIndex] ||
+      writing.current
+    )
+      return;
     writing.current = true;
     setSaving(true);
     setSaveNotice("");
@@ -604,6 +673,9 @@ export function SemesterSimulation({
       setResult({
         fingerprint: JSON.stringify([
           scope,
+          priority,
+          seatPolicy,
+          closed,
           preferences,
           timetableSelection(updated, term, true),
           updated.schedule.sectionChoices?.[term],
@@ -945,6 +1017,41 @@ export function SemesterSimulation({
                       {n} {t("min", "分钟")}
                     </option>
                   ))}
+                </ChoiceSelect>
+              </label>
+              <label className="flex min-h-10 items-center justify-between gap-2 text-control">
+                {t("Prioritize", "优先考虑")}
+                <ChoiceSelect
+                  value={priority}
+                  onValueChange={(v) =>
+                    setPriority(v as RunSettings["priority"])
+                  }
+                  className="w-fit bg-card text-meta"
+                >
+                  <option value="balanced">
+                    {t("Overall fit", "综合安排")}
+                  </option>
+                  <option value="campus">{t("Fewer visits", "少到校")}</option>
+                  <option value="gaps">{t("Shorter gaps", "少空档")}</option>
+                  <option value="changes">
+                    {t("Fewer changes", "少改动")}
+                  </option>
+                </ChoiceSelect>
+              </label>
+              <label className="flex min-h-10 items-center justify-between gap-2 text-control">
+                {t("Seats", "余位")}
+                <ChoiceSelect
+                  value={seatPolicy}
+                  onValueChange={(v) =>
+                    setSeatPolicy(v as RunSettings["seatPolicy"])
+                  }
+                  className="w-fit bg-card text-meta"
+                >
+                  <option value="any">{t("All sections", "全部班次")}</option>
+                  <option value="open">{t("Open only", "仅有余位")}</option>
+                  <option value="waitlist">
+                    {t("Open or waitlist", "含候补")}
+                  </option>
                 </ChoiceSelect>
               </label>
               <p className="text-meta leading-relaxed text-muted-foreground">
@@ -1305,7 +1412,7 @@ export function SemesterSimulation({
                 conflicts={output.conflicts}
                 incomplete={
                   !!(
-                    output.unknown.length ||
+                    !hasScheduleWitness(output) ||
                     output.incomplete.length ||
                     output.unavailable.length ||
                     loaded?.failed.length
@@ -1322,6 +1429,12 @@ export function SemesterSimulation({
                 review={reviewSection}
                 locale={locale}
                 warnings={notices}
+                metrics={
+                  output.report.result === "feasible"
+                    ? output.metrics
+                    : undefined
+                }
+                repair={simulation?.alternatives[activeIndex]?.repair}
               />
             </div>
             <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-2">

@@ -1,3 +1,4 @@
+import { knowledgeSchemaSql } from "./knowledge/schema.mjs";
 import { databaseUrl } from "../../src/lib/database-url.ts";
 import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
 import { pathwaySchemaSql } from "./pathway-schema.mjs";
@@ -100,6 +101,10 @@ try {
     ).replaceAll("osu_planning", '"' + schema + '"');
     await client.query(sql + "\n" + (await ssleRosterSchemaSql(schema)));
     await client.query(await pathwaySchemaSql());
+    if (schema === "osu_planning_dev") {
+      await client.query("SET LOCAL lock_timeout='3s'");
+      await client.query(await knowledgeSchemaSql());
+    }
   } else if (action === "publish") {
     const read = async (name) =>
       JSON.parse(

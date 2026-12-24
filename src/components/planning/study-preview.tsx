@@ -3,6 +3,8 @@ import { useId, useMemo } from "react";
 import { PlanningEvidence } from "./planning-evidence";
 import { SeasonMark, SubjectMark } from "./semester-visuals";
 import { StudyImpact } from "./study-impact";
+import { StudyTiming } from "./study-timing";
+import { publicUrl } from "@/lib/planning/curriculum";
 import { StudyOverview } from "./study-overview";
 import { DegreeChecklist, areas } from "./degree-checklist";
 import { CampusReview } from "./campus-review";
@@ -225,6 +227,9 @@ export function StudyPreview({
   const location = regionalCompletion(tree.program, catalog.campus);
   const showCampuses =
     catalog.campus !== "COL" ||
+    Object.values(options.campuses ?? {}).some(
+      (site) => site !== catalog.campus,
+    ) ||
     !!options.regional?.length ||
     (location.state !== "listed" && location.state !== "unknown") ||
     preview.gaps.some((g) => g.kind === "campus");
@@ -233,6 +238,9 @@ export function StudyPreview({
     [input, preview, showCampuses],
   );
   const move = audit?.transition;
+  const changes = audit?.phases.filter(
+    (phase, i, all) => phase.home !== (all[i - 1]?.home ?? catalog.campus),
+  );
   const beforeMove = move
     ? Number((move.earned + move.projected).toFixed(6))
     : 0;
@@ -264,12 +272,12 @@ export function StudyPreview({
             </>
           )}
           {campus}
-          {move?.term && (
-            <>
+          {changes?.map(({ home, terms }) => (
+            <span key={terms[0]}>
               {" "}
-              → {localizedCampus("col", locale)} ({term(move.term)})
-            </>
-          )}
+              → {localizedCampus(home, locale)} ({term(terms[0])})
+            </span>
+          ))}
         </span>
         <span>
           {t("Audit version ", "审核版本 ")}
@@ -418,6 +426,62 @@ export function StudyPreview({
           ))}
         </nav>
       )}
+      {preview.sequence && (
+        <section
+          className="grid min-w-0 gap-2 text-control wrap-anywhere"
+          data-study-sequence=""
+        >
+          <p role="status" className="text-muted-foreground">
+            {preview.sequence.status === "review"
+              ? t(
+                  "Some sequence evidence is missing or conflicting. Those choices keep their original order.",
+                  "部分顺序依据缺失或存在冲突，相关课程保留原顺序。",
+                )
+              : preview.sequence.changes.length
+                ? t(
+                    "Reviewed examples broke a timing tie without changing the course load.",
+                    "已参考审核过的样例调整同等负担课程的先后顺序。",
+                  )
+                : t(
+                    "Reviewed examples did not change the order.",
+                    "审核过的样例没有改变课程顺序。",
+                  )}
+          </p>
+          {preview.sequence.changes.map((change) => (
+            <div
+              key={change.claim}
+              className="grid gap-1 border-l-2 border-border pl-3"
+            >
+              <span>
+                {change.course} · {term(change.previous[0])} →{" "}
+                {term(change.current[0])}
+              </span>
+              <span>
+                {change.before} · {term(change.previous[1])} →{" "}
+                {term(change.current[1])}
+              </span>
+              {publicUrl.safeParse(change.source).success && (
+                <a
+                  href={change.source}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline"
+                >
+                  {t("Example sequence", "顺序样例")} ↗
+                </a>
+              )}
+              <span className="text-meta text-muted-foreground">
+                {tree.edition} · {catalog.publication} ·{" "}
+                {preview.sequence?.release}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+      <StudyTiming
+        key={preview.key + "-timing"}
+        {...{ input, preview, locale, active }}
+      />
       <StudyImpact
         key={preview.key}
         {...{ input, preview, locale, jump, active, onUncap }}

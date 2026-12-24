@@ -20,6 +20,7 @@ import {
   editedStudyGoal,
 } from "@/lib/planning/study-settings";
 import { loadStudyCatalog } from "@/lib/planning/study-catalog";
+import { loadSequence } from "@/lib/planning/reference-solver-sequence";
 import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import { browserUuid } from "@/lib/uuid";
@@ -63,6 +64,7 @@ export function StudyBuilder({
 }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [draft] = useState(() => recalledStudy(scope, plan, tree));
+  const [useSequence, setUseSequence] = useState(!!draft?.preview.sequence);
   const [form, setForm] = useState(
     () => draft?.form ?? initialStudy(plan, new Date(), tree),
   );
@@ -103,6 +105,7 @@ export function StudyBuilder({
   function identity(value: typeof request) {
     return JSON.stringify([
       tree.version.treeId,
+      useSequence,
       campus,
       value,
       boardStamp,
@@ -135,7 +138,15 @@ export function StudyBuilder({
           AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
         );
         if (c.signal.aborted || !draft) return;
-        const input = { tree, plan, ...fresh, options: request.options };
+        const input: StudyInput = {
+          tree,
+          plan,
+          ...fresh,
+          options: request.options,
+        };
+        if (draft.preview.sequence)
+          input.sequence = await loadSequence(input, c.signal);
+        if (c.signal.aborted) return;
         if (
           input.catalog.publication !== draft.preview.publication ||
           studySnapshot(input) !== draft.preview.key
@@ -264,12 +275,14 @@ export function StudyBuilder({
       );
       if (c.signal.aborted) return;
       setStatus("solving");
-      const input = {
+      const input: StudyInput = {
         tree,
         plan: effectivePlan,
         ...fresh,
         options: request.options,
       };
+      if (useSequence) input.sequence = await loadSequence(input, c.signal);
+      if (c.signal.aborted) return;
       const preview = await runStudyWorker(input, c.signal);
       if (c.signal.aborted) return;
       setJob({ id, input, preview });
@@ -327,8 +340,11 @@ export function StudyBuilder({
         AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
       );
       if (c.signal.aborted) return;
+      const checked = { ...current.input, ...fresh, tree, plan: effectivePlan };
+      if (useSequence) checked.sequence = await loadSequence(checked, c.signal);
+      if (c.signal.aborted) return;
       const next = applyReferenceSchedule(
-        { ...current.input, ...fresh, plan: effectivePlan },
+        checked,
         current.preview,
         browserUuid,
         { acknowledge, links, drafts },
@@ -437,6 +453,26 @@ export function StudyBuilder({
             active={active}
             invalid={!request}
           />
+          <label className="mt-3 flex min-h-11 items-start gap-2 py-1 text-control">
+            <Checkbox
+              checked={useSequence}
+              disabled={active}
+              className="mt-1"
+              onCheckedChange={(value) => {
+                setUseSequence(value === true);
+                setAcknowledge(false);
+              }}
+            />
+            <span className="grid gap-1">
+              {t("Use reviewed course order", "参考已审核的课程顺序")}
+              <span className="text-meta text-muted-foreground">
+                {t(
+                  "Use public examples to break timing ties. If none match, keep the usual order.",
+                  "排课条件相同时参考公开样例。没有匹配的样例时保留原顺序。",
+                )}
+              </span>
+            </span>
+          </label>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-meta text-muted-foreground">
               {pending

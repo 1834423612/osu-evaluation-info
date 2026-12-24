@@ -1,7 +1,7 @@
 import { emptyPlan } from "../../src/lib/planning/model.ts";
 import { projectReference } from "../../src/lib/planning/reference-plan.ts";
 import { referenceEdition as edition } from "../../src/lib/planning/reference-model.ts";
-export function fixture() {
+export function fixture(campus = "MNS") {
   const version = {
     id: 75,
     treeId: "75." + "a".repeat(20),
@@ -14,7 +14,7 @@ export function fixture() {
     code: "TEST-BA",
     title: "Synthetic Arts",
     career: "UGRD",
-    campuses: ["COL", "MNS"],
+    campuses: [...new Set(["COL", campus])],
     hold: false,
     versions: [version],
   };
@@ -61,11 +61,11 @@ export function fixture() {
   };
   const plan = projectReference(emptyPlan(), tree);
   plan.schedule.terms = ["Spring2027"];
-  plan.schedule.campuses = { Spring2027: "MNS" };
+  plan.schedule.campuses = campus === "COL" ? {} : { Spring2027: campus };
   const offerings = codes.map((code, i) => ({
     code,
     term: "1272",
-    campus: "MNS",
+    campus,
     career: "Undergraduate",
     title: i ? "Introduction to programming" : "Calculus",
     status: "fixed",
@@ -79,7 +79,7 @@ export function fixture() {
     edition,
     programId: 25,
     versionId: 75,
-    campus: "MNS",
+    campus,
     publication: "published-edition",
     status: "published",
     terms: ["1272", "1268"],

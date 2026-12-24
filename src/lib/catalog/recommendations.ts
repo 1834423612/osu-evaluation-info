@@ -1,5 +1,8 @@
 import { courseEvaluationSql, matchedReviewSql } from "./course-signals.ts";
-import { offeringSQL } from "./recommendation-offerings.ts";
+import {
+  offeringSQL,
+  resolveDiscoveryCampus,
+} from "./recommendation-offerings.ts";
 import { queryDatabase } from "../db.ts";
 import { normalizeOfficialCourse } from "./official-client";
 import {
@@ -96,8 +99,8 @@ async function load(selectedTerm: string, selectedCampus: string) {
       [run.id, term],
     )
   ).rows;
-  const campus = selectedCampus || campuses[0]?.code;
-  if (!campus || !campuses.some((x) => x.code === campus))
+  const campus = resolveDiscoveryCampus(campuses, selectedCampus);
+  if (!campus)
     throw new UserDataError("campus_unavailable", selectedCampus ? 400 : 503);
   const [rows, ratings, peer] = await Promise.all([
     offerings(run.id, term, campus),

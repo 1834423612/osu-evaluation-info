@@ -1,0 +1,37 @@
+{
+  "scope": {
+    "program": "TEST-BS",
+    "version": "V1",
+    "track": "all",
+    "career": "UGRD",
+    "campus": "MNS",
+    "population": "all",
+    "requirementTerm": "AU2026"
+  },
+  "source": {
+    "sourceKey": "synthetic-1",
+    "url": "https://example.osu.edu/synthetic/one",
+    "owner": "TEST",
+    "kind": "degree_requirement",
+    "policy": { "archive": true, "excerpt": true, "display": true },
+    "semanticKey": "SYNTHETIC.degree.slot-7",
+    "course": "TEST 1002.01",
+    "from": "AU2026",
+    "until": "AU2027",
+    "block": 0,
+    "adapter": "synthetic-v1",
+    "checkedAt": "2025-12-01T00:00:00Z",
+    "expiresAt": "2099-01-01T00:00:00Z"
+  },
+  "binding": {
+    "referenceEdition": "TEST-edition",
+    "catalogPublication": "TEST-catalog",
+    "previous": null,
+    "asOf": "2026-01-01T00:00:00Z"
+  },
+  "expression": "TEST 1001 OR (TEST 1002.01 AND TEST 1002.02)",
+  "fisherSynthetic": [
+    { "version": "old", "state": "pending", "untilExclusive": "AU2027" },
+    { "version": "new", "state": "unavailable", "from": "AU2027" }
+  ]
+}

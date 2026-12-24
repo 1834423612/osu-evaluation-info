@@ -173,3 +173,22 @@ test("official evaluation HTTP and network failures retain the catalog course an
     assert.equal(result.evaluationStatus, "unavailable");
   }
 });
+test("term planning can read offerings and rule buckets without triggering any rating requests", async () => {
+  const { transport, seen } = fixture();
+  const detail = await transport.request(
+    "/api/catalog/course?subject=ANTHROP&catalog=2200&term=1268&campus=COL",
+    {},
+    { evaluations: false },
+  );
+  assert.equal((await detail.json()).course.courseId, "151332");
+  const search = await transport.request(
+    "/api/catalog?q=ANTHROP2200&term=1268&campus=col",
+    {},
+    { evaluations: false },
+  );
+  assert.equal((await search.json()).courses[0].creditsMin, 4);
+  assert.deepEqual(
+    seen.filter(({ url }) => url === "/api/evaluations"),
+    [],
+  );
+});

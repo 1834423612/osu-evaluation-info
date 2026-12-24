@@ -131,6 +131,31 @@ test("local catalog seeds real publications, filters, course changes, seats and 
         searchCorpus(corpus, { term: code, q: 'prereq:"PSYCH 1100"', campus })
           .courses.map((c) => c.subject + " " + c.catalogNumber)
           .sort();
+      const numbers = new Set();
+      for (const [campus, name] of Object.entries({
+        COL: "Columbus",
+        LMA: "Lima",
+        MNS: "Mansfield",
+        MRN: "Marion",
+        NWK: "Newark",
+        WST: "Wooster",
+      })) {
+        const result = searchCorpus(corpus, {
+          term: code,
+          q: "PSYCH 1100",
+          campus: campus.toLowerCase(),
+        });
+        const match = result.courses.find(
+          (c) => c.subject === "PSYCH" && c.catalogNumber === "1100",
+        );
+        assert.equal(match?.campusCode, campus);
+        assert.equal(match.campus, name);
+        assert.ok(match.sections.length);
+        for (const s of match.sections) {
+          assert.ok(!numbers.has(s.classNumber));
+          numbers.add(s.classNumber);
+        }
+      }
       assert.deepEqual(
         byPrerequisite("mns"),
         code === "1268"
@@ -199,11 +224,19 @@ test("local catalog seeds real publications, filters, course changes, seats and 
       throw Error("Unexpected external request");
     };
     const syllabus = createSyllabusClient(local);
-    // Two legacy Columbus sections plus one local planning section.
+    // Two Columbus sections, plus Mansfield, Lima, Marion and Newark.
+    // Autumn Wooster has no verified MATH 1151 in the matching release.
     const classNumbers = (await syllabus.entries(query)).data.map(
       (s) => s.classNumber,
     );
-    assert.deepEqual(classNumbers.sort(), ["12345", "12346", "12347"]);
+    assert.deepEqual(classNumbers.sort(), [
+      "12345",
+      "12346",
+      "12347",
+      "12348",
+      "12349",
+      "12350",
+    ]);
     assert.ok(
       (await syllabus.document("example123")).data.components.length >= 4,
     );

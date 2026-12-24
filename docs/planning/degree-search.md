@@ -1,0 +1,39 @@
+# Course timing and multi-term search
+
+[简体中文](../zh-CN/planning/degree-search.md) · [Planner](guide.md) · [Evidence](reference.md) · [Testing](../testing.md)
+
+## Reading a preview
+
+**Course timing** shows possible terms on the selected route. The count is an upper bound. A course offered twice can have several terms between its first and last offering. The planner checks unconditional prerequisite cycles and shared terms, including the credit load of a simultaneous group. An alternative that can satisfy a rule independently can remove a dependency. The counts do not certify open seats, class times, admission or graduation.
+
+**Skip this term** reruns both the original and changed problem on the device. It excludes only that course in that term and permits other compiled routes. A delay is stated only when both earliest finishes are proved within the selected window and no unresolved evidence limits the comparison. A forecast or incomplete search yields an estimate or a request to extend the window. Closing the panel cancels the comparison. Only a separate review and save can modify the plan.
+
+**Use reviewed course order** starts off. When enabled, the browser requests public program, version, campus, career and term dimensions with no individual course list or grades. Reviewed examples can break a tie between two published courses with equal load and unchanged constraints. The comparison shows both terms, source, reference edition, catalog publication and knowledge release. Conflicts require review. A missing service, truncated response, unsupported version label or mismatched release leaves the base schedule available. The browser retries a mixed edition once. Restoring or saving rechecks the same inputs. Turn the option off and regenerate to use the original ordering. No grade or admission requirement can be waived this way.
+
+The preview follows the selected campus for each term at Columbus, Lima, Mansfield, Marion, Newark or Wooster. A comparison campus does not authorize enrollment. Before a planned move, only the current campus supplies placements. Without approval, suggested Columbus courses after the move stay tentative. A Columbus term can include another selected campus only from the chosen start term. Recheck availability and permissions after changing the route. Course order examples apply only to matching campus offerings.
+
+## Scope and limits
+
+- The route compiler retains 12 alternatives initially. If it reports truncation and the evaluated alternatives all have gaps, it retries with width 48. Pass `{maxWidth:12}` to `solveReference` to disable this retry. A single route above 180 variables is skipped while smaller routes are evaluated. A search with no complete witness reports unknown. Its diagnostic gaps are specific to that preview.
+- The allocator uses a 200,000-node total budget, an intermediate frontier cap of 50,000 states and a worker time guard. The beam widths are 4,096 for up to 7 variables, 128 for 8–17, 48 for 18–54, 20 for 55–84 and 8 for 85–180. On interruption a partial assignment is returned only after validating it with all outstanding choices omitted. Existing locks are mandatory.
+- `report` covers only route placement. `search` counts intermediate generated combinations, discarded and duplicate combinations, distinct final routes, evaluated routes, oversized routes and unfinished evaluations separately. The objective lists lock conflicts, missing required courses, route gaps, omissions, caution, route cost, timing, load and mix. `timing` records upper bounds and necessary downstream courses. These diagnostics belong to the preview. The personal backup format is unchanged.
+
+## Independent checks
+
+Run in the repository root with Node 24. Use a fresh output directory under an existing external report folder.
+
+```sh
+node --test tests/planning/reference-solver-*.test.mjs
+node scripts/planning/audit-degree.mjs --seed 20261223 --cases 300 --out "$REPORT_DIR/degree"
+PLANNING_ORTOOLS_PYTHON=/absolute/path/to/venv/bin/python \
+  node scripts/planning/audit-degree.mjs --seed 20261223 --cases 300 --cp --out "$REPORT_DIR/degree-cp"
+```
+
+The offline audit accepts a 32-bit unsigned seed and 1–10,000 synthetic cases. It independently enumerates exact course counts, AND/OR prerequisites, ordering, fractional hours, slots and omissions. It compares every compiled alternative at the production width and a wider width. Run the same seed and case count in a new folder to replay. The optional CP-SAT run needs a local Python with OR-Tools. It checks both strict and partial coverage per route. A skipped, unsupported or unproved required comparison cannot pass. No student plan, network or database is used.
+
+| CP-SAT capability     | Boundary                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Coverage              | Up to 100 problems per batch, 180 variables, 128 slots per variable and 1–12 terms. Strict selects one slot per course. Partial explicitly represents each omission.                                                                                                                                         |
+| Identity and evidence | Course, term, campus and slot ID. A missing slot ID uses the input position. Locks already count in base. Standing checks prior hours, inter-term changes and provisional reservations only within the compiled projection.                                                                                  |
+| Objective             | Minimize required omissions when optional seats exist, total omissions, review cost and load plus timing. Fix each proven optimum before the next stage. Non-negative credits use millionths, rounded half up to tenths for load cost.                                                                       |
+| Limits                | Each stage uses one worker, seed 20261212, three seconds and 200,000 conflicts. The result includes status, bounds and branches. Guided objectives, mixed workload, practicum and out-of-range integers are unsupported. A compiled assignment cannot prove the accuracy of its source or degree completion. |

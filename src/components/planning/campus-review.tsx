@@ -22,7 +22,13 @@ type Review = ReturnType<typeof campusFeasibility>;
 const sources = {
   appointments: "https://ugeducation.osu.edu/advising/students/add-drop-class",
   faq: "https://campuschange.osu.edu/faqs.html",
-  mansfield: "https://mansfield.osu.edu/academic-advising/campus-change",
+  advising: {
+    LMA: "https://lima.osu.edu/academics/academic-advising",
+    MNS: "https://mansfield.osu.edu/academic-advising/campus-change",
+    MRN: "https://osumarion.osu.edu/academic-advising/campus-change",
+    NWK: "https://newark.osu.edu/academic-advising/campus-change",
+    WST: "https://ati.osu.edu/academic-advising/campus-change",
+  },
   change: "https://campuschange.osu.edu/process.html",
   policy:
     "https://registrar.osu.edu/student-hub/course-enrollment-information/multi-campus-students/",
@@ -272,9 +278,10 @@ function ChangeGuidance({
             </Source>
           </>
         )}
-        {input.catalog.campus === "MNS" && regional && (
-          <Source href={sources.mansfield}>
-            {t("Mansfield instructions", "曼斯菲尔德申请说明")}
+        {input.catalog.campus !== "COL" && regional && (
+          <Source href={sources.advising[input.catalog.campus]}>
+            {campus(input.catalog.campus)} ·{" "}
+            {t("Contact your advisor", "联系本校区顾问")}
           </Source>
         )}
         <Source href={sources.policy}>

@@ -73,6 +73,14 @@ export type PlacementProblem = {
 };
 export type Selection = Record<string, Slot | null>;
 export type Solution = {
+  limits?: Array<"nodes" | "memory" | "time" | "beam">;
+  peakFrontier?: number;
+  rejected?: number;
+  pruned?: number;
+  timing?: number;
+  loadCost?: number;
+  mixCost?: number;
+  unfinished?: boolean;
   conflicts?: LockedConflict[];
   selection: Selection;
   loads: Load[];
@@ -570,11 +578,17 @@ function refine(
   initial: Frontier,
   limit: number,
   mix: ReturnType<typeof createMixCost>,
+  deadline: number,
 ) {
   let best = initial,
     examined = 0;
   const byCode = new Map(problem.variables.map((v) => [v.code, v]));
   function attempt(selection: Selection) {
+    if (examined >= limit) return;
+    if (deadline !== Infinity && performance.now() >= deadline) {
+      limit = examined;
+      return;
+    }
     examined++;
     const caution = validation(selection, problem);
     if (!Number.isFinite(caution)) return;
@@ -659,7 +673,7 @@ function refine(
           attempt({ ...original.selection, [v.code]: slot });
       }
     }
-    if ((problem.guided || mix) && problem.variables.length < 65) {
+    if (problem.variables.length < 65) {
       // Swap a flexible class for a time-sensitive one when neither fits
       // on its own. Every improved solution gets a full constraint check.
       const bucket = problem.variables;
@@ -704,6 +718,15 @@ function refine(
 export function optimizePlacement(
   problem: PlacementProblem,
   width = 96,
+  {
+    nodes = 200000,
+    frontier = 50000,
+    deadline = Infinity,
+  }: {
+    nodes?: number;
+    frontier?: number;
+    deadline?: number;
+  } = {},
 ): Solution {
   const { ordered, scores, dependents } = sequence(problem.variables);
   const mix = createMixCost(problem);
@@ -712,7 +735,12 @@ export function optimizePlacement(
     pending.size !== ordered.length ||
     ordered.some((v) => Object.hasOwn(problem.fixed, v.code)) ||
     !Number.isInteger(width) ||
-    width < 1
+    width < 1 ||
+    !Number.isSafeInteger(nodes) ||
+    nodes < 0 ||
+    !Number.isSafeInteger(frontier) ||
+    frontier < 1 ||
+    Number.isNaN(deadline)
   )
     throw Error("invalid_placement_problem");
   let pool: Frontier[] = [
@@ -728,6 +756,62 @@ export function optimizePlacement(
   ];
   let limited = false,
     expanded = 0;
+  const limits = new Set<NonNullable<Solution["limits"]>[number]>();
+  let peakFrontier = 1,
+    rejected = 0,
+    pruned = 0;
+  const stats = () => ({ limits: [...limits], peakFrontier, rejected, pruned });
+  // Any retained prefix must still satisfy all locks, including reverse
+  // dependencies, with every unexamined variable explicitly omitted.
+  function stop(
+    reason: "memory" | "time" | "nodes",
+    next: Frontier[],
+  ): Solution {
+    limits.add(reason);
+    let best: Frontier | undefined;
+    for (const candidates of [next, pool]) {
+      for (const state of candidates.slice(0, 16)) {
+        const selection: Selection = {};
+        let omitted = 0,
+          requiredMissing = 0;
+        for (const item of ordered) {
+          selection[item.code] = state.selection[item.code] ?? null;
+          if (!selection[item.code]) {
+            omitted++;
+            if (required(item)) requiredMissing++;
+          }
+        }
+        const caution = validation(selection, problem);
+        if (!Number.isFinite(caution)) continue;
+        const candidate = {
+          ...state,
+          selection,
+          omitted,
+          requiredMissing,
+          caution,
+          score:
+            balance(state.loads, problem) +
+            state.timing +
+            (mix?.(selection) ?? 0),
+        };
+        if (!best || rank(candidate, best) < 0) best = candidate;
+      }
+    }
+    return {
+      ...(best ?? {
+        selection: {},
+        loads: problem.base,
+        omitted: ordered.length,
+        requiredMissing: ordered.filter(required).length,
+        caution: 0,
+        score: balance(problem.base, problem),
+        unfinished: true,
+      }),
+      ...stats(),
+      limited: true,
+      expanded,
+    };
+  }
   function blocked(remaining?: Map<string, Variable>): Solution {
     // Report the unsatisfied checks on the unchanged plan. If search was
     // bounded this is not a proof that no feasible schedule exists.
@@ -745,6 +829,7 @@ export function optimizePlacement(
       limited,
       expanded,
       conflicts,
+      ...stats(),
     };
   }
   pool[0].caution = validation({}, problem, pending);
@@ -754,13 +839,24 @@ export function optimizePlacement(
     const next: Frontier[] = [];
     for (const state of pool) {
       for (const slot of [...v.slots, null]) {
+        if (expanded >= nodes) return stop("nodes", next);
+        if (next.length >= frontier) return stop("memory", next);
+        if (deadline !== Infinity && performance.now() >= deadline)
+          return stop("time", next);
         expanded++;
         const loads = slot ? add(state.loads, slot, problem) : state.loads;
-        if (!loads) continue;
+        if (!loads) {
+          rejected++;
+          continue;
+        }
         const selection = { ...state.selection, [v.code]: slot };
         const caution = validation(selection, problem, pending);
-        if (!Number.isFinite(caution)) continue;
+        if (!Number.isFinite(caution)) {
+          rejected++;
+          continue;
+        }
         const timing = state.timing + (slot?.timingCost ?? 0);
+        peakFrontier = Math.max(peakFrontier, next.length + 1);
         next.push({
           selection,
           loads,
@@ -780,6 +876,11 @@ export function optimizePlacement(
     if (!next.length && !limited) return blocked();
     if (!next.length) {
       for (const state of pool) {
+        if (expanded >= nodes) return stop("nodes", next);
+        if (next.length >= frontier) return stop("memory", next);
+        if (deadline !== Infinity && performance.now() >= deadline)
+          return stop("time", next);
+        expanded++;
         const selection: Selection = { ...state.selection, [v.code]: null };
         const invalid = new Set<string>();
         let caution = validation(selection, problem, pending, invalid);
@@ -820,6 +921,8 @@ export function optimizePlacement(
     // A balanced half-built schedule can strand every capstone. Use chain
     // length as a search heuristic only, never as a published objective.
     if (next.length > width && pending.size) {
+      limits.add("beam");
+      pruned += next.length - width;
       const depth = scores.get(v.code) ?? 0;
       // Rank once using the best case (no lost domains). Since a loss
       // only makes a candidate worse, after width lossless candidates no
@@ -838,6 +941,8 @@ export function optimizePlacement(
       let good = 0;
       const assessments = new Map<Frontier, number>();
       for (let i = 0; i < next.length; i++) {
+        if (deadline !== Infinity && performance.now() >= deadline)
+          return stop("time", next);
         const state = next[i];
         const lost = lostOptions(problem, state, pending, dependents);
         assessments.set(state, state.requiredMissing + lost);
@@ -853,18 +958,30 @@ export function optimizePlacement(
         );
     } else next.sort(rank);
     if (next.length > width) {
-      limited = true;
+      // All final states have already received their complete objective.
+      // Returning the best one loses no unfinished branches.
+      if (pending.size) limited = true;
       next.length = width;
     }
     pool = next;
   }
   const { best, examined } = limited
-    ? refine(problem, pool[0], 3000, mix)
+    ? refine(problem, pool[0], Math.min(3000, nodes - expanded), mix, deadline)
     : { best: pool[0], examined: 0 };
   expanded += examined;
+  if (limited && expanded >= nodes) limits.add("nodes");
+  if (deadline !== Infinity && performance.now() >= deadline)
+    limits.add("time");
   if (!Number.isFinite(validation(best.selection, problem)))
     throw Error("invalid_result");
-  return { ...best, limited, expanded };
+  return {
+    ...best,
+    ...stats(),
+    limited,
+    expanded,
+    loadCost: balance(best.loads, problem),
+    mixCost: mix?.(best.selection) ?? 0,
+  };
 }
 
 /** A time alone is ambiguous when two campuses offer the same course
