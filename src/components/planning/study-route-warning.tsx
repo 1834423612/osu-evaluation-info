@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import type { Plan } from "@/lib/planning/model";
 import {
+  studyDates,
   studyRouteConflicts,
   matchBoardRoute,
   type StudyForm,
@@ -20,6 +21,7 @@ type Props = { plan: Plan; locale: Locale } & (
   | { route: StudyRoute; edit?: undefined }
   | { route: StudyForm; edit: (next: StudyForm) => void }
 );
+
 export function StudyRouteWarning(props: Props) {
   const { plan, locale, route } = props;
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -28,77 +30,205 @@ export function StudyRouteWarning(props: Props) {
     [plan, route],
   );
   if (!conflicts.length) return null;
-  const next = props.edit ? matchBoardRoute(plan, props.route) : undefined;
   const when = (code: string) => localizedTermCode(code, locale);
-  const site = (campus: StudyRoute["campus"]) =>
-    localizedCampus(campus, locale);
-  const proposal =
-    next &&
-    [
-      next.move !== next.start && site(next.campus),
-      next.move && when(next.move) + " · " + site("COL"),
-    ]
-      .filter(Boolean)
-      .join(" → ");
+  const site = (c: StudyRoute["campus"]) => localizedCampus(c, locale);
+  const periods = conflicts.filter((c) => !c.course);
+  const courses = conflicts.filter((c) => c.course);
+  const form = props.edit ? props.route : null;
+  const next = form ? matchBoardRoute(plan, form) : undefined;
+  const selected = form?.campusChoices ?? {};
+  const changing = periods.some((c) => selected[c.term] === c.expected);
+  const pending = periods.filter(
+    (c) => ![c.board, c.expected].includes(selected[c.term]),
+  ).length;
+  function choose(side: "board" | "expected", term?: string) {
+    if (!props.edit) return;
+    const campusChoices = { ...selected };
+    for (const row of periods)
+      if (!term || row.term === term) campusChoices[row.term] = row[side];
+    const next = { ...props.route, campusChoices, campusApproved: false };
+    if (next.regional.length) {
+      const from = studyDates(next).col.find(
+        (term) => term >= next.regionalFrom,
+      );
+      next.regionalFrom = from ?? "";
+      if (!from) next.regional = [];
+    }
+    props.edit(next);
+  }
   return (
-    <div
-      role="status"
-      className="my-1 grid min-w-0 gap-1.5 rounded-md border-s-[3px] border-amber-500 bg-amber-50/80 px-3 py-2 text-meta text-amber-950"
+    <section
       data-study-route-warning=""
+      className="my-1 grid min-w-0 gap-2 rounded-lg border border-border bg-background p-3 text-meta"
     >
-      <strong className="flex items-center gap-2 text-control font-semibold">
-        <Iconify iconify="lucide:map-pin" size={16} />
-        {conflicts.some((c) => c.course)
-          ? t("Check your course locations", "请核对跨校课程")
-          : t("Campus differs from the semester board", "校区与学期板不一致")}
-      </strong>
-      <ul className="m-0 grid gap-1 p-0">
-        {conflicts.map(({ term, board, expected, course }, i) => (
-          <li className="flex flex-wrap gap-x-3 gap-y-0.5" key={term + "-" + i}>
-            <b className="font-medium">{when(term)}</b>
-            <span>
-              {course ? course + " · " : t("Board · ", "学期板 · ")}
-              {site(board)}
-            </span>
-            <span>
-              {t("Route · ", "排课路线 · ")}
-              {site(expected)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {conflicts.some((c) => c.course) && (
-        <p className="m-0">
+      <h4 className="m-0 flex items-center gap-2 text-control font-semibold">
+        <Iconify
+          iconify="lucide:map-pin"
+          size={17}
+          className="shrink-0 text-primary"
+        />
+        {periods.length && !props.edit
+          ? t("Different term campuses", "学期校区与路线不同")
+          : periods.length
+            ? t("Choose a campus for each term", "为各学期选择排课校区")
+            : t("Check your course locations", "请核对跨校课程")}
+      </h4>
+      {!!periods.length && props.edit && (
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <span
+            role="status"
+            className={pending ? "text-warning" : "text-success"}
+          >
+            {pending
+              ? t(
+                  pending + " left to choose",
+                  "还有 " + pending + " 个学期待选",
+                )
+              : t("All campuses selected", "校区已选好")}
+          </span>
+          {periods.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="min-h-10 px-1"
+                onClick={() => choose("board")}
+              >
+                {t("Use board for all", "全部按学期板")}
+              </Button>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                className="min-h-10 px-1"
+                onClick={() => choose("expected")}
+              >
+                {t("Use route for all", "全部按排课路线")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {periods.map(({ term, board, expected }) => (
+        <div
+          key={term}
+          data-study-term={term}
+          role="group"
+          aria-label={when(term)}
+          className="grid min-w-0 items-center gap-1.5 border-t border-border pt-2 @min-[620px]/ref:grid-cols-[6.5rem_1fr]"
+        >
+          <span className="font-medium">{when(term)}</span>
+          <div className="grid min-w-0 grid-cols-2 gap-1.5">
+            {(["board", "route"] as const).map((side) => {
+              const campus = side === "board" ? board : expected;
+              const active = selected[term] === campus;
+              const source =
+                side === "board"
+                  ? t("Board", "学期板")
+                  : t("Route", "排课路线");
+              return props.edit ? (
+                <Button
+                  key={side}
+                  type="button"
+                  variant="outline"
+                  data-study-use={side}
+                  aria-pressed={active}
+                  onClick={() =>
+                    choose(side === "board" ? "board" : "expected", term)
+                  }
+                  className="h-auto min-h-12 min-w-0 flex-col gap-0 px-1 py-1 font-medium whitespace-normal aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-900"
+                >
+                  <span className="flex items-center gap-1 text-meta font-normal">
+                    {active && <Iconify iconify="lucide:check" size={14} />}
+                    {source}
+                  </span>
+                  <span className="max-w-full wrap-anywhere">
+                    {site(campus)}
+                  </span>
+                </Button>
+              ) : (
+                <span key={side}>
+                  {source} · {site(campus)}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {props.edit && changing && (
+        <p className="m-0 text-pretty text-muted-foreground">
           {t(
-            "Allow the listed campus from that term or change the course location first. Saved courses stay on your board.",
-            "请勾选列出的分校并把起始时间调到对应学期或更早，也可以先更改课程地点。已排课程会保留。",
+            "Campus changes apply to a separate plan. Choose sections again for changed terms. Your original stays intact.",
+            "改校区只会写入新方案，改动学期需重新选班次。原方案不变。",
           )}
         </p>
       )}
-      {conflicts.some((c) => !c.course) && (
-        <p className="m-0">
-          {props.edit
-            ? t(
-                "We skip these terms. Adjust the route here or change the campus on the board. Your courses will stay put.",
-                "排课会跳过这些学期。请调整这里的路线，或到学期板更改校区。已有课程会保留。",
-              )
-            : t(
-                "This checklist uses your saved route. Check these terms under Plan remaining courses before relying on it.",
-                "下方核对沿用已保存的排课路线。请到“排剩下的课”核对这些学期，再使用结果。",
-              )}
-        </p>
-      )}
-      {next && props.edit && (
+      {props.edit && pending > 0 && next && (
         <Button
           type="button"
-          variant="outline"
-          className="h-auto min-h-11 w-fit max-w-full gap-2 bg-card text-start whitespace-normal text-foreground"
+          variant="link"
+          className="h-auto min-h-10 w-fit max-w-full justify-start px-0 text-start whitespace-normal"
           onClick={() => props.edit?.(next)}
         >
-          {t("Try this route · ", "试用路线 · ")}
-          {proposal}
+          {t("Align the whole route", "调整整条路线")} ·{" "}
+          {[
+            next.move !== next.start && site(next.campus),
+            next.move && when(next.move) + " · " + site("COL"),
+          ]
+            .filter(Boolean)
+            .join(" → ")}
         </Button>
       )}
-    </div>
+      {!!courses.length && (
+        <div className="grid min-w-0 gap-2">
+          {courses.map(({ course, term, board, expected }, i) => (
+            <div
+              key={term + i}
+              className="flex flex-wrap items-center justify-between gap-1 border-t border-border pt-2"
+            >
+              <span>
+                {when(term)} · {course} · {site(board)}
+              </span>
+              {props.edit && expected === "COL" && board !== "COL" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  onClick={() => {
+                    if (!props.edit) return;
+                    props.edit({
+                      ...props.route,
+                      regional: [...new Set([...props.route.regional, board])],
+                      regionalFrom: [props.route.regionalFrom, term]
+                        .filter(Boolean)
+                        .sort()[0],
+                    });
+                  }}
+                >
+                  {t("Allow ", "允许在") +
+                    site(board) +
+                    t(" from this term", "跨校修读（从本学期起）")}
+                </Button>
+              )}
+            </div>
+          ))}
+          <p className="m-0 text-muted-foreground">
+            {t(
+              "Keep the course location by allowing its campus, or change the route before scheduling.",
+              "允许对应校区跨校修读，或调整排课路线后再生成。",
+            )}
+          </p>
+        </div>
+      )}
+      {!props.edit && (
+        <p className="m-0 text-muted-foreground">
+          {t(
+            "Open Plan remaining courses to choose the campus before scheduling.",
+            "请到「排剩下的课」选择校区后再排课。",
+          )}
+        </p>
+      )}
+    </section>
   );
 }

@@ -520,7 +520,7 @@ export function StudySettings({
               onChange(next);
             }}
           />
-          {v.campus !== "COL" && !v.move && (
+          {v.campus !== "COL" && !v.move && !dates.col.length && (
             <p className={note}>
               {t(
                 "We’ll check each requirement here through graduation. Columbus is for comparison only.",
@@ -536,16 +536,20 @@ export function StudySettings({
               )}
             </p>
           )}
-          {!!v.move && (
-            <Check
-              label={t(
-                "My campus change has been approved",
-                "我已获准转到主校",
-              )}
-              value={v.campusApproved}
-              onChange={(campusApproved) => update({ campusApproved })}
-            />
-          )}
+          {!!v.move &&
+            !Object.entries(v.campusChoices ?? {}).some(
+              ([term, location]) =>
+                location !== (term >= v.move ? "COL" : v.campus),
+            ) && (
+              <Check
+                label={t(
+                  "My campus change has been approved",
+                  "我已获准转到主校",
+                )}
+                value={v.campusApproved}
+                onChange={(campusApproved) => update({ campusApproved })}
+              />
+            )}
           {dates.col.length > 0 && (
             <details className="rounded-md bg-[var(--subtle-surface)] px-3 text-control">
               <summary className="min-h-11 cursor-pointer py-2.5 font-medium">

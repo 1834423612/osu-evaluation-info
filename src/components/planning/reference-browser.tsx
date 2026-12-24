@@ -28,6 +28,7 @@ const StudyBuilder = dynamic(
 );
 export type ProgramChoice = { id: number; version: number };
 type Props = {
+  scope: string;
   locale: Locale;
   plan: Plan;
   selection: ProgramChoice | null;
@@ -642,6 +643,8 @@ function ProgramDetail(
               {enabled && openedBuilder && (
                 <div hidden={!balance}>
                   <StudyBuilder
+                    visible={balance}
+                    scope={props.scope}
                     key={v.id}
                     tree={ref}
                     plan={plan}

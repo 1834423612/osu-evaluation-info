@@ -25,6 +25,7 @@ import { semesterCatalogCode } from "./simulation.ts";
 import type { Pace } from "./study-preferences.ts";
 
 export type StudyForm = {
+  campusChoices?: Record<string, Campus>;
   entry: string;
   start: string;
   graduation: string;
@@ -57,7 +58,8 @@ export type StudyRoute = Pick<
   StudyForm,
   "start" | "graduation" | "summer" | "campus" | "move"
 > &
-  Pick<StudyOptions, "regional" | "regionalFrom">;
+  Pick<StudyOptions, "regional" | "regionalFrom"> &
+  Pick<StudyForm, "campusChoices">;
 export function studyRouteConflicts(plan: Plan, route: StudyRoute) {
   const rows = academicRows(plan, undefined, "workload");
   const pinned = pinnedCampuses(plan, rows);
@@ -74,20 +76,21 @@ export function studyRouteConflicts(plan: Plan, route: StudyRoute) {
     const expected = route.move && term >= route.move ? "COL" : route.campus;
     if (board && board !== expected) {
       issues.push({ term, expected, board });
-      continue;
+      if (route.campusChoices?.[term] !== board) continue;
     }
-    const allowed = allowedCampuses(expected, term, route);
+    const home = board ?? expected;
+    const allowed = allowedCampuses(home, term, route);
     for (const { course, term: at } of rows) {
       if (at !== period || course.status !== "planned" || !course.id) continue;
-      const proof = evidence.get(course.id);
+      const proof = evidence.get(course.id) ?? course.draftCampus;
       if (
-        proof?.homeCampus &&
+        proof?.homeCampus === home &&
         proof.term === period &&
         !allowed.includes(proof.campus)
       )
         issues.push({
           term,
-          expected,
+          expected: home,
           board: proof.campus,
           course:
             [course.subject, course.number].filter(Boolean).join(" ") ||
@@ -190,6 +193,13 @@ export function initialStudy(
   };
 }
 const validPeriod = (v: string) => /^1\d{2}[248]$/.test(v);
+function columbusTerms(v: StudyForm, periods: string[]) {
+  return periods.filter(
+    (term) =>
+      (v.campusChoices?.[term] ??
+        (v.move && term >= v.move ? "COL" : v.campus)) === "COL",
+  );
+}
 export function studyDates(v: StudyForm, now = new Date()) {
   const origin = Math.min(2090, now.getFullYear());
   const recent = Array.from({ length: 19 }, (_, i) => origin - 11 + i).flatMap(
@@ -199,13 +209,12 @@ export function studyDates(v: StudyForm, now = new Date()) {
     .filter(validPeriod)
     .sort();
   const periods = guideTerms(v.start, v.graduation, v.summer);
-  const colFrom = v.campus === "COL" ? v.start : v.move;
   return {
     entry: terms,
     start: terms,
     graduation: planningHorizon(v.start, 12, v.summer),
     periods,
-    col: colFrom ? periods.filter((t) => t >= colFrom) : [],
+    col: columbusTerms(v, periods),
   };
 }
 export function updateDates(
@@ -218,6 +227,12 @@ export function updateDates(
   >,
 ): StudyForm {
   const next = { ...v, ...patch };
+  if (
+    Object.entries(patch).some(
+      ([key, value]) => value !== v[key as keyof StudyForm],
+    )
+  )
+    delete next.campusChoices;
   if (next.start < next.entry) {
     if (patch.start) next.entry = next.start;
     else next.start = next.entry;
@@ -318,7 +333,7 @@ export function studyRequest(
     !["admitted", "pending", ...periods].includes(v.admission)
   )
     return null;
-  const firstCol = v.campus === "COL" ? v.start : v.move;
+  const firstCol = columbusTerms(v, periods)[0] ?? "";
   const regional = firstCol
     ? [
         ...new Set(

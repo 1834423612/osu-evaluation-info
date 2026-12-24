@@ -1,4 +1,9 @@
 "use client";
+import {
+  studyScope,
+  recentStudy,
+  activeStudy,
+} from "@/lib/planning/study-session";
 import { AuditRole, auditName } from "./audit-identity";
 import { AuditOverview } from "./audit-overview";
 import { progressProgram } from "@/lib/planning/programs";
@@ -177,6 +182,17 @@ function PlanningWorkspaceBody({
     "catalog" | "mine" | "education" | null
   >(null);
   const [choice, choose] = useState<ProgramChoice | null>(null);
+  const scope = studyScope(account, activePlan);
+  const resume = useMemo(
+    () => (ready && tab === "board" ? recentStudy(scope, plan) : null),
+    [ready, scope, plan, tab],
+  );
+  function resumeStudy(program: ProgramChoice) {
+    choose({ id: program.id, version: program.version });
+    setJump(true);
+    setReferenceMode("catalog");
+    setTab("map");
+  }
   const [exampleProgram, setExampleProgram] = useState<number>();
   const [jump, setJump] = useState(true);
   const [progressId, focusProgram] = useState<string>();
@@ -226,6 +242,22 @@ function PlanningWorkspaceBody({
   useEffect(() => {
     if (!ready || selectedFromLink.current) return;
     selectedFromLink.current = true;
+    // A different incoming link always wins. Some embedded browsers have
+    // no navigation timing entry, so match the saved address directly.
+    for (const key of [
+      null,
+      ...(workspace.plan.scenarios ?? []).map((s) => s.id),
+    ]) {
+      const scope = studyScope(account, key);
+      if (!activeStudy(scope)) continue;
+      const last = recentStudy(scope, scenarioPlan(workspace.plan, key));
+      if (!last || !activeStudy(scope, last)) continue;
+      queueMicrotask(() => {
+        selectPlan(key);
+        resumeStudy(last);
+      });
+      return;
+    }
     const parameters = new URLSearchParams(location.search);
     const id = parameters.get("plan");
     const semester = parameters.get("term");
@@ -248,7 +280,7 @@ function PlanningWorkspaceBody({
       });
     if (id && workspace.plan.scenarios?.some((s) => s.id === id))
       queueMicrotask(() => selectPlan(id));
-  }, [ready, workspace.plan.scenarios]);
+  }, [ready, account, workspace.plan]);
   const {
     selected: inspected,
     inspect,
@@ -1021,6 +1053,17 @@ function PlanningWorkspaceBody({
                 <Iconify iconify="lucide:calendar-days" size={16} />
                 {t("Balance semesters", "多学期排课")}
               </Button>
+              {resume && (
+                <Button
+                  data-resume-study=""
+                  variant="ghost"
+                  className="h-auto min-h-11 max-w-full whitespace-normal text-primary"
+                  onClick={() => resumeStudy(resume)}
+                >
+                  <Iconify iconify="lucide:history" size={16} />
+                  {t("Resume preview", "继续上次预览")} · {resume.code}
+                </Button>
+              )}
             </div>
           )}
           {(!!rows.length || !!plan.programs.length) && tab === "board" && (
@@ -1167,7 +1210,14 @@ function PlanningWorkspaceBody({
               view={mine ? "mine" : education ? "education" : "catalog"}
               change={(view) => {
                 if (view === "catalog" && (mine || education)) {
-                  openPrograms(true, shown);
+                  const recent = recentStudy(scope, plan);
+                  if (
+                    recent &&
+                    choice?.id === recent.id &&
+                    choice.version === recent.version
+                  )
+                    resumeStudy(recent);
+                  else openPrograms(true, shown);
                 } else setReferenceMode(view);
               }}
             >
@@ -1202,6 +1252,7 @@ function PlanningWorkspaceBody({
           )}
           {tab === "map" && !mine && !education && (
             <ReferenceBrowser
+              scope={scope}
               key={activePlan ?? "personal"}
               selection={choice}
               initialQuery={

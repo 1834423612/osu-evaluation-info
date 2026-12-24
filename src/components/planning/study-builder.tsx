@@ -1,10 +1,18 @@
 "use client";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { StudyCourseLinks } from "./study-course-links";
+import { resolveStudyCampuses } from "@/lib/planning/study-campus-choice";
+import {
+  rememberStudy,
+  studyPlanStamp,
+  recalledStudy,
+  forgetStudy,
+  markActiveStudy,
+} from "@/lib/planning/study-session";
 import { StudySettings } from "./study-settings";
+import { StudyCourseLinks } from "./study-course-links";
 import { initialPace, parsePace } from "./study-pace";
 import {
   initialStudy,
@@ -20,6 +28,7 @@ import type { RefTree } from "@/lib/planning/reference-model";
 import {
   applyReferenceSchedule,
   readyProposal,
+  studySnapshot,
   periodLabel,
   type StudyPlan,
   type StudyInput,
@@ -29,33 +38,140 @@ import { StudyPreview } from "./study-preview";
 import { recordedHours } from "@/lib/planning/reference-profile";
 
 type Props = {
+  scope: string;
+  visible: boolean;
   locale: Locale;
   plan: Plan;
   tree: RefTree;
   updateGoal: (p: Plan) => void;
   save: (p: Plan, copy: boolean, title: string) => void;
 };
-type Job = { id: string; input: StudyInput; preview: StudyPlan };
-export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
+type Job = {
+  restored?: boolean;
+  id: string;
+  input: StudyInput;
+  preview: StudyPlan;
+};
+export function StudyBuilder({
+  locale,
+  plan,
+  tree,
+  save,
+  updateGoal,
+  scope,
+  visible,
+}: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [form, setForm] = useState(() => initialStudy(plan, new Date(), tree));
-  const [pace, setPace] = useState(initialPace);
+  const [draft] = useState(() => recalledStudy(scope, plan, tree));
+  const [form, setForm] = useState(
+    () => draft?.form ?? initialStudy(plan, new Date(), tree),
+  );
+  const [pace, setPace] = useState(draft?.pace ?? initialPace);
   const { start, campus } = form;
   const recorded = recordedHours(plan, start);
-  const request = studyRequest(tree, form, parsePace(pace), recorded);
-  const [drafts, setDrafts] = useState(false);
+  const {
+    request,
+    plan: effectivePlan,
+    changedBoard,
+    custom,
+    pending,
+  } = useMemo(
+    () =>
+      resolveStudyCampuses(
+        plan,
+        form,
+        studyRequest(tree, form, parsePace(pace), recorded),
+      ),
+    [plan, form, tree, pace, recorded],
+  );
+  const [drafts, setDrafts] = useState(draft?.drafts ?? false);
   const [job, setJob] = useState<Job | null>(null);
   const [status, setStatus] = useState<
-    "idle" | "loading" | "solving" | "saving"
-  >("idle");
+    "idle" | "loading" | "solving" | "saving" | "restoring"
+  >(draft ? "restoring" : "idle");
   const [failure, setFailure] = useState("");
   const controller = useRef<AbortController | null>(null);
   const head = useRef<HTMLHeadingElement>(null);
-  const [copy, setCopy] = useState(true);
-  const [selectedLinks, setSelectedLinks] = useState<string[]>([]);
+  const [separate, setCopy] = useState(draft?.copy ?? true);
+  const copy = separate || changedBoard || drafts;
+  const [cached, setCached] = useState<boolean | null>(null);
+  const [selectedLinks, setSelectedLinks] = useState<string[]>(
+    draft?.links ?? [],
+  );
   const [acknowledge, setAcknowledge] = useState(false);
-  const id = JSON.stringify([tree.version.treeId, campus, request, plan]);
-  const current = job?.id === id ? job : null;
+  const boardStamp = useMemo(() => studyPlanStamp(plan), [plan]);
+  function identity(value: typeof request) {
+    return JSON.stringify([
+      tree.version.treeId,
+      campus,
+      value,
+      boardStamp,
+      form.campusChoices,
+    ]);
+  }
+  const id = identity(request);
+  const current = !pending && job?.id === id ? job : null;
+  // Only on opening this version. A recalculation always goes through generate().
+  const [initial] = useState(() => ({
+    id,
+    tree,
+    request,
+    campus,
+    plan: effectivePlan,
+    pending,
+  }));
+  useEffect(() => {
+    if (!draft) return;
+    const c = new AbortController();
+    controller.current = c;
+    async function restore() {
+      try {
+        const { tree, request, campus, plan, id, pending } = initial;
+        if (!request || pending) throw Error("changed");
+        const fresh = await loadStudyCatalog(
+          tree,
+          campus,
+          request.compare,
+          AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
+        );
+        if (c.signal.aborted || !draft) return;
+        const input = { tree, plan, ...fresh, options: request.options };
+        if (
+          input.catalog.publication !== draft.preview.publication ||
+          studySnapshot(input) !== draft.preview.key
+        )
+          throw Error("changed");
+        setJob({ id, input, preview: draft.preview, restored: true });
+      } catch (error) {
+        if (!c.signal.aborted)
+          setFailure(
+            error instanceof Error && error.message === "changed"
+              ? "changed"
+              : "catalog",
+          );
+      } finally {
+        if (controller.current === c) setStatus("idle");
+      }
+    }
+    void restore();
+    return () => c.abort();
+  }, [initial, draft]);
+  useEffect(() => {
+    if (!current) return;
+    const ok = rememberStudy(scope, plan, tree, {
+      form,
+      pace,
+      preview: current.preview,
+      copy,
+      drafts,
+      links: selectedLinks,
+    });
+    queueMicrotask(() => setCached(ok));
+  }, [scope, plan, tree, form, pace, current, copy, drafts, selectedLinks]);
+  useEffect(() => {
+    if (!visible || !cached || !current) return;
+    return markActiveStudy(scope, tree);
+  }, [scope, tree, visible, cached, current]);
   const period = (v: string) => semesterLabel(periodLabel(v), locale);
   const active = status !== "idle";
   const preview = current?.preview;
@@ -73,7 +189,11 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
   const links = matches.filter((m) => selectedLinks.includes(m.courseId));
   const canSave = n > 0 || links.length > 0;
   const updatedGoal =
-    request && editedStudyGoal(plan, tree, request.options, campus);
+    !pending &&
+    !changedBoard &&
+    !custom &&
+    request &&
+    editedStudyGoal(plan, tree, request.options, campus);
   const goalControl = updatedGoal && (
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
       <p className="m-0 max-w-prose flex-[1_1_18rem] text-meta text-muted-foreground">
@@ -126,9 +246,10 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
     });
   }
   async function generate() {
-    if (active || !request) return;
+    if (active || !request || pending) return;
     const c = begin();
     setStatus("loading");
+    setCached(null);
     setJob(null);
     setSelectedLinks([]);
     setDrafts(false);
@@ -143,7 +264,12 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
       );
       if (c.signal.aborted) return;
       setStatus("solving");
-      const input = { tree, plan, ...fresh, options: request.options };
+      const input = {
+        tree,
+        plan: effectivePlan,
+        ...fresh,
+        options: request.options,
+      };
       const preview = await runStudyWorker(input, c.signal);
       if (c.signal.aborted) return;
       setJob({ id, input, preview });
@@ -158,7 +284,11 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
   function switchPreview(next: Job["preview"], input: StudyInput) {
     if (active || !current || !request || next.blockedByExisting) return;
     const trial = { ...pace, maxHeavy: 20 };
-    const fresh = studyRequest(tree, form, parsePace(trial), recorded);
+    const { request: fresh } = resolveStudyCampuses(
+      plan,
+      form,
+      studyRequest(tree, form, parsePace(trial), recorded),
+    );
     if (
       !fresh ||
       JSON.stringify(fresh.options) !== JSON.stringify(input.options)
@@ -171,7 +301,7 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
     setFailure("");
     setPace(trial);
     setJob({
-      id: JSON.stringify([tree.version.treeId, campus, fresh, plan]),
+      id: identity(fresh),
       input,
       preview: next,
     });
@@ -198,7 +328,7 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
       );
       if (c.signal.aborted) return;
       const next = applyReferenceSchedule(
-        { ...current.input, ...fresh, plan },
+        { ...current.input, ...fresh, plan: effectivePlan },
         current.preview,
         browserUuid,
         { acknowledge, links, drafts },
@@ -219,11 +349,13 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
     }
   }
   const busyLabel =
-    status === "loading"
-      ? t("Checking the published catalog…", "正在核对已发布目录…")
-      : status === "saving"
-        ? t("Rechecking before adding…", "加入前正在复核…")
-        : t("Balancing terms on this device…", "正在本机计算学期负荷…");
+    status === "restoring"
+      ? t("Checking your saved preview…", "正在核对上次预览…")
+      : status === "loading"
+        ? t("Checking the published catalog…", "正在核对已发布目录…")
+        : status === "saving"
+          ? t("Rechecking before adding…", "加入前正在复核…")
+          : t("Balancing terms on this device…", "正在本机计算学期负荷…");
   return (
     <div
       data-telemetry-private=""
@@ -236,28 +368,89 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
         }}
         className="min-w-0 rounded-lg border border-border bg-card p-3 @min-[540px]/ref:p-4"
       >
+        {current && cached !== null && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-[var(--subtle-surface)] px-3 py-1 text-meta">
+            <span
+              role="status"
+              className="flex min-w-0 flex-auto items-center gap-1.5"
+              data-study-saved={cached ? "" : undefined}
+              data-study-restored={current.restored ? "" : undefined}
+            >
+              <Iconify
+                iconify={cached ? "lucide:history" : "lucide:alert-triangle"}
+                size={16}
+                className="shrink-0"
+              />
+              {!cached
+                ? t(
+                    "Tab storage unavailable. Refreshing will lose this preview.",
+                    "暂存空间不可用，刷新会丢失预览。",
+                  )
+                : current.restored
+                  ? t(
+                      "Preview restored · review before saving",
+                      "已恢复预览 · 保存前请重新确认",
+                    )
+                  : t("Preview saved in this tab", "预览已暂存于当前标签页")}
+            </span>
+            <Button
+              type="button"
+              variant="link"
+              className="min-h-10 px-0"
+              onClick={showPreview}
+            >
+              {t("View results", "查看结果")}
+            </Button>
+            <Button
+              type="button"
+              disabled={active}
+              variant="ghost"
+              className="min-h-10 px-1"
+              onClick={() => {
+                forgetStudy(scope, tree);
+                setJob(null);
+                setAcknowledge(false);
+                setFailure("");
+                setCached(null);
+              }}
+            >
+              {t("Clear preview", "清除预览")}
+            </Button>
+          </div>
+        )}
         <fieldset className="m-0 grid min-w-0 border-0 p-0" disabled={active}>
           <StudySettings
             locale={locale}
             plan={plan}
             tree={tree}
             value={form}
-            onChange={setForm}
+            onChange={(next) => {
+              setForm(next);
+              setAcknowledge(false);
+            }}
             pace={pace}
-            onPace={setPace}
+            onPace={(next) => {
+              setPace(next);
+              setAcknowledge(false);
+            }}
             recorded={recorded}
             active={active}
             invalid={!request}
           />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <span className="text-meta text-muted-foreground">
-              {t(
-                "Preview privately on this device. Save only what you choose.",
-                "本机预览，不改动现有方案。查看后再决定是否保存。",
-              )}
+              {pending
+                ? t(
+                    "Choose the term campuses above first.",
+                    "请先核对上方学期校区。",
+                  )
+                : t(
+                    "Previews stay in this tab until you close it.",
+                    "预览暂存在当前标签页，刷新后可继续。",
+                  )}
             </span>
             <Button
-              disabled={!request || active}
+              disabled={!request || active || pending > 0}
               className="min-h-11 w-full @min-[600px]/ref:w-auto"
               type="submit"
             >
@@ -308,20 +501,25 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
             role="alert"
             className="m-0 rounded-md border-l-2 border-amber-600 bg-card p-3 text-control"
           >
-            {failure === "catalog" && !current
+            {failure === "changed"
               ? t(
-                  "No verified catalog publication is available. Retry later or inspect the rules.",
-                  "当前没有可核验的完整目录批次。请稍后重试，或先查阅规则。",
+                  "Catalog or settings changed. Generate a fresh preview.",
+                  "目录或条件已更新，请重新生成预览。",
                 )
-              : status === "idle" && current
+              : failure === "catalog" && !current
                 ? t(
-                    "The plan, catalog or available space changed. Check the current plan and run again.",
-                    "方案、目录或可用空间已改变。请检查方案并重新计算。",
+                    "No verified catalog publication is available. Retry later or inspect the rules.",
+                    "当前没有可核验的完整目录批次。请稍后重试，或先查阅规则。",
                   )
-                : t(
-                    "Unable to finish the local search. Reduce the horizon or retry.",
-                    "本地计算未能完成。请缩短规划期限或重试。",
-                  )}
+                : status === "idle" && current
+                  ? t(
+                      "The plan, catalog or available space changed. Check the current plan and run again.",
+                      "方案、目录或可用空间已改变。请检查方案并重新计算。",
+                    )
+                  : t(
+                      "Unable to finish the local search. Reduce the horizon or retry.",
+                      "本地计算未能完成。请缩短规划期限或重试。",
+                    )}
           </p>
         )}
         {job && !current && (
@@ -373,7 +571,20 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
                     }}
                   />
                 )}
-                {current.input.options.degree && (
+                {(changedBoard || custom) && (
+                  <p className="m-0 text-meta font-medium text-primary">
+                    {changedBoard
+                      ? t(
+                          "Only the new plan will use the changed campuses. Recheck sections in those terms.",
+                          "仅在新方案中更改校区，改动学期需重新选择班次。",
+                        )
+                      : t(
+                          "Using your term campuses. Check the route again for future schedules.",
+                          "本次按所选学期校区排课。下次排课时请复核路线。",
+                        )}
+                  </p>
+                )}
+                {!custom && current.input.options.degree && (
                   <p className="m-0 text-meta text-muted-foreground">
                     {t(
                       "The plan remembers your dates, campus route and degree options. Difficulty and interests stay in this preview.",
@@ -415,7 +626,7 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
                   <Checkbox
                     className="mt-0.5"
                     checked={copy}
-                    disabled={active || drafts}
+                    disabled={active || drafts || changedBoard}
                     onCheckedChange={(nextChecked) => {
                       setCopy(nextChecked);
                       setAcknowledge(false);

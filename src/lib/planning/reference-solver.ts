@@ -1,3 +1,4 @@
+import { studyStamp, studyPlanStamp } from "./study-session.ts";
 import { savedIntent } from "./study-intent.ts";
 import { guidePathways, selectedPathways } from "./study-pathways.ts";
 import { coreBuffer, termPreference } from "./catalog-boundaries.ts";
@@ -113,10 +114,8 @@ export type StudyPlan = {
 
 // UI staleness guard only. This is not an authorization token. The application
 // step also validates every selected term against freshly prepared constraints.
-function snapshot(input: StudyInput) {
-  let a = 2166136261,
-    b = 0;
-  const data = JSON.stringify([
+export function studySnapshot(input: StudyInput) {
+  return studyStamp([
     input.tree.program.id,
     input.tree.version.treeId,
     input.catalog.publication,
@@ -125,14 +124,8 @@ function snapshot(input: StudyInput) {
     input.catalog.offerings,
     input.catalogs,
     input.options,
-    input.plan,
+    studyPlanStamp(input.plan),
   ]);
-  for (let i = 0; i < data.length; i++) {
-    const n = data.charCodeAt(i);
-    a = Math.imul(a ^ n, 16777619);
-    b = (Math.imul(b, 31) + n) | 0;
-  }
-  return [a, b, data.length].join("-");
 }
 
 type Prepared = ReturnType<typeof prepareStudy>;
@@ -584,7 +577,7 @@ export function solveReference(input: StudyInput): StudyPlan {
     studyProblems(input);
   if (blockedByExisting)
     return {
-      key: snapshot(input),
+      key: studySnapshot(input),
       publication: input.catalog.publication!,
       limited,
       expanded: 0,
@@ -611,7 +604,7 @@ export function solveReference(input: StudyInput): StudyPlan {
         continue;
       }
       return {
-        key: snapshot(input),
+        key: studySnapshot(input),
         publication: input.catalog.publication!,
         limited: true,
         degree: checkDegree(input, [], [], profile.index),
@@ -780,7 +773,7 @@ export function solveReference(input: StudyInput): StudyPlan {
     gaps,
     checks,
     limited: bounded,
-    key: snapshot(input),
+    key: studySnapshot(input),
     publication: input.catalog.publication!,
     expanded,
     degree: checkDegree(input, picks, matched, profile.index),
@@ -813,7 +806,7 @@ export function applyReferenceSchedule(
   }: { acknowledge?: boolean; links?: ExistingMatch[]; drafts?: boolean } = {},
 ): Plan {
   if (
-    snapshot(input) !== preview.key ||
+    studySnapshot(input) !== preview.key ||
     input.catalog.publication !== preview.publication
   )
     throw Error("stale_preview");
