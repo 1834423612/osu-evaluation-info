@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fixture, course, clause, record } from "./reference-fixtures.mjs";
-import { studyProblems } from "../../src/lib/planning/reference-solver.ts";
+import {
+  studyProblems,
+  placementWidth,
+} from "../../src/lib/planning/reference-solver.ts";
 import {
   optimizePlacement,
   validateAssignment,
@@ -20,9 +23,11 @@ test(
       e = "MATH 1152";
     const problems = [];
     function add(input) {
-      const model = studyProblems(input).choices[0].problem;
-      problems.push(model);
+      const models = studyProblems(input, { width: 48 }).choices;
+      assert.ok(models.length);
+      problems.push(...models.map((x) => x.problem));
     }
+    add(fixture({ children: [{ options: [a, b, d] }, c] }));
     add(
       fixture(
         { children: [a, b, c, d, e] },
@@ -228,6 +233,92 @@ test(
         "fixture " + index,
       );
       assert.ok(validateAssignment(problem, exact.assignment));
+      const production = optimizePlacement(
+        problem,
+        placementWidth(problem.variables.length),
+      );
+      assert.deepEqual(
+        [
+          production.requiredMissing,
+          production.omitted,
+          production.caution,
+          production.score,
+        ],
+        [exact.requiredMissing, exact.omitted, exact.caution, exact.score],
+      );
     }
+  },
+);
+
+test(
+  "CP-SAT preserves campus and slot identity, strict coverage, fixed terms and unsupported scopes",
+  { skip: !python },
+  () => {
+    const p = studyProblems(
+      fixture(
+        { children: ["TEST 1001", "TEST 1002"] },
+        { options: { count: 1, limit: 6 } },
+      ),
+    ).choices[0].problem;
+    const [a, b] = p.variables;
+    const [s] = a.slots;
+    a.slots = [
+      { ...s, amount: 4000000, campus: "COL", slotId: "large" },
+      { ...s, campus: "MNS", slotId: "small" },
+    ];
+    b.slots[0].depends = [
+      {
+        op: "any",
+        args: [
+          { op: "course", code: a.code, order: "together" },
+          { op: "review", message: "confirm" },
+        ],
+      },
+    ];
+    const strict = { ...p, mode: "strict" };
+    const q = structuredClone(p);
+    q.variables[1].slots[0].minPrior = 30000000;
+    q.prior = 27000000;
+    const priority = structuredClone(p);
+    priority.capacity = 3000000;
+    priority.variables[0].path = "degree/elective/0";
+    const reverse = structuredClone(strict);
+    reverse.variables[0].slots.forEach((x) => (x.beforeCreditOf = [b.code]));
+    const cases = [
+      strict,
+      { ...strict, capacity: 5000000 },
+      { ...p, capacity: 5000000 },
+      q,
+      { ...q, betweenTerms: [3000000] },
+      priority,
+      reverse,
+      { ...p, guided: true },
+      { ...p, existingMix: [] },
+      { ...p, variables: Array(181).fill(a) },
+      { ...p, capacity: 1e16 },
+    ];
+    const result = spawnSync(python, ["scripts/planning/verify_schedule.py"], {
+      input: JSON.stringify(cases),
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const [placed, failed, partial, low, prior, pref, before, ...unsupported] =
+      JSON.parse(result.stdout);
+    assert.equal(placed.status, "OPTIMAL");
+    assert.equal(placed.campuses[a.code], "MNS");
+    assert.equal(placed.slotIds[a.code], "small");
+    assert.deepEqual(placed.assignment, { [a.code]: 0, [b.code]: 0 });
+    assert.ok(validateAssignment(p, placed.assignment, placed.campuses));
+    assert.equal(failed.status, "INFEASIBLE");
+    assert.equal(partial.omitted, 1);
+    assert.equal(low.omitted, 1);
+    assert.equal(prior.omitted, 0);
+    assert.equal(pref.requiredMissing, 0);
+    assert.equal(pref.assignment[b.code], 0);
+    assert.equal(before.status, "INFEASIBLE");
+    for (const u of unsupported) assert.equal(u.status, "UNSUPPORTED");
+    assert.ok(
+      placed.stages.every((stage) => stage.proven && stage.branches >= 0),
+    );
   },
 );
