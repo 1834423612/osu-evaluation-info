@@ -1,4 +1,5 @@
 import type { CatalogCourse } from "../catalog/types.ts";
+import { withoutCourseAvailability } from "../catalog/availability.ts";
 import {
   matchesOffering,
   semesterCourseLookups,
@@ -190,6 +191,53 @@ function matchCourse(
   );
 }
 
+// The shared availability queue starts one request every 500 ms. Keep
+// time for catalog reads and worker runs within the 45 s preview deadline.
+const seatReadLimit = 48;
+
+function pendingSeats(
+  courses: CatalogCourse[],
+  schedule: ReturnType<typeof simulateSchedule>,
+  remaining: number,
+) {
+  const wanted = new Map<string, Set<string>>();
+  let count = 0;
+  let limited = false;
+  // Walk whole schedules in rank order, so the first one gets priority
+  // even when one course has hundreds of competing sections.
+  schedules: for (const option of schedule.alternatives) {
+    if (option.evidence.meeting !== "known") continue;
+    for (const { key, sections } of option.choices) {
+      const ids = wanted.get(key) ?? new Set<string>();
+      wanted.set(key, ids);
+      for (const section of sections) {
+        if (
+          section.availabilityState !== "idle" ||
+          ids.has(section.classNumber)
+        )
+          continue;
+        if (count === remaining) {
+          limited = true;
+          break schedules;
+        }
+        ids.add(section.classNumber);
+        count++;
+      }
+    }
+  }
+  const requests = courses.flatMap((course) => {
+    const ids = wanted.get(course.subject + " " + course.catalogNumber);
+    if (!ids?.size) return [];
+    return [
+      {
+        ...course,
+        sections: course.sections.filter((s) => ids.has(s.classNumber)),
+      },
+    ];
+  });
+  return { requests, limited };
+}
+
 /** Check only a small batch of distinct public offerings at once. No
  * exclusions survive a revision. Incomplete reads cannot prove a clash. */
 export async function checkTermSections(
@@ -216,7 +264,8 @@ export async function checkTermSections(
     defaultSimulationPreferences;
   const limit = 24;
   const code = (q: CourseLookup) => q.subject + " " + q.number;
-  const constrained =
+  let remaining = seatReadLimit;
+  let constrained =
     result.report.limitedBy.length > 0 || result.bundles.length > limit;
   const review = (limited: boolean): TermSectionPreview => ({
     status: "review",
@@ -262,13 +311,11 @@ export async function checkTermSections(
     }
     await Promise.all([load(), load()]);
     signal.throwIfAborted();
-    const refreshed = await refreshSimulationAvailability(
-      fetched,
-      signal,
-      availability,
-    );
-    for (const course of refreshed)
-      loaded.set(course.subject + " " + course.catalogNumber, course);
+    for (const course of fetched)
+      loaded.set(
+        course.subject + " " + course.catalogNumber,
+        withoutCourseAvailability(course),
+      );
     for (const bundle of batch) {
       signal.throwIfAborted();
       const codes = [
@@ -300,15 +347,46 @@ export async function checkTermSections(
         });
         continue;
       }
-      const schedule = await simulate(
-        courses,
-        fixed,
-        preferences,
-        signal,
-        publication,
-      );
-      signal.throwIfAborted();
+      let schedule: ReturnType<typeof simulateSchedule>;
+      // Re-rank with fresh seats. A full first page can reveal another
+      // candidate on the second pass. Always simulate the complete domain.
+      for (let pass = 0; ; pass++) {
+        schedule = await simulate(
+          courses,
+          fixed,
+          preferences,
+          signal,
+          publication,
+        );
+        signal.throwIfAborted();
+        if (
+          schedule.report.result !== "feasible" ||
+          !["verified", "not_needed"].includes(schedule.report.evidence.linkage)
+        )
+          break;
+        const { requests, limited } = pendingSeats(
+          courses,
+          schedule,
+          pass < 2 ? remaining : 0,
+        );
+        constrained ||= limited;
+        if (!requests.length) break;
+        const refreshed = await refreshSimulationAvailability(
+          requests,
+          signal,
+          availability,
+        );
+        for (const batch of refreshed) {
+          const course = loaded.get(batch.subject + " " + batch.catalogNumber)!;
+          const seats = new Map(batch.sections.map((s) => [s.classNumber, s]));
+          course.sections = course.sections.map(
+            (s) => seats.get(s.classNumber) ?? s,
+          );
+          remaining -= batch.sections.length;
+        }
+      }
       const report: SearchReport = schedule.report;
+      constrained ||= report.outputTruncated || report.limitedBy.length > 0;
       if (
         report.result === "infeasible" &&
         (report.proof === "exhaustive" || report.proof === "bound")
@@ -385,8 +463,7 @@ export async function checkTermSections(
         status: "confirmed",
         selected: bundle,
         attempts,
-        limited:
-          constrained || report.outputTruncated || report.limitedBy.length > 0,
+        limited: constrained,
         checkedAt: new Date(Math.min(...timestamps)).toISOString(),
         classes: classLabels(option.choices),
         knowledge,

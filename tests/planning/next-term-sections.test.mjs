@@ -162,6 +162,65 @@ test("R06 a locked Tuesday leaves the Wednesday alternative; no duplicate course
     ),
   );
 });
+test("R06 large offerings only refresh sections in feasible schedules, including on save", async () => {
+  const f = setup();
+  for (const key of [A, C]) {
+    const course = f.courses.get(key);
+    for (let i = 0; i < 100; i++) {
+      course.sections.push({
+        ...structuredClone(course.sections[0]),
+        id: key + i,
+        classNumber: String((key === A ? 13000 : 14000) + i),
+        section: String(1000 + i),
+      });
+    }
+  }
+  // Only the last section of the first proposed course fits the locked class.
+  f.courses.get(A).sections.at(-1).meetings[0].days = [2];
+  const reads = [];
+  f.services.availability.read = async (q) => {
+    reads.push(q.courseId + "/" + q.classSection);
+    return { ...f.live };
+  };
+  const preview = await f.check();
+  assert.equal(preview.status, "confirmed");
+  assert.equal(preview.selected.items[0].key, A);
+  const expected = ["4100/1099", "4102/0010"];
+  assert.deepEqual(reads.sort(), expected);
+  reads.length = 0;
+  await recheckTermSections(f.plan, f.options, f.services, preview);
+  assert.deepEqual(reads.sort(), expected);
+});
+test("R09 a full first page can reveal a later open class within the shared seat budget", async () => {
+  const f = setup();
+  const course = f.courses.get(B);
+  for (let i = 0; i < 65; i++) {
+    course.sections.push({
+      ...structuredClone(course.sections[0]),
+      id: "extra-" + i,
+      classNumber: String(13000 + i),
+      section: String(1000 + i),
+      availabilityState: "ready",
+      availability: { ...f.live },
+    });
+  }
+  for (const open of [true, false]) {
+    const reads = [];
+    f.services.availability.read = async (q) => {
+      reads.push(q.courseId + "/" + q.classSection);
+      if (q.courseId === "4102" || (open && q.classSection === "1023"))
+        return { ...f.live };
+      return { ...f.live, availableSeats: 0, isOpen: false };
+    };
+    const preview = await f.check();
+    assert.equal(preview.status, open ? "confirmed" : "review");
+    if (open) assert(preview.classes.includes("BIOLOGY 1000 13023"));
+    assert.equal(preview.limited, true);
+    assert.equal(reads.length, new Set(reads).size);
+    assert(reads.length <= 48);
+  }
+  assert.equal(course.sections.at(-1).availabilityState, "ready");
+});
 test("R06 one conflicting section never vetoes a second possible section of the same course", async () => {
   const f = setup();
   const course = f.courses.get(A);
