@@ -79,6 +79,17 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.11.0) | 2026-12-23 | `v2.11.0` | AU 26 evaluation status and more reliable course data updates |
 | [v2.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.0) | 2026-12-24 | `v2.12.0` | BDP audits, report updates and large imports |
 | [v2.12.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.1) | 2026-12-24 | `v2.12.1` | Choosing a BDP audit format |
+| [v2.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.13.0) | 2026-12-24 | `v2.13.0` | Campus choices and resumable degree planning |
+
+## v2.13.0 — Campus choices and resumable degree planning
+
+BDP import now reads term and profile campuses and supports bulk confirmation. Resolve differences between board and route by semester. Campus changes save to a separate plan to preserve original sections.
+
+Plan by major adds bilingual subject suggestions, quick tags and a preview of the degree requirements and destination for selected links. Resume a preview in the same tab after refreshing or switching views. Program views now align with the mobile navigation.
+
+Checked against BDP exports on December 24, 2026. Existing backups remain compatible. No database migration is required. Review campuses on older plans or reimport the original PDF containing the campus.
+
+[v2.12.1 → v2.13.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.12.1...v2.13.0)
 
 ## v2.12.1 — Choosing a BDP audit format
 
