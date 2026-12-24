@@ -45,6 +45,7 @@ try {
       },
       [locale, PLAN_STORAGE_KEY, original],
     );
+    let knowledgeReads = 0;
     await context.route("**/*", (route) => {
       const request = route.request(),
         url = new URL(request.url());
@@ -56,6 +57,21 @@ try {
         return route.abort();
       if (url.pathname === "/api/auth/get-session")
         return route.fulfill({ json: null });
+      if (url.pathname === "/api/planning/knowledge") {
+        knowledgeReads++;
+        assert.deepEqual([...url.searchParams.keys()].sort(), [
+          "campus",
+          "career",
+          "population",
+          "program",
+          "requirementTerm",
+          "term",
+          "track",
+          "version",
+        ]);
+        assert.equal(request.headers()["referer"], undefined);
+        return route.fulfill({ status: 503, json: { status: "unavailable" } });
+      }
       if (url.pathname === "/api/account/access")
         return route.fulfill({
           json: {
@@ -127,12 +143,21 @@ try {
     await page.locator("#ref-program-918").click();
     await preview.waitFor();
     assert.match(await campus.innerText(), /Columbus|哥伦布/);
-    await campus.click();
-    await page.locator('[data-choice-value="MNS"]').click();
-    await warning.waitFor();
-    assert.match(await board.innerText(), /Columbus|哥伦布/);
-    assert.match(await route.innerText(), /Mansfield|曼斯菲尔德/);
-    assert.ok(await preview.isDisabled());
+    for (const [site, name] of [
+      ["LMA", t("Lima", "利马")],
+      ["MRN", t("Marion", "马里恩")],
+      ["NWK", t("Newark", "纽瓦克")],
+      ["WST", t("Wooster", "伍斯特")],
+      ["MNS", t("Mansfield", "曼斯菲尔德")],
+    ]) {
+      await campus.click();
+      await page.locator('[data-choice-value="' + site + '"]').click();
+      await warning.waitFor();
+      assert.ok((await campus.innerText()).includes(name));
+      assert.match(await board.innerText(), /Columbus|哥伦布/);
+      assert.ok((await route.innerText()).includes(name));
+      assert.ok(await preview.isDisabled());
+    }
     await board.click();
     assert.equal(await board.getAttribute("aria-pressed"), "true");
     assert.ok(await preview.isEnabled());
@@ -144,6 +169,33 @@ try {
     assert.ok(labels.length);
     await page.locator("[data-study-saved]").waitFor();
     assert.equal(jobs.length, 1);
+    const timing = page.getByRole("button", { name: /Course timing|课程时机/ });
+    await timing.focus();
+    await timing.press("Enter");
+    const sheet = page.getByRole("dialog", {
+      name: t("Course timing", "课程时机"),
+    });
+    const compare = sheet.locator("[data-study-defer]").first();
+    await compare.waitFor();
+    await compare.press("Enter");
+    await sheet
+      .locator("[data-study-timing-result]")
+      .waitFor({ timeout: 45000 });
+    assert.equal(
+      await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      true,
+    );
+    if (output)
+      await page.screenshot({
+        path: output + "/timing-" + width + ".png",
+        animations: "disabled",
+      });
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "hidden" });
+    await page.waitForFunction(() =>
+      document.activeElement?.innerText?.match(/Course timing|课程时机/),
+    );
+    assert.equal(jobs.length, 1, "Timing check should not replace the preview");
     await drafts.check();
     await ack.check();
     await unchanged();
@@ -180,6 +232,7 @@ try {
       .click();
     await page.locator("[data-resume-study]").click();
     await restored("return");
+    assert.equal(knowledgeReads, 0);
     if (locale === "zh") {
       await ack.check();
       await page.getByRole("button", { name: /新建方案并加入/ }).click();
@@ -199,6 +252,18 @@ try {
         undefined,
       );
     } else {
+      const sequence = page.getByRole("checkbox", {
+        name: /Use reviewed course order/,
+      });
+      assert.ok(!(await sequence.isChecked()));
+      await sequence.check();
+      await preview.click();
+      const notice = page.locator("[data-study-sequence]");
+      await notice.waitFor({ timeout: 60000 });
+      assert.match(await notice.innerText(), /missing or conflicting/);
+      assert.equal(knowledgeReads, 1);
+      assert.equal(await jumps.innerText(), labels);
+      await unchanged();
       await button("Clear preview").click();
       await jumps.waitFor({ state: "detached" });
       await views.getByRole("button", { name: "Plans", exact: true }).click();
