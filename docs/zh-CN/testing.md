@@ -2,6 +2,17 @@
 
 [English](../testing.md) · 简体中文
 
+## BDP 毕业审核、报告更新与大批量导入
+
+离线测试用合成数据检查标准版、紧凑版、展开版、学生计划和转学成绩单，覆盖来源匹配、公开模板脱敏、旧客户端写入保护和三个专业共 3,600 门备选课。浏览器检查需要本地开发站、Playwright 和 Chromium，请按下文配置。双语测试只在隔离环境导入合成 PDF、写入本地存储并模拟下载，不修改 BDP 账号。可设置 PLANNING_TEST_OUTPUT 保存毕业审核截图，设置 PLANNING_SCREENSHOT_DIR 保存导出教程和恢复流程截图。禁止提交真实报告、姓名、提取文本或个人账号截图。
+
+```sh
+node --test tests/planning/audit-groups.test.mjs tests/planning/bdp-layouts.test.mjs tests/planning/compact-report.test.mjs tests/planning/generic-template.test.mjs tests/planning/import-limits.test.mjs tests/planning/report-refresh.test.mjs tests/planning/format-version.test.mjs
+BASE_URL=http://127.0.0.1:3000 node tests/planning/audit-groups.browser.mjs
+PLANNING_TEST_BASE_URL=http://127.0.0.1:3000 node tests/planning/import-limits.browser.mjs
+PLANNING_TEST_BASE_URL=http://127.0.0.1:3000 node tests/planning/report-guide.browser.mjs
+```
+
 ## 课单自由编排与规划班次联动
 
 离线测试覆盖学期移动、读者版式、各示例版本补全和校准、预排参考学分、目录学分区间及班次联动。浏览器测试使用模拟账号、独立浏览器环境和本地样例，编辑器测试会使用 PGlite 并读取本地专业课单数据。按下文准备本地网站和 Playwright，不操作真实账号或学校注册。可分别用 LIST_SCREENSHOTS、TIMETABLE_SCREENSHOTS、SECTION_SCREENSHOTS 指定截图目录。

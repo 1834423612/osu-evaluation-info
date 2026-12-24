@@ -62,17 +62,18 @@
 
 ## 从 Buckeye Degree Planner 导出报告
 
-在**学期规划 → 导入与报告**选一份报告，可以播放、暂停、拖动进度条或逐步查看。演示只用虚构示例，不连接个人账号。另开标签页进入 [BDP](https://degreeplanner.osu.edu/app/home) 操作。以下入口已于 2026 年 12 月 17 日核对。账号使用方法见 [OSU 学生指南](https://registrar.osu.edu/buckeye-degree-planner/student-guide/)。
+在**学期规划 → 导入与报告**中选择报告，可逐步查看演示。演示仅使用虚构数据。另开标签页进入 [BDP](https://degreeplanner.osu.edu/app/home)。以下入口已于 2026 年 12 月 24 日核对，账号使用方法见 [OSU 学生指南](https://registrar.osu.edu/buckeye-degree-planner/student-guide/)。
 
-1. **Student Plan** 提供课程、学期安排、转学分和考试学分。在 **Plan your Path** 点击打印机旁的 **Download Plan** 下载箭头。保留 **Standard**，取消勾选个人资料、活动和笔记。需要导入成绩时保留 Include Grades，再点 **Create plan report**。
-2. **Official** 提供已申报专业的毕业要求。在 **Track Progress** 选择 **Official**，核对专业后点打印机 **Print Audit Report**。在格式仍为 **Standard** 时，先将 **Version** 选为 **Official**。打印窗口可能默认选中 Planned。再切到 **Expanded (beta)**，此时版本选项会隐藏。勾选 **Include all constraints** 并点 **Create audit report**。
-3. **Planned** 用于补充目标专业或未来课程。沿用审核路径，页面和打印窗口都选 **Planned**。若没有 Expanded，保留 **Standard**，在 **Include Programs** 勾选项目，可先获取概览。保存前核对报告的视图和专业，特别留意标有“Only available in Planned View”的项目。
+1. **学生计划**。从 **Plan your Path → Download Plan** 进入，点打印机旁的下载箭头。保留 **Standard**。要给自己留完整副本，可全选 **Include Student Profile**、**Include Activities**、**Include Notes**、**Include Grades**，再点 **Create plan report**。四项中仅成绩影响导入结果，可以省略个人资料、活动和笔记。
+2. **正式审核和规划审核**。在 **Track Progress → Progress** 选 **Official** 或 **Planned**，等课程树加载完再点 **Print Audit Report**。用 **Standard** 或 **Compact** 时，务必再核对 **Version**。即使页面选了 Official，打印窗口也可能默认 Planned。勾选成绩、例外详情、毕业审核详情（若提供）及隐藏课程，在 **Include Programs** 下全选适用项目，点 **Create audit report**。
+3. **展开版**。每次打印前都要重新确认页面视图，打印后可能回到 Official。选择 **Expanded (beta)** 后会隐藏 Version，导出沿用页面的视图。勾选 **Include all constraints**，点 **Create audit report → Save as PDF**。保存文字可选中的 PDF，关闭浏览器页眉和页脚。建议同时保留相同视图的 Standard，用于核对专业申报状态。
+4. **转学成绩单**。在 **Track Progress → Transfers** 逐校点击 **Print Transcript**。仅导入已确认完成的 OSU 等效学分，原校字母成绩不计入 OSU GPA。
 
-保存文字可选中的 PDF。如出现打印窗口，请关闭页眉和页脚。可以批量导入或单独更新。类型与视图以正文为准，文件名和上传入口不会覆盖识别结果。未标明视图且含明确未申报专业完整要求的审核按 Planned 处理，其他未知视图单独保留。申报状态、报告视图、Applied Version 和 Catalog Term 分开保存。
+在**同一份规划**中一起上传或陆续补充。网站按报告正文判断类型和视图。Planned 可同时列出学校认定和用户自选的专业。标为仅在 Planned 可见的专业归为自选，证据不足或冲突时保留待核对状态。选一次专业即可看到报告中的 GE、世界语言、公民素养和适用的毕业条件。不同报告视图及目录版本分别保留。个人例外和复杂的重复计入规则请在 BDP 核对。
 
-展开**来源与备份**查看报告、参考项目和手动记录。移除前请核对影响范围。移除报告时会保留手动结课和个人成绩备注，来源混杂时会阻止误删。清空本方案会保留其他独立方案及共享日历。需要留档时请先导出私密备份。
+再次导入时会比对报告来源、专业、版本、课号、学期及已有班次信息。完全重复或可确定过期的报告会跳过。缺少日期时无法确定生成先后，漏列课程也不足以证明退课。可在**来源与备份**查看和移除单份报告，安全分离后保留个人记录。
 
-每批最多 12 个文件、60 MB。单份文本 PDF 最多 20 MB、100 页、30,000 行，处理时限 60 秒；JSON 备份最多 4 MB。不支持加密 PDF 或扫描件。单个文件失败会报告，不丢弃其他成功解析的文件；取消操作或迟到的结果不会覆盖较新的编辑。
+超过 12 份或 60 MB 时可选**自动分批**。单份文本 PDF 支持 20 MB、200 页、60,000 行，处理时限 60 秒。每个学期或学分分组可容纳 1,000 条记录，每项要求可另列 3,000 门备选课。每份规划可包含 40 份报告、200 个分组、6,000 项要求和 12,000 条关联。请避免扫描件或加密文件。单份超限时，用 Standard 或 Compact 按专业分别打印，每次都保留对应的公共要求。合并超限时，可将单独可用的报告放进独立方案，或按提示下载单份私密备份。直接恢复的 JSON 上限为 4 MB，更大的归档副本无法直接恢复。请妥善保管原件。
 
 ## 在同一工作区排课和查看要求
 
@@ -126,7 +127,7 @@ PDF.js 在随应用提供的本地 worker 中运行。姓名、学号、邮箱�
 
 处理后销毁 worker、清理行引用，并擦除仍由程序持有的输入缓冲区。JavaScript 字符串、垃圾回收和浏览器内部副本使程序无法保证安全擦除全部内存。不会删除 Downloads 中的原文件。
 
-格式 7 支持读取并升级版本 1 至 6 的备份，含独立方案。`PUT /api/planning/backup` 和 `PUT /api/account/development/remote` 写入时均须携带 `X-Waho-Planning-Format: 7`，清空规划时也一样。旧页面会收到 `409 planning_upgrade_required`。编辑前请刷新所有标签页。旧客户端无法读取格式 7 的工作区，可以防止它静默丢弃成绩。本地键 `course-atlas:private-planning:v1` 与收藏隔离。浏览器存储未加密，保存失败会显示。点击**导出备份**下载完整账号规划工作区 `course-atlas-plan.json`，包含全部独立方案和共用账号日历。已验证账号通过统一同步设置自动同步私密规划，学校邮箱验证账号还会自动提交去个人化的通用毕业要求模板。公开模板仅保留有明确可选项来源证据的课程。旧版未分类候选课程继续保存在私密备份中，重新导入报告后可建立公开可选项来源。原始 PDF 在本地处理。Umami 记录页面访问和白名单交互元数据，学业内容在回放中屏蔽，并从事件中排除。
+格式 8 支持读取并升级版本 1 至 7 的备份，含独立方案。`PUT /api/planning/backup` 和 `PUT /api/account/development/remote` 写入时均须携带 `X-Waho-Planning-Format: 8`，清空规划时也一样。旧页面会收到 `409 planning_upgrade_required`。编辑前请刷新所有标签页。旧客户端无法读取格式 8 的工作区，可以防止它静默丢弃成绩。本地键 `course-atlas:private-planning:v1` 与收藏隔离。浏览器存储未加密，保存失败会显示。点击**导出备份**下载完整账号规划工作区 `course-atlas-plan.json`，包含全部独立方案和共用账号日历。已验证账号通过统一同步设置自动同步私密规划，学校邮箱验证账号还会自动提交去个人化的通用毕业要求模板。公开模板仅保留有明确可选项来源证据的课程。旧版未分类候选课程继续保存在私密备份中，重新导入报告后可建立公开可选项来源。原始 PDF 在本地处理。Umami 记录页面访问和白名单交互元数据，学业内容在回放中屏蔽，并从事件中排除。
 
 `GET/PUT /api/planning/backup` 按账户隔离记录。行锁和递增版本检查保护不同设备的修改，相同内容重复提交具有幂等性。冲突后刷新并合并云端版本再保存。删除云端备份会清空该存储快照，同时在账户存在期间保留版本，阻止旧设备恢复已删除的备份。本地编辑仍独立保存。
 
@@ -213,4 +214,4 @@ NODE_ENV=production node --env-file-if-exists=.env.local scripts/planning/databa
 
 发布先校验全部输入，再原子写入一个版本，重复发布相同内容会去重，历史版本完整保留。Schema 备份包含发布表。更新并核对模板后重新执行发布。成功读取具有一分钟进程缓存和五分钟 HTTP 缓存。
 
-点击**导出备份**可保存完整私密规划工作区 JSON。**导入备份**先预览校验后的文件，点击**恢复此备份**后通过统一的本地保存与账号同步流程替换整个工作区，包括个人及独立方案和共用账号日历。跨数据库环境保留 ID、校区、课程组、班次选择、模拟偏好、提醒及个人课程标注，重复导入同一备份保留原有标识。恢复窗口也提供备份当前工作区的操作。文件上限为 4 MB，版本 1 至 6 自动升级为格式 7。
+点击**导出备份**可保存完整私密规划工作区 JSON。**导入备份**先预览校验后的文件，点击**恢复此备份**后通过统一的本地保存与账号同步流程替换整个工作区，包括个人及独立方案和共用账号日历。跨数据库环境保留 ID、校区、课程组、班次选择、模拟偏好、提醒及个人课程标注，重复导入同一备份保留原有标识。恢复窗口也提供备份当前工作区的操作。文件上限为 4 MB，版本 1 至 7 自动升级为格式 8。
