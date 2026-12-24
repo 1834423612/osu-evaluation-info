@@ -216,6 +216,40 @@ test("planning records pageviews and static UI actions while suppressing academi
   );
 });
 
+test("planner events refuse nested grades, imported filenames and solver evidence on every metadata channel", () => {
+  for (const sample of [
+    "grade=A-",
+    "grade=C%2B",
+    JSON.stringify({ finalGrade: "B+" }),
+    encodeURIComponent(encodeURIComponent("GrAdE=C+")),
+    "student-sentinel@example.org",
+    "private-sentinel.pdf",
+  ]) {
+    const event = send(
+      {
+        name: "ui_interaction",
+        title: sample,
+        url: "/planning?utm_campaign=" + encodeURIComponent(sample),
+        referrer: "/planning?utm_content=" + encodeURIComponent(sample),
+        tags: { sample },
+        report: { reasons: [{ evidenceRefs: [sample] }] },
+        data: {
+          action: "planning_simulation_run",
+          finalGrade: sample,
+          raw: sample,
+        },
+      },
+      { path: "/planning", type: "event" },
+    );
+    assert.equal(event.data.action, "planning_simulation_run");
+    assert.equal(event.url, "https://site.example/planning");
+    assert.equal(event.referrer, "https://site.example/planning");
+    assert.ok(!JSON.stringify(event).includes(sample));
+    assert.equal(event.report, undefined);
+    assert.equal(event.tags, undefined);
+  }
+});
+
 test("page paths and payload URLs redact capability resource identifiers", () => {
   assert.equal(
     analyticsPath("/share/private-id?secret=abc#k=xyz"),
