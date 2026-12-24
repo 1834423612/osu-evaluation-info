@@ -551,7 +551,7 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 | [tests/planning/export-steps.test.mjs](../../tests/planning/export-steps.test.mjs) | 单元 | 核对 Student Plan 与两种审核视图的步骤、格式切换及版本选择顺序。 |
 | [tests/planning/export-timeline.test.mjs](../../tests/planning/export-timeline.test.mjs) | 单元 | 核对播放边界、时间进度、复选框和菜单点击次序、曲线移动与精确落点。 |
 | [tests/planning/report-sources.test.mjs](../../tests/planning/report-sources.test.mjs) | 单元 | 按来源区分报告，检查移除与清空的边界、备注保留、日历、独立方案及混合来源保护。 |
-| [tests/planning/report-guide.browser.mjs](../../tests/planning/report-guide.browser.mjs) | 浏览器 | 在 320、390、768、1440 像素下，用中英文合成数据检查动画、减少动态效果、选择文件、确认移除和重载。使用 `PLANNING_TEST_BASE_URL` 与 `PLANNING_SCREENSHOT_DIR`。 |
+| [tests/planning/report-guide.browser.mjs](../../tests/planning/report-guide.browser.mjs) | 浏览器 | 在 320、390、768、1440 像素下，用中英文合成数据检查两种审核视图的推荐星标、三种格式说明、键盘切换、动画、减少动态效果、选择文件、确认移除和重载。使用 `PLANNING_TEST_BASE_URL` 与 `PLANNING_SCREENSHOT_DIR`。 |
 | [tests/planning/course-status.test.mjs](../../tests/planning/course-status.test.mjs)             | 单元   | 个人注册标注独立保存、原状态保留及刷新报告后保留标注                                                                                               |
 | [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                                                                     |
 | [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                                                                               |

@@ -66,8 +66,18 @@ In **Planning → Reports**, open the walkthrough for the report you want. The d
 
 1. **Student Plan**. Go to **Plan your Path → Download Plan**, the arrow beside the printer. Keep **Standard**. For a complete personal copy, select **Include Student Profile**, **Include Activities**, **Include Notes** and **Include Grades**, then **Create plan report**. Only grades affect imported results. You may omit personal details, activities and notes.
 2. **Official and Planned**. Open **Track Progress → Progress**, choose the view and wait for the tree. Select **Print Audit Report**. In **Standard** or **Compact**, check **Version** even if you already selected Official. The dialog can default to Planned. Select grades, exception details, graduation clearance details when offered, hidden courses and every applicable item under **Include Programs**. Select **Create audit report**.
-3. **Expanded (beta)**. Reopen the desired view before **each** print. The page can return to Official. Expanded follows the active view and hides Version. Check **Include all constraints**, select **Create audit report**, then **Save as PDF**. Save selectable text without browser headers or footers. Keep the Standard report from the same view for declaration labels.
+3. **Expanded (beta)**. Reopen the desired view before **each** print. The page can return to Official. Expanded follows the active view and hides Version. Check **Include all constraints**, select **Create audit report**, then **Save as PDF**. Save selectable text without browser headers or footers.
 4. **Transfer transcripts**. Open **Track Progress → Transfers** and select **Print Transcript** for each school. Only completed OSU equivalents are imported. The original institution’s letter grades do not enter OSU GPA.
+
+**For one file per view, choose the starred Expanded format.** Official counts completed and registered courses. Planned also counts future courses in your plan. The three formats show different information within each view.
+
+| Format | What to look for |
+| --- | --- |
+| ★ Expanded | Degree requirements, course options and restrictions. Check **Include all constraints** for detailed rules. |
+| Standard | Program declarations, grades and exceptions. Select **Include Graduation Clearance Details** when available for clearance information. |
+| Compact | Course progress in fewer pages. You can include grades and exceptions. There is no graduation clearance option. |
+
+To check both rules and declarations, import **Expanded and Standard** from the same view. You can skip Compact.
 
 Upload the reports together or add them later to the **same plan**. Report content determines type and view. A Planned report can include both enrolled and intended programs. A notice that a degree is available only in Planned identifies an intended degree. Missing or conflicting declaration evidence stays unresolved. Select the degree once to see its reported GE, language, civic literacy and applicable graduation sections. The site keeps different report views and catalog versions separate. Check exceptions and complex double counting in BDP.
 

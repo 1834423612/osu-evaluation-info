@@ -66,8 +66,18 @@
 
 1. **学生计划**。从 **Plan your Path → Download Plan** 进入，点打印机旁的下载箭头。保留 **Standard**。要给自己留完整副本，可全选 **Include Student Profile**、**Include Activities**、**Include Notes**、**Include Grades**，再点 **Create plan report**。四项中仅成绩影响导入结果，可以省略个人资料、活动和笔记。
 2. **正式审核和规划审核**。在 **Track Progress → Progress** 选 **Official** 或 **Planned**，等课程树加载完再点 **Print Audit Report**。用 **Standard** 或 **Compact** 时，务必再核对 **Version**。即使页面选了 Official，打印窗口也可能默认 Planned。勾选成绩、例外详情、毕业审核详情（若提供）及隐藏课程，在 **Include Programs** 下全选适用项目，点 **Create audit report**。
-3. **展开版**。每次打印前都要重新确认页面视图，打印后可能回到 Official。选择 **Expanded (beta)** 后会隐藏 Version，导出沿用页面的视图。勾选 **Include all constraints**，点 **Create audit report → Save as PDF**。保存文字可选中的 PDF，关闭浏览器页眉和页脚。建议同时保留相同视图的 Standard，用于核对专业申报状态。
+3. **展开版**。每次打印前都要重新确认页面视图，打印后可能回到 Official。选择 **Expanded (beta)** 后会隐藏 Version，导出沿用页面的视图。勾选 **Include all constraints**，点 **Create audit report → Save as PDF**。保存文字可选中的 PDF，关闭浏览器页眉和页脚。
 4. **转学成绩单**。在 **Track Progress → Transfers** 逐校点击 **Print Transcript**。仅导入已确认完成的 OSU 等效学分，原校字母成绩不计入 OSU GPA。
+
+**只导出一份时，推荐选带星标的 Expanded。** Official 只计入已修和已注册的课，Planned 还会计入计划课程。选定视图后，三种格式提供的信息各有侧重。
+
+| 格式 | 适合查看的内容 |
+| --- | --- |
+| ★ Expanded | 毕业要求、备选课和限制条件。勾选 **Include all constraints** 可查看更多规则。 |
+| Standard | 专业申报状态、成绩和例外详情。可选时勾选 **Include Graduation Clearance Details**，补充毕业审核详情。 |
+| Compact | 用较少页数查看课程进度。可包含成绩和例外详情，没有毕业审核详情选项。 |
+
+要同时核对规则和申报状态，导入同一视图的 **Expanded 和 Standard** 即可，无需再导出 Compact。
 
 在**同一份规划**中一起上传或陆续补充。网站按报告正文判断类型和视图。Planned 可同时列出学校认定和用户自选的专业。标为仅在 Planned 可见的专业归为自选，证据不足或冲突时保留待核对状态。选一次专业即可看到报告中的 GE、世界语言、公民素养和适用的毕业条件。不同报告视图及目录版本分别保留。个人例外和复杂的重复计入规则请在 BDP 核对。
 
