@@ -3,6 +3,7 @@ import type {
   CatalogMeeting,
   CatalogSection,
 } from "../catalog/types";
+import { explicitAsync } from "./meeting-calendar.ts";
 import { isOnlineMeeting } from "../catalog/presentation.ts";
 import {
   meetingSlots,
@@ -100,9 +101,7 @@ export function timetableMeetings(choices: SimulationChoice[]) {
         ]
           .filter(Boolean)
           .join(" – "),
-        selfPaced:
-          /^(?:Distance Learning|DL)$/i.test(section.instructionMode) &&
-          !section.meetings.some((m) => meetingSlots([m]).length),
+        selfPaced: explicitAsync(section),
         delivery: meetingDelivery(meeting, section.instructionMode),
         location: meeting?.location?.trim() || null,
         slots: meeting ? meetingSlots([meeting]) : [],

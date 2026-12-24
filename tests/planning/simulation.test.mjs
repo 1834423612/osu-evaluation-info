@@ -360,8 +360,10 @@ test("simulation alternatives stay bounded and retain a diagnosed result when ev
     {},
     { ...preferences, blocked: [{ days: [0], start: 0, end: 1440 }] },
   );
-  assert.equal(blocked.alternatives.length, 1);
-  assert.equal(blocked.alternatives[0].conflicts.length, 1);
+  assert.deepEqual(blocked.alternatives, []);
+  assert.equal(blocked.diagnosticFallback.conflicts.length, 1);
+  assert.deepEqual(blocked.conflicts, blocked.diagnosticFallback.conflicts);
+  assert.equal(blocked.report.result, "infeasible");
   assert.deepEqual(simulateSchedule([], {}, preferences).alternatives, []);
 });
 test("blocked days and compact preferences select a suitable alternative", () => {
