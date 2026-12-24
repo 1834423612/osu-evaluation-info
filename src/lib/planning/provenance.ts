@@ -3,12 +3,27 @@ import { auditRequirement } from "./programs.ts";
 import { academicTitle } from "./academic-text.ts";
 import type { Plan, PlanCourse } from "./model.ts";
 import type { PdfLine } from "./parser.ts";
+// Read an explicit floor, never the adjacent progress or remaining-hours tally.
+function creditFloor(line: string) {
+  if (/\b(?:not|except|unless)\b/i.test(line)) return null;
+  const label = line.replace(/^[–—-]+\s*/, "");
+  return (
+    label.match(/^(\d{1,3}) Total Degree Hours\b/i) ??
+    label.match(
+      /^Ohio State Residency Requirement\s*[-–—:]\s*(\d{1,3}) Hours?\b/i,
+    ) ??
+    label.match(
+      /\b(?:minimum(?:\s+of)?|at least)\s+(\d{1,3}(?:\.\d+)?)\s*(?:semester\s+)?(?:credits?|hours?)\b/i,
+    )
+  );
+}
+
 function categoryFor(
   line: string,
 ): NonNullable<Plan["requirements"][number]["category"]> {
   const categories = [
     ["launch", /launch seminar/i],
-    ["writing", /writing|literacy/i],
+    ["writing", /writing|information literacy/i],
     ["math", /math|quantitative|calculus|statistics/i],
     ["arts", /visual|performing|art\/design/i],
     ["history", /historical|cultural/i],
@@ -19,7 +34,7 @@ function categoryFor(
     ["reflection", /reflection/i],
     ["core", /major core/i],
     ["electives", /elective/i],
-    ["survey", /college survey/i],
+    ["survey", /(?:college|university) survey/i],
   ] as const;
   return categories.find(([, pattern]) => pattern.test(line))?.[0] ?? "general";
 }
@@ -72,13 +87,38 @@ export function addProvenance(
   const headingFonts = new Set(
     lines
       .flatMap((l) => l.cells ?? [])
-      .filter((c) => /[A-Z0-9]+-(?:BA|BS|PRE|MN|CT)\b/.test(c.text) && c.font)
+      .filter(
+        (c) => /[A-Z0-9]+-(?:BA|BS|PRE|MN|CT|M2)\b/.test(c.text) && c.font,
+      )
       .map((c) => c.font),
   );
+  const ambiguousSlots = new Set<string>();
+  const possible = new Map<string, PlanCourse>();
+  const unmatched = lines.findIndex((l) =>
+    /^(?:No )?Unmatched courses$/i.test(l.text.trim()),
+  );
+  const excluded = new Set(
+    unmatched < 0 ? [] : lines.slice(unmatched).map((l) => observations.get(l)),
+  );
+  for (const semester of plan.semesters)
+    for (const course of semester.courses) {
+      if (excluded.has(course) || !course.subject || course.kind !== "course")
+        continue;
+      const code = course.subject + " " + course.number;
+      if (!possible.has(code)) possible.set(code, course);
+    }
   let previousAcademicLine = "";
   for (const row of lines) {
     const { text: raw, page, cells } = row;
     const observed = observations.get(row);
+    if (row.conditions) {
+      if (requirement)
+        requirement.auditConditions = {
+          ...requirement.auditConditions,
+          ...row.conditions,
+        };
+      continue;
+    }
     const line = raw
       .trim()
       .replace(/\s+/g, " ")
@@ -89,6 +129,7 @@ export function addProvenance(
       )
     )
       continue;
+    if (/^(?:No )?Unmatched courses$/i.test(line)) break;
     const heading = line.match(
       /^Program\s*:\s*([A-Z][A-Z0-9-]{0,39})(?:\s*\((declared|undeclared)\))?$/,
     );
@@ -99,8 +140,10 @@ export function addProvenance(
       continue;
     }
     if (
-      (plan.source === "standard-audit" || plan.source === "compact-audit") &&
-      cells?.some((c) => (c.height ?? 0) >= 12) &&
+      (row.expanded === "program" ||
+        ((plan.source === "standard-audit" ||
+          plan.source === "compact-audit") &&
+          cells?.some((c) => (c.height ?? 0) >= 12))) &&
       /^(?:General World Language Requirement|Civic Literacy|Additional GE|Non-ASC|Courses Listed|General Graduation Requirements)/.test(
         line,
       )
@@ -110,7 +153,7 @@ export function addProvenance(
       continue;
     }
     const academicCode = line.match(
-      /\b([A-Z][A-Z0-9]{1,24}-(?:BA|BS|PRE|MN|CT))\s*(?:\((?:not )?declared\)|Only available in Planned View)?$/,
+      /\b([A-Z][A-Z0-9]{1,24}-(?:BA|BS|PRE|MN|CT|M2))\s*(?:\((?:not )?declared\)|Only available in Planned View)?$/,
     )?.[1];
     const knownCode =
       academicCode ??
@@ -129,12 +172,19 @@ export function addProvenance(
       if (program?.code !== knownCode) program = makeProgram(knownCode);
       program!.title = academicTitle(
         line
-          .replace(/Only available in Planned View|\(not declared\)/gi, "")
+          .replace(/Only available in Planned View|\((?:not )?declared\)/gi, "")
           .trim(),
       );
       if (/\(not declared\)|Only available in Planned View/i.test(line))
         program!.declaration = "undeclared";
       else if (/\(declared\)/i.test(line)) program!.declaration = "declared";
+      continue;
+    }
+    const catalog = line.match(
+      /^Catalog Term:\s*((?:Autumn|Spring|Summer)\s*20\d{2})\b/i,
+    );
+    if (program && catalog) {
+      program.catalogTerm = catalog[1].replace(/\s/g, "");
       continue;
     }
     const version = line.match(
@@ -161,22 +211,26 @@ export function addProvenance(
     if (
       !observed &&
       plan.source === "expanded-audit" &&
-      headingFonts.size &&
+      (headingFonts.size || row.expanded) &&
       program
     ) {
-      const headingCells = (cells ?? []).filter(
-        (c) =>
-          c.font &&
-          headingFonts.has(c.font) &&
-          /[A-Za-z]/.test(c.text) &&
-          !/^(?:Applied Version|Catalog Term|PGPA|Undergraduate|Last computed)/i.test(
-            c.text,
-          ),
-      );
+      const headingCells = row.expanded
+        ? row.expanded === "heading" || row.expanded === "leaf"
+          ? (cells ?? [])
+          : []
+        : (cells ?? []).filter(
+            (c) =>
+              c.font &&
+              headingFonts.has(c.font) &&
+              /[A-Za-z]/.test(c.text) &&
+              !/^(?:Applied Version|Catalog Term|PGPA|Undergraduate|Last computed)/i.test(
+                c.text,
+              ),
+          );
       if (headingCells.length && !/Only available in Planned View/.test(line)) {
         const x = headingCells[0].x;
         const title = academicTitle(headingCells.map((c) => c.text).join(" "));
-        if (title && /^[A-Z]/.test(title)) {
+        if (title && /^[A-Z0-9]/.test(title)) {
           while (stack.length && stack.at(-1)!.x >= x - 2) stack.pop();
           requirement = {
             id: `requirement-${plan.requirements.length + 1}`,
@@ -192,6 +246,25 @@ export function addProvenance(
             alternatives: [],
             page,
           };
+          if (row.expanded === "leaf") {
+            requirement.kind = "courses";
+            requirement.minimumCourses = 1;
+            requirement.alternatives = reportCourses(title).map((m) => ({
+              subject: m[1],
+              number: m[2],
+              evidenceRole: "option",
+            }));
+          }
+          const minimumGpa = /^([0-4](?:\.\d+)?) GPA (?:Required|[-–])/i.exec(
+            title,
+          );
+          if (minimumGpa && Number(minimumGpa[1]) <= 4)
+            requirement.auditConditions = { gpa: Number(minimumGpa[1]) };
+          const hours = creditFloor(title);
+          if (hours) {
+            requirement.kind = "credits";
+            requirement.minimumCredits = Number(hours[1]);
+          }
           plan.requirements.push(requirement);
           stack.push({ id: requirement.id, x });
         }
@@ -217,6 +290,22 @@ export function addProvenance(
         }
         continue;
       }
+    }
+    if (row.expanded === "attempt" && !observed) {
+      if (
+        row.reportedTerm &&
+        requirement &&
+        !ambiguousSlots.has(requirement.id)
+      ) {
+        if (
+          requirement.reportedTerm &&
+          requirement.reportedTerm !== row.reportedTerm
+        ) {
+          ambiguousSlots.add(requirement.id);
+          delete requirement.reportedTerm;
+        } else requirement.reportedTerm = row.reportedTerm;
+      }
+      continue;
     }
     const marker = line.match(/^Requirement\s+(\d+(?:\.\d+)*)\s*:\s*(.*)$/i);
     if (marker) {
@@ -256,9 +345,15 @@ export function addProvenance(
     const dashes = line.match(/^([–—-]{2,})\s*(.+)/);
     if (
       standard &&
-      // A bare enrollment row belongs to the preceding rule. A standard
-      // "(through ...)" wrapper prints both the rule and its observation.
-      (!observed || /\((?:through|Courses:|Milestones:)/i.test(line)) &&
+      !/^[-–—]+\s*Placeholder:/i.test(line) &&
+      // A dashed course heading is a sibling, except in the attendance
+      // breakdown of total-credit and residency checks.
+      (!observed ||
+        /\((?:through|Courses:|Milestones:)/i.test(line) ||
+        (dashes &&
+          plan.source === "standard-audit" &&
+          program?.code &&
+          program.code !== "GE")) &&
       (dashes ||
         /\((?:Courses|Milestones):\s*\(/i.test(line) ||
         /^(?:[A-Z][A-Z&]+ \d{4}|.+\(through )/.test(line)) &&
@@ -267,9 +362,7 @@ export function addProvenance(
       program ??= makeProgram(null);
       const depth = dashes ? Math.floor(dashes[1].length / 2) : 0;
       while (stack.length && stack[stack.length - 1].x >= depth) stack.pop();
-      const credit = line.match(
-        /\b(?:minimum(?:\s+of)?|at least)\s+(\d{1,3}(?:\.\d+)?)\s*(?:credits?|hours?)\b/i,
-      );
+      const credit = creditFloor(line);
       const countClause = line.match(
         /(?:at least|minimum(?: of)?)\s+(\d{1,2})\s+courses?/i,
       );
@@ -290,6 +383,7 @@ export function addProvenance(
             )[0]
             .replace(/\s+(?:Autumn|Spring|Summer)\s*['’]?\d{2,4}.*$/, ""),
         ),
+        ...(row.reportedTerm && { reportedTerm: row.reportedTerm }),
         reportedStatus: /\b[1-9]\d* remaining\b|\bremaining$/.test(line)
           ? "remaining"
           : /\b[1-9]\d* planned\b|through placeholder|PLANNED FOR/i.test(line)
@@ -329,6 +423,7 @@ export function addProvenance(
     if (
       !observed &&
       plan.source === "expanded-audit" &&
+      !row.expanded &&
       !headingFonts.size &&
       !/\b(?:not|except|unless)\b/i.test(line)
     ) {
@@ -370,6 +465,7 @@ export function addProvenance(
     }
     if (
       requirement &&
+      !/^[-–—]+\s*Placeholder:/i.test(line) &&
       !/transferred from|transfer note|SOURCE_|hidden unless taken|^Course with an attribute|^Excluded/i.test(
         line,
       )
@@ -390,11 +486,7 @@ export function addProvenance(
         else if (evidenceRole === "option") alternative.evidenceRole = "option";
         // Keep unconfirmed choices for review, including repeated mentions.
         // Only the line carrying the actual attempt can confirm its link.
-        const match = observation
-          ? observed
-          : plan.semesters
-              .flatMap((s) => s.courses)
-              .find((c) => c.subject === m[1] && c.number === m[2]);
+        const match = observation ? observed : possible.get(m[1] + " " + m[2]);
         if (!match?.id) continue;
         const linked = plan.allocations.find(
           (a) => a.courseId === match.id && a.requirementId === requirement!.id,
@@ -406,6 +498,21 @@ export function addProvenance(
             requirementId: requirement.id,
             confirmed: observation,
           });
+      }
+    }
+  }
+  if (
+    plan.source === "standard-audit" &&
+    plan.programs.some((p) => p.declaration === "undeclared")
+  ) {
+    for (const p of plan.programs) {
+      if (
+        p.code &&
+        p.code !== "GE" &&
+        p.declaration === "unknown" &&
+        plan.requirements.some((r) => r.programId === p.id)
+      ) {
+        p.declaration = "declared";
       }
     }
   }

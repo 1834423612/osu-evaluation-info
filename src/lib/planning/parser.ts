@@ -1,4 +1,5 @@
-import { emptyPlan, planSchema, type Plan, type PlanCourse } from "./model.ts";
+import { REPORT_ROWS, emptyPlan, type Plan, type PlanCourse } from "./model.ts";
+import { parseImportPlan } from "./import-limits.ts";
 import { academicTitle } from "./academic-text.ts";
 import { reportRows } from "./pdf-rows.ts";
 import { gradeOutcome } from "./final-grades.ts";
@@ -14,7 +15,29 @@ import {
   reportGrade,
 } from "./report-grades.ts";
 import { addProvenance } from "./provenance.ts";
+import { compactRows } from "./compact-report.ts";
+import { expandedRows } from "./expanded-report.ts";
+import {
+  reportDate,
+  cleanReportRows,
+  studentRows,
+  isTransferTranscript,
+  transferRows,
+  standardRows,
+} from "./report-layout.ts";
 export type PdfLine = {
+  reportedTerm?: string;
+  conditions?: Plan["requirements"][number]["auditConditions"];
+  courseTitle?: string;
+  taken?: boolean;
+  expanded?:
+    | "program"
+    | "heading"
+    | "constraint"
+    | "choice"
+    | "attempt"
+    | "metadata"
+    | "leaf";
   text: string;
   page: number;
   cells?: Array<{
@@ -39,9 +62,13 @@ export function detectPlanLayout(
     .slice(0, 400)
     .map((line) => line.text)
     .join("\n");
-  if (/Course or Activity|Student Plan/i.test(header)) return "student-plan";
   if (
-    /Applied Version/i.test(header) &&
+    /Course or Activity|Student Plan/i.test(header) ||
+    isTransferTranscript(lines)
+  )
+    return "student-plan";
+  if (
+    /Applied Version|Courses Progress/i.test(header) &&
     /Fulfill (?:all|any)|at least \d+ (?:course|hour)/i.test(header)
   )
     return "expanded-audit";
@@ -103,6 +130,17 @@ export function parsePlanLines(
   source: Plan["source"],
   origin: Plan["pdfOrigin"] = "export",
 ): ParseResult {
+  const stamp = reportDate(lines);
+  const transfer = source === "student-plan" && isTransferTranscript(lines);
+  const standard =
+    source === "standard-audit" &&
+    lines.some((l) => /AUDIT REPORT/i.test(l.text));
+  lines = cleanReportRows(lines);
+  if (transfer) lines = transferRows(lines);
+  else if (source === "student-plan") lines = studentRows(lines);
+  else if (source === "expanded-audit") lines = expandedRows(lines);
+  else if (source === "compact-audit") lines = compactRows(lines) ?? lines;
+  else if (standard) lines = standardRows(lines);
   lines = reportRows(
     lines,
     source === "standard-audit" || source === "compact-audit",
@@ -119,6 +157,19 @@ export function parsePlanLines(
   const versions = new Set<string>(),
     catalogs = new Set<string>();
   const modes = new Set<string>();
+  if (standard) {
+    if (lines.some((l) => /^Taken In Progress Planned Remaining/i.test(l.text)))
+      modes.add("planned");
+    if (lines.some((l) => /^Taken In Progress Remaining/i.test(l.text)))
+      modes.add("official");
+  }
+  const gradePrinted =
+    standard &&
+    lines.some(({ text }) =>
+      /\b(?:Autumn|Spring|Summer)\s*['’]?\d{2,4}\s+(?:K[ABCD]|EM|[ABCDE][+-]?)$/.test(
+        text,
+      ),
+    );
   let creditColumn: number | null = null;
   let gradeColumn: { x: number; page: number } | undefined;
   const campuses: Record<
@@ -158,6 +209,13 @@ export function parsePlanLines(
     );
     if (catalog) catalogs.add(catalog[1].replace(/\s/g, ""));
     if (version || catalog) continue;
+    if (row.expanded && row.expanded !== "attempt") {
+      if (/Only available in Planned View/i.test(line)) modes.add("official");
+      continue;
+    }
+    if (source === "compact-audit" && /^--/.test(line)) continue;
+    if (source === "expanded-audit" && /\bPLANNED FOR\b/.test(line))
+      modes.add("planned");
     const column = cells?.find((c) =>
       /^(?:credits?|hours?)$/i.test(c.text.trim()),
     );
@@ -191,7 +249,7 @@ export function parsePlanLines(
       modes.add("official");
     if (/^Planned Audit$/i.test(line)) modes.add("planned");
     const term = line.match(
-      /^(Autumn|Spring|Summer)\s*(20\d{2})(?:\s*[-–:]?\s*(\d+(?:\.\d+)?)\s*(?:h(?:ours?)?|credits?)(?:\s+attempted)?)?$/i,
+      /^(Autumn|Spring|Summer)\s*(20\d{2})(?:\s*[-–:]?\s*(\d+(?:\.\d+)?)\s*(?:h(?:ours?)?|credits?)(?:\s+attempted(?:,\s*\d+(?:\.\d+)? hours? earned)?)?)?$/i,
     );
     if (term && source === "student-plan" && origin === "export") {
       semester = {
@@ -226,9 +284,9 @@ export function parsePlanLines(
     const credit =
       !ambiguous &&
       !/\b(?:minimum|at least|up to|maximum|per course|total|require[ds]?)\b/i.test(
-        line,
+        courseText,
       )
-        ? line.match(
+        ? courseText.match(
             /(?:^|[\s(])(\d{1,2}(?:\.\d+)?)\s*(?:h(?:ours?)?|credits?)\b/i,
           )
         : null;
@@ -246,7 +304,7 @@ export function parsePlanLines(
         : null;
 
     const rowTerm = line.match(
-      /\b(Autumn|Spring|Summer)\s*['’]?(\d{2}|20\d{2})\b/i,
+      /\b(Autumn|Spring|Summer)(?:\s+Session\s*[12])?\s*['’]?(\d{2}|20\d{2})\b/i,
     );
     const observedTerm = rowTerm
       ? rowTerm[1][0].toUpperCase() +
@@ -254,6 +312,13 @@ export function parsePlanLines(
         (rowTerm[2].length === 2 ? "20" : "") +
         rowTerm[2]
       : undefined;
+    // A dated slot is a planning hint, never a registration.
+    if (
+      observedTerm &&
+      (source === "standard-audit" || source === "expanded-audit") &&
+      /\bplaceholder\b/i.test(line)
+    )
+      row.reportedTerm = observedTerm;
     const creditBucket = ["transfer", "exam"].includes(
       semester.creditOrigin ?? "",
     );
@@ -266,12 +331,36 @@ export function parsePlanLines(
               .trim(),
           ))
         : undefined;
-    const reported = importedStatus(
+    if (
+      standard &&
+      !observedTerm &&
+      !/\b(?:CURRENTLY TAKING|TAKEN IN|PLANNED FOR|TRANSFERRED)\b/.test(line)
+    )
+      continue;
+    let reported = importedStatus(
       courseText,
       ambiguous,
       creditBucket || !!rowOrigin || !!observedTerm,
       source === "student-plan",
     );
+    if (reported === "unknown" && !ambiguous) {
+      if (
+        row.taken &&
+        !/\b(?:pending|denied|incomplete|unverified|not taken|rejected)\b/i.test(
+          line,
+        )
+      )
+        reported = "completed";
+      else if (standard && observedTerm && /\bplaceholder\b/i.test(line))
+        reported = "planned";
+      else if (
+        gradePrinted &&
+        modes.has("official") &&
+        observedTerm &&
+        /\b(?:Autumn|Spring|Summer)\s*['’]?\d{2,4}$/i.test(line)
+      )
+        reported = "in-progress";
+    }
     const gradeCells =
       gradeColumn?.page === page
         ? cells?.filter((c) => Math.abs(c.x - gradeColumn!.x) < 18)
@@ -310,8 +399,17 @@ export function parsePlanLines(
       const titleStart = codeText
         ? courseText.indexOf(codeText) + codeText.length
         : 0;
-      const titleText = courseText
-        .slice(titleStart)
+      const titleText = (row.courseTitle ?? courseText)
+        .slice(
+          row.courseTitle && codeText
+            ? row.courseTitle.indexOf(codeText) + codeText.length
+            : titleStart,
+        )
+        .replace(
+          /\s+(?:Autumn|Spring|Summer)(?:\s+Session\s*[12])?\s*['’]?(?:\d{2}|20\d{2})\b.*$/i,
+          "",
+        )
+        .replace(/^[–—-]+\s*/, "")
         .replace(/^\s*Placeholder:\s*/i, "")
         .split(
           /\s+\(?\d+(?:\.\d+)?\s*(?:h(?:ours?)?|credits?)\b|\s+(?:CURRENTLY TAKING|TAKEN IN|TRANSFERRED|PLANNED FOR)\b|\(through|\(Courses:/i,
@@ -351,6 +449,7 @@ export function parsePlanLines(
             ? "unknown"
             : "option"
           : source === "student-plan" ||
+              observedTerm ||
               bdpGrade ||
               status !== "unknown" ||
               /\bthrough\b/i.test(line)
@@ -389,8 +488,8 @@ export function parsePlanLines(
       if (inlineCredit && course.kind === "course")
         awardOrigins.set(existing ?? course, inlineCredit);
       if (!existing) {
-        if (semester.courses.length >= 100)
-          throw Error("Too many candidates; split the PDF");
+        if (semester.courses.length >= REPORT_ROWS)
+          throw Error("courses:" + (semester.courses.length + 1));
         semester.courses.push(course);
       } else if (
         course.evidenceRole === "observation" &&
@@ -432,6 +531,31 @@ export function parsePlanLines(
       }
     }
   }
+  if (standard && modes.has("planned") && gradePrinted) {
+    // Only fill unmarked planned rows once the report's own complete
+    // taken/in-progress totals have been accounted for.
+    const summary = lines
+      .map((r) =>
+        /^(\d+) courses? \([^)]+\) (\d+) courses? \([^)]+\) (\d+) courses? /i.exec(
+          r.text,
+        ),
+      )
+      .find(Boolean);
+    if (summary) {
+      const all = plan.semesters.flatMap((s) => s.courses);
+      const counts = (status: PlanCourse["status"]) =>
+        all.filter((c) => c.status === status).length;
+      if (
+        counts("completed") === Number(summary[1]) &&
+        counts("in-progress") === Number(summary[2]) &&
+        counts("planned") + counts("unknown") === Number(summary[3])
+      ) {
+        for (const c of all)
+          if (c.status === "unknown" && c.term && !c.bdpGrade)
+            c.status = "planned";
+      }
+    }
+  }
   if (versions.size === 1) plan.appliedVersion = [...versions][0];
   if (catalogs.size === 1) plan.catalogTerm = [...catalogs][0];
   if (modes.size === 1) plan.auditMode = [...modes][0] as Plan["auditMode"];
@@ -453,6 +577,8 @@ export function parsePlanLines(
   }
   plan.semesters = plan.semesters.filter((s) => s.term || s.courses.length);
   addProvenance(plan, lines, observations);
+  if (stamp) plan.documents[0].asOf = stamp;
+  if (transfer) plan.documents[0].transferTranscript = true;
   // BDP Official exports only show a notice for undeclared targets. Full target
   // requirements in an otherwise unlabelled audit identify the Planned view.
   if (
@@ -475,7 +601,7 @@ export function parsePlanLines(
     });
   }
   return {
-    plan: planSchema.parse(plan),
+    plan: parseImportPlan(plan),
     warnings: [
       ...(source !== "student-plan" ? (["limited"] as const) : []),
 

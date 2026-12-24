@@ -1,15 +1,16 @@
 import { detectPlanLayout, parsePlanLines, type PdfLine } from "./parser";
 import type { Plan } from "./model";
+import { importLimits } from "./import-limits";
 import { planningLines } from "./pdf-lines";
 export async function extractPlan(
   file: File,
   _source: Plan["source"] | "auto",
   signal?: AbortSignal,
-  origin: Plan["pdfOrigin"] = "export",
+  _origin: Plan["pdfOrigin"] = "export",
   _auditMode: Plan["auditMode"] = "unknown",
 ) {
   void _auditMode; // The document body determines its view.
-  if (file.size > 20 * 1024 * 1024) throw Error("size");
+  if (file.size > importLimits.size) throw Error("size:" + file.size);
   const data = new Uint8Array(await file.arrayBuffer());
   try {
     if (new TextDecoder().decode(data.subarray(0, 5)) !== "%PDF-")
@@ -28,29 +29,38 @@ export async function extractPlan(
       void task.destroy();
     };
     signal?.addEventListener("abort", cancel, { once: true });
-    const timer = setTimeout(cancel, 60_000);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      cancel();
+    }, importLimits.seconds * 1000);
     const lines: PdfLine[] = [];
     try {
       if (signal?.aborted) throw Error("cancelled");
       const pdf = await task.promise;
-      if (pdf.numPages > 100) throw Error("pages");
+      if (pdf.numPages > importLimits.pages)
+        throw Error("pages:" + pdf.numPages);
       for (let n = 1; n <= pdf.numPages; n++) {
         if (signal?.aborted) throw Error("cancelled");
         const page = await pdf.getPage(n);
         const content = await page.getTextContent();
         lines.push(...planningLines(content.items, n));
         page.cleanup();
-        if (lines.length > 30000) throw Error("content");
+        if (lines.length > importLimits.content)
+          throw Error("content:" + lines.length);
       }
       const detected = detectPlanLayout(lines);
       if (!detected) throw Error("layout");
       const result = parsePlanLines(
         lines,
         detected,
-        detected === "student-plan" ? "export" : origin,
+        detected === "expanded-audit" ? "browser-print" : "export",
       );
       // Caller choices guide download instructions. Report contents own their scope.
       return result;
+    } catch (error) {
+      if (timedOut && !signal?.aborted) throw Error("timeout");
+      throw error;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", cancel);

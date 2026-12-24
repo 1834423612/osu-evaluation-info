@@ -31,7 +31,7 @@ export function planningLines(
       continue;
     const item = value as Item;
     if (!item.str.trim()) continue;
-    const y = Math.round(item.transform[5] / 3) * 3;
+    const y = item.transform[5];
     const row = rows.get(y) ?? [];
     row.push({
       x: item.transform[4],
@@ -44,6 +44,17 @@ export function planningLines(
   }
   return [...rows]
     .sort((a, b) => b[0] - a[0])
+    .reduce<Array<[number, NonNullable<PdfLine["cells"]>]>>(
+      (bands, [y, cells]) => {
+        // The smaller status column sits up to a point above the course.
+        // Fixed rounded bins split it at arbitrary positions on the page.
+        const last = bands.at(-1);
+        if (last && last[0] - y <= 1.6) last[1].push(...cells);
+        else bands.push([y, cells]);
+        return bands;
+      },
+      [],
+    )
     .map(([, cells]) => {
       cells.sort((a, b) => a.x - b.x);
       return { page, cells, text: cells.map((x) => x.text).join(" ") };

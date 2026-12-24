@@ -53,6 +53,9 @@ function report() {
     "standard-audit",
   ).plan;
 }
+function posted(plan) {
+  return plan.semesters.find((s) => s.creditOrigin === "transfer");
+}
 function view(plan, locale = "en") {
   const program = plan.programs.find((p) => p.reference);
   return auditProgramView(plan, program, locale).rules;
@@ -106,8 +109,8 @@ test("a course match alone is for review, even with a nearby version, report hea
         a.confirmed = false;
       }),
     (p) => (p.documents[0].source = "manual"),
-    (p) => (p.semesters[1].courses[0].documentId = p.documents[1].id),
-    (p) => (p.semesters[1].documentId = p.documents[1].id),
+    (p) => (posted(p).courses[0].documentId = p.documents[1].id),
+    (p) => (posted(p).documentId = p.documents[1].id),
     (p) => (p.requirements[2].reportedStatus = "remaining"),
   ]) {
     const plan = reference(report(), { rules: [grade] });
@@ -256,8 +259,8 @@ test("a verified link stays planned even when an unused option is assigned to a 
 
 test("private status requires confirmation on the same exact option, including for in-progress reports", () => {
   const plan = report();
-  const attempt = plan.semesters[1].courses[0];
-  delete plan.semesters[1].creditOrigin;
+  const attempt = posted(plan).courses[0];
+  delete posted(plan).creditOrigin;
   delete attempt.bdpGrade;
   attempt.status = "in-progress";
   plan.requirements[1].reportedStatus = "in-progress";

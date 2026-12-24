@@ -5,6 +5,7 @@ import {
   calendarSchema,
   officialCalendarPresentationSchema,
 } from "../calendar/model.ts";
+export const REPORT_ROWS = 1000;
 const title = z.string().max(400).transform(academicTitle).optional();
 
 // Academic labels only; no identity fields, filenames, raw documents, notes or URLs.
@@ -140,6 +141,30 @@ const requirementSchema = z
       .strip()
       .optional(),
     title,
+    reportedTerm: term.unwrap().optional(),
+    auditConditions: z
+      .object({
+        grade: z
+          .string()
+          .regex(/^[A-FSU][+-]?$/)
+          .optional(),
+        gpa: z.number().min(0).max(4).optional(),
+        differentSubjects: z.literal(true).optional(),
+        passLimit: z.number().min(0).max(999).optional(),
+        transferLimit: z.number().min(0).max(999).optional(),
+        departments: z
+          .array(z.string().regex(/^[A-Z&]{2,12}$/))
+          .max(200)
+          .optional(),
+        excluded: z
+          .array(
+            z.string().regex(/^[A-Z][A-Z&]{1,11} \d{4}(?:\.\d{1,2})?[A-Z]?$/),
+          )
+          .max(3000)
+          .optional(),
+      })
+      .strip()
+      .optional(),
     reportedStatus: z
       .enum(["completed", "in-progress", "planned", "remaining"])
       .optional(),
@@ -176,7 +201,7 @@ const requirementSchema = z
           })
           .strip(),
       )
-      .max(300),
+      .max(3000),
     page: z.number().int().min(1).max(200).nullable(),
   })
   .strip();
@@ -286,9 +311,9 @@ export const courseSchema = z
 export function academicYear(term: string) {
   return Number(term.slice(-4)) - Number(!term.startsWith("Autumn"));
 }
-// v6 readers strip removed academic years on save.
+// v7 writers strip report dates, transcript scope and audit conditions on save.
 // Stored plans and both write handshakes must advance together.
-export const PLAN_SCHEMA_VERSION = 7;
+export const PLAN_SCHEMA_VERSION = 8;
 export const planFormatHeaders = {
   "X-Waho-Planning-Format": String(PLAN_SCHEMA_VERSION),
 } as const;
@@ -398,13 +423,17 @@ const planObject = z
             pdfOrigin,
             auditMode,
             catalogTerm: term,
+            // Optional source metadata only. No file names, institution
+            // names, student identifiers or local upload timestamps.
+            asOf: z.iso.date().optional(),
+            transferTranscript: z.literal(true).optional(),
           })
           .strip(),
       )
-      .max(20)
+      .max(40)
       .default([]),
     programs: z.array(programSchema).max(100).default([]),
-    requirements: z.array(requirementSchema).max(2400).default([]),
+    requirements: z.array(requirementSchema).max(6000).default([]),
     allocations: z
       .array(
         z
@@ -415,7 +444,7 @@ const planObject = z
           })
           .strip(),
       )
-      .max(2000)
+      .max(12000)
       .default([]),
     pdfOrigin: z.enum(["export", "browser-print"]).default("export"),
     source: z.enum([
@@ -444,11 +473,11 @@ const planObject = z
               .enum(["institutional", "transfer", "exam", "unknown"])
               .optional(),
             reportedCredits: credits,
-            courses: z.array(courseSchema).max(100),
+            courses: z.array(courseSchema).max(REPORT_ROWS),
           })
           .strip(),
       )
-      .max(40),
+      .max(200),
     reviewed: z.boolean(),
   })
   .strip();
@@ -518,6 +547,8 @@ function validatePlan(plan: z.infer<typeof planObject>, ctx: z.RefinementCtx) {
       !!ref !== !!r.referenceRule ||
       (r.referenceRule &&
         (r.reportedStatus !== undefined ||
+          r.reportedTerm !== undefined ||
+          r.auditConditions !== undefined ||
           r.hierarchyReviewed ||
           r.alternatives.some((a) => a.evidenceRole !== "option")))
     )
@@ -575,7 +606,8 @@ function migrateVersion(value: unknown) {
       value.schemaVersion === 3 ||
       value.schemaVersion === 4 ||
       value.schemaVersion === 5 ||
-      value.schemaVersion === 6)
+      value.schemaVersion === 6 ||
+      value.schemaVersion === 7)
   )
     return {
       ...value,

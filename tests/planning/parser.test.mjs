@@ -73,10 +73,10 @@ test("oversized candidate sets fail rather than silently truncate", () => {
   assert.throws(
     () =>
       parsePlanLines(
-        lines(...Array(101).fill("Placeholder -")),
+        lines(...Array(1001).fill("Placeholder -")),
         "student-plan",
       ),
-    /Too many/,
+    /courses:1001/,
   );
 });
 

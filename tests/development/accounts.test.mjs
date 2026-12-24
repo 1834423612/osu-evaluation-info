@@ -138,7 +138,7 @@ test("paired accounts pull without automatic production writes, reject stale/con
       assert.equal(options.headers.Authorization, "Bearer " + grant.pairing);
       if (offline) return new Response("", { status: 503 });
       if (options.method === "PUT") {
-        assert.equal(options.headers["X-Waho-Planning-Format"], "7");
+        assert.equal(options.headers["X-Waho-Planning-Format"], "8");
         pushes++;
         const packed = JSON.parse(options.body),
           input = JSON.parse(

@@ -18,7 +18,7 @@ export function gradeRequirement(text: string) {
 }
 
 const termEnd =
-  /\b(?:spring|summer|autumn|fall)\s*['\u2019]?(?:\d{2}|20\d{2})\s*$/i;
+  /\b(?:spring|summer|autumn|fall)(?:\s+Session\s*[12])?\s*['\u2019]?(?:\d{2}|20\d{2})\s*$/i;
 const hoursEnd = /\b\d{1,2}(?:\.\d+)?\s*(?:h(?:ours?)?|credits?)\b\s*$/i;
 const gradeEnd =
   /(?:\s|:)([A-Z]{1,3}(?:\s*[-+\u2212\u2013\u2010\u2011])?)(?:\s+\(?\d{1,2}(?:\.\d+)?(?:\s*(?:h(?:ours?)?|credits?))?)?\s*\)*$/i;
@@ -35,7 +35,7 @@ export function privateReportLabel(text = "") {
   if (normalizeReportedGrade(text) || text === "F") return true;
   if (!reportCourses(text).length) return false;
   if (
-    /\b(?:completed|in progress|registered|(?:spring|summer|autumn|fall)\s*['\u2019]?(?:\d{2}|20\d{2}))\b/i.test(
+    /\b(?:completed|in progress|registered|(?:spring|summer|autumn|fall)(?:\s+Session\s*[12])?\s*['\u2019]?(?:\d{2}|20\d{2}))\b/i.test(
       text,
     )
   )
