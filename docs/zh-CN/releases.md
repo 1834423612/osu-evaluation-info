@@ -78,6 +78,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v2.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.10.0) | 2026-12-22 | `v2.10.0` | 课单自由编排与规划班次联动 |
 | [v2.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.11.0) | 2026-12-23 | `v2.11.0` | AU 26 教学评价进度与课程数据同步修复 |
 | [v2.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.0) | 2026-12-24 | `v2.12.0` | BDP 毕业审核、报告更新与大批量导入 |
+| [v2.12.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.1) | 2026-12-24 | `v2.12.1` | 选择 BDP 审核报告格式 |
+
+## v2.12.1 — 选择 BDP 审核报告格式
+
+Official 和 Planned 导出演示用星标推荐 Expanded。三个标签直接说明用途，切换时可查看导出选项。查看毕业要求和备选课时，选 Expanded 并勾选 Include all constraints。核对专业申报状态时，再加同一视图的 Standard。Compact 适合快速浏览课程进度。
+
+已核对 2026 年 12 月 24 日的 BDP 导出样本。此次更新只调整引导，无需迁移数据库、更换备份或重新导入报告。
+
+[v2.12.0 → v2.12.1](https://github.com/1834423612/osu-evaluation-info/compare/v2.12.0...v2.12.1)
 
 ## v2.12.0 — BDP 毕业审核、报告更新与大批量导入
 

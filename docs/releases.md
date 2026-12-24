@@ -78,6 +78,15 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.10.0) | 2026-12-22 | `v2.10.0` | Flexible course lists and schedules linked to your plan |
 | [v2.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.11.0) | 2026-12-23 | `v2.11.0` | AU 26 evaluation status and more reliable course data updates |
 | [v2.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.0) | 2026-12-24 | `v2.12.0` | BDP audits, report updates and large imports |
+| [v2.12.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.1) | 2026-12-24 | `v2.12.1` | Choosing a BDP audit format |
+
+## v2.12.1 — Choosing a BDP audit format
+
+The Official and Planned walkthroughs now mark Expanded with a star. Each format shows its purpose and export options. Choose Expanded with Include all constraints for degree rules and course choices. Add Standard from the same view to check program declarations. Use Compact for a shorter progress summary.
+
+Checked against BDP exports from December 24, 2026. This guide update requires no database migration, backup changes or report reimport.
+
+[v2.12.0 → v2.12.1](https://github.com/1834423612/osu-evaluation-info/compare/v2.12.0...v2.12.1)
 
 ## v2.12.0 — BDP audits, report updates and large imports
 
