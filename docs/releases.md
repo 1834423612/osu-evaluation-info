@@ -77,6 +77,15 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.9.0)   | 2026-12-22 | `v2.9.0`      | Stable semester planning and class schedule previews        |
 | [v2.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.10.0) | 2026-12-22 | `v2.10.0` | Flexible course lists and schedules linked to your plan |
 | [v2.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.11.0) | 2026-12-23 | `v2.11.0` | AU 26 evaluation status and more reliable course data updates |
+| [v2.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.0) | 2026-12-24 | `v2.12.0` | BDP audits, report updates and large imports |
+
+## v2.12.0 — BDP audits, report updates and large imports
+
+Import BDP exports together and see which degree OSU lists as enrolled and which you selected in BDP. Each audit includes its applicable GE, world language, civic literacy and graduation requirements. The updated guide covers Student Plan, Official and Planned reports, and transfer transcripts. Expanded choices stay in the tree. Reimporting checks for duplicates, older reports and course status changes. Large selections can be processed in batches and an oversized merge can be saved separately.
+
+Checked against BDP controls on December 24, 2026. Save edits and reload every open tab. Format 8 upgrades backups 1–7, including independent plans, and rejects earlier cloud writers. Reimport the original reports to recover previously missed rows. PDF text, profile details and source filenames stay out of the saved plan. Grades and private backups remain sensitive. No database migration or new environment setting is required. Before rolling back the application, preserve format 8 backups and prevent older clients from overwriting them.
+
+[v2.11.0 → v2.12.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.11.0...v2.12.0)
 
 ## v2.11.0 — AU 26 evaluation status and more reliable course data updates
 
