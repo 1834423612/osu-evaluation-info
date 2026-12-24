@@ -17,6 +17,7 @@ export function reportEvidence(plan: Plan, doc: Document) {
   return JSON.stringify([
     doc.pdfOrigin,
     doc.asOf,
+    doc.profileCampus,
     programs.map((p) => [
       p.code,
       p.title,
@@ -284,6 +285,9 @@ export function prepareReportRefresh(
     doc = pdf.documents[0];
   if (old.asOf && doc.asOf && doc.asOf < old.asOf)
     return { kind: "stale" as const };
+  // A version printed without the profile should not erase the last reported location.
+  if (!doc.profileCampus && old.profileCampus)
+    doc.profileCampus = old.profileCampus;
   const newer = !!(doc.asOf && old.asOf && doc.asOf > old.asOf);
   if (
     !newer &&

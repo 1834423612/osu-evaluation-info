@@ -1,6 +1,10 @@
 import { resultPlan } from "./course-results.ts";
 import type { Plan, PlanCourse } from "./model.ts";
-import { recordedSemesterCampus, termOrder } from "./schedule.ts";
+import {
+  recordedSemesterCampus,
+  semesterCampus,
+  termOrder,
+} from "./schedule.ts";
 import type { BoardCourse } from "./workspace.ts";
 
 type Semester = Plan["semesters"][number];
@@ -314,5 +318,5 @@ export function pinnedCampuses(
   );
   return (term: string) =>
     recordedSemesterCampus(plan, term) ??
-    (occupied.has(term) ? "COL" : undefined);
+    (occupied.has(term) ? semesterCampus(plan, term) : undefined);
 }

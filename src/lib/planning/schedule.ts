@@ -33,19 +33,61 @@ export function scheduledTerm(
   return placement ? placement.term : original;
 }
 
-export function recordedSemesterCampus(plan: Plan, term: string) {
-  return (
-    plan.schedule.campuses?.[term] ??
-    plan.semesters.find((s) => s.term?.replace(/ /g, "") === term && s.campus)
-      ?.campus
-  );
-}
-export function semesterCampus(plan: Plan, term: string) {
-  return recordedSemesterCampus(plan, term) ?? "COL";
-}
-
 type Campus = NonNullable<Plan["schedule"]["campuses"]>[string];
 
+/** Profile location is a planning default, never proof of attendance or a
+ * reservation on an empty future semester. A specific semester takes priority. */
+export function semesterCampusInfo(plan: Plan, term: string) {
+  const selected = plan.schedule.campuses?.[term];
+  const evidence = new Set<Campus>();
+  const valid = /^(Autumn|Spring|Summer)20\d{2}$/.test(term);
+  if (valid) {
+    for (const row of plan.semesters) {
+      if (row.campus && row.term?.replaceAll(" ", "") === term)
+        evidence.add(row.campus);
+    }
+  }
+  const dated = evidence.size > 0;
+  if (valid && !dated) {
+    for (const doc of plan.documents) {
+      if (
+        doc.profileCampus &&
+        !doc.transferTranscript &&
+        doc.source !== "manual"
+      )
+        evidence.add(doc.profileCampus);
+    }
+  }
+  const [first] = evidence;
+  const suggested = evidence.size === 1 ? first : undefined;
+  return {
+    campus: selected ?? suggested ?? ("COL" as Campus),
+    source: selected
+      ? "selected"
+      : evidence.size > 1
+        ? "conflict"
+        : dated
+          ? "semester"
+          : suggested
+            ? "profile"
+            : "default",
+    selected,
+    suggested,
+    evidence: [...evidence],
+  } as const;
+}
+
+export function recordedSemesterCampus(plan: Plan, term: string) {
+  const info = semesterCampusInfo(plan, term);
+  return info.source === "selected" || info.source === "semester"
+    ? info.campus
+    : undefined;
+}
+export function semesterCampus(plan: Plan, term: string) {
+  return (
+    plan.schedule.campuses?.[term] ?? semesterCampusInfo(plan, term).campus
+  );
+}
 /** A copied draft can select a catalog, but never substantiate its hours. */
 export function courseCampus(
   plan: Plan,
@@ -193,29 +235,46 @@ function invalidatePlacements(plan: Plan, ids: ReadonlySet<string>): Plan {
   };
 }
 
+/** Confirmation at the current default still needs an explicit selection.
+ * Only an actual campus change can invalidate a course lookup or section. */
+export function setSemesterCampuses(
+  plan: Plan,
+  choices: Record<string, Campus>,
+): Plan {
+  const entries = Object.entries(choices).filter(
+    ([term, campus]) => plan.schedule.campuses?.[term] !== campus,
+  );
+  if (!entries.length) return plan;
+  const changed = new Set(
+    entries
+      .filter(([term, campus]) => semesterCampus(plan, term) !== campus)
+      .map(([term]) => term),
+  );
+  const ids = new Set(
+    [...plannedTerms(plan)]
+      .filter(([, t]) => t && changed.has(t))
+      .map(([id]) => id),
+  );
+  const next = invalidatePlacements(plan, ids);
+  const sections = { ...next.schedule.sectionChoices };
+  for (const term of changed) delete sections[term];
+  return planSchema.parse({
+    ...next,
+    reviewed: changed.size ? false : plan.reviewed,
+    schedule: {
+      ...next.schedule,
+      ...(next.schedule.sectionChoices && { sectionChoices: sections }),
+      campuses: { ...next.schedule.campuses, ...choices },
+    },
+  });
+}
 export function setSemesterCampus(
   plan: Plan,
   term: string,
   campus: Campus,
 ): Plan {
-  if (semesterCampus(plan, term) === campus) return plan;
-  const ids = new Set(
-    [...plannedTerms(plan)].filter(([, t]) => t === term).map(([id]) => id),
-  );
-  const next = invalidatePlacements(plan, ids);
-  const choices = { ...next.schedule.sectionChoices };
-  delete choices[term];
-  return planSchema.parse({
-    ...next,
-    reviewed: false,
-    schedule: {
-      ...next.schedule,
-      sectionChoices: choices,
-      campuses: { ...next.schedule.campuses, [term]: campus },
-    },
-  });
+  return setSemesterCampuses(plan, { [term]: campus });
 }
-
 export function placeCourse(
   plan: Plan,
   courseId: string,

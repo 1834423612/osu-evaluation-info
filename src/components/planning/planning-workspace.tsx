@@ -367,6 +367,14 @@ function PlanningWorkspaceBody({
               `${imported} report${imported === 1 ? "" : "s"} imported.`,
               `已导入 ${imported} 份报告。`,
             ),
+          imported &&
+            result.plan.documents.some(
+              (d) => d.source !== "manual" && !d.transferTranscript,
+            ) &&
+            t(
+              "Review campuses on the semester board.",
+              "请在学期板核对各学期校区。",
+            ),
           updated &&
             t(
               `Updated ${updated} course${updated === 1 ? "" : "s"}.`,

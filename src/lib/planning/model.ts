@@ -426,6 +426,9 @@ const planObject = z
             // Optional source metadata only. No file names, institution
             // names, student identifiers or local upload timestamps.
             asOf: z.iso.date().optional(),
+            profileCampus: z
+              .enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"])
+              .optional(),
             transferTranscript: z.literal(true).optional(),
           })
           .strip(),

@@ -3,7 +3,7 @@ import { PlanAction } from "./plan-action";
 import { SemesterHeading, SemesterLine } from "./semester-lines";
 import { displayGpa, type GpaTerm } from "@/lib/gpa/calculation";
 import { assignmentCareer } from "@/lib/planning/reference-model";
-import { CampusSelect } from "@/components/ui/campus-select";
+import { BoardCampus, ReviewCampuses } from "./semester-campus";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { PlanningAssistantFrame } from "./planning-assistant-frame";
 import { cn } from "@/lib/utils";
@@ -80,11 +80,7 @@ import {
   semesterCampus,
   removeEmptySemester,
 } from "@/lib/planning/workspace";
-import {
-  courseCampus,
-  placeCourse,
-  setSemesterCampus,
-} from "@/lib/planning/schedule";
+import { courseCampus, placeCourse } from "@/lib/planning/schedule";
 import {
   sessionSectionsForTerm,
   semesterCatalogCode,
@@ -1329,6 +1325,12 @@ export function SemesterBoard({
           data-analytics-area="planning_board"
           aria-label={t("Semester planner", "学期规划看板")}
         >
+          <ReviewCampuses
+            plan={plan}
+            locale={locale}
+            terms={terms}
+            update={update}
+          />
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(330px,30%)] items-start gap-5 max-[1050px]:grid-cols-[minmax(0,1fr)]">
             <div className="@container/terms min-w-0">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -1703,20 +1705,11 @@ export function SemesterBoard({
                             {term !== "unassigned" && (
                               <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-slate-200 py-1.5">
                                 <div className="flex w-fit max-w-full items-center gap-2">
-                                  <CampusSelect
+                                  <BoardCampus
+                                    plan={plan}
                                     locale={locale}
-                                    className="h-9 gap-1 border-transparent bg-transparent px-1 text-meta hover:bg-slate-100 data-[size=default]:min-h-9 max-sm:px-0.5"
-                                    aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
-                                    value={semesterCampus(plan, term)}
-                                    onValueChange={(campus) =>
-                                      update((p) =>
-                                        setSemesterCampus(
-                                          p,
-                                          term,
-                                          parseCampus(campus),
-                                        ),
-                                      )
-                                    }
+                                    term={term}
+                                    update={update}
                                   />
                                   {term.startsWith("Summer") &&
                                     !all.some((r) => r.term === term) && (

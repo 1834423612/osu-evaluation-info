@@ -1,3 +1,4 @@
+import { campusToken } from "./report-campus.ts";
 import type { PdfLine } from "./parser.ts";
 const footer =
   /^(\d{1,2})-(\d{1,2})-(20\d\d),\s+\d+:\d+ (?:am|pm)\s+\d+ of \d+$/i;
@@ -128,7 +129,7 @@ export function studentRows(lines: PdfLine[]) {
       )
     ) {
       hours = undefined;
-    } else if (hours !== undefined && cells?.length) {
+    } else if (hours !== undefined && cells?.length && !campusToken(text)) {
       const left = cells.filter((c) => c.x < hours! - 3);
       const right = cells.slice(left.length);
       if (!right.length) {

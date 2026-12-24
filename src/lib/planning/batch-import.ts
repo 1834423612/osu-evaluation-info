@@ -9,6 +9,7 @@ import {
 } from "./import-limits.ts";
 import { refreshImportedReports } from "./reimport.ts";
 import { mergeSnapshots } from "./snapshots.ts";
+import { semesterCampus } from "./schedule.ts";
 type Input = Pick<File, "name" | "size" | "text">;
 type Options = {
   existing: Plan;
@@ -35,6 +36,37 @@ function firstReport(existing: Plan, incoming: Plan) {
     hiddenPrograms,
     scenarios: [...(existing.scenarios ?? []), ...(incoming.scenarios ?? [])],
   });
+}
+/** A new profile location must not reinterpret a saved section or move a
+ * visiting course. Keep the former home until the student changes it. */
+function retainPlacementCampuses(before: Plan, next: Plan) {
+  const bound = new Set<string>();
+  for (const [term, choices] of Object.entries(
+    before.schedule.sectionChoices ?? {},
+  )) {
+    if (Object.values(choices).some((ids) => ids.length)) bound.add(term);
+  }
+  for (const semester of before.semesters) {
+    for (const course of semester.courses) {
+      const placement = course.draftCampus ?? course.catalogPlacement;
+      if (
+        placement?.homeCampus &&
+        course.status === "planned" &&
+        placement.homeCampus === semesterCampus(before, placement.term)
+      )
+        bound.add(placement.term);
+    }
+  }
+  for (const term of bound) {
+    const home = semesterCampus(before, term);
+    if (
+      !next.schedule.campuses?.[term] &&
+      home !== semesterCampus(next, term)
+    ) {
+      next.schedule.campuses ??= {};
+      next.schedule.campuses[term] = home;
+    }
+  }
 }
 /** Stage locally, then commit once. Cancellation never leaves a half-imported workspace. */
 export async function importPlanningFiles(
@@ -102,6 +134,8 @@ export async function importPlanningFiles(
       options.progress?.(position, files.length, index + 1, batches.length);
     }
   }
+  if (imported && !options.replace)
+    retainPlacementCampuses(options.existing, plan);
   return {
     plan: imported ? { ...plan, reviewed: false } : options.existing,
     imported,

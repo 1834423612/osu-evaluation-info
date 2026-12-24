@@ -11,12 +11,16 @@ type CampusSelectProps = Omit<
 > & {
   locale: Locale;
   includeAll?: boolean;
+  placeholder?: string;
+  triggerLabel?: string;
   lowercase?: boolean;
 };
 
 export function CampusSelect({
   locale,
   includeAll = false,
+  placeholder,
+  triggerLabel,
   lowercase = false,
   ...props
 }: CampusSelectProps) {
@@ -24,14 +28,38 @@ export function CampusSelect({
   return (
     <ChoiceSelect
       {...props}
-      optionIcon={(value) => <CampusIcon value={value} />}
-      renderOption={(value) => (
-        <CampusOptionText value={value} locale={locale} />
-      )}
+      optionIcon={(value) =>
+        triggerLabel ? (
+          <>
+            <span className="hidden border-r border-current/20 pr-1.5 font-medium [[data-slot=select-trigger]_&]:inline">
+              {triggerLabel}
+            </span>
+            <CampusIcon value={value} />
+          </>
+        ) : value ? (
+          <CampusIcon value={value} />
+        ) : null
+      }
+      renderOption={(value) =>
+        value ? <CampusOptionText value={value} locale={locale} /> : placeholder
+      }
     >
-      {includeAll && <option value={code("all")} label={localizedCampus("all", locale)}>All campuses</option>}
+      {placeholder && (
+        <option value="" disabled label={placeholder}>
+          {placeholder}
+        </option>
+      )}
+      {includeAll && (
+        <option value={code("all")} label={localizedCampus("all", locale)}>
+          All campuses
+        </option>
+      )}
       {campusOptions.map((campus) => (
-        <option key={campus.value} value={code(campus.value)} label={campus[locale]}>
+        <option
+          key={campus.value}
+          value={code(campus.value)}
+          label={campus[locale]}
+        >
           {campus.en}
         </option>
       ))}

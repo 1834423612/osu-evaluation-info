@@ -1,6 +1,7 @@
 import { REPORT_ROWS, emptyPlan, type Plan, type PlanCourse } from "./model.ts";
 import { parseImportPlan } from "./import-limits.ts";
 import { academicTitle } from "./academic-text.ts";
+import { campusToken, reportCampus } from "./report-campus.ts";
 import { reportRows } from "./pdf-rows.ts";
 import { gradeOutcome } from "./final-grades.ts";
 import {
@@ -132,6 +133,8 @@ export function parsePlanLines(
 ): ParseResult {
   const stamp = reportDate(lines);
   const transfer = source === "student-plan" && isTransferTranscript(lines);
+  const profileCampus =
+    transfer || source === "manual" ? undefined : reportCampus(lines);
   const standard =
     source === "standard-audit" &&
     lines.some((l) => /AUDIT REPORT/i.test(l.text));
@@ -172,17 +175,6 @@ export function parsePlanLines(
     );
   let creditColumn: number | null = null;
   let gradeColumn: { x: number; page: number } | undefined;
-  const campuses: Record<
-    string,
-    NonNullable<Plan["semesters"][number]["campus"]>
-  > = {
-    Columbus: "COL",
-    Mansfield: "MNS",
-    Lima: "LMA",
-    Marion: "MRN",
-    Newark: "NWK",
-    Wooster: "WST",
-  };
   const conflictingGrades = new WeakSet<PlanCourse>();
   const conflictingCredits = new WeakSet<PlanCourse>();
   const conflictingStatuses = new WeakSet<PlanCourse>();
@@ -248,7 +240,16 @@ export function parsePlanLines(
     )
       modes.add("official");
     if (/^Planned Audit$/i.test(line)) modes.add("planned");
-    const term = line.match(
+    const inlineCampus =
+      source === "student-plan"
+        ? line.match(
+            /\s*(?:[·|,–-]\s*|\(\s*|\s+)(?:Campus\s*[:·-]?\s*)?([A-Z]+)(?:\s+Campus)?\)?$/i,
+          )
+        : null;
+    const location = inlineCampus && campusToken(inlineCampus[1]);
+    const term = (
+      location ? line.slice(0, inlineCampus.index).trim() : line
+    ).match(
       /^(Autumn|Spring|Summer)\s*(20\d{2})(?:\s*[-–:]?\s*(\d+(?:\.\d+)?)\s*(?:h(?:ours?)?|credits?)(?:\s+attempted(?:,\s*\d+(?:\.\d+)? hours? earned)?)?)?$/i,
     );
     if (term && source === "student-plan" && origin === "export") {
@@ -256,6 +257,7 @@ export function parsePlanLines(
         term:
           term[1][0].toUpperCase() + term[1].slice(1).toLowerCase() + term[2],
         creditOrigin: "institutional",
+        ...(location && { campus: location }),
         reportedCredits: term[3] ? Number(term[3]) : null,
         courses: [],
       };
@@ -264,12 +266,10 @@ export function parsePlanLines(
       gradeColumn = undefined;
       continue;
     }
-    const campus = line.match(
-      /^(?:Campus\s*[:·-]?\s*)?(Columbus|Mansfield|Lima|Marion|Newark|Wooster)$/i,
-    );
-    if (campus && semester.term && source === "student-plan") {
-      semester.campus =
-        campuses[campus[1][0].toUpperCase() + campus[1].slice(1).toLowerCase()];
+    const campus =
+      semester.term && source === "student-plan" && campusToken(line);
+    if (campus) {
+      semester.campus = campus;
       continue;
     }
     // Audits repeat courses in requirement nodes. Keep candidates unassigned; never sum them.
@@ -577,6 +577,7 @@ export function parsePlanLines(
   }
   plan.semesters = plan.semesters.filter((s) => s.term || s.courses.length);
   addProvenance(plan, lines, observations);
+  if (profileCampus) plan.documents[0].profileCampus = profileCampus;
   if (stamp) plan.documents[0].asOf = stamp;
   if (transfer) plan.documents[0].transferTranscript = true;
   // BDP Official exports only show a notice for undeclared targets. Full target
