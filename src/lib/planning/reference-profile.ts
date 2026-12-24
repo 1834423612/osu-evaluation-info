@@ -629,7 +629,7 @@ export function prepareStudy(input: StudyInput) {
             : when - 0.5;
     const campus = academicCampus(plan, course, term, row.semester);
     const live =
-      code && termCode && index.allowed(termCode).includes(campus)
+      code && termCode && index.accepts(termCode, campus, course.draftCampus)
         ? index.at(code, termCode, campus)
         : null;
     // A saved plan's estimate may come from a different term or campus.
@@ -680,6 +680,7 @@ export function prepareStudy(input: StudyInput) {
     const tentative =
       planned &&
       (course.studySuggestion ||
+        course.draftCampus?.campus === "COL" ||
         outsideProgram ||
         (termCode && index.awaitingTransfer(termCode)));
     const reservation: ForecastReservation | null =
@@ -705,6 +706,7 @@ export function prepareStudy(input: StudyInput) {
               code,
               termCode,
               campus,
+              course.draftCampus,
             )
         : null;
     // A previously saved hypothesis preserves the restrictions of the

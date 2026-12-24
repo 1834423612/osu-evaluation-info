@@ -1,5 +1,5 @@
 import { studyGoalSchema, type Plan } from "./model.ts";
-import { allowedCampuses } from "./study-campus.ts";
+import { allowedCampuses, visitingDraft } from "./study-campus.ts";
 import { placedCatalogEvidence } from "./schedule.ts";
 import { academicRows, pinnedCampuses } from "./academic-evidence.ts";
 import { studyTracks } from "./degree-branches.ts";
@@ -59,7 +59,8 @@ export type StudyRoute = Pick<
   "start" | "graduation" | "summer" | "campus" | "move"
 > &
   Pick<StudyOptions, "regional" | "regionalFrom"> &
-  Pick<StudyForm, "campusChoices">;
+  Pick<StudyForm, "campusChoices"> &
+  Partial<Pick<StudyForm, "entry">>;
 export function studyRouteConflicts(plan: Plan, route: StudyRoute) {
   const rows = academicRows(plan, undefined, "workload");
   const pinned = pinnedCampuses(plan, rows);
@@ -86,7 +87,8 @@ export function studyRouteConflicts(plan: Plan, route: StudyRoute) {
       if (
         proof?.homeCampus === home &&
         proof.term === period &&
-        !allowed.includes(proof.campus)
+        !allowed.includes(proof.campus) &&
+        !visitingDraft(course.draftCampus, home, term, route.entry)
       )
         issues.push({
           term,

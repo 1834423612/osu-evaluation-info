@@ -1,4 +1,5 @@
 import { academicRows, postedAttempts } from "./academic-evidence.ts";
+import type { PlanCourse } from "./model.ts";
 import { degreeBranches } from "./degree-branches.ts";
 import {
   isUniversitySurvey,
@@ -102,6 +103,7 @@ function selection(
   campus: Campus | null,
   source: CampusSelection["source"],
   conflict = false,
+  draft?: PlanCourse["draftCampus"],
 ): CampusSelection {
   const selected = { code, term, campus, source };
   if (!campus && conflict)
@@ -114,7 +116,7 @@ function selection(
     .sort(index.compare(term))
     .map((c) => offering(index, code, term, c))
     .filter((x) => !!x);
-  if (conflict || !index.allowed(term).includes(campus))
+  if (conflict || !index.accepts(term, campus, draft))
     return { ...selected, state: "conflict", evidence: alternatives };
   if (!index.observed(term))
     return { ...selected, state: "unpublished", evidence: [] };
@@ -141,7 +143,7 @@ type Progress = Map<string, Pick<Estimate, "hours" | "grade">>;
 
 function studentEvidence(
   input: StudyInput,
-  preview: StudyPlan,
+  preview: Pick<StudyPlan, "picks" | "reservations">,
   index: Index,
   periods: string[],
 ) {
@@ -338,6 +340,7 @@ function studentEvidence(
         ? "registered"
         : status,
       conflict,
+      course.draftCampus,
     );
     const reserved = preview.reservations?.find(
       (r) => r.code === code && r.campus === campus && r.term === term,
@@ -478,6 +481,52 @@ function studentEvidence(
       earliestTerm,
     },
   };
+}
+
+// A conservative planning check only. GPA, eligibility and enrollment
+// permission still require advising. Ignore undated prior-credit totals.
+export function visitConflict(
+  input: StudyInput,
+  preview: Pick<StudyPlan, "picks" | "reservations">,
+) {
+  const visits = input.plan.semesters.some((s) =>
+    s.courses.some(
+      (c) => c.status === "planned" && c.draftCampus?.campus === "COL",
+    ),
+  );
+  if (!visits) return null;
+  const { start, count, summer } = input.options;
+  const periods = planningHorizon(start, count, summer);
+  const index = campusIndex(input);
+  const { transition, selected, completed } = studentEvidence(
+    input,
+    preview,
+    index,
+    periods,
+  );
+  for (const term of periods) {
+    const home = index.home(term);
+    if (home === "COL") continue;
+    const rows = selected.filter((s) => s.term === term);
+    const away = rows.filter((s) => s.campus === "COL");
+    if (!away.length) continue;
+    if (
+      !transition.applyTerm ||
+      transition.applyTerm >= term ||
+      away.length !== 1 ||
+      rows.some((s) => s.state !== "forecast" && s.state !== "published")
+    )
+      return away[0];
+    const posted = completed.filter((c) => c.term === term);
+    if (posted.some((c) => c.campus !== home)) return away[0];
+    const local =
+      rows
+        .filter((s) => s.campus === home)
+        .reduce((sum, s) => sum + units(s.evidence[0].hours), 0) +
+      posted.reduce((sum, c) => sum + c.units, 0);
+    if (units(away[0].evidence[0].hours) >= local) return away[0];
+  }
+  return null;
 }
 
 // Split only mandatory conjunctions. Keep a k-of-n decision and all its

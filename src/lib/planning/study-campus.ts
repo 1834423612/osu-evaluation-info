@@ -1,4 +1,6 @@
 import type { StudyInput, StudyOptions } from "./reference-profile.ts";
+import type { PlanCourse } from "./model.ts";
+import { periodLabel } from "./degree-policy.ts";
 import {
   referenceCampuses,
   referenceCareer,
@@ -29,6 +31,25 @@ export function allowedCampuses(
       ),
     ]),
   ];
+}
+
+// This exception is scoped to a single draft. It never expands the
+// campuses available to the optimizer for other courses in that semester.
+export function visitingDraft(
+  draft: PlanCourse["draftCampus"],
+  home: Campus,
+  term: string,
+  entry?: string,
+) {
+  return (
+    !!draft &&
+    home !== "COL" &&
+    draft.campus === "COL" &&
+    draft.homeCampus === home &&
+    draft.term === periodLabel(term) &&
+    !!entry &&
+    Number(term) >= Number(entry) + 10
+  );
 }
 
 export function exactHours(row: TermOffering | null | undefined) {
@@ -86,6 +107,15 @@ export function campusIndex(input: StudyInput) {
   }
   const home = (term: string) => homeFor(input, term);
   const allowed = (term: string) => allowedCampuses(home(term), term, options);
+  const accepts = (
+    term: string,
+    campus: Campus,
+    draft?: PlanCourse["draftCampus"],
+  ) =>
+    allowed(term).includes(campus) ||
+    (campus === "COL" &&
+      tree.program.career === "UGRD" &&
+      visitingDraft(draft, home(term), term, options.degree?.entry));
   function observed(term: string) {
     return terms.includes(term)
       ? term
@@ -129,6 +159,7 @@ export function campusIndex(input: StudyInput) {
     offerings,
     home,
     allowed,
+    accepts,
     at,
     observed,
     candidates,
@@ -159,11 +190,12 @@ export function draftReservation(
   code: string,
   term: string,
   campus: Campus,
+  draft?: PlanCourse["draftCampus"],
 ): ForecastReservation | null {
   if (
     !input.options.forecast ||
     term <= index.latest ||
-    !index.allowed(term).includes(campus)
+    !index.accepts(term, campus, draft)
   )
     return null;
   const observedTerm = index.observed(term);

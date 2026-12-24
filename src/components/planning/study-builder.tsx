@@ -1,9 +1,14 @@
 "use client";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { text, type Locale } from "@/lib/i18n";
+import { text, type Locale, localizedCampus } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { resolveStudyCampuses } from "@/lib/planning/study-campus-choice";
+import {
+  previewStudy,
+  replayDraftMove,
+  type DraftMove,
+} from "@/lib/planning/study-draft-move";
 import {
   rememberStudy,
   studyPlanStamp,
@@ -48,6 +53,7 @@ type Props = {
   save: (p: Plan, copy: boolean, title: string) => void;
 };
 type Job = {
+  move?: DraftMove;
   restored?: boolean;
   id: string;
   input: StudyInput;
@@ -95,7 +101,6 @@ export function StudyBuilder({
   const controller = useRef<AbortController | null>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [separate, setCopy] = useState(draft?.copy ?? true);
-  const copy = separate || changedBoard || drafts;
   const [cached, setCached] = useState<boolean | null>(null);
   const [selectedLinks, setSelectedLinks] = useState<string[]>(
     draft?.links ?? [],
@@ -114,8 +119,11 @@ export function StudyBuilder({
   }
   const id = identity(request);
   const current = !pending && job?.id === id ? job : null;
+  const move = current?.move;
+  const copy = separate || changedBoard || drafts || !!move;
   // Only on opening this version. A recalculation always goes through generate().
   const [initial] = useState(() => ({
+    original: plan,
     id,
     tree,
     request,
@@ -138,12 +146,16 @@ export function StudyBuilder({
           AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
         );
         if (c.signal.aborted || !draft) return;
-        const input: StudyInput = {
-          tree,
-          plan,
-          ...fresh,
-          options: request.options,
-        };
+        const input = replayDraftMove(
+          {
+            tree,
+            plan,
+            ...fresh,
+            options: request.options,
+          },
+          draft.move,
+          initial.original,
+        );
         if (draft.preview.sequence)
           input.sequence = await loadSequence(input, c.signal);
         if (c.signal.aborted) return;
@@ -152,7 +164,14 @@ export function StudyBuilder({
           studySnapshot(input) !== draft.preview.key
         )
           throw Error("changed");
-        setJob({ id, input, preview: draft.preview, restored: true });
+        if (draft.move) setDrafts(true);
+        setJob({
+          id,
+          input,
+          preview: draft.preview,
+          move: draft.move,
+          restored: true,
+        });
       } catch (error) {
         if (!c.signal.aborted)
           setFailure(
@@ -173,6 +192,7 @@ export function StudyBuilder({
       form,
       pace,
       preview: current.preview,
+      move: current.move,
       copy,
       drafts,
       links: selectedLinks,
@@ -198,7 +218,7 @@ export function StudyBuilder({
       ? preview.matches.filter((m) => !m.linked)
       : [];
   const links = matches.filter((m) => selectedLinks.includes(m.courseId));
-  const canSave = n > 0 || links.length > 0;
+  const canSave = (!move || drafts) && (n > 0 || links.length > 0);
   const updatedGoal =
     !pending &&
     !changedBoard &&
@@ -256,7 +276,7 @@ export function StudyBuilder({
       head.current?.scrollIntoView({ block: "start" });
     });
   }
-  async function generate() {
+  async function generate(mode: "auto" | "original" | "later" = "auto") {
     if (active || !request || pending) return;
     const c = begin();
     setStatus("loading");
@@ -283,9 +303,14 @@ export function StudyBuilder({
       };
       if (useSequence) input.sequence = await loadSequence(input, c.signal);
       if (c.signal.aborted) return;
-      const preview = await runStudyWorker(input, c.signal);
+      const run = (trial: StudyInput) => runStudyWorker(trial, c.signal);
+      const result: Omit<Job, "id"> =
+        mode === "original"
+          ? { input, preview: await run(input) }
+          : await previewStudy(input, run, plan, mode === "auto");
       if (c.signal.aborted) return;
-      setJob({ id, input, preview });
+      setDrafts(!!result.move);
+      setJob({ id, ...result });
       showPreview();
     } catch (e) {
       if (!c.signal.aborted)
@@ -308,13 +333,14 @@ export function StudyBuilder({
     )
       return;
     setSelectedLinks([]);
-    setDrafts(false);
+    setDrafts(!!move);
     setCopy(true);
     setAcknowledge(false);
     setFailure("");
     setPace(trial);
     setJob({
       id: identity(fresh),
+      move,
       input,
       preview: next,
     });
@@ -340,7 +366,11 @@ export function StudyBuilder({
         AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
       );
       if (c.signal.aborted) return;
-      const checked = { ...current.input, ...fresh, tree, plan: effectivePlan };
+      const checked = replayDraftMove(
+        { ...current.input, ...fresh, tree, plan: effectivePlan },
+        move,
+        plan,
+      );
       if (useSequence) checked.sequence = await loadSequence(checked, c.signal);
       if (c.signal.aborted) return;
       const next = applyReferenceSchedule(
@@ -568,7 +598,64 @@ export function StudyBuilder({
         )}
         {current && preview && (
           <>
-            {goalControl}
+            {!move && goalControl}
+            {move && (
+              <div
+                data-study-draft-move={move.visit ? "visit" : "later"}
+                role="status"
+                className="grid min-w-0 gap-2 rounded-md border border-border bg-card p-3 text-control"
+              >
+                <strong className="font-medium wrap-anywhere">
+                  {move.visit
+                    ? t(
+                        "Cross-campus draft · approval pending",
+                        "跨校修读 · 待确认",
+                      )
+                    : t("Proposed draft move", "建议延后修读")}{" "}
+                  · {move.code} · {period(move.from)}{" "}
+                  {move.visit
+                    ? "· " +
+                      localizedCampus(campus, locale) +
+                      " → " +
+                      localizedCampus("COL", locale) +
+                      " (COL)"
+                    : "→ " + period(move.to)}
+                </strong>
+                <p className="m-0 leading-relaxed">
+                  {move.visit
+                    ? t(
+                        "Only this course moves to Columbus. Your home campus stays the same. Columbus accounts for less than half the projected hours. Check the offering, travel, 30 post-high-school credits, OSU GPA of at least 2.0 and permission with your advisor. Saving creates a separate plan.",
+                        "仅这门课暂排在哥伦布，学籍校区不变。主校学分预计少于本学期的一半。请和顾问核对开课、通勤、高中毕业后取得的 30 学分、OSU 累计 GPA 是否达到 2.0 及选课许可。保存时只会另存新方案。",
+                      )
+                    : t(
+                        "The original campus has no matching offering in the same season. This preview moves one draft to make room for prerequisites. The new term is an estimate. Saving creates a separate plan and keeps your original unchanged.",
+                        "原校区的同季目录未列出这门课，无法估算该学期的负荷。预览将这一门草稿移到后续学期，为先修课留出位置。开课仍需确认。保存时只会另存新方案，原方案保持不变。",
+                      )}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {move.visit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-auto min-h-11 whitespace-normal"
+                      disabled={active}
+                      onClick={() => void generate("later")}
+                    >
+                      {t("Try a later term", "改为延后修读")}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-11 whitespace-normal"
+                    disabled={active}
+                    onClick={() => void generate("original")}
+                  >
+                    {t("Check original plan", "按原方案重新核对")}
+                  </Button>
+                </div>
+              </div>
+            )}
             {preview.blockedByExisting && (
               <p
                 role="alert"
@@ -633,7 +720,7 @@ export function StudyBuilder({
                     <Checkbox
                       className="mt-1"
                       checked={drafts}
-                      disabled={active}
+                      disabled={active || !!move}
                       onCheckedChange={(nextChecked) => {
                         setDrafts(nextChecked);
                         setAcknowledge(false);
@@ -662,7 +749,7 @@ export function StudyBuilder({
                   <Checkbox
                     className="mt-0.5"
                     checked={copy}
-                    disabled={active || drafts || changedBoard}
+                    disabled={active || drafts || changedBoard || !!move}
                     onCheckedChange={(nextChecked) => {
                       setCopy(nextChecked);
                       setAcknowledge(false);
@@ -680,10 +767,32 @@ export function StudyBuilder({
                     disabled={active || !canSave}
                     onCheckedChange={setAcknowledge}
                   />
-                  {t(
-                    "I reviewed the conditions. This adds draft courses only and does not enroll me or certify graduation.",
-                    "我已查看限制条件。仅加入计划，不会选课注册或确认毕业资格。",
-                  )}
+                  {move?.visit
+                    ? t(
+                        "I reviewed the Columbus visit for " +
+                          move.code +
+                          " and the other drafts. Save a separate plan only. This does not register classes or certify graduation.",
+                        "我已核对将 " +
+                          move.code +
+                          " 暂排到哥伦布跨校修读及其余草稿的建议。仅另存方案，不会选课注册或确认毕业资格。",
+                      )
+                    : move
+                      ? t(
+                          "I reviewed the move of " +
+                            move.code +
+                            " to " +
+                            period(move.to) +
+                            " and the other drafts. Save a separate plan only. This does not register classes or certify graduation.",
+                          "我已核对将 " +
+                            move.code +
+                            " 暂排到 " +
+                            period(move.to) +
+                            " 及其余草稿的建议。仅另存方案，不会选课注册或确认毕业资格。",
+                        )
+                      : t(
+                          "I reviewed the conditions. This adds draft courses only and does not enroll me or certify graduation.",
+                          "我已查看限制条件。仅加入计划，不会选课注册或确认毕业资格。",
+                        )}
                 </label>
                 <Button
                   disabled={active || !canSave || !acknowledge}

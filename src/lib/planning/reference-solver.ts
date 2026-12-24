@@ -27,6 +27,7 @@ import { planSchema, type Plan } from "./model.ts";
 import { addPlanningCourse, boardCourses } from "./workspace.ts";
 import { courseCampus } from "./schedule.ts";
 import { homeFor, type ForecastReservation } from "./study-campus.ts";
+import { visitConflict } from "./campus-feasibility.ts";
 import {
   refCodeParts,
   assignmentCareer,
@@ -947,6 +948,17 @@ export function solveReference(
     locked: profile.base[i].amount / scale,
   }));
   const budget = creditBudget(input, profile, picks, route);
+  const conflict = visitConflict(input, {
+    picks,
+    reservations: profile.reservations,
+  });
+  if (conflict)
+    gaps.push({
+      kind: "campus",
+      path: "",
+      title: conflict.code,
+      detail: "columbus-visit",
+    });
   const provisional =
     picks.some((p) => p.conditional || p.credits === null || p.review.length) ||
     checks.length > 0 ||
@@ -964,7 +976,7 @@ export function solveReference(
     search,
     timing: fullRouteDomains(problem).timing(profile.periods),
     ...(sequence && { sequence }),
-    ...(solution.conflicts && { blockedByExisting: true }),
+    ...((solution.conflicts || conflict) && { blockedByExisting: true }),
     priorCredits: profile.priorCredits,
     picks,
     terms,
@@ -1168,6 +1180,10 @@ export function applyReferenceSchedule(
     width,
   });
   if (blockedByExisting) throw Error("invalid_placement");
+  if (
+    visitConflict(input, { picks: chosen, reservations: profile.reservations })
+  )
+    throw Error("invalid_placement");
   const assignment = Object.fromEntries(
     chosen.map((p) => [p.code, profile.periods.indexOf(p.term)]),
   );

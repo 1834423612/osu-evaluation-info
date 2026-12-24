@@ -236,7 +236,7 @@ export function academicFacts(
         !date ||
         date < options.start ||
         semesterCampus(plan, term) !== index.home(date) ||
-        !index.allowed(date).includes(campus) ||
+        !index.accepts(date, campus, c.draftCampus) ||
         !(exact ?? projected)?.verifiedRules ||
         exactHours(exact ?? projected) === null
       )

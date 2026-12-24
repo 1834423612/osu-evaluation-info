@@ -136,13 +136,19 @@ function Issues({
             )}
             {i.detail &&
               " · " +
-                (i.detail === "catalog-match"
+                (i.detail === "columbus-visit"
                   ? text(
                       locale,
-                      "Suggested from the published catalog",
-                      "从已发布目录中推测的选项",
+                      "Check 30 eligible credits before this term and keep Columbus below half the term load, or move this draft to a later term.",
+                      "请核对此前能否累计 30 个符合条件的学分，且主校学分少于本学期的一半。也可以延后这门草稿课。",
                     )
-                  : i.detail)}
+                  : i.detail === "catalog-match"
+                    ? text(
+                        locale,
+                        "Suggested from the published catalog",
+                        "从已发布目录中推测的选项",
+                      )
+                    : i.detail)}
           </span>
         </li>
       ))}
@@ -770,7 +776,15 @@ export function StudyPreview({
                               {course.subject && course.number
                                 ? course.subject + " " + course.number
                                 : course.title}
-                              {location !== home && " · " + location}
+                              {location !== home && (
+                                <span className="font-medium text-primary">
+                                  {t(" · Cross-campus · ", " · 跨校修读 · ") +
+                                    localizedCampus(location, locale) +
+                                    " (" +
+                                    location +
+                                    ")"}
+                                </span>
+                              )}
                               {course.userStatus === "registered"
                                 ? t(" · Registered", " · 已注册")
                                 : course.status === "completed"
@@ -826,7 +840,8 @@ export function StudyPreview({
                                   </strong>
                                   {at !== home && (
                                     <span className="text-meta font-medium text-primary">
-                                      {localizedCampus(at, locale)}
+                                      {t("Cross-campus · ", "跨校修读 · ")}
+                                      {localizedCampus(at, locale)} ({at})
                                     </span>
                                   )}
                                   {p.heavy && (

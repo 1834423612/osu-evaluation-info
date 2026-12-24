@@ -223,7 +223,7 @@ export function collegeHours(input: StudyInput, preview: StudyPlan) {
       current &&
       !conflicts.has(code + "|" + term) &&
       semesterCampus(plan, term) === index.home(date) &&
-      index.allowed(date).includes(campus) &&
+      index.accepts(date, campus, draft) &&
       index.observed(date) === observed &&
       (!identity ||
         (course.id &&

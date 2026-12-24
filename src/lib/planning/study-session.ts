@@ -2,12 +2,14 @@ import type { Plan } from "./model.ts";
 import type { RefTree } from "./reference-model.ts";
 import type { StudyForm } from "./study-settings.ts";
 import type { StudyPlan } from "./reference-solver.ts";
+import type { DraftMove } from "./study-draft-move.ts";
 import type { Pace } from "./study-preferences.ts";
 
 // Tab-local and disposable. Never write a transcript, catalog, account identifier,
 // raw PDF or a confirmation to the preview cache or to a public URL.
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 export type StudyDraft = {
+  move?: DraftMove;
   form: StudyForm;
   pace: { pace: Pace; challenge: string; interests: string; maxHeavy: number };
   preview: StudyPlan;
@@ -120,6 +122,7 @@ export function rememberStudy(
   try {
     const { form, pace, preview, links, drafts, copy } = draft;
     const item: Saved = {
+      ...(draft.move && { move: draft.move }),
       form,
       pace,
       preview,
