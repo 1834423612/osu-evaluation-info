@@ -188,3 +188,35 @@ test("A detached Campus label can resolve a value on the following line without 
     "LMA",
   );
 });
+
+test("Contradictory labels in one Student Plan term require confirmation, including after backup and reimport", async () => {
+  const make = (...campuses) =>
+    parsePlanLines(
+      [
+        header("Mansfield"),
+        line("Autumn 2026"),
+        ...campuses.map((c) => line("Campus: " + c)),
+        line("TEST 1201 Sample 3 credits planned"),
+        line("Spring 2027"),
+        line("TEST 1202 Sample 3 credits planned"),
+      ],
+      "student-plan",
+    ).plan;
+  const before = make();
+  const incoming = make("Newark", "Lima", "Newark");
+  const changed = await batch(before, incoming);
+  assert.equal(changed.imported, 1);
+  const plan = planUploadSchema.parse(JSON.parse(JSON.stringify(changed.plan)));
+  assert.equal(plan.semesters[0].campus, undefined);
+  assert.equal(scheduling.semesterCampusInfo(plan, term).source, "conflict");
+  assert.equal(scheduling.semesterCampusInfo(plan, term).suggested, undefined);
+  assert.equal(scheduling.recordedSemesterCampus(plan, term), undefined);
+  assert.equal(semesterCampus(plan, next), "MNS");
+  assert.equal((await batch(plan, incoming)).unchanged, 1);
+  assert.equal(
+    semesterCampus(setSemesterCampus(plan, term, "LMA"), term),
+    "LMA",
+  );
+  const corrected = await batch(plan, make("Newark", "Newark"));
+  assert.equal(semesterCampus(corrected.plan, term), "NWK");
+});

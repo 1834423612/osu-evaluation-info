@@ -28,9 +28,9 @@ function sourceLabel(source: Info["source"], locale: Locale) {
     case "selected":
       return text(locale, "Confirmed", "已确认");
     case "semester":
-      return text(locale, "PDF term", "学期 PDF");
+      return text(locale, "PDF term", "PDF 学期");
     case "profile":
-      return text(locale, "PDF profile", "资料 PDF");
+      return text(locale, "BDP profile", "BDP 资料");
     case "conflict":
       return text(locale, "Check campus", "校区冲突");
     case "default":

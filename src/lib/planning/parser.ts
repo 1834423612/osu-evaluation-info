@@ -269,7 +269,10 @@ export function parsePlanLines(
     const campus =
       semester.term && source === "student-plan" && campusToken(line);
     if (campus) {
-      semester.campus = campus;
+      if (semester.campus && semester.campus !== campus) {
+        delete semester.campus;
+        semester.campusConflict = true;
+      } else if (!semester.campusConflict) semester.campus = campus;
       continue;
     }
     // Audits repeat courses in requirement nodes. Keep candidates unassigned; never sum them.

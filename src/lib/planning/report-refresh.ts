@@ -45,6 +45,7 @@ export function reportEvidence(plan: Plan, doc: Document) {
       .map((s) => [
         s.term,
         s.campus,
+        s.campusConflict,
         s.creditOrigin,
         s.reportedCredits,
         s.courses.map((c) => [

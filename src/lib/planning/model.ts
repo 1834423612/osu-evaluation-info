@@ -472,6 +472,8 @@ const planObject = z
             campus: z
               .enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"])
               .optional(),
+            // Do not fall back to the BDP profile for a term with contradictory labels.
+            campusConflict: z.literal(true).optional(),
             creditOrigin: z
               .enum(["institutional", "transfer", "exam", "unknown"])
               .optional(),

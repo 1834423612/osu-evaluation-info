@@ -40,15 +40,21 @@ type Campus = NonNullable<Plan["schedule"]["campuses"]>[string];
 export function semesterCampusInfo(plan: Plan, term: string) {
   const selected = plan.schedule.campuses?.[term];
   const evidence = new Set<Campus>();
+  let conflict = false;
   const valid = /^(Autumn|Spring|Summer)20\d{2}$/.test(term);
   if (valid) {
     for (const row of plan.semesters) {
-      if (row.campus && row.term?.replaceAll(" ", "") === term)
-        evidence.add(row.campus);
+      if (
+        !(row.campus || row.campusConflict) ||
+        row.term?.replaceAll(" ", "") !== term
+      )
+        continue;
+      if (row.campusConflict) conflict = true;
+      if (row.campus) evidence.add(row.campus);
     }
   }
   const dated = evidence.size > 0;
-  if (valid && !dated) {
+  if (valid && !dated && !conflict) {
     for (const doc of plan.documents) {
       if (
         doc.profileCampus &&
@@ -59,12 +65,12 @@ export function semesterCampusInfo(plan: Plan, term: string) {
     }
   }
   const [first] = evidence;
-  const suggested = evidence.size === 1 ? first : undefined;
+  const suggested = !conflict && evidence.size === 1 ? first : undefined;
   return {
     campus: selected ?? suggested ?? ("COL" as Campus),
     source: selected
       ? "selected"
-      : evidence.size > 1
+      : conflict || evidence.size > 1
         ? "conflict"
         : dated
           ? "semester"
