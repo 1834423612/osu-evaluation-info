@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exportSteps } from "../../src/lib/planning/export-steps.ts";
+import {
+  exportSteps,
+  exportFormats,
+} from "../../src/lib/planning/export-steps.ts";
 import {
   pointerAt,
   makeTimeline,
@@ -8,9 +11,11 @@ import {
   cueAt,
 } from "../../src/lib/planning/export-timeline.ts";
 
-test("one playhead drives all five exports through the very last save action", () => {
-  for (const type of ["student", "official", "planned"])
-    for (const simple of [false, true]) {
+test("one playhead drives all BDP exports through the very last save action", () => {
+  for (const type of ["student", "official", "planned", "transfer"])
+    for (const simple of type === "transfer"
+      ? [undefined]
+      : exportFormats(type)) {
       const steps = exportSteps(type, "zh", simple);
       const line = makeTimeline(steps);
       assert.equal(playbackAt(line, -5).index, 0);
@@ -30,10 +35,11 @@ test("one playhead drives all five exports through the very last save action", (
 });
 test("scrubbing and resuming keep each checkbox and the menu on its original beat", () => {
   const student = makeTimeline(exportSteps("student", "en")).chapters[3];
-  const expanded = makeTimeline(exportSteps("official", "zh")).chapters[4];
+  const expanded = makeTimeline(exportSteps("official", "zh", "Expanded"))
+    .chapters[3];
   assert.deepEqual(
     student.taps.map((at) => cueAt(student, at + 1).count),
-    [1, 2, 3],
+    [1, 2, 3, 4],
   );
   assert.deepEqual(
     expanded.taps.map((at) => cueAt(expanded, at + 1).count),

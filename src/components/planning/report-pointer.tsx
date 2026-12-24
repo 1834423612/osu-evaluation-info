@@ -70,16 +70,16 @@ export function ReportPointer({
         };
       };
       const checks = goal.querySelectorAll("[data-check]");
-      if (chapter.frame === "privacy") {
+      if (checks.length > 1) {
         checks.forEach((node, i) => {
-          if (i < 3) flight.points[i + 1] = point(node);
+          flight.points[i + 1] = point(node);
         });
-      } else if (chapter.frame === "expanded") {
+      } else if (chapter.frame === "expanded" || chapter.frame === "compact") {
         // Preserve both stops when the popup closes or the user seeks back
         // across the selection. The menu is clipped without moving its rows.
         const field = box.querySelector("[data-format]")!;
         const option = field.querySelector(
-          "[data-format-options] > :last-child",
+          "[data-format-options] [data-format-choice]",
         )!;
         flight.points[1] = point(field);
         flight.points[2] = point(option);

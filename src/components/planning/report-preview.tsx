@@ -8,6 +8,7 @@ import { Iconify } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import {
   type Frame,
+  type ExportFormat,
   type ReportKind,
   reportNames,
 } from "@/lib/planning/export-steps";
@@ -15,7 +16,7 @@ import {
 type Scene = {
   kind: ReportKind;
   frame: Frame;
-  standard: boolean;
+  format?: ExportFormat;
   count: number;
 };
 
@@ -103,6 +104,22 @@ function Versions({
     </span>
   );
 }
+function PrinterGlyph() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 20 20"
+      stroke="currentColor"
+      fill="none"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    >
+      <path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5Z" />
+      <path d="M14 9h2" />
+    </svg>
+  );
+}
 function Toolbar({ kind, frame }: Scene) {
   const plan = kind === "student";
   return (
@@ -110,38 +127,73 @@ function Toolbar({ kind, frame }: Scene) {
       <span className="font-semibold">
         {plan ? "Plan your Path" : "Track Progress"}
       </span>
-      <span className="flex gap-2">
-        {plan && (
+      {kind !== "transfer" && (
+        <span className="flex gap-2">
+          {plan && (
+            <GuideTarget
+              active={frame === "download"}
+              className="grid size-8 place-items-center rounded border border-slate-300 bg-white"
+            >
+              <Iconify iconify="lucide:download" size={16} />
+            </GuideTarget>
+          )}
           <GuideTarget
-            active={frame === "download"}
+            active={frame === "print"}
             className="grid size-8 place-items-center rounded border border-slate-300 bg-white"
           >
-            <Iconify iconify="lucide:download" size={16} />
+            <PrinterGlyph />
           </GuideTarget>
-        )}
-        <GuideTarget
-          active={frame === "print"}
-          className="grid size-8 place-items-center rounded border border-slate-300 bg-white"
-        >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 20 20"
-            stroke="currentColor"
-            fill="none"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-          >
-            <path d="M5 7V2h10v5M5 14H2V7h16v7h-3M5 11h10v7H5Z" />
-            <path d="M14 9h2" />
-          </svg>
-        </GuideTarget>
-      </span>
+        </span>
+      )}
     </div>
   );
 }
 
 function Progress({ kind, frame, count }: Scene) {
+  if (kind === "transfer") {
+    const active = frame !== "nav" && (frame !== "transfers" || count > 0);
+    return (
+      <div className="mt-4">
+        <div className="flex gap-4 border-b border-slate-200 text-slate-500">
+          <span
+            className={cn(
+              "pb-1.5",
+              !active &&
+                "border-b-2 border-[#117eca] font-semibold text-[#086daf]",
+            )}
+          >
+            Progress
+          </span>
+          <GuideTarget
+            active={frame === "transfers"}
+            className={cn(
+              "pb-1.5",
+              active &&
+                "border-b-2 border-[#117eca] font-semibold text-[#086daf]",
+            )}
+          >
+            Transfers
+          </GuideTarget>
+        </div>
+        {active &&
+          ["School A", "School B"].map((school, i) => (
+            <div
+              key={school}
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-3"
+            >
+              <span className="font-semibold">{school}</span>
+              <GuideTarget
+                className="flex items-center gap-1 py-1 text-[#086daf]"
+                active={frame === "transcript" && i === 0}
+              >
+                <PrinterGlyph />
+                Print Transcript
+              </GuideTarget>
+            </div>
+          ))}
+      </div>
+    );
+  }
   const plan = kind === "student";
   return (
     <div className="mt-4">
@@ -293,18 +345,40 @@ function BdpPage(props: Scene) {
     </div>
   );
 }
-function BdpDialog({ kind, frame, standard, count }: Scene) {
+function BdpDialog({ kind, frame, format, count }: Scene) {
   const plan = kind === "student";
   const opening = frame === "download" || frame === "print";
-  const choosing = frame === "expanded";
-  const detailed =
-    !plan &&
-    !standard &&
-    (choosing ? count === 2 : frame === "create" || frame === "constraints");
+  const choosing = frame === "expanded" || frame === "compact";
   const showMenu = choosing && count === 1;
-  const initial = frame === "format" || frame === "download";
-  const showVersion =
-    frame === "print" || frame === "version" || (choosing && count < 2);
+  const selected = opening || (choosing && count < 2) ? "Standard" : format;
+  const detailed = selected === "Expanded";
+  const details = frame === "details" || frame === "compactDetails";
+  const programs =
+    frame === "programs" || (!plan && !detailed && frame === "create");
+  const options = plan
+    ? [
+        "Include Student Profile",
+        "Include Activities",
+        "Include Notes",
+        "Include Grades",
+      ]
+    : programs
+      ? [
+          kind === "official"
+            ? "Declared program"
+            : "Declared & intended programs",
+          "General Education (GE)",
+          "World Language",
+          "Civic Literacy",
+        ]
+      : [
+          "Include Grades",
+          "Include Exception Details",
+          ...(selected === "Standard"
+            ? ["Include Graduation Clearance Details"]
+            : []),
+          "Show Hidden Courses",
+        ];
   const reveal = {
     opacity: "var(--reveal,1)",
     transform:
@@ -327,67 +401,73 @@ function BdpDialog({ kind, frame, standard, count }: Scene) {
             className="shrink-0 text-slate-500"
           />
         </div>
-        <div className="mb-1 text-slate-600">FORMAT</div>
-        <div data-format className="relative">
-          <GuideTarget
-            active={frame === "format" || (choosing && !showMenu)}
-            className="flex h-8 items-center justify-between rounded border border-slate-400 px-2"
-          >
-            {detailed && !showMenu ? "Expanded (Beta)" : "Standard"}
-            <Iconify iconify="lucide:chevron-down" size={14} />
-          </GuideTarget>
-          {choosing && (
-            <div
-              data-format-options
-              style={
-                showMenu
-                  ? {
-                      opacity: "var(--reveal,1)",
-                      clipPath:
-                        "inset(0 0 calc(100% * (1 - var(--reveal,1))) 0 round 4px)",
-                    }
-                  : undefined
-              }
-              className={cn(
-                "absolute top-full right-0 left-0 z-20 mt-1 rounded border border-slate-300 bg-white py-1 shadow-md",
-                !showMenu && "invisible",
-              )}
-            >
-              {["Standard", "Compact", "Expanded (beta)"].map((v, i) => (
-                <GuideTarget
-                  key={v}
-                  active={showMenu && i === 2}
+        {!details && !programs && (
+          <>
+            <div className="mb-1 text-slate-600">FORMAT</div>
+            <div data-format className="relative">
+              <GuideTarget
+                active={frame === "format" || (choosing && !showMenu)}
+                className="flex h-8 items-center justify-between rounded border border-slate-400 px-2"
+              >
+                {detailed ? "Expanded (beta)" : selected}
+                <Iconify iconify="lucide:chevron-down" size={14} />
+              </GuideTarget>
+              {choosing && (
+                <div
+                  data-format-options
+                  style={
+                    showMenu
+                      ? {
+                          opacity: "var(--reveal,1)",
+                          clipPath:
+                            "inset(0 0 calc(100% * (1 - var(--reveal,1))) 0 round 4px)",
+                        }
+                      : undefined
+                  }
                   className={cn(
-                    "mx-1 block rounded-sm px-2 py-1.5",
-                    i === 2 && "bg-[#eaf5ff] text-[#0468ae]",
+                    "absolute top-full right-0 left-0 z-20 mt-1 rounded border border-slate-300 bg-white py-1 shadow-md",
+                    !showMenu && "invisible",
                   )}
                 >
-                  {v}
-                </GuideTarget>
-              ))}
+                  {["Standard", "Compact", "Expanded"].map((v) => (
+                    <GuideTarget
+                      key={v}
+                      active={showMenu && v === format}
+                      className={cn(
+                        "mx-1 block rounded-sm px-2 py-1.5",
+                        v === format && "bg-[#eaf5ff] text-[#0468ae]",
+                      )}
+                    >
+                      <span data-format-choice={v === format || undefined}>
+                        {v === "Expanded" ? "Expanded (beta)" : v}
+                      </span>
+                    </GuideTarget>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        {plan ? (
-          <div className="mt-3 space-y-1">
-            <div className="text-slate-600">OPTIONS</div>
-            <GuideTarget active={frame === "privacy"} className="grid gap-1">
-              {[
-                "Include Student Profile",
-                "Include Activities",
-                "Include Notes",
-                "Include Grades",
-              ].map((label, i) => (
-                <CheckOption
-                  key={label}
-                  checked={
-                    initial || i === 3 || (frame === "privacy" && i >= count)
-                  }
-                  label={label}
-                />
-              ))}
-            </GuideTarget>
-          </div>
+          </>
+        )}
+        {plan || programs || details ? (
+          <GuideTarget
+            active={frame === "privacy" || frame === "programs" || details}
+            className="mt-3 grid gap-1"
+          >
+            <span className="text-slate-600">
+              {programs ? "INCLUDE PROGRAMS" : "OPTIONS"}
+            </span>
+            {options.map((label, i) => (
+              <CheckOption
+                key={label}
+                checked={
+                  frame === "create" ||
+                  ((frame === "privacy" || frame === "programs" || details) &&
+                    i < count)
+                }
+                label={label}
+              />
+            ))}
+          </GuideTarget>
         ) : detailed ? (
           <div
             style={choosing ? reveal : undefined}
@@ -410,31 +490,12 @@ function BdpDialog({ kind, frame, standard, count }: Scene) {
             <Versions
               kind={kind}
               active={frame === "version"}
-              value={
-                frame === "print" || (frame === "version" && !count)
-                  ? "planned"
-                  : kind
-              }
+              value={frame === "version" && count ? kind : "planned"}
             />
-            {showVersion ? (
-              <div className="pt-1">
-                <CheckOption checked label="Include Grades" />
-                <CheckOption checked label="Include Exception Details" />
-              </div>
-            ) : (
-              <GuideTarget
-                active={frame === "programs"}
-                className="mt-3 grid gap-1"
-              >
-                <span>INCLUDE PROGRAMS</span>
-                <CheckOption
-                  checked={frame !== "programs" || count > 0}
-                  label={
-                    kind === "official" ? "Declared program" : "Planned program"
-                  }
-                />
-              </GuideTarget>
-            )}
+            <div className="pt-1">
+              <CheckOption checked={false} label="Include Grades" />
+              <CheckOption checked={false} label="Include Exception Details" />
+            </div>
           </div>
         )}
         <GuideTarget
@@ -447,7 +508,7 @@ function BdpDialog({ kind, frame, standard, count }: Scene) {
     </div>
   );
 }
-function PdfPreview({ kind, standard, frame }: Scene) {
+function PdfPreview({ kind, format, frame }: Scene) {
   return (
     <div className="grid h-full place-items-center bg-[#dce5ee] p-4">
       <div className="relative min-h-56 w-full max-w-60 border border-slate-300 bg-white p-5 shadow-md">
@@ -461,7 +522,7 @@ function PdfPreview({ kind, standard, frame }: Scene) {
         </div>
         <div className="mb-3 font-semibold text-slate-800">
           {reportNames[kind]}
-          {kind !== "student" && (standard ? " · Standard" : " · Expanded")}
+          {format && " · " + format}
         </div>
         {["#364b5e", "#7c93a9", "#7c93a9", "#b1c3d2"].map((color, i) => (
           <div
@@ -483,11 +544,11 @@ function PdfPreview({ kind, standard, frame }: Scene) {
 }
 export function ReportPreview({
   kind,
-  standard,
+  format,
   chapter,
   position,
   still,
-}: Pick<Scene, "kind" | "standard"> & PlaybackFrame) {
+}: Pick<Scene, "kind" | "format"> & PlaybackFrame) {
   const reduced = useReducedMotion();
   const frame = chapter.frame;
   const manual = still || !!reduced;
@@ -495,11 +556,16 @@ export function ReportPreview({
   // are frame-driven without re-rendering the planner on every tick.
   const snapshot = () =>
     manual
-      ? frame === "privacy"
-        ? 3
-        : ["scope", "version", "expanded", "constraints", "programs"].includes(
-              frame,
-            )
+      ? ["privacy", "details", "compactDetails", "programs"].includes(frame)
+        ? chapter.taps.length
+        : [
+              "scope",
+              "version",
+              "expanded",
+              "compact",
+              "constraints",
+              "transfers",
+            ].includes(frame)
           ? 1
           : 0
       : cueAt(chapter, position.get() - chapter.start).count;
@@ -508,11 +574,12 @@ export function ReportPreview({
     snapshot,
     snapshot,
   );
-  const props = { kind, frame, standard, count };
+  const props = { kind, frame, format, count };
   const dialog = ["print", "download"].includes(frame)
     ? count > 0
-    : !["nav", "scope", "save"].includes(frame);
-  const generating = frame === "create" && count > 0;
+    : !["nav", "scope", "save", "transfers", "transcript"].includes(frame);
+  const generating =
+    (frame === "create" || frame === "transcript") && count > 0;
   return (
     <div
       aria-hidden="true"

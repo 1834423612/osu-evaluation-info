@@ -8,6 +8,7 @@ import { text, type Locale } from "@/lib/i18n";
 
 import {
   exportSteps,
+  exportFormats,
   reportNames,
   type ReportKind,
 } from "@/lib/planning/export-steps";
@@ -21,10 +22,11 @@ export function ReportDemo({
   locale: Locale;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [standard, setStandard] = useState(false);
+  const formats = exportFormats(kind);
+  const [format, setFormat] = useState(formats[0]);
   const steps = useMemo(
-    () => exportSteps(kind, locale, standard),
-    [kind, locale, standard],
+    () => exportSteps(kind, locale, format),
+    [kind, locale, format],
   );
   const line = useMemo(() => makeTimeline(steps), [steps]);
   const {
@@ -68,23 +70,23 @@ export function ReportDemo({
             {reportNames[kind]}
           </span>
         </h3>
-        {kind !== "student" ? (
+        {formats.length > 1 ? (
           <div
             role="group"
-            aria-label={t("Audit format", "审核格式")}
+            aria-label={t("PDF layout", "PDF 版式")}
             className="inline-flex shrink-0 rounded-md bg-muted p-0.5 text-meta"
           >
-            {["Expanded", "Standard"].map((name, i) => (
+            {formats.map((name) => (
               <button
                 type="button"
                 key={name}
                 data-demo-format={name}
                 className="min-h-8 cursor-pointer rounded px-2 text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:font-medium aria-pressed:text-foreground aria-pressed:shadow-xs"
-                aria-pressed={standard === !!i}
+                aria-pressed={format === name}
                 onClick={() => {
-                  if (standard !== !!i) {
+                  if (format !== name) {
                     show(0);
-                    setStandard(!!i);
+                    setFormat(name);
                   }
                 }}
               >
@@ -94,14 +96,14 @@ export function ReportDemo({
           </div>
         ) : (
           <span className="text-meta text-muted-foreground">
-            Plan your Path
+            {kind === "student" ? "Plan your Path" : "Track Progress"}
           </span>
         )}
       </div>
       <ReportPreview
         chapter={line.chapters[index]}
         kind={kind}
-        standard={standard}
+        format={format}
         position={position}
         still={still}
       />
@@ -130,7 +132,7 @@ export function ReportDemo({
           ))}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-1 border-t border-border pt-1 @min-[26rem]:gap-x-2.5 @min-[26rem]:pt-2">
+      <div className="flex flex-wrap items-center gap-x-1 border-t border-border pt-1 @max-[28rem]:pr-10 @min-[26rem]:gap-x-2.5 @min-[26rem]:pt-2">
         <Button
           size="sm"
           variant="secondary"
@@ -152,7 +154,7 @@ export function ReportDemo({
         </Button>
         <span
           aria-hidden="true"
-          className="mx-1 mr-auto text-meta text-muted-foreground tabular-nums"
+          className="mx-1 mr-auto text-meta text-muted-foreground tabular-nums @max-[23rem]:hidden"
         >
           {timestamp(seconds)}
           <span className="hidden @min-[29rem]:inline">
@@ -194,7 +196,7 @@ export function ReportDemo({
         <button
           type="button"
           data-demo-speed
-          className="h-10 w-12 cursor-pointer rounded-md px-1 text-meta font-semibold tabular-nums hover:bg-muted"
+          className="h-10 w-12 cursor-pointer rounded-md px-1 text-meta font-semibold tabular-nums hover:bg-muted @max-[23rem]:ml-auto @max-[23rem]:w-9"
           title={t("Playback speed", "播放速度")}
           aria-label={t("Playback speed, ", "播放速度，") + rate + "×"}
           onClick={() =>

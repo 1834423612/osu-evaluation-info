@@ -34,6 +34,7 @@ function syntheticPlan() {
     ["manual", "manual", "unknown"],
     ["unlabelled", "compact-audit", "unknown"],
     ["reference", "manual", "unknown"],
+    ["transfer", "student-plan", "unknown"],
   ]) {
     plan.documents.push({
       id,
@@ -41,6 +42,7 @@ function syntheticPlan() {
       auditMode,
       pdfOrigin: "export",
       catalogTerm: term,
+      ...(id === "transfer" && { transferTranscript: true }),
     });
   }
   for (const [documentId, number] of [
@@ -424,10 +426,13 @@ async function check(context, width, locale, reduced) {
     })
     .click({ timeout: 30000 });
   await guide.waitFor();
+  assert.match(await pick("transfer").innerText(), /Imported|已导入/);
+  assert.doesNotMatch(await pick("student").innerText(), /· 2/);
+  assert.match(await guide.innerText(), /200 pages|200 页/);
   await page.evaluate(() => document.fonts.ready);
   await sources.first().waitFor({ state: "hidden" });
   assert.equal(await toggleSources.getAttribute("aria-expanded"), "false");
-  for (const type of ["student", "official", "planned"]) {
+  for (const type of ["student", "official", "planned", "transfer"]) {
     await select(type);
     await upload(type);
     const player = demo(type);
@@ -437,16 +442,23 @@ async function check(context, width, locale, reduced) {
     await demoState(type, 1);
     const target = player.locator("[data-bdp-target]");
     const student = type === "student";
-    if (student)
-      assert.equal(await player.locator("[data-demo-format]").count(), 0);
-    for (const format of student
-      ? ["Student Plan"]
-      : ["Expanded", "Standard"]) {
-      if (!student)
+    const transfer = type === "transfer";
+    const formats =
+      transfer || student ? [] : ["Expanded", "Standard", "Compact"];
+    assert.deepEqual(
+      await player.locator("[data-demo-format]").allTextContents(),
+      formats,
+    );
+    for (const format of transfer
+      ? ["Transfers"]
+      : student
+        ? ["Standard"]
+        : formats) {
+      if (formats.length)
         await player.locator('[data-demo-format="' + format + '"]').click();
       await demoState(type, 1);
       const count = await player.locator("[data-demo-step]").count();
-      assert.ok(count >= (student ? 4 : format === "Standard" ? 5 : 6));
+      assert.ok(count >= (transfer ? 4 : student ? 6 : 7));
       for (let i = 1; i <= count; i++) {
         await player.locator('[data-demo-step="' + i + '"]').press("Enter");
         await demoState(type, i);
@@ -455,15 +467,73 @@ async function check(context, width, locale, reduced) {
           [width, type, format, i, "clipped target"].join(" "),
         );
         await inspect(player);
-        // Verify the audit mode before choosing Expanded, which hides Version.
-        if (i === 4 && student)
-          assert.match(await target.innerText(), /Include Grades/);
-        if (i === 4 && !student)
+        const frame = await player
+          .locator("[data-demo-scene]")
+          .getAttribute("data-demo-scene");
+        if (frame === "scope" || frame === "version")
           assert.equal((await target.innerText()).toLowerCase(), type);
-        if (i === 6 && format === "Expanded")
+        if (frame === "compact" || frame === "expanded")
+          assert.match(await target.innerText(), new RegExp(format));
+        if (frame === "privacy") {
+          assert.match(await target.innerText(), /Include Grades/);
+          assert.match(
+            await player.locator("[data-format]").innerText(),
+            /Standard/,
+          );
+          assert.doesNotMatch(
+            await player.locator("[data-demo-scene]").innerText(),
+            /Compact/,
+          );
+        }
+        if (frame === "details" || frame === "compactDetails") {
+          const checkboxes = await target.innerText();
+          assert.match(checkboxes, /Show Hidden Courses/);
+          assert.equal(
+            checkboxes.includes("Graduation Clearance"),
+            format === "Standard",
+          );
+        }
+        if (
+          ["privacy", "details", "programs", "compactDetails"].includes(frame)
+        ) {
+          const checks = target.locator("[data-check]");
+          assert.equal(
+            await checks.count(),
+            frame === "compactDetails" ? 3 : 4,
+          );
+          assert.equal(
+            await checks.locator("svg").count(),
+            await checks.count(),
+          );
+        }
+        if (frame === "constraints") {
           assert.match(await target.innerText(), /Include all constraints/i);
-        if (i === 5 && format === "Standard")
+          assert.doesNotMatch(
+            await player.locator("[data-demo-scene]").innerText(),
+            /VERSION/,
+          );
+        }
+        if (frame === "programs") {
           assert.match(await target.innerText(), /Include Programs/i);
+          assert.match(await target.innerText(), /General Education/);
+        }
+        if (frame === "transcript")
+          assert.match(await target.innerText(), /Print Transcript/);
+        if (
+          (width === 320 || width === 1440) &&
+          (frame === "details" ||
+            (frame === "privacy" && format === "Standard") ||
+            frame === "transcript" ||
+            frame === "constraints") &&
+          type !== "planned"
+        ) {
+          await player.screenshot({
+            path: resolve(
+              out,
+              ["reports", width, locale, frame].join("-") + ".png",
+            ),
+          });
+        }
       }
       assert.equal(await player.locator("[data-demo-next]").isDisabled(), true);
     }
@@ -554,8 +624,13 @@ async function check(context, width, locale, reduced) {
     "planned",
     "reference",
     "student",
+    "student",
   ];
   assert.deepEqual(await types(), expected);
+  assert.equal(
+    await sources.filter({ hasText: /Transfer transcript|转学成绩单/ }).count(),
+    1,
+  );
   assert.equal(
     await page
       .locator('[data-report-source="manual"] [data-remove-source]')
@@ -602,7 +677,7 @@ async function check(context, width, locale, reduced) {
   await dialog.locator("[data-confirm-remove]").click();
   await dialog.waitFor({ state: "hidden" });
   await page.waitForFunction(
-    (key) => JSON.parse(localStorage.getItem(key)).documents.length === 6,
+    (key) => JSON.parse(localStorage.getItem(key)).documents.length === 7,
     PLAN_STORAGE_KEY,
   );
   const after = await saved();

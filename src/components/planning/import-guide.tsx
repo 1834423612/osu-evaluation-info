@@ -14,11 +14,12 @@ import { text, type Locale } from "@/lib/i18n";
 import { ReportDemo } from "./report-demo";
 import { ReportManager } from "./report-manager";
 
-const kinds = ["student", "official", "planned"] as const;
+const kinds = ["student", "official", "planned", "transfer"] as const;
 const look = {
   student: ["lucide:calendar-days", "bg-[#e4eef9] text-[#285980]"],
   official: ["lucide:list-checks", "bg-[#dff1ec] text-[#1d665e]"],
   planned: ["lucide:route", "bg-[#eee8f9] text-[#665188]"],
+  transfer: ["lucide:file-text", "bg-amber-100 text-amber-900"],
 };
 
 export function ImportGuide({
@@ -54,12 +55,16 @@ export function ImportGuide({
       "课程、学期安排、转学分和考试学分。",
     ),
     official: t(
-      "Your declared program and its degree requirements.",
-      "已申报专业的毕业要求和选课条件。",
+      "Your declared program, GE and other graduation rules.",
+      "学校认定的专业、通识及其他毕业要求。",
     ),
     planned: t(
-      "Optional for another major or future courses.",
-      "选填，用于目标专业或未来课程。",
+      "Adds intended majors and planned courses.",
+      "含 BDP 自选专业和计划课程。",
+    ),
+    transfer: t(
+      "A separate transcript for each school.",
+      "每所学校单独导出一份转学成绩单。",
     ),
   };
   function selectGuide(id: ReportKind) {
@@ -87,8 +92,8 @@ export function ImportGuide({
             </h2>
             <p className="mt-1 text-control text-muted-foreground">
               {t(
-                "Start with Student Plan and Official. Select a report below to watch the export steps.",
-                "通常只需 Student Plan 和 Official。选择下方报告，查看导出演示。",
+                "Start with Student Plan and Official. Add Planned for a major you selected in BDP.",
+                "先导入 Student Plan 和 Official。要查看 BDP 自选专业，再加 Planned。",
               )}
             </p>
           </div>
@@ -117,17 +122,17 @@ export function ImportGuide({
           <div className="flex min-w-0 flex-col gap-3">
             <div className="divide-y divide-border rounded-xl border border-border bg-card">
               {kinds.map((id) => {
-                const count = sources.filter((s) => s.kind === id).length;
+                const count = sources.filter(
+                  (s) => (s.transferTranscript ? "transfer" : s.kind) === id,
+                ).length;
                 const complete = coverage[id];
                 const outline = count > 0 && !complete;
                 const active = selected === id;
                 const name = reportNames[id];
                 const mode =
-                  id === "student"
-                    ? ""
-                    : id === "official"
-                      ? "Expanded"
-                      : "Standard / Expanded";
+                  id === "official" || id === "planned"
+                    ? "Standard + Expanded"
+                    : "";
                 const status =
                   count === 0
                     ? t("Not imported", "未导入")
@@ -220,7 +225,7 @@ export function ImportGuide({
                       disabled={disabled}
                       data-report-upload={id}
                       aria-label={action + " " + name + " PDF"}
-                      onClick={() => choose(id)}
+                      onClick={() => choose(id === "transfer" ? "auto" : id)}
                       className="mr-3 @min-[26rem]:mr-4"
                     >
                       <Iconify
@@ -241,8 +246,8 @@ export function ImportGuide({
               />
               <p>
                 {t(
-                  "PDFs are read on this device. Select up to 12 at once. Content determines the report type. Grades are private.",
-                  "PDF 在此设备读取，可一次选择 12 份。系统按正文识别类型，成绩仅保留在私密规划中。",
+                  "PDFs are read on this device. Grades stay private. Names, activities and notes are discarded.",
+                  "PDF 在本机读取，成绩仅保留在私密规划中。姓名、活动和笔记不保存。",
                 )}
               </p>
             </div>
@@ -254,14 +259,14 @@ export function ImportGuide({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-meta leading-relaxed text-muted-foreground">
           <span className="sm:hidden">
             {t(
-              "PDFs stay on this device. Select up to 12. Grades stay private.",
-              "PDF 在本机读取，可一次选择 12 份。成绩不会随规划分享。",
+              "PDFs stay on this device. Grades stay private.",
+              "PDF 在本机读取，成绩不会随规划分享。",
             )}
           </span>
           <span>
             {t(
-              "Text PDFs only · 20 MB per file · 60 MB per batch",
-              "仅支持文字版 PDF · 每份 20 MB 以内 · 合计不超过 60 MB",
+              "Text PDFs up to 20 MB, 200 pages and 60,000 lines each. For more than 12 files or 60 MB, choose automatic batching.",
+              "文字版 PDF 每份上限 20 MB、200 页、6 万行。单批超过 12 份或 60 MB 时，可选自动分批。",
             )}
           </span>
           <a
