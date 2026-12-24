@@ -18,7 +18,8 @@ CREATE TABLE program AS
   SELECT *,title AS full_name,'DEV · Sample college'::text school,'BS'::text degree,'UGRD'::text career,
     1 type_id, null::text page_url,false is_archived
   FROM (VALUES (990001,'DEV-INFO','DEV · Information Systems'),(990002,'DEV-CSE','DEV · Computer Science')) p(program_id,code,title);
-CREATE TABLE program_campus AS SELECT program_id,'COL'::text campus_code FROM program;
+CREATE TABLE program_campus AS SELECT program_id,campus_code FROM program
+ CROSS JOIN unnest(ARRAY['COL','LMA','MNS','MRN','NWK','WST']) campus(campus_code);
 CREATE TABLE schedule_availability AS SELECT program_id,false program_hold,1 linked_examples,1 four_year_examples FROM program;
 CREATE TABLE admission_evidence(program_id int,event_kind text,effective_label text,source_label text,applies_to text,decision_date date,source_url text,event_id int);
 CREATE TABLE audit_tree AS SELECT *,version_id::text||'.'||left(md5(version_id::text),20) tree_id

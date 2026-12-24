@@ -8,6 +8,7 @@ import { saveDocument, savePage, saveTerms } from "../syllabus/store.mjs";
 import { importEdition } from "../catalog/course-conversion-archive.mjs";
 import {
   archiveCourses,
+  campusFixtures,
   catalogRows,
   demoAttributes,
 } from "./planning-catalog.mjs";
@@ -277,15 +278,22 @@ function rows(term, previous, archive) {
         description,
         match,
       ] = entry;
-      const regional = campusCode === "MNS";
+      const regional = campusCode !== "COL";
+      const { name: campus, slot: campusSlot } = campusFixtures[campusCode];
       const graduate = catalogNumber.startsWith("6");
       const engineering = subject === "CSE";
       const legacy = index === 2 || index === 16;
       const courseId =
         match?.course_id ??
-        String((regional && !legacy ? 701234 : 1234) + index * 1000);
+        String(
+          (campusSlot > 2
+            ? 1000000 * campusSlot + 1234
+            : regional && !legacy
+              ? 701234
+              : 1234) +
+            index * 1000,
+        );
       const offeringNumber = match?.offering_number ?? "1";
-      const campus = campusCode === "COL" ? "Columbus" : "Mansfield";
       const base = {
         term_code: term.code,
         course_id: courseId,
@@ -345,11 +353,7 @@ function rows(term, previous, archive) {
         else data.courseAttributes.push(...tags);
       }
       courses.push({ ...base, title, description, data });
-      for (const slot of campusCode === "MNS"
-        ? [2]
-        : index < 9
-          ? [0, 1]
-          : [0]) {
+      for (const slot of regional ? [campusSlot] : index < 9 ? [0, 1] : [0]) {
         const classNumber = String(
           index < 3 ? 12345 + index * 10000 + slot : 40000 + index * 100 + slot,
         );
@@ -361,11 +365,14 @@ function rows(term, previous, archive) {
         const room = String(
           101 + index + slot + (previous && index === 0 ? 10 : 0),
         );
-        const building = regional
-          ? "Founders Hall"
-          : engineering
-            ? "Dreese Laboratories"
-            : "University Hall";
+        const building =
+          campusSlot > 2
+            ? "DEV · " + campus
+            : regional
+              ? "Founders Hall"
+              : engineering
+                ? "Dreese Laboratories"
+                : "University Hall";
         const firstDay = new Date(term.startsAt).valueOf(),
           lastDay = new Date(term.endsAt).valueOf();
         const startDate = second

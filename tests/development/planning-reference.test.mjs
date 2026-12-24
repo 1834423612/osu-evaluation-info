@@ -229,6 +229,23 @@ async function inspectPlanning(env, archive) {
     const { samples } = await get("examples");
     assert.equal(programs.length, archive ? 784 : 2);
     assert.equal(samples.length, archive ? 733 : 2);
+    const crossCampus = archive
+      ? "&program=1348&version=35255"
+      : "&program=990001&version=991001";
+    const releases = new Set();
+    for (const campus of ["COL", "LMA", "MNS", "MRN", "NWK", "WST"]) {
+      const catalog = await get("catalog" + crossCampus + "&campus=" + campus);
+      assert.equal(catalog.campus, campus);
+      assert.ok(catalog.publication);
+      releases.add(catalog.publication);
+      assert.ok(catalog.offerings.every((o) => o.campus === campus));
+      const has = (term, code) =>
+        catalog.offerings.some((o) => o.code === code && o.term === term);
+      assert.ok(has("1272", "MATH 1151"), campus);
+      assert.equal(has("1268", "MATH 1151"), campus !== "WST", campus);
+      if (archive) assert.ok(has("1268", "PSYCH 1100"), campus);
+    }
+    assert.equal(releases.size, 1);
     const index = await education.index();
     assert.equal(index.categories.length, archive ? 23 : 6);
     assert.deepEqual(index.terms, ["1272", "1268"]);
