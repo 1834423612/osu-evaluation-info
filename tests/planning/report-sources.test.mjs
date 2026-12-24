@@ -312,7 +312,7 @@ test("an ambiguous note or exhausted local capacity blocks removal before any da
   ]) {
     plan.semesters[0].courses.push({ ...graded, id, personalResult: { term } });
   }
-  while (plan.semesters.length < 40) {
+  while (plan.semesters.length < 200) {
     plan.semesters.push({
       documentId: "local",
       term: "Spring2028",
@@ -327,7 +327,7 @@ test("an ambiguous note or exhausted local capacity blocks removal before any da
   plan.semesters.at(-1).term = "Spring2025";
   assert.equal(reportSources(plan)[0].removable, true);
   const after = removeReportSource(plan, "student");
-  assert.equal(after.semesters.length, 40);
+  assert.equal(after.semesters.length, 200);
   assert.equal(
     after.semesters.flatMap((s) => s.courses).filter((c) => c.personalResult)
       .length,

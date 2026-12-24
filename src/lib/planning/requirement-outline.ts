@@ -1,3 +1,4 @@
+import { auditPrograms, isAuditSupplement } from "./audit-groups.ts";
 import { text as plannerText, type Locale } from "../i18n.ts";
 import type { Plan } from "./model.ts";
 import { requirementCoverage } from "./groups.ts";
@@ -7,7 +8,11 @@ import {
   referenceCoverages,
   referenceProgress,
 } from "./reference-coverage.ts";
-import { auditRequirement, requirementCodes } from "./programs.ts";
+import {
+  auditRequirement,
+  requirementCodes,
+  programRequirements,
+} from "./programs.ts";
 import { isGraduationConstraint } from "./requirement-search.ts";
 import { requirementProgress } from "./snapshots.ts";
 import { semesterLabel, type BoardCourse } from "./workspace.ts";
@@ -30,6 +35,7 @@ export type CourseOption = CourseRef & {
   review?: boolean;
 };
 export type RuleView = {
+  section?: true;
   id: string;
   parentId: string | null;
   title: string;
@@ -155,6 +161,23 @@ function courseKey(course: CourseRef) {
 function ruleCondition(rule: ImportedRule, locale: Locale) {
   const label = (en: string, zh: string) => plannerText(locale, en, zh);
   const conditions: string[] = [];
+  const audit = rule.auditConditions;
+  if (audit?.grade)
+    conditions.push(label("Minimum grade ", "最低成绩 ") + audit.grade);
+  if (audit?.gpa !== undefined)
+    conditions.push(label("Minimum GPA ", "最低 GPA ") + audit.gpa.toFixed(2));
+  if (audit?.differentSubjects)
+    conditions.push(label("Different subjects", "须跨学科"));
+  if (audit?.passLimit !== undefined)
+    conditions.push(
+      audit.passLimit
+        ? label("PA credits ≤ ", "PA 学分上限 ") + audit.passLimit
+        : label("PA excluded", "不计 PA"),
+    );
+  if (audit?.transferLimit !== undefined)
+    conditions.push(
+      label("Transfer credits ≤ ", "转学分上限 ") + audit.transferLimit,
+    );
   const ref = rule.referenceRule;
   if (ref?.check) conditions.push(label("Additional check", "附加核查"));
   if (ref?.optional) conditions.push(label("If needed", "视情况适用"));
@@ -281,12 +304,6 @@ export function auditProgramView(
     metadata.push(
       "BDP · " + program.reference.label + " · " + program.reference.edition,
     );
-  if (program.declaration === "undeclared")
-    metadata.push(
-      t("Intended program · not declared", "目标专业 · 未正式注册"),
-    );
-  if (program.declaration === "declared")
-    metadata.push(t("Declared program", "已申报专业"));
   if (program.appliedVersion && !program.reference)
     metadata.push(t("Applied version ", "适用版本 ") + program.appliedVersion);
   if (program.catalogTerm)
@@ -304,11 +321,10 @@ export function auditProgramView(
     program.reference && activeReference(program)
       ? universitySurvey(plan)
       : null;
-  const requirements = plan.requirements.filter(
-    (rule) => rule.programId === program.id,
-  );
+  const parts = auditPrograms(plan, program);
+  const requirements = programRequirements(plan, program.id, "report");
   const tracks = trackRoles(program, requirements);
-  const rules: RuleView[] = requirements.map((stored) => {
+  const view = (stored: ImportedRule): RuleView => {
     const rule = auditRequirement(plan, stored);
     const placement = precomputed?.get(rule.id);
     let record = personal?.records.get(rule.id);
@@ -429,6 +445,22 @@ export function auditProgramView(
     const linkedStudy =
       study === "completed" || study === "in-progress" ? study : undefined;
     const evidence: string[] = [];
+    if (rule.auditConditions?.departments?.length)
+      evidence.push(
+        t("Eligible subjects ", "可选学科 ") +
+          rule.auditConditions.departments.join(" · "),
+      );
+    if (rule.auditConditions?.excluded?.length)
+      evidence.push(
+        t("Excluded courses ", "不计入的课程 ") +
+          rule.auditConditions.excluded.join(" · "),
+      );
+    if (rule.reportedTerm)
+      evidence.push(
+        t("Planned slot", "预留学期") +
+          " · " +
+          semesterLabel(rule.reportedTerm, locale),
+      );
     if (linkedStudy === "completed")
       evidence.push(
         t(
@@ -534,12 +566,48 @@ export function auditProgramView(
       assigned: coverage.count,
       constraint: !!rule.referenceRule?.check || isGraduationConstraint(title),
       placeholder:
-        placeholderRules.has(rule.id) || /^Placeholder:\s*/i.test(title),
+        !!rule.reportedTerm ||
+        placeholderRules.has(rule.id) ||
+        /^Placeholder:\s*/i.test(title),
       evidence,
     };
-  });
+  };
+  // Presentation headings never enter the stored hierarchy, allocations,
+  // status counts or recommendations. A colon cannot occur in persisted ids.
+  const rules: RuleView[] = [];
+  for (const part of parts) {
+    const items = requirements.filter((r) => r.programId === part.id);
+    if (!items.length) continue;
+    const section = isAuditSupplement(part) ? "section:" + part.id : null;
+    if (section)
+      rules.push({
+        id: section,
+        section: true,
+        parentId: null,
+        title:
+          part.title ||
+          (part.code === "GE"
+            ? t("General Education", "通识教育")
+            : t("Other requirements", "其他要求")),
+        status: "unknown",
+        source: "report",
+        condition: part.appliedVersion ?? "",
+        courses: [],
+        assigned: 0,
+        constraint: false,
+        evidence: [],
+      });
+    for (const item of items) {
+      const row = view(item);
+      rules.push(
+        section && !row.parentId ? { ...row, parentId: section } : row,
+      );
+    }
+  }
   return {
-    title: program.title || program.code || t("Program", "专业"),
+    title: isAuditSupplement(program)
+      ? t("Degree requirements", "毕业要求")
+      : program.title || program.code || t("Program", "专业"),
     metadata,
     rules,
     unavailable,

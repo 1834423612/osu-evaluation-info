@@ -172,3 +172,75 @@ test("full undeclared target requirements identify Planned from report content",
   const headerOnly = parsePlanLines(lines.slice(0, 2), "standard-audit").plan;
   assert.equal(headerOnly.auditMode, "unknown");
 });
+
+test("one matching Expanded document covers undated Compact sections while mismatched GE, role or versions remain visible", () => {
+  const plan = emptyPlan();
+  const add = (id, source, code, term, version) => {
+    plan.documents.push({
+      id,
+      source,
+      catalogTerm: term,
+      auditMode: "planned",
+    });
+    const main = {
+      id,
+      documentId: id,
+      code,
+      catalogTerm: term,
+      appliedVersion: version,
+      declaration: "declared",
+    };
+    plan.programs.push(main, {
+      ...main,
+      id: id + "-ge",
+      code: "GE",
+      title: "New General Education Requirements - AU2026",
+      declaration: "unknown",
+    });
+    for (const p of plan.programs.filter((item) => item.documentId === id))
+      plan.requirements.push({
+        programId: p.id,
+        documentId: id,
+        title: "Writing",
+      });
+  };
+  add("compact", "compact-audit", "DEMO-BS", null, null);
+  add("expanded", "expanded-audit", "DEMO-BS", "Autumn2026", "AU2026");
+  assert.equal(importCoverage(plan).outlineOnly, false);
+  plan.programs[3].title = "Legacy General Education Requirements";
+  assert.equal(importCoverage(plan).outlineOnly, true);
+  plan.programs[3].title = plan.programs[1].title;
+  plan.programs[2].declaration = "undeclared";
+  assert.equal(importCoverage(plan).outlineOnly, true);
+  plan.programs[2].declaration = "declared";
+  add("another", "expanded-audit", "DEMO-BS", "Autumn2025", "AU2025");
+  assert.equal(importCoverage(plan).outlineOnly, true);
+});
+
+test("different Expanded documents cannot jointly hide a missing common requirement from an outline", () => {
+  const plan = emptyPlan();
+  for (const [id, source, codes] of [
+    ["outline", "standard-audit", ["DEMO-BA", "GE"]],
+    ["other", "expanded-audit", ["OTHER-BA", "GE"]],
+    ["narrow", "expanded-audit", ["DEMO-BA"]],
+  ]) {
+    plan.documents.push({
+      id,
+      source,
+      catalogTerm: "Autumn2026",
+      auditMode: "official",
+    });
+    for (const code of codes) {
+      const programId = id + "-" + code;
+      plan.programs.push({
+        id: programId,
+        documentId: id,
+        code,
+        catalogTerm: "Autumn2026",
+        appliedVersion: "AU2026",
+      });
+      plan.requirements.push({ programId, documentId: id, title: "Core" });
+    }
+  }
+  assert.equal(importCoverage(plan).outlineOnly, true);
+});

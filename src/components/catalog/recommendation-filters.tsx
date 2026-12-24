@@ -1,3 +1,4 @@
+import { auditChoice } from "@/components/planning/audit-identity";
 import { Checkbox } from "@/components/ui/checkbox";
 import Link from "next/link";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -152,7 +153,10 @@ export function RecommendationFilters({
         </p>
       )}
       {options.mode === "requirements" && (
-        <div className="mt-3 grid min-w-0 gap-3 border-l-2 border-primary pl-3 @min-[40rem]/filters:grid-cols-2">
+        <div
+          data-telemetry-private
+          className="mt-3 grid min-w-0 gap-3 border-l-2 border-primary pl-3 @min-[40rem]/filters:grid-cols-2"
+        >
           {paths.length > 0 && (
             <>
               <Filter
@@ -160,13 +164,11 @@ export function RecommendationFilters({
                 value={options.program}
                 options={[
                   ["", t("Choose a program", "请选择专业")],
-                  ...paths.map((p, i): [string, string] => [
+                  ...paths.map((p): [string, string] => [
                     p.id,
-                    [
-                      p.title ?? p.code ?? t("Program", "专业"),
-                      p.appliedVersion ?? t("Unknown version", "版本未标明"),
-                      "#" + (i + 1),
-                    ].join(" · "),
+                    plan
+                      ? auditChoice(plan, p, locale, true)
+                      : (p.title ?? p.code ?? t("Program", "专业")),
                   ]),
                 ]}
                 onChange={(program) => change({ program, rule: "" })}

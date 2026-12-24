@@ -167,7 +167,7 @@ try {
     buffer: syntheticPdf(),
   });
   await page
-    .getByText("1 reports imported. Your plan is ready.", { exact: true })
+    .getByText("1 report imported.", { exact: true })
     .waitFor({ timeout: 90000 });
   await page.getByRole("button", { name: "CSE 2111", exact: true }).waitFor();
   const move = page.getByRole("combobox", {

@@ -22,9 +22,11 @@ type Props = {
 function sourceLabel(row: ReportSource, locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const kind = {
-    student: t("Student Plan", "学生计划"),
+    student: row.transferTranscript
+      ? t("Transfer transcript", "转学成绩单")
+      : t("Student Plan", "学生计划"),
     official: t("Official audit", "正式审核"),
-    planned: t("Planned audit", "拟选专业审核"),
+    planned: t("Planned audit", "规划审核"),
     other: t("Audit type unknown", "审核类型待核对"),
     manual: t("Manual entries", "手动记录"),
     reference: t("Program reference", "参考项目"),

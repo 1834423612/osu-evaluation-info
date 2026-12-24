@@ -748,3 +748,25 @@ test("a planned BA add-on and a later CIV projection retain two separate roles",
   f.plan.semesters[0].courses[0].status = "completed";
   assert.equal(row(checkDegree(f), "F4").state, "completed");
 });
+
+test("a standalone World Language section carries its own confirmed course into the degree recheck", () => {
+  for (const mode of ["official", "planned"]) {
+    const input = audit({
+      mode,
+      program: "General World Language Requirement",
+      area: "World Language",
+      code: "FRENCH 1103",
+      hours: 4,
+    });
+    input.plan.programs[0].code = null;
+    const language = row(checkDegree(input), "F8");
+    assert.deepEqual(language.codes, ["FRENCH 1103"]);
+    assert.equal(language.state, mode === "official" ? "completed" : "review");
+    assert.deepEqual(language.source, ["audit"]);
+    input.plan.requirements[0].title = "Exclusions";
+    assert.equal(row(checkDegree(input), "F8").state, "missing");
+    input.plan.requirements[0].title = "World Language";
+    input.plan.allocations[0].confirmed = false;
+    assert.equal(row(checkDegree(input), "F8").state, "missing");
+  }
+});

@@ -1,3 +1,4 @@
+import { businessCodes } from "./business-programs.ts";
 import { programTarget } from "./program-credits.ts";
 import { studyTracks } from "./degree-branches.ts";
 import type { RefProgram, RefTree } from "./reference-model.ts";
@@ -57,25 +58,6 @@ function admissionYear(entry: string) {
   const year = 2000 + Number(entry.slice(1, 3)) - Number(entry[3] !== "8");
   return year >= 2012 && year <= 2026 ? year : null;
 }
-
-// The AU22 BSBA requirements sheets (Accounting, Finance, Information
-// Systems, Logistics Management, Marketing and Special Area) each state
-// 121, including BUSADM 1100. Link the current Fisher curriculum directory
-// because several archived files.fisher.osu.edu links no longer resolve.
-const businessCodes = new Set([
-  "ACCTING-BS",
-  "AVIAMGT-BS",
-  "ECONBUS-BS",
-  "FINANCE-BS",
-  "GENLBUS-BS",
-  "HUMNRES-BS",
-  "INFOSYS-BS",
-  "INTLBUS-BS",
-  "LOGMGMT-BS",
-  "MARKETG-BS",
-  "OPERMGT-BS",
-  "REALEST-BS",
-]);
 
 type EngineeringSheet = [hours: number, firstYear: number, source: string];
 // Only use a sheet in the cohorts it covers. The college directory explicitly

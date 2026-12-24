@@ -1,3 +1,4 @@
+import { isAuditSupplement } from "./audit-groups.ts";
 import { academicTitle } from "./academic-text.ts";
 import { reportKind } from "./import-profile.ts";
 import { emptyPlan, planSchema, type Plan, type PlanCourse } from "./model.ts";
@@ -9,6 +10,7 @@ import { removeSnapshot } from "./snapshots.ts";
 export type ReportSource = {
   id: string;
   index: number;
+  transferTranscript?: true;
   kind: ReturnType<typeof reportKind> | "reference";
   source: Plan["source"];
   catalogTerm: string | null;
@@ -21,15 +23,10 @@ export type ReportSource = {
   removable: boolean;
 };
 
-// A legacy title may contain an entire row of a student's report. Prefer
-// institutional codes and copy only recognized headings for code-less rules.
+// A legacy title may contain an entire transcript row. Keep only validated
+// institutional program codes here; common audit sections are not programs.
 function programLabel(p: Plan["programs"][number]) {
-  const code = p.code && academicTitle(p.code);
-  const title =
-    code ??
-    p.title?.match(
-      /^(?:General World Language Requirement|Civic Literacy|Additional GE|Non-ASC|Courses Listed|General Graduation Requirements|(?:New |Legacy )?General Education Requirements)\b/i,
-    )?.[0];
+  const title = p.code && academicTitle(p.code);
   if (!title || privateReportLabel(title)) return [];
   const version =
     p.appliedVersion ?? p.reference?.label.match(/^(?:AU|SP|SU)20\d{2}$/)?.[0];
@@ -64,7 +61,7 @@ function canKeepNotes(plan: Plan, id: string, notes: PlanCourse[]) {
     const { term, campus } = course.personalResult!;
     const key = [term, campus].join("|");
     const remaining = slots.get(key) ?? 0;
-    if (!remaining && ++count > 40) return false;
+    if (!remaining && ++count > 200) return false;
     slots.set(key, (remaining || 100) - 1);
   }
   return true;
@@ -112,12 +109,17 @@ export function reportSources(plan: Plan): ReportSource[] {
     return {
       id,
       index: i + 1,
+      ...(doc.transferTranscript && { transferTranscript: true as const }),
       kind,
       source,
       catalogTerm,
       courses: actual,
       requirements: rules.size,
-      programs: [...new Set(programs.flatMap(programLabel))],
+      programs: [
+        ...new Set(
+          programs.filter((p) => !isAuditSupplement(p)).flatMap(programLabel),
+        ),
+      ],
       terms: [...terms].sort(termOrder),
       notes: notes.length,
       links: plan.allocations.filter(

@@ -1,62 +1,196 @@
+import {
+  auditPrograms,
+  programCatalog,
+  programRole,
+  isAuditSupplement,
+} from "./audit-groups.ts";
 import type { Plan } from "./model.ts";
 type Program = Plan["programs"][number];
-export function programKey(plan: Plan, program: Program) {
+export function programKey(plan: Plan, program: Program, byMode = true) {
   if (program.reference) {
     const r = program.reference;
     return ["reference", r.edition, r.programId, r.versionId, r.treeId].join(
       "|",
     );
   }
+  const doc = plan.documents.find((d) => d.id === program.documentId);
+  const role = programRole(plan, program);
+  let version = program.appliedVersion ?? "",
+    catalog = programCatalog(plan, program);
+  // Compact often omits both dates. Collapse copies only if the entire set of
+  // compatible reports agrees. Do not fill the printed dates in the source.
+  if (
+    doc?.source.endsWith("-audit") &&
+    program.code &&
+    role !== "supplement" &&
+    (!version || !catalog)
+  ) {
+    const versions = new Set<string>(),
+      terms = new Set<string>();
+    for (const peer of plan.programs) {
+      if (
+        peer.code !== program.code ||
+        peer.id === program.id ||
+        peer.reference
+      )
+        continue;
+      const other = plan.documents.find((d) => d.id === peer.documentId);
+      if (
+        !other?.source.endsWith("-audit") ||
+        (byMode && other.auditMode !== doc.auditMode)
+      )
+        continue;
+      const term = programCatalog(plan, peer);
+      if (
+        (catalog && term && catalog !== term) ||
+        (version && peer.appliedVersion && version !== peer.appliedVersion) ||
+        programRole(plan, peer) !== role
+      )
+        continue;
+      if (peer.appliedVersion) versions.add(peer.appliedVersion);
+      if (term) terms.add(term);
+    }
+    if (versions.size <= 1 && terms.size <= 1) {
+      version ||= [...versions][0] ?? "";
+      catalog ||= [...terms][0] ?? "";
+    }
+  }
   return [
-    program.code ?? program.title ?? program.id,
-    program.appliedVersion ?? "",
-    plan.documents.find((d) => d.id === program.documentId)?.auditMode ??
-      "unknown",
+    isAuditSupplement(program)
+      ? (program.title ?? program.code ?? program.id)
+      : (program.code ?? program.title ?? program.id),
+    doc?.source.endsWith("-audit") ? "audit" : doc?.source,
+    version,
+    catalog,
+    role,
+    byMode ? (doc?.auditMode ?? "unknown") : "",
   ].join("|");
 }
-export function programRequirements(plan: Plan, programId: string) {
+/** The visible tree and discovery filters use the selected document only.
+ * Next-term recommendations also consider course options from other layouts
+ * of this exact degree, never their GE, language or other attachments. */
+export function programRequirements(
+  plan: Plan,
+  programId: string,
+  scope: "report" | "options" = "options",
+) {
   const program = plan.programs.find((p) => p.id === programId);
   if (!program)
     return plan.requirements.filter((r) => r.programId === programId);
-  const ids = new Set(
-    plan.programs
-      .filter((p) => programKey(plan, p) === programKey(plan, program))
-      .map((p) => p.id),
+  const owners = new Map(
+    auditPrograms(plan, program).map((p) => [p.id, p.documentId]),
   );
-  return plan.requirements.filter((r) => ids.has(r.programId));
+  if (
+    scope === "options" &&
+    program.code &&
+    !program.reference &&
+    !isAuditSupplement(program)
+  ) {
+    const key = programKey(plan, program);
+    for (const p of plan.programs)
+      if (p.code === program.code && programKey(plan, p) === key)
+        owners.set(p.id, p.documentId);
+  }
+  return plan.requirements.filter(
+    (r) => owners.get(r.programId) === r.documentId,
+  );
 }
+
 export function planningPrograms(plan: Plan) {
   const groups = new Map<string, Program>();
-  const score = (program: Program) =>
-    plan.requirements
-      .filter((r) => r.programId === program.id)
-      .reduce((n, r) => n + 1 + r.alternatives.length, 0);
-  for (const program of plan.programs) {
+  const scores = new Map<string, number>();
+  for (const r of plan.requirements) {
+    if (/^unmatched courses$/i.test(r.title ?? "")) continue;
+    scores.set(
+      r.programId,
+      (scores.get(r.programId) ?? 0) + 1 + r.alternatives.length,
+    );
+  }
+  // Every degree sees all common sections in its report, even if a legacy
+  // workspace hid GE separately. Keep an export containing only sections
+  // readable as one incomplete audit; never promote a Planned-only notice.
+  const partial = new Map<string, Program>();
+  for (const p of plan.programs)
+    if (isAuditSupplement(p) && scores.has(p.id) && !partial.has(p.documentId))
+      partial.set(p.documentId, p);
+  const complete = plan.programs.filter(
+    (p) =>
+      !isAuditSupplement(p) &&
+      (scores.has(p.id) ||
+        (partial.has(p.documentId) && programRole(plan, p) === "declared")),
+  );
+  for (const p of complete) partial.delete(p.documentId);
+  const weight = (program: Program) => {
+    const parts = auditPrograms(plan, program).filter((p) => scores.has(p.id));
+    return {
+      sections: parts.length,
+      dates:
+        Number(!!program.appliedVersion) +
+        Number(!!programCatalog(plan, program)),
+      detail: parts.reduce((sum, p) => sum + scores.get(p.id)!, 0),
+    };
+  };
+  for (const program of [...complete, ...partial.values()]) {
     if (
-      plan.hiddenPrograms?.includes(program.code ?? "") ||
-      !plan.requirements.some((r) => r.programId === program.id)
+      !isAuditSupplement(program) &&
+      plan.hiddenPrograms?.includes(program.code ?? "")
     )
       continue;
     const key = programKey(plan, program),
       previous = groups.get(key);
-    if (!previous || score(program) > score(previous)) groups.set(key, program);
+    if (!previous) {
+      groups.set(key, program);
+      continue;
+    }
+    const a = weight(program),
+      b = weight(previous);
+    if (
+      a.sections > b.sections ||
+      (a.sections === b.sections &&
+        (a.detail > b.detail || (a.detail === b.detail && a.dates > b.dates)))
+    )
+      groups.set(key, program);
   }
-  return [...groups.values()];
+  const modes = new Map(plan.documents.map((d) => [d.id, d.auditMode]));
+  const rank = {
+    declared: 0,
+    unknown: 1,
+    intended: 2,
+    supplement: 3,
+    reference: 4,
+  };
+  // Keep document modes together and preserve report order within each role.
+  const choices = [...groups.values()];
+  const modeOrder = [...new Set(choices.map((p) => modes.get(p.documentId)))];
+  return choices
+    .map((p) => ({
+      program: p,
+      mode: modeOrder.indexOf(modes.get(p.documentId)),
+      rank: rank[programRole(plan, p)],
+    }))
+    .sort((a, b) => a.mode - b.mode || a.rank - b.rank)
+    .map(({ program }) => program);
 }
 
 type Requirement = Plan["requirements"][number];
 
 /** Match the initially visible report and the “plan remaining” action. */
-export function progressProgram(plan: Plan, id?: string) {
-  const choices = planningPrograms(plan);
+export function progressProgram(
+  plan: Plan,
+  id?: string,
+  choices: readonly Program[] = planningPrograms(plan),
+) {
   const selected = choices.find((p) => p.id === id);
   if (selected) return selected;
   const docs = new Map(plan.documents.map((d) => [d.id, d.auditMode]));
+  const preferred = (rows: readonly Program[]) =>
+    rows.find((p) => docs.get(p.documentId) === "planned") ??
+    rows.find((p) => docs.get(p.documentId) === "official") ??
+    rows[0];
   return (
     choices.find((p) => p.reference && p.studyGoal) ??
-    choices.find((p) => docs.get(p.documentId) === "planned") ??
-    choices.find((p) => docs.get(p.documentId) === "official") ??
-    choices[0]
+    preferred(choices.filter((p) => programRole(plan, p) === "declared")) ??
+    preferred(choices)
   );
 }
 function headingCodes(rule: Requirement): Requirement["alternatives"] {

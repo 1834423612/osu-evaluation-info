@@ -1,6 +1,6 @@
 // A generated synthetic text PDF. No student attachment is used.
-export function syntheticPdf() {
-  const lines = [
+export function syntheticPdf(
+  lines = [
     "Student Plan",
     "Student Name: Synthetic Private",
     "Spring 2027 13h",
@@ -8,7 +8,8 @@ export function syntheticPdf() {
     "Placeholder - Planned",
     "Applied Version AU2017",
     "Catalog Term Autumn2026",
-  ];
+  ],
+) {
   const stream =
     "BT /F1 12 Tf 50 740 Td " +
     lines

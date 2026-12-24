@@ -1,8 +1,9 @@
+import { auditPrograms } from "./audit-groups.ts";
 import { planSchema, type Plan, type PlanCourse } from "./model.ts";
 import { hasGroupResult, resultPlan } from "./course-results.ts";
 import { allocationEvidence } from "./academic-evidence.ts";
 import { planningPrograms, programKey, requirementCodes } from "./programs.ts";
-import { requirementSearch } from "./requirement-search.ts";
+import { requirementCatalogFilter } from "./requirement-search.ts";
 import {
   courseCampus,
   placeCourse,
@@ -23,16 +24,19 @@ import {
 } from "./workspace.ts";
 export type CourseGroup = NonNullable<Plan["schedule"]["groups"]>[number];
 export function actionableRequirements(plan: Plan) {
+  // Common sections can occur under several degrees in the same report
+  // and again in the other view. Offer each requirement only once here.
+  const scores = new Map<string, number>();
+  for (const r of plan.requirements)
+    scores.set(r.programId, (scores.get(r.programId) ?? 0) + 1);
   const selected = new Map<string, string>();
-  for (const program of planningPrograms(plan)) {
-    const key = program.reference
-      ? programKey(plan, program)
-      : `${program.code ?? program.title}|${program.appliedVersion ?? ""}`;
-    const previous = selected.get(key);
-    const score = (id: string) =>
-      plan.requirements.filter((r) => r.programId === id).length;
-    if (!previous || score(program.id) > score(previous))
-      selected.set(key, program.id);
+  for (const degree of planningPrograms(plan)) {
+    for (const p of auditPrograms(plan, degree)) {
+      const key = programKey(plan, p, false);
+      const previous = selected.get(key);
+      if (!previous || (scores.get(p.id) ?? 0) > (scores.get(previous) ?? 0))
+        selected.set(key, p.id);
+    }
   }
   const programs = new Set(selected.values());
   const candidates = plan.requirements.filter(
@@ -40,7 +44,7 @@ export function actionableRequirements(plan: Plan) {
       programs.has(r.programId) &&
       mayAllocate(plan, r) &&
       (requirementCodes(r, plan).length ||
-        requirementSearch(r.title ?? "") ||
+        requirementCatalogFilter(r.title ?? "") ||
         r.minimumCourses ||
         r.minimumCredits ||
         r.kind === "any") &&

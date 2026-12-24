@@ -22,11 +22,13 @@ import { matchesOffering } from "@/lib/planning/course-catalog";
 import { referenceCareers } from "@/lib/planning/reference-model";
 import {
   planningPrograms,
+  progressProgram,
   programRequirements,
   requirementCodes,
 } from "@/lib/planning/programs";
 import { readRequirementCourses } from "@/lib/planning/requirement-catalog";
-import { requirementSearch } from "@/lib/planning/requirement-search";
+import { auditChoice } from "./audit-identity";
+import { requirementCatalogFilter } from "@/lib/planning/requirement-search";
 import { requirementProgress } from "@/lib/planning/snapshots";
 import { fetchCatalogResource } from "@/lib/catalog/browser-transport";
 import {
@@ -37,6 +39,8 @@ import {
   semesterLabel,
 } from "@/lib/planning/workspace";
 export function NextTerm({
+  initialProgram,
+  onProgram,
   plan,
   locale,
   apply,
@@ -55,23 +59,30 @@ export function NextTerm({
   ) => void;
   onReview: () => void;
   initialTarget?: string;
+  initialProgram?: string;
+  onProgram?: (id: string | undefined) => void;
   onTargetChange?: (term: string) => void;
   compact?: boolean;
   inspect?: (course: { subject: string; number: string }) => void;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [programId, setProgramId] = useState("");
-  const programs = planningPrograms(plan);
+  const [programId, setProgramId] = useState(initialProgram ?? "");
+  const programs = useMemo(() => planningPrograms(plan), [plan]);
   const references = programs.filter((p) => p.reference);
-  const program =
-    programId === "manual"
-      ? undefined
-      : (programs.find((p) => p.id === programId) ??
-        (references.length === 1
-          ? references[0]
-          : references.length === 0
-            ? programs[0]
-            : undefined));
+  const program = useMemo(() => {
+    if (programId === "manual") return undefined;
+    const selected = programs.find((p) => p.id === programId);
+    if (selected) return selected;
+    const preferred = progressProgram(plan, undefined, programs);
+    // Multiple unselected public versions require an explicit choice.
+    if (
+      preferred?.reference &&
+      !preferred.studyGoal &&
+      programs.filter((p) => p.reference).length > 1
+    )
+      return undefined;
+    return preferred;
+  }, [plan, programId, programs]);
   const [currentTerm, setCurrentTerm] = useState(currentSemester);
   const [localTarget, setLocalTarget] = useState(nextSemester);
   const targetTerm = initialTarget ?? localTarget;
@@ -183,7 +194,7 @@ export function NextTerm({
           (r) =>
             !r.referenceRule &&
             !requirementCodes(r, plan).length &&
-            requirementSearch(r.title ?? "") &&
+            requirementCatalogFilter(r.title ?? "") &&
             requirementProgress(plan, r.id).state !== "satisfied",
         );
   const categoriesKey = JSON.stringify(
@@ -549,6 +560,7 @@ export function NextTerm({
             onValueChange={(value) => {
               setSampleId("");
               setProgramId(value);
+              if (value !== "manual") onProgram?.(value);
             }}
           >
             <option value="manual">
@@ -556,14 +568,7 @@ export function NextTerm({
             </option>
             {programs.map((p) => (
               <option key={p.id} value={p.id}>
-                {[
-                  p.title ?? p.code ?? t("Academic requirements", "学业要求"),
-                  p.reference?.label ?? p.appliedVersion,
-                  p.reference ? "#" + p.reference.versionId : "",
-                  plan.documents.find((d) => d.id === p.documentId)?.auditMode,
-                ]
-                  .filter((v) => v && v !== "unknown")
-                  .join(" · ")}
+                {auditChoice(plan, p, locale, true)}
               </option>
             ))}
           </ChoiceSelect>
@@ -608,7 +613,7 @@ export function NextTerm({
           (r) =>
             !/^unmatched courses$/i.test(r.title ?? "") &&
             (requirementCodes(r, plan).length ||
-              requirementSearch(r.title ?? "")),
+              requirementCatalogFilter(r.title ?? "")),
         ) && (
           <p
             className={cn(
@@ -617,8 +622,8 @@ export function NextTerm({
             )}
           >
             {t(
-              "This report contains the program heading only. Import Planned Standard with all requirements, or expand the program in Planned Expanded before printing.",
-              "这份报告只包含专业标题。请补充含全部要求的 Planned Standard，或在 Planned Expanded 中展开此专业后打印。",
+              "No courses could be matched to these requirements. Check the report and expand all requirements before printing.",
+              "没有匹配到可推荐课程。请核对报告，打印前展开所有毕业要求。",
             )}
             <button
               className="mt-2.5 flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"

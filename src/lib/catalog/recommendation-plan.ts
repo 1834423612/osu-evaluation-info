@@ -1,3 +1,4 @@
+import { planningPrograms, programRequirements } from "../planning/programs.ts";
 import {
   referenceCareer,
   referenceCareers,
@@ -56,16 +57,13 @@ export const initialOptions: Options = {
   hideTaken: true,
 };
 export function programs(plan: Plan | null) {
-  return (
-    plan?.programs.filter(
-      (p) =>
-        (!p.reference || activeReference(p)) &&
-        !plan.hiddenPrograms?.includes(p.code ?? "") &&
-        plan.requirements.some(
-          (r) => r.programId === p.id && r.documentId === p.documentId,
-        ),
-    ) ?? []
-  );
+  return plan
+    ? planningPrograms(plan).filter(
+        (p) =>
+          (!p.reference || activeReference(p)) &&
+          programRequirements(plan, p.id, "report").length,
+      )
+    : [];
 }
 function explicitCodes(rule: Rule) {
   return rule.alternatives
@@ -75,9 +73,7 @@ function explicitCodes(rule: Rule) {
 export function openRequirements(plan: Plan | null, programId: string) {
   const program = programs(plan).find((p) => p.id === programId);
   if (!plan || !program) return [];
-  const rules = plan.requirements.filter(
-    (r) => r.programId === program.id && r.documentId === program.documentId,
-  );
+  const rules = programRequirements(plan, program.id, "report");
   const byId = new Map(rules.map((r) => [r.id, r]));
   const placements = program.reference
     ? referenceCoverages(plan, program.id)

@@ -129,11 +129,20 @@ function assignedAreas(plan: Plan, entry: string, separate: boolean) {
       /ASC BA/i.test(label) === separate &&
       /^(?:(?:Ohio|American) )?Civic Literacy\b/i.test(rule.title ?? "") &&
       !/\b(?:extra|additional|non[- ]civic)\b/i.test(rule.title ?? "");
+    // BDP can print World Language as a sibling of GE. Require both the
+    // explicit section and its course rule; a waiver or note is not a course.
+    const language =
+      /^(?:General )?World Languages? Requirement\b/i.test(label) &&
+      /^(?:General )?World Languages?(?: Requirement)?$/i.test(
+        rule.title ?? "",
+      );
     const tag = civic
       ? "CIV"
-      : ge
-        ? areaTitles.find(([, test]) => test.test(rule.title ?? ""))?.[0]
-        : undefined;
+      : language
+        ? "F8"
+        : ge
+          ? areaTitles.find(([, test]) => test.test(rule.title ?? ""))?.[0]
+          : undefined;
     if (!tag) continue;
     // An unlabeled or planned report may flag the right bucket for review.
     // Only a consistent official report can certify that assignment.

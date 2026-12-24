@@ -216,12 +216,13 @@ function pruneForest(
     // A status refers to an individual requirement. Preserve its full ancestry in the result.
     const acceptsState =
       filter === "all" ||
-      (filter === "unfinished"
-        ? rule.status !== "completed"
-        : rule.status === filter &&
-          (children.length === 0 ||
-            rule.courses.length > 0 ||
-            rule.constraint));
+      (!rule.section &&
+        (filter === "unfinished"
+          ? rule.status !== "completed"
+          : rule.status === filter &&
+            (children.length === 0 ||
+              rule.courses.length > 0 ||
+              rule.constraint)));
     const inheritedStatusHit =
       filter !== "all" &&
       filter !== "unfinished" &&
@@ -340,6 +341,7 @@ export function ProgramTree({
     const counts = new Map<Status, number>();
     for (const { rule, children } of ordered) {
       if (
+        !rule.section &&
         inStudyTrack(rule) &&
         (!children.length || rule.courses.length || rule.constraint)
       )
@@ -846,6 +848,7 @@ function RuleForest({
           .join(" · ")
       : "";
     const showLookup =
+      !rule.section &&
       !rule.constraint &&
       !childCount &&
       !courses.length &&
@@ -938,9 +941,15 @@ function RuleForest({
           )
         }
         status={
-          !inStudyTrack(rule) &&
-          rule.source !== "report" &&
-          (rule.status === "remaining" || rule.status === "unknown") ? (
+          rule.section ? (
+            !childCount && (
+              <span className="text-meta text-muted-foreground">
+                {zh ? "报告未列出明细" : "Details missing"}
+              </span>
+            )
+          ) : !inStudyTrack(rule) &&
+            rule.source !== "report" &&
+            (rule.status === "remaining" || rule.status === "unknown") ? (
             <span className="text-meta text-muted-foreground">
               {zh ? "不计入本方向" : "Outside this path"}
             </span>
@@ -958,6 +967,7 @@ function RuleForest({
         onToggle={() => toggle(rule.id)}
         evidence={
           expanded &&
+          !rule.section &&
           showProvenance && (
             <OutlineEvidence label={source} title={name}>
               <strong>

@@ -14,6 +14,8 @@ import {
   removeCourseGroup,
   editAlternativeGroup,
 } from "@/lib/planning/groups";
+import { auditPrograms } from "@/lib/planning/audit-groups";
+import { AuditRole, auditName } from "./audit-identity";
 import { planningPrograms } from "@/lib/planning/programs";
 import { hasGroupResult, resultPlan } from "@/lib/planning/course-results";
 import { boardCourses, semesterLabel } from "@/lib/planning/workspace";
@@ -36,6 +38,30 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
       !plan.schedule.groups?.some((g) => g.requirementId === r.id),
   );
   if (!pending.length) return null;
+  // A report can apply the same GE rule to more than one major. Offer
+  // that requirement once and keep its source id for course assignment.
+  const owners = new Map<string, Plan["programs"]>();
+  const programs = open ? planningPrograms(plan) : [];
+  for (const program of programs) {
+    for (const part of auditPrograms(plan, program)) {
+      const parents = owners.get(part.id) ?? [];
+      parents.push(program);
+      owners.set(part.id, parents);
+    }
+  }
+  const groups = new Map<
+    string,
+    { parents: Plan["programs"]; rules: typeof pending }
+  >();
+  if (open)
+    for (const rule of pending) {
+      const parents = owners.get(rule.programId);
+      if (!parents) continue;
+      const key = parents.map((p) => p.id).join("|");
+      const group = groups.get(key) ?? { parents, rules: [] };
+      group.rules.push(rule);
+      groups.set(key, group);
+    }
   return (
     <div data-analytics-area="planning_pending">
       <Button
@@ -72,13 +98,23 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
           )}
           closeLabel={t("Close", "关闭")}
         >
-          <div className="grid gap-4">
-            {planningPrograms(plan).map((p) => {
-              const rules = pending.filter((r) => r.programId === p.id);
-              return rules.length ? (
-                <section key={p.id} className="min-w-0">
-                  <h3 className="mb-2 flex items-center gap-2 text-control font-semibold wrap-anywhere">
-                    {p.title ?? p.code}
+          <div className="grid gap-4" data-telemetry-private>
+            {[...groups].map(([key, { parents, rules }]) => {
+              return (
+                <section key={key} className="min-w-0">
+                  <h3 className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-control font-semibold wrap-anywhere">
+                    {parents.length === 1 ? (
+                      <AuditRole
+                        plan={plan}
+                        program={parents[0]}
+                        locale={locale}
+                      />
+                    ) : (
+                      <span className="text-meta text-teal-800">
+                        {t("Shared requirements", "共同毕业要求")}
+                      </span>
+                    )}
+                    {parents.map((p) => auditName(p, locale)).join(" / ")}
                     <span className="ml-auto text-meta text-muted-foreground tabular-nums">
                       {rules.length}
                     </span>
@@ -126,7 +162,7 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
                     })}
                   </div>
                 </section>
-              ) : null;
+              );
             })}
           </div>
         </PlanningDialog>

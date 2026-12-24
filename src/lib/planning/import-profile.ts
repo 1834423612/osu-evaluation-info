@@ -1,3 +1,5 @@
+import { isAuditSupplement, programCatalog } from "./audit-groups.ts";
+import { programKey } from "./programs.ts";
 import type { Plan } from "./model.ts";
 
 export type ImportProfile = "auto" | "student" | "official" | "planned";
@@ -15,6 +17,16 @@ export function importProfile(profile: ImportProfile) {
 }
 
 type Document = Plan["documents"][number];
+type Program = Plan["programs"][number];
+
+function sectionLabel(p: Program) {
+  return (p.title || p.code || "")
+    .replace(/\s+(?:-\s*)?(?:AU|SP|SU)20\d{2}$/i, "")
+    .trim();
+}
+function sectionVersion(p: Program) {
+  return p.appliedVersion ?? p.title?.match(/(?:AU|SP|SU)20\d{2}$/i)?.[0];
+}
 
 /** A saved view label cannot turn local work or a semester plan into an audit. */
 export function reportKind(document: Document) {
@@ -38,29 +50,51 @@ export function importCoverage(plan: Plan) {
       outline.source !== "compact-audit"
     )
       return false;
-    const expanded = plan.documents.filter(
+    // One Expanded report must cover the whole outline, including shared
+    // sections. Never assemble a match from separate degrees or cohorts.
+    const matches = plan.documents.filter(
       (d) =>
         d.source === "expanded-audit" &&
-        d.auditMode === outline.auditMode &&
         d.auditMode !== "unknown" &&
-        d.catalogTerm === outline.catalogTerm,
-    );
-    if (!expanded.length) return true;
-    const full = expanded.flatMap(programs);
-    return programs(outline).some(
-      (p) =>
-        !full.some(
-          (q) =>
-            !!(p.code ?? p.title) &&
-            (p.code ?? p.title) === (q.code ?? q.title) &&
-            p.appliedVersion === q.appliedVersion &&
-            p.catalogTerm === q.catalogTerm &&
-            (!detailed.has(p.id) || detailed.has(q.id)),
+        d.auditMode === outline.auditMode &&
+        (!d.catalogTerm ||
+          !outline.catalogTerm ||
+          d.catalogTerm === outline.catalogTerm) &&
+        programs(outline).every((p) =>
+          programs(d).some((q) => {
+            if (detailed.has(p.id) && !detailed.has(q.id)) return false;
+            if (!isAuditSupplement(p))
+              return (
+                !!(p.code ?? p.title) &&
+                programKey(plan, p) === programKey(plan, q)
+              );
+            if (
+              !isAuditSupplement(q) ||
+              !sectionLabel(p) ||
+              sectionLabel(p) !== sectionLabel(q)
+            )
+              return false;
+            const version = sectionVersion(p),
+              other = sectionVersion(q);
+            const catalog = programCatalog(plan, p),
+              term = programCatalog(plan, q);
+            return (
+              (!version || !other || version === other) &&
+              (!catalog || !term || catalog === term)
+            );
+          }),
         ),
+    );
+    return (
+      !matches.length ||
+      new Set(matches.map((d) => d.catalogTerm).filter(Boolean)).size > 1
     );
   });
   return {
-    student: plan.documents.some((d) => reportKind(d) === "student"),
+    transfer: plan.documents.some((d) => !!d.transferTranscript),
+    student: plan.documents.some(
+      (d) => !d.transferTranscript && reportKind(d) === "student",
+    ),
     official: plan.documents.some(
       (d) => d.source === "expanded-audit" && reportKind(d) === "official",
     ),

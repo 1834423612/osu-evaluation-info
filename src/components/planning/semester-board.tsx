@@ -632,6 +632,8 @@ function CourseCard({
   );
 }
 export function SemesterBoard({
+  initialProgram,
+  onProgram,
   source,
   gpaTerms,
   arrival,
@@ -646,6 +648,8 @@ export function SemesterBoard({
   onTermActions,
 }: {
   gpaTerms: GpaTerm[];
+  initialProgram?: string;
+  onProgram: (id: string | undefined) => void;
   source?: SectionPlan;
   plan: Plan;
   locale: Locale;
@@ -1144,6 +1148,8 @@ export function SemesterBoard({
       >
         {panel === "requirements" && (
           <RequirementMap
+            initialProgram={initialProgram}
+            onProgram={onProgram}
             plan={plan}
             locale={locale}
             addCourse={add}
@@ -1157,6 +1163,8 @@ export function SemesterBoard({
         )}
         {panel === "suggestions" && (
           <NextTerm
+            initialProgram={initialProgram}
+            onProgram={onProgram}
             inspect={inspect}
             plan={plan}
             locale={locale}

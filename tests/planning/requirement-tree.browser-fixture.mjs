@@ -92,7 +92,7 @@ async function checkPendingAssignment(page, plan) {
     await settled.promise;
     await page.evaluate(() => window.resumeImport());
     await page
-      .getByText("1 reports imported. Your plan is ready.", { exact: true })
+      .getByText("1 report imported.", { exact: true })
       .waitFor({ timeout: 90000 });
     const saved = await page.evaluate(
       (key) => JSON.parse(localStorage.getItem(key)),
@@ -234,14 +234,10 @@ export async function checkRequirementTree(
   await capturePanel(panel, "requirements-desktop-en");
   const programs = panel.getByRole("combobox", { name: /^Program/ });
   await programs.click();
-  await page
-    .getByRole("option", { name: "Statistics - STAT", exact: true })
-    .click();
+  await page.getByRole("option", { name: /^Statistics - STAT\b/ }).click();
   await panel.getByRole("button", { name: /^Statistics core/ }).waitFor();
   await programs.click();
-  await page
-    .getByRole("option", { name: "Computer Science - CSE", exact: true })
-    .click();
+  await page.getByRole("option", { name: /^Computer Science - CSE\b/ }).click();
   const root = panel.getByRole("button", { name: /^Core studies/ });
   const math = panel.getByRole("button", { name: /^Mathematics sequence/ });
   const calculus = panel.getByRole("button", { name: /^Calculus/ });
