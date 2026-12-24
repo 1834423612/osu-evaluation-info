@@ -489,6 +489,27 @@ test("R12 changing the entire batch from a tagged snapshot to an untagged live s
   );
 });
 
+test("R12 conflicting origins require a campus check before a Columbus term", () => {
+  const f = setup();
+  for (const campus of ["LMA", "MNS"]) {
+    f.plan.documents.push({
+      id: "profile-" + campus,
+      source: "standard-audit",
+      pdfOrigin: "export",
+      auditMode: "official",
+      catalogTerm: null,
+      profileCampus: campus,
+    });
+  }
+  const result = recommendCourses(f.plan, f.options);
+  assert.equal(result.report.evidence.eligibility, "conditional");
+  assert(result.report.reasons.some((row) => row.code === "campus_transfer"));
+  f.plan.schedule.campuses = { Autumn2026: "COL" };
+  assert.equal(
+    recommendCourses(f.plan, f.options).report.evidence.eligibility,
+    "confirmed",
+  );
+});
 for (const campus of ["LMA", "MNS", "MRN", "NWK", "WST"]) {
   test(
     "R12 a " +

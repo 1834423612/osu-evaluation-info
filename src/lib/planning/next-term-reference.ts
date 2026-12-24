@@ -88,8 +88,10 @@ export function termCampusReview(
   const goal = program?.studyGoal;
   const home =
     location.source === "default" && goal ? goal.campus : location.campus;
-  if (home === "COL") return [];
+  // A conflicting profile falls back to COL for browsing only.
+  if (home === "COL" && location.source !== "conflict") return [];
   const approved =
+    location.source !== "conflict" &&
     goal?.campus === home &&
     goal.campusApproved &&
     goal.move &&
