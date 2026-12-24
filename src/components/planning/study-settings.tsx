@@ -760,6 +760,7 @@ export function StudySettings({
         }
       >
         <StudyPace
+          tree={tree}
           idPrefix={id}
           locale={locale}
           value={pace}

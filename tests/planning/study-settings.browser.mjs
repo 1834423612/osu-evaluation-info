@@ -150,6 +150,36 @@ try {
     await recover(limit, "limit");
     await limit.fill("17.5");
     await pace.click();
+    const chip = (code) => page.locator('[data-study-chip="' + code + '"]');
+    const quick = (code) => page.locator('[data-study-quick="' + code + '"]');
+    await quick("MATH").first().click();
+    assert.equal(await chip("MATH").count(), 1);
+    await challenge.fill("MATH");
+    await challenge.press("Enter");
+    assert.equal(await page.locator("[data-study-chip]").count(), 1);
+    await challenge.fill(t("statistics", "统计"));
+    await page
+      .getByRole("option", { name: /^STAT (?:Statistics|统计学)$/ })
+      .waitFor();
+    assert.equal(await chip("MATH").count(), 1);
+    await capture("subject-lookup");
+    await challenge.press("ArrowDown");
+    await challenge.press("Enter");
+    assert.equal(await chip("STAT").count(), 1);
+    assert.equal(await chip("MATH").count(), 1);
+    await interests.fill(t("psychology", "心理"));
+    await page.getByRole("option", { name: /^PSYCH\b/ }).click();
+    assert.equal(await chip("PSYCH").count(), 1);
+    await interests.fill("STAT");
+    assert.ok(await preview.isDisabled());
+    await interests.fill("");
+    assert.ok(await preview.isEnabled());
+    await challenge.fill("CSE 122");
+    await page.getByRole("option", { name: /^CSE 1223/ }).click();
+    await chip("CSE 1223").waitFor();
+    await capture("chosen-subjects");
+    for (const choice of ["CSE 1223", "MATH", "STAT", "PSYCH"])
+      await chip(choice).click();
     await challenge.fill("MATH 11");
     await interests.fill("COMM 1100");
     await pace.click();

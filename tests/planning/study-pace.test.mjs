@@ -234,3 +234,34 @@ test("collapsed settings can point directly to each invalid code field in form o
     );
   }
 });
+
+test("study preferences show bilingual shortcuts and removable choices with an accessible search", () => {
+  for (const locale of ["zh", "en"]) {
+    const tree = render(locale, {
+      challenge: "MATH, CSE 1223",
+      interests: "PSYCH",
+    });
+    assert.equal(find(tree, "role", "combobox").length, 2);
+    assert.equal(find(tree, "data-study-chip", "MATH").length, 1);
+    assert.equal(find(tree, "data-study-chip", "CSE 1223").length, 1);
+    assert.equal(find(tree, "data-study-chip", "PSYCH").length, 1);
+    assert.match(words(tree), locale === "en" ? /Psychology/ : /心理学/);
+    assert.ok(find(tree, "data-study-quick", "STAT").length);
+    assert.equal(find(tree, "data-study-quick", "MATH").length, 0);
+    assert.equal(find(tree, "data-study-quick", "PSYCH").length, 0);
+  }
+});
+
+test("avoid duplicate subject tags across lists while allowing a hard course in a subject of interest", () => {
+  const value = {
+    ...initialPace,
+    challenge: "STAT, Math",
+    interests: "心理学，数学",
+  };
+  assert.equal(parsePace(value), null);
+  assert.deepEqual(invalidPaceCodes(value), ["challenge", "interests"]);
+  assert.deepEqual(
+    parse({ challenge: "MATH 1151", interests: "数学" }).interests,
+    ["MATH"],
+  );
+});

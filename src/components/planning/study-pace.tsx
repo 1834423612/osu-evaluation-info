@@ -1,7 +1,12 @@
 "use client";
 
-import { useId } from "react";
-import { Input } from "@/components/ui/input";
+import { useId, useMemo } from "react";
+import { StudySubjectPicker } from "./study-subject-picker";
+import {
+  paceCodes as codes,
+  studyCourses,
+} from "@/lib/planning/study-subjects";
+import type { RefTree } from "@/lib/planning/reference-model";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { text, type Locale } from "@/lib/i18n";
 import {
@@ -26,21 +31,6 @@ export const initialPace: PaceSettings = {
 const limits = [20, 0, 1, 2, 3, 4];
 const levels = ["gentle", "normal", "confident"] as const;
 
-function codes(value: string, subjectsOnly: boolean) {
-  if (typeof value !== "string" || value.length > 2048) return "long";
-  const result = new Set<string>();
-  for (const entry of value.normalize("NFKC").split(/[,、;\r\n]+/)) {
-    const token = entry.trim().toUpperCase();
-    if (!token) continue;
-    const match =
-      /^([A-Z][A-Z&]{1,11})(?:\s*(\d{4}(?:\.\d{1,2})?[A-Z]?))?$/.exec(token);
-    if (!match || (subjectsOnly && match[2])) return "invalid";
-    result.add(match[2] ? match[1] + " " + match[2] : match[1]);
-    if (result.size > 40) return "many";
-  }
-  return [...result];
-}
-
 function validPace(pace: Pace) {
   return (
     !!pace &&
@@ -54,6 +44,14 @@ function validPace(pace: Pace) {
 }
 
 export function invalidPaceCodes(value: PaceSettings) {
+  const challenge = codes(value.challenge, false),
+    interests = codes(value.interests, true);
+  if (
+    Array.isArray(challenge) &&
+    Array.isArray(interests) &&
+    interests.some((i) => challenge.includes(i))
+  )
+    return ["challenge", "interests"] as const;
   return (["challenge", "interests"] as const).filter(
     (field) => !Array.isArray(codes(value[field], field === "interests")),
   );
@@ -65,6 +63,7 @@ export function parsePace(value: PaceSettings) {
   if (
     !Array.isArray(sensitive) ||
     !Array.isArray(interests) ||
+    interests.some((i) => sensitive.includes(i)) ||
     !limits.includes(value.maxHeavy) ||
     !validPace(value.pace)
   )
@@ -77,11 +76,13 @@ export function StudyPace({
   value,
   onChange,
   idPrefix,
+  tree,
 }: {
   locale: Locale;
   value: PaceSettings;
   onChange: (value: PaceSettings) => void;
   idPrefix?: string;
+  tree?: RefTree;
 }) {
   const generated = useId();
   const id = idPrefix ?? generated;
@@ -99,67 +100,24 @@ export function StudyPace({
     normal: t("Usual", "一般"),
     confident: t("Easier", "较轻松"),
   };
+  const courses = useMemo(() => studyCourses(tree), [tree]);
   function codeField(field: "challenge" | "interests") {
     const subjects = field === "interests";
-    const result = codes(value[field], subjects);
-    const input = id + field;
-    const invalid = !Array.isArray(result);
-    let help: string;
-    if (result === "many")
-      help = t("Use up to 40 distinct codes.", "最多可填 40 个不同的代码。");
-    else if (result === "long")
-      help = t(
-        "Shorten this list to 2,048 characters or fewer.",
-        "内容过长，请缩短到 2,048 个字符以内。",
-      );
-    else if (result === "invalid")
-      help = subjects
-        ? t(
-            "Use subject codes only, like COMM, PSYCH.",
-            "请仅填学科代码，例如 COMM, PSYCH。",
-          )
-        : t(
-            "Use course or subject codes, like MATH 1151, STAT.",
-            "请填课程或学科代码，例如 MATH 1151, STAT。",
-          );
-    else
-      help = subjects
-        ? t(
-            "Subject codes guide elective suggestions.",
-            "填写学科代码，帮助规划推荐选修课。",
-          )
-        : t("Separate codes with commas.", "用逗号分隔课程或学科代码。");
     return (
-      <div className="grid min-w-0 gap-1">
-        <label htmlFor={input} className="font-medium">
-          {subjects
+      <StudySubjectPicker
+        locale={locale}
+        courses={courses}
+        id={id + field}
+        subjectsOnly={subjects}
+        value={value[field]}
+        other={subjects ? value.challenge : value.interests}
+        label={
+          subjects
             ? t("Subjects to explore", "感兴趣的学科")
-            : t("Challenging courses or subjects", "你觉得吃力的课程或学科")}
-        </label>
-        <Input
-          id={input}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={subjects ? "COMM, PSYCH" : "MATH 1151, STAT"}
-          value={value[field]}
-          aria-invalid={invalid}
-          aria-describedby={input + "-hint"}
-          onChange={(event) =>
-            onChange({ ...value, [field]: event.currentTarget.value })
-          }
-        />
-        <span
-          id={input + "-hint"}
-          aria-live="polite"
-          className={
-            invalid
-              ? "text-meta text-destructive"
-              : "text-meta text-muted-foreground"
-          }
-        >
-          {help}
-        </span>
-      </div>
+            : t("Challenging courses or subjects", "你觉得吃力的课程或学科")
+        }
+        onChange={(next) => onChange({ ...value, [field]: next })}
+      />
     );
   }
   return (
