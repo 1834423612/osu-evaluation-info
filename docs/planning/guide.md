@@ -2,6 +2,14 @@
 
 English · [简体中文](../zh-CN/planning/guide.md)
 
+## Plan from your current campus
+
+Columbus is the default when the planner has no campus information. If you attend Lima, Mansfield, Marion, Newark or Wooster (ATI), start there. Compare staying with a second plan that changes to Columbus in a term you select. Check each semester’s campus before searching. Keep your original registrations and mark approval only after a decision. Check the [steps for your campus](https://campuschange.osu.edu/process.html) and confirm [major admission separately](https://campuschange.osu.edu/faqs.html).
+
+A timetable that fits the supplied meeting times still needs seat, pairing and registration checks. A course may count toward your degree only under the applicable program rules. A same-season forecast helps plan ahead while the target catalog is missing. Open the teaching week details to compare busy weeks, campus days and possible replacements. An online class without posted hours needs review unless explicitly asynchronous. A weekly estimate cannot be saved as a dated schedule or applied to your sections.
+
+Read about [next-term choices](term-search.md), [multi-term timing](degree-search.md) and [reviewed evidence](knowledge.md).
+
 Open **Study → Semester planning** at `/planning`. Start with a versioned program, a blank plan or two personal reports. Changes are saved locally. The [reference guide](reference.md) explains program availability, version labels, credits, official examples and situations that require human review. Use a separate plan to compare options without changing the original.
 
 ## Read your GPA or try a target
@@ -133,7 +141,7 @@ One-semester suggestions exclude completed or current courses and those already 
 
 The local score combines requirement evidence (45 points for reviewed options, 15 for other options), matching example semester (25), another example semester (8), existing plans (10), preferred subjects (25), ratings (0–15, up to 40 when prioritized) and conflicting observations (−20). Summer retains its year and season. Ratings use `(score × responses + 3.6 × 20) / (responses + 20)`. Missing ratings stay unknown and receive a neutral baseline. SEI and SSLE remain separate. Loading ratings is an explicit action and sends only course identifiers and campus.
 
-The one-semester beam search keeps up to 128 states. It includes the existing load in credit and subject limits and reduces repeated rewards for alternatives to the same requirement. Unknown, variable or conflicting units stay out of automatic bounded combinations. If the existing total is unknown, inspect each course. Verify prerequisites, seat availability, meeting times and degree applicability before enrollment. No algorithm infers mathematical ability from student records.
+The one-semester search enumerates subsets for up to 12 candidates within its budget. Larger pools keep at most 128 partial states. It includes the existing load in credit and subject limits and reduces repeated rewards for alternatives to the same requirement. Unknown, variable or conflicting units stay out of automatic bounded combinations. If the existing total is unknown, inspect each course. Verify prerequisites, seat availability, meeting times and degree applicability before enrollment. No algorithm infers mathematical ability from student records.
 
 ## Privacy and storage
 

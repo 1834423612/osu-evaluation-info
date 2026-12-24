@@ -2,6 +2,8 @@
 
 [English](../../planning/benchmark.md) · [学期规划](guide.md) · [资料依据](reference.md) · [测试](../testing.md)
 
+冻结比较覆盖 Columbus 本科专业，六种场景复用同一组专业。建议变化和已保存记录失效须分别统计。[离线验收](../testing.md)另含合成的转校、联选、课程负担与顺序用例，不能据此推断未见分校目录上的准确率。
+
 ## 如何读结果
 
 2026 年 12 月 15 日首轮全样本检查使用 `20261212-r02` 的 30 棵本科要求树和 2026 年 12 月 14 日 02:14 UTC 的目录。对照[IPEDS 2023–24 学位授予数据](https://nces.ed.gov/ipeds/datacenter/data/C2024_A.zip)的 `UNITID=204796`、`AWLEVEL=5`、`MAJORNUM=1`，按 CIP 参考 `CTOTALT`，兼顾不同学院、选课结构和可核对资料。一个 CIP 可能涵盖多个项目。样本有代表性限制，不能解读成申请人数前 30 名。

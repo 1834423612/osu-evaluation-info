@@ -9,6 +9,10 @@ Run commands from the repository root. English is the default; the Chinese tree 
 - [Testing](testing.md)
 - [Database review and rollout rehearsal](database-review.md)
 - [Versioned programs, planning and verification](planning/reference.md)
+
+- [Next-term combinations and section checks](planning/term-search.md)
+- [Course timing and multi-term search](planning/degree-search.md)
+- [Academic sources, scope and recovery](planning/knowledge.md)
 - [Four-year comparison and save/reopen checks](planning/benchmark.md)
 - [Search controls and operations](search-operations.md)
 - [Releases and versioning](releases.md)

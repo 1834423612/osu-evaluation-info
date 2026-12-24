@@ -2,6 +2,8 @@
 
 [简体中文](../zh-CN/planning/benchmark.md) · [Planner](guide.md) · [Evidence](reference.md) · [Testing](../testing.md)
 
+The frozen comparison covers Columbus undergraduate programs. Its six scenarios reuse the same programs. Report the number of changed suggestions separately from invalid saved records. The [offline checks](../testing.md) include synthetic campus transitions, verified pairing, workload and course order. They do not establish accuracy on unseen regional catalogs.
+
 ## Interpreting the results
 
 The first full run on December 15, 2026 used 30 undergraduate trees in `20261212-r02` and the catalog published December 14, 2026 at 02:14 UTC. Selection used awards by CIP from [IPEDS 2023–24 completions](https://nces.ed.gov/ipeds/datacenter/data/C2024_A.zip) with `UNITID=204796`, `AWLEVEL=5`, `MAJORNUM=1` and `CTOTALT`. We included varied colleges, requirement structures and available evidence. CIP counts can span several programs. This sample cannot establish the 30 most requested majors.

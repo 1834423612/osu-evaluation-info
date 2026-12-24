@@ -2,6 +2,57 @@
 
 [English](../testing.md) · 简体中文
 
+## 排课搜索与学术证据验证
+
+准备 Node 24、安装项目依赖的 Python 和库外空报告目录。将 PLANNING_ORTOOLS_PYTHON 导出为已安装 OR-Tools 的 Python 绝对路径，把含 pg_dump 和 pg_restore 的 PostgreSQL 18 工具放入 PATH。严格验证使用非 root 账号和空闲本地端口启动隔离临时数据库。套件缺失、跳过、零用例或缺少 S、R、M 编号都会失败。K 系列由[知识库审计](planning/knowledge.md)单独检查。浏览器命令需要下文所述的本地开发站、Playwright 和 Chromium，使用合成本地记录与模拟目录响应。
+
+```sh
+export REPORT_DIR="$(mktemp -d)"
+KNOWLEDGE_PG18_TEST=1 node scripts/planning/check-suites.mjs
+node scripts/planning/audit-engine.mjs --suite exact --seed 20261223 --cases 1000 --out "$REPORT_DIR/exact"
+node scripts/planning/audit-engine.mjs --suite adversarial --seed 20261224 --cases 10000 --out "$REPORT_DIR/stress"
+node scripts/planning/audit-engine.mjs --suite mutation --out "$REPORT_DIR/mutation"
+node scripts/planning/audit-degree.mjs --seed 20261223 --cases 300 --cp --out "$REPORT_DIR/degree-cp"
+node scripts/planning/knowledge/audit.mjs --offline --fixtures tests/planning/knowledge --out "$REPORT_DIR/kb"
+node scripts/planning/knowledge/rehearse.mjs --local-ephemeral --out "$REPORT_DIR/restore"
+PLANNING_TEST_BASE_URL=http://127.0.0.1:3000 node tests/planning/section-witness.browser.mjs
+```
+
+只重放生成的失败描述文件，把 CASE 换成实际样例编号。文件仅含生成器、种子、序号和摘要。没有失败时，变异套件通过注入截断自测缩减。每次使用新的输出路径。十种子门禁将 exact 的种子从 20261223 逐一换到 20261232。
+
+```sh
+node scripts/planning/audit-engine.mjs --replay "$REPORT_DIR/exact/failures/CASE.json" --shrink --out "$REPORT_DIR/replay"
+```
+
+严格入口逐文件运行以下测试。[多学期独立对照](planning/degree-search.md)另按路线统计两种覆盖模式。
+
+```text
+tests/planning/simulation-exact.test.mjs
+tests/planning/simulation-audit.test.mjs
+tests/planning/simulation-worker.test.mjs
+tests/planning/next-term-search.test.mjs
+tests/planning/next-term-sections.test.mjs
+tests/planning/recommendation-campuses.test.mjs
+tests/planning/reference-solver-impact.test.mjs
+tests/planning/reference-solver-knowledge.test.mjs
+tests/planning/reference-solver-mansfield.test.mjs
+tests/planning/reference-solver-oracle.test.mjs
+tests/planning/reference-solver-search.test.mjs
+tests/planning/reference-cp-sat.test.mjs
+tests/planning/knowledge-postgres.test.mjs
+tests/planning/knowledge-rules.test.mjs
+tests/planning/knowledge.integration.test.mjs
+tests/syllabus/workload.test.mjs
+tests/analytics/privacy.test.mjs
+tests/catalog/browser-transport.test.mjs
+```
+
+镜像校区与发布版本测试还需一次性本地 PostgreSQL 实例。只对以下命令启用本地测试开关。
+
+```sh
+CATALOG_LOCAL_BENCHMARK=1 node --test tests/catalog/mirror-publication.test.mjs
+```
+
 ## BDP 毕业审核、报告更新与大批量导入
 
 离线测试用合成数据检查标准版、紧凑版、展开版、学生计划和转学成绩单，覆盖来源匹配、公开模板脱敏、旧客户端写入保护和三个专业共 3,600 门备选课。浏览器检查需要本地开发站、Playwright 和 Chromium，请按下文配置。双语测试只在隔离环境导入合成 PDF、写入本地存储并模拟下载，不修改 BDP 账号。可设置 PLANNING_TEST_OUTPUT 保存毕业审核截图，设置 PLANNING_SCREENSHOT_DIR 保存导出教程和恢复流程截图。禁止提交真实报告、姓名、提取文本或个人账号截图。

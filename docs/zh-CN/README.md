@@ -9,6 +9,10 @@
 - [测试说明](testing.md)
 - [数据库清查与上线演练](database-review.md)
 - [专业版本、排课与核验](planning/reference.md)
+
+- [单学期组合与班次核对](planning/term-search.md)
+- [课程时机与多学期排课](planning/degree-search.md)
+- [学术来源、适用范围与恢复](planning/knowledge.md)
 - [四年方案比较和保存后复算](planning/benchmark.md)
 - [搜索控件与运维](search-operations.md)
 - [Release 与版本管理](releases.md)
