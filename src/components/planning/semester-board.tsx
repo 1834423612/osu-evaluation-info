@@ -184,7 +184,7 @@ function SemesterCourse({
     return <CourseCard {...props} />;
   return (
     <PlanningCatalogProvider campus={campus} term={boardTerm(row.term)}>
-      <CourseCard {...props} secondary />
+      <CourseCard {...props} secondary={semesterCampus(plan, row.term)} />
     </PlanningCatalogProvider>
   );
 }
@@ -204,7 +204,7 @@ function CourseCard({
   applyResults,
   annotate,
   compact = false,
-  secondary = false,
+  secondary,
 }: {
   row: BoardCourse;
   sectionLink?: SectionLink;
@@ -216,7 +216,7 @@ function CourseCard({
   inspect: (code: { subject: string; number: string }) => void;
   loaded: (key: string, detail: PlanningCourseDetail) => void;
   compact?: boolean;
-  secondary?: boolean;
+  secondary?: ReturnType<typeof semesterCampus>;
   remove: (id: string) => void;
   hideUnassigned?: () => void;
   choose: (row: BoardCourse) => void;
@@ -402,7 +402,10 @@ function CourseCard({
                 <span>{t("Plan estimate", "规划参考")}</span>
               )}
               {secondary && (
-                <CampusLabel value={context.campus} locale={locale} />
+                <span className="inline-flex items-center gap-1">
+                  {t("Cross-campus", "跨校修读")}
+                  <CampusLabel value={context.campus} locale={locale} />
+                </span>
               )}
               {!sectionLink && c.section && (
                 <span className="whitespace-nowrap">
@@ -450,7 +453,7 @@ function CourseCard({
               secondary && decision.action === "check"
                 ? {
                     ...decision,
-                    proof: { ...decision.proof, homeCampus: "COL" },
+                    proof: { ...decision.proof, homeCampus: secondary },
                   }
                 : decision,
             )
@@ -458,6 +461,7 @@ function CourseCard({
           locale={locale}
           campus={parseCampus(context.campus)}
           hours={
+            c.draftCampus?.campus !== "COL" &&
             credits.source === "catalog" &&
             credits.range &&
             credits.range.min === credits.range.max

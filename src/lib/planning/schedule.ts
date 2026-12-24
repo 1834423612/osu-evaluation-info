@@ -109,7 +109,8 @@ export function courseCampus(
   const placement = course.catalogPlacement ?? course.draftCampus;
   return course.status === "planned" &&
     course.kind === "course" &&
-    home === "COL" &&
+    (home === "COL" ||
+      (!course.catalogPlacement && placement?.campus === "COL")) &&
     placement?.term === term &&
     placement.homeCampus === home
     ? placement.campus

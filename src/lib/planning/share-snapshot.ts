@@ -35,7 +35,7 @@ export const planShareSchema = z
                     subject: z.string().regex(/^[A-Z][A-Z& ]{1,11}$/),
                     number: z.string().regex(/^\d{4}(?:\.\d{1,2})?[A-Z]?$/),
                     campus: z
-                      .enum(["MNS", "LMA", "MRN", "NWK", "WST"])
+                      .enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"])
                       .optional(),
                     title: z.string().max(400).optional(),
                     credits: z.number().min(0).max(99).nullable(),
@@ -60,8 +60,10 @@ export const planShareSchema = z
   .strip()
   .superRefine((value, ctx) => {
     if (
-      value.semesters.some(
-        (s) => s.campus !== "COL" && s.courses.some((c) => c.campus),
+      value.semesters.some((s) =>
+        s.courses.some(
+          (c) => c.campus && (s.campus === "COL") === (c.campus === "COL"),
+        ),
       )
     )
       ctx.addIssue({ code: "custom", message: "Invalid secondary campus" });
@@ -158,7 +160,7 @@ export function shareableSemesters(plan: Plan) {
       semester.courses.push({
         subject: c.subject,
         number: c.number,
-        ...(semester.campus === "COL" && campus !== "COL" && { campus }),
+        ...(semester.campus !== campus && { campus }),
         ...(manual && status === "planned" && { title: publicLabel(c.title) }),
         credits:
           status === "planned" &&
@@ -254,7 +256,7 @@ export function copyPlanShare(
           ...(course.campus && {
             draftCampus: {
               term: semester.term,
-              homeCampus: "COL" as const,
+              homeCampus: semester.campus,
               campus: course.campus,
             },
           }),

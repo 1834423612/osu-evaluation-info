@@ -262,9 +262,10 @@ export const courseSchema = z
     draftCampus: z
       .object({
         term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
-        homeCampus: z.literal("COL"),
-        campus: z.enum(["MNS", "LMA", "MRN", "NWK", "WST"]),
+        homeCampus: z.enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"]),
+        campus: z.enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"]),
       })
+      .refine((d) => (d.homeCampus === "COL") !== (d.campus === "COL"))
       .optional(),
     catalogPlacement: z
       .object({

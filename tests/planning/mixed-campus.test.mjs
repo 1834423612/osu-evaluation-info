@@ -76,6 +76,39 @@ test("a retained regional course uses its own campus without changing the semest
   );
 });
 
+test("linking a Columbus visit retains its campus and cannot turn a draft into credit", () => {
+  const { plan, course, rule } = sample();
+  plan.schedule.campuses[term] = "MNS";
+  delete course.catalogPlacement;
+  course.credits = null;
+  course.draftCampus = { term, homeCampus: "MNS", campus: "COL" };
+  course.studySuggestion = { kind: "season", term, observedTerm: "1262" };
+  const linked = assignRequirement(plan, rule, code, later, 3, id, "COL");
+  const c = linked.semesters[0].courses[0];
+  assert.equal(courseCampus(linked, c, term), "COL");
+  assert.equal(c.credits, null);
+  assert.equal(placedCatalogEvidence(linked).size, 0);
+  assert.throws(
+    () =>
+      refreshAssignment(linked, c.id, {
+        term,
+        campus: "COL",
+        hours: 3,
+        career: "UGRD",
+      }),
+    /placement_changed/,
+  );
+  const snapshot = planShareSnapshot(linked, "Example", [term]);
+  const copy = scenarioPlan(
+    copyPlanShare(emptyPlan(), snapshot, "copy", id),
+    "copy",
+  );
+  const draft = boardCourses(copy)[0].course;
+  assert.equal(courseCampus(copy, draft, term), "COL");
+  assert.equal(draft.credits, null);
+  assert.equal(placedCatalogEvidence(copy).size, 0);
+});
+
 test("assignment and rechecking retain the selected campus and enforce campus and career eligibility", () => {
   const { plan, course, rule } = sample();
   const linked = assignRequirement(plan, rule, code, later, 3, id, "MNS");

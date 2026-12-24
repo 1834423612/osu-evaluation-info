@@ -223,6 +223,7 @@ export function assignRequirement(
   if (
     row.term === "unassigned" ||
     row.term === "credit" ||
+    (home !== "COL" && campus === "COL") ||
     (program?.reference?.campuses?.length &&
       !program.reference.campuses.includes(campus))
   )
@@ -254,7 +255,7 @@ export function assignRequirement(
           career: career ?? previous?.career,
           hours: credits,
         };
-  if (credits === null && home === "COL" && campus !== home)
+  if (credits === null && campus !== home)
     record.draftCampus = { term: row.term, homeCampus: home, campus };
   else delete record.draftCampus;
   next.schedule.groups = next.schedule.groups!.map((g) =>
@@ -300,6 +301,7 @@ export function refreshAssignment(
     !row ||
     row.protectedRecord ||
     row.course.status !== "planned" ||
+    row.course.draftCampus?.campus === "COL" ||
     row.term !== proof.term ||
     courseCampus(plan, row.course, row.term) !== proof.campus ||
     (proof.homeCampus &&
