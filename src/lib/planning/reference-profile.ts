@@ -99,6 +99,7 @@ export type StudyOptions = {
   regionalFrom?: string;
 };
 export type StudyInput = {
+  sequence?: import("./reference-solver-sequence.ts").SequenceRequest;
   tree: RefTree;
   catalog: ProgramCatalog;
   catalogs?: ProgramCatalog[];
