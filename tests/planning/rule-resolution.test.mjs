@@ -186,6 +186,86 @@ test("scope and dates constrain actual placements, stale replays cannot waive sp
   assert.throws(() => applyReferenceSchedule(f, p, () => "id"), /stale/);
   assert.equal(solveReference(f).picks.length, 0);
 });
+test("A07 | contradictory placement records never certify the programming prerequisite", () => {
+  const code = "CSE 2123";
+  const placement = { op: "milestone", id: "java-equivalence" };
+  const yes = mark(placement.id, "1268");
+  const no = {
+    ...mark(placement.id, "1268", "unmet"),
+    sourceKind: "department",
+  };
+  for (const facts of [
+    [yes, no],
+    [no, yes],
+  ]) {
+    assert.equal(eligibility(placement, "1272", facts), "unknown");
+    const f = fixture(
+      { children: [code] },
+      { terms: ["1272"], options: { start: "1272", count: 1 } },
+    );
+    f.options.ruleEvidence = [
+      rule("entry", placement, { code, validFrom: "1268" }),
+    ];
+    f.options.milestones = facts;
+    const p = solveReference(f);
+    assert.equal(p.picks.length, 1);
+    assert.ok(p.picks[0].review.includes("rule_unknown"));
+    assert.equal(p.picks[0].conditional, true);
+    assert.throws(
+      () => applyReferenceSchedule(f, p, () => "id"),
+      /no_exact_placements/,
+    );
+    f.options.milestones = [no];
+    assert.equal(solveReference(f).picks.length, 0);
+    assert.throws(
+      () => applyReferenceSchedule(f, p, () => "id"),
+      /stale_preview/,
+    );
+  }
+  const grade = { ...course("CSE 1223"), minimum: "C" };
+  const pass = { ...mark(grade.code, "1268"), grade: "B" };
+  const fail = { ...mark(grade.code, "1268"), grade: "E" };
+  assert.equal(eligibility(grade, "1282", [pass, fail]), "unknown");
+  assert.equal(
+    eligibility(grade, "1282", [fail, { ...pass, effectiveTerm: "1272" }]),
+    "satisfied",
+  );
+});
+
+test("A07 | a verified alternative removes only its own prerequisite", () => {
+  const placement = { op: "milestone", id: "java-equivalence" };
+  const unknown = { op: "milestone", id: "other" };
+  const prerequisite = course("CSE 1223");
+  const code = "CSE 2123";
+  const solve = (condition) => {
+    const f = fixture(
+      { children: [code] },
+      { terms: ["1272"], options: { start: "1272", count: 1 } },
+    );
+    f.options.ruleEvidence = [
+      rule("entry", condition, { code, validFrom: "1268" }),
+    ];
+    f.options.milestones = [mark(placement.id, "1268")];
+    return [f, solveReference(f)];
+  };
+  for (const condition of [
+    placement,
+    any(placement, prerequisite),
+    all(placement, any(prerequisite, placement)),
+  ]) {
+    const [f, p] = solve(condition);
+    assert.equal(p.picks.length, 1);
+    assert.ok(!p.picks[0].conditional);
+    assert.equal(
+      applyReferenceSchedule(f, p, () => "id").semesters[0].courses.length,
+      1,
+    );
+  }
+  assert.equal(solve(all(placement, prerequisite))[1].picks.length, 0);
+  assert.equal(solve(all(placement, unknown))[1].picks[0].conditional, true);
+  assert.equal(solve(all())[1].picks[0].conditional, true);
+});
+
 test("typed rules participate in optimizer and source changes invalidate evidence", () => {
   const f = fixture({ children: [s.code, "ACCTMIS 3620"] });
   f.options.ruleEvidence = [{ ...a, validFrom: "1268" }];

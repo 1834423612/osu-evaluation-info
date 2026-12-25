@@ -1113,11 +1113,14 @@ export function prepareStudy(input: StudyInput) {
         new Set(rules.map((r) => JSON.stringify(r.condition))).size === 1
       ) {
         const r = rules[0];
-        if (r.condition && rules.every((x) => x.parseStatus === "structured"))
-          depends.push(
-            rulePredicate(r.condition, term, options.milestones ?? []),
+        if (r.condition && rules.every((x) => x.parseStatus === "structured")) {
+          const predicate = rulePredicate(
+            r.condition,
+            term,
+            options.milestones ?? [],
           );
-        else review.push("rule_unknown");
+          if (predicate) depends.push(predicate);
+        } else review.push("rule_unknown");
       }
     }
     let alternate: Predicate | null = null;

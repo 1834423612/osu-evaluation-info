@@ -64,11 +64,29 @@ export function eligibility(
       ? "satisfied"
       : "conditional";
   });
-  return results.includes("satisfied")
-    ? "satisfied"
-    : results.includes("conditional")
-      ? "conditional"
-      : results.includes("unknown")
-        ? "unknown"
-        : "unsatisfied";
+  // An official contradiction for the same attempt needs review. Do not
+  // let it cancel a separate qualifying retake or an independent OR arm.
+  const disputedTerms = new Set(
+    rows.flatMap((row, i) =>
+      results[i] === "unsatisfied" &&
+      row.sourceKind !== "self" &&
+      row.verifiedAsOf &&
+      (row.state === "unmet" || row.state === "confirmed")
+        ? [row.effectiveTerm]
+        : [],
+    ),
+  );
+  if (
+    results.some(
+      (answer, i) =>
+        answer === "satisfied" && !disputedTerms.has(rows[i].effectiveTerm),
+    )
+  )
+    return "satisfied";
+  if (results.includes("satisfied")) return "unknown";
+  return results.includes("conditional")
+    ? "conditional"
+    : results.includes("unknown")
+      ? "unknown"
+      : "unsatisfied";
 }

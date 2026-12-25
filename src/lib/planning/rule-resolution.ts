@@ -29,13 +29,21 @@ export function rulePredicate(
   c: Condition,
   term: string,
   facts: Milestone[],
-): Predicate {
-  if ("args" in c)
-    return c.args.length
-      ? { op: c.op, args: c.args.map((x) => rulePredicate(x, term, facts)) }
-      : { op: "review", message: "rule_unknown" };
+): Predicate | null {
+  // null means independently satisfied. Empty input groups have no such
+  // evidence, and an empty predicate is not a tautology in the optimizer.
+  if ("args" in c) {
+    if (!c.args.length) return { op: "review", message: "rule_unknown" };
+    const args: Predicate[] = [];
+    for (const child of c.args) {
+      const predicate = rulePredicate(child, term, facts);
+      if (predicate) args.push(predicate);
+      else if (c.op === "any") return null;
+    }
+    return args.length ? { op: c.op, args } : null;
+  }
   const state = eligibility(c, term, facts);
-  if (state === "satisfied") return { op: "all", args: [] };
+  if (state === "satisfied") return null;
   if (c.op === "milestone")
     return state === "unsatisfied"
       ? { op: "false" }
