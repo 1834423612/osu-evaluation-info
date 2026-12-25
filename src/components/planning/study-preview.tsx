@@ -221,6 +221,7 @@ export function StudyPreview({
   };
   const model = useMemo(() => assessStudy(input, preview), [input, preview]);
   const returning = useRef<AbortController | null>(null);
+  const timingFocus = useRef<string | null>(null);
   useEffect(() => () => returning.current?.abort(), [preview]);
   const jumpFromReview: ReviewJump = (term, source, code) => {
     const panel = document.getElementById(id + term);
@@ -245,6 +246,7 @@ export function StudyPreview({
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "center" });
     if (timing) {
+      timingFocus.current = code ?? null;
       target.addEventListener("focus", () => queueMicrotask(back), {
         once: true,
         signal: controller.signal,
@@ -336,8 +338,7 @@ export function StudyPreview({
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-muted-foreground">
         <span className="font-medium text-foreground">
-          {tree.program.code} · {term(options.start)}
-          {model.targetTerm && " – " + term(model.targetTerm)} ·{" "}
+          {tree.program.code} ·{" "}
           {options.adjustments?.length ? t("Edited · ", "编辑中 · ") : null}
           {(options.degree || options.campusPlan) && (
             <>
@@ -616,6 +617,7 @@ export function StudyPreview({
       <div id={id + "timing"} className="contents">
         <StudyTiming
           key={preview.key + "-timing"}
+          focusOnOpen={timingFocus}
           {...{ input, preview, locale, active }}
         />
       </div>

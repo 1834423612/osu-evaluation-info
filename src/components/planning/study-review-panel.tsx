@@ -217,6 +217,12 @@ export function StudyReviewPanel({
     return t(en, zh);
   };
   const blocked = model.coverage === "invalid";
+  const openFromShortcut = () => {
+    setTerm("");
+    setCritical(false);
+    setOpen(true);
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
   return (
     <section
       className="grid min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] gap-1 text-control wrap-anywhere"
@@ -290,14 +296,15 @@ export function StudyReviewPanel({
       {!open && (
         <StudyRiskList
           {...{ model, preview, locale, jump, show }}
-          review={() => setOpen(true)}
+          review={openFromShortcut}
         />
       )}
       <div
         id={id}
         hidden={!open}
         data-review-center=""
-        className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] border-t border-border"
+        tabIndex={-1}
+        className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] border-t border-border focus-visible:outline-2 focus-visible:outline-ring"
       >
         <div className="flex flex-wrap items-center gap-2 py-2">
           <Button
@@ -339,13 +346,19 @@ export function StudyReviewPanel({
         {(Object.keys(sections) as Group[]).map((group) => {
           const list = visible.filter((f) => reasons[f.code][0] === group);
           if (!list.length) return null;
+          // Preserve every independent finding in the count. Combine identical
+          // prompts without a term or course into a single visible row.
+          const rowsByReason = Map.groupBy(list, (f) =>
+            f.courses.length || f.terms.length ? f.id : f.code + f.severity,
+          );
           return (
             <section key={group} className="border-t border-border py-2">
               <h5 className="m-0 py-1 font-semibold">
                 {t(sections[group][0], sections[group][1])} · {list.length}
               </h5>
               <ul className="m-0 grid divide-y divide-border">
-                {list.map((f) => {
+                {Array.from(rowsByReason.values(), (grouped) => {
+                  const [f] = grouped;
                   const rows = model.ledger.occurrences.filter(
                     (c) =>
                       f.courses.includes(c.code) &&
@@ -364,6 +377,7 @@ export function StudyReviewPanel({
                           </strong>
                         )}
                         {show(f)}
+                        {grouped.length > 1 && " · " + grouped.length}
                         {f.terms.length > 0 && (
                           <span className="block text-meta text-muted-foreground">
                             {f.terms

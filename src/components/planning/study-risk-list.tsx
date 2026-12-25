@@ -59,7 +59,9 @@ export function StudyRiskList({
             data-review-timing=""
             type="button"
             className={style}
-            onClick={(event) => jump("timing", event.currentTarget)}
+            onClick={(event) =>
+              jump("timing", event.currentTarget, timing.code)
+            }
           >
             <span>
               <strong className="font-semibold">{timing.code}</strong> ·{" "}

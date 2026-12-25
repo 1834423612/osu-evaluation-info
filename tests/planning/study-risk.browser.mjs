@@ -212,10 +212,22 @@ async function exercise(width, locale, limit) {
       await timing.press("Enter");
       const sheet = page.getByRole("dialog");
       await sheet.locator("[data-study-defer]").first().waitFor();
-      const requestedButton = sheet.locator("[data-study-defer]").filter({hasText:requested});
-      assert.equal(await requestedButton.count(),1);
-      await page.waitForFunction(code=>document.activeElement?.hasAttribute("data-study-defer")&&document.activeElement.innerText.includes(code),requested,{timeout:3000});
-      if (out) await page.screenshot({path:out+"/"+locale+width+"-timing.png",animations:"disabled"});
+      const requestedButton = sheet
+        .locator("[data-study-defer]")
+        .filter({ hasText: requested });
+      assert.equal(await requestedButton.count(), 1);
+      await page.waitForFunction(
+        (code) =>
+          document.activeElement?.hasAttribute("data-study-defer") &&
+          document.activeElement.innerText.includes(code),
+        requested,
+        { timeout: 3000 },
+      );
+      if (out)
+        await page.screenshot({
+          path: out + "/" + locale + width + "-timing.png",
+          animations: "disabled",
+        });
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "hidden" });
       await page.waitForFunction(() =>

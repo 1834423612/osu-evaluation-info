@@ -16,6 +16,7 @@ import { PlanningEvidence } from "./planning-evidence";
 import { runTimingWorker } from "./study-worker-client";
 
 type Props = {
+  focusOnOpen?: React.RefObject<string | null>;
   input: StudyInput;
   preview: StudyPlan;
   locale: Locale;
@@ -175,6 +176,7 @@ export function StudyTiming(props: Props) {
 // This child unmounts with the sheet. Its worker and results cannot change
 // the preview, the selected links or a confirmed row in the underlying plan.
 function TimingRows({
+  focusOnOpen,
   input,
   preview,
   locale,
@@ -185,6 +187,22 @@ function TimingRows({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusOnOpen?.current) return;
+    const frame = requestAnimationFrame(() => {
+      const requested = focusOnOpen.current;
+      focusOnOpen.current = null;
+      const target = Array.from(
+        list.current?.querySelectorAll<HTMLButtonElement>(
+          "[data-study-defer]",
+        ) ?? [],
+      ).find((button) => button.dataset.studyDefer === requested);
+      target?.focus({ preventScroll: true });
+      target?.closest("li")?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusOnOpen]);
   const [pending, setPending] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<CompletionImpact | null>(null);
@@ -221,7 +239,7 @@ function TimingRows({
   // when empty groups are omitted and unplaced courses appear at the end.
   const groups = [...preview.terms.map((r) => r.term), undefined];
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2" ref={list}>
       {groups.map((when, index) => {
         const items = rows.filter((row) => picked.get(row.code) === when);
         if (!items.length) return null;
@@ -270,7 +288,7 @@ function TimingRows({
                       <Button
                         variant="outline"
                         type="button"
-                        data-study-defer=""
+                        data-study-defer={code}
                         disabled={active}
                         className="h-auto min-h-11 w-full justify-start text-left whitespace-normal hover:text-primary max-sm:h-auto"
                         onClick={() => void compare(code, index)}
