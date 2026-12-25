@@ -14,7 +14,9 @@ The preview follows the selected campus for each term at Columbus, Lima, Mansfie
 
 **Cross-campus drafts and later terms.** With forecasting on, a single future draft missing from its campus's same-season catalog can block a prerequisite chain. The degree planner may try a Columbus visit for that course from year two, keeping the regional home campus. It checks for 30 dated, projected institutional credits before that term and fewer than half the term's credits at Columbus. Review [Ohio State advising guidance](https://advising.osu.edu/sites/default/files/uploads/Faculty/Transfer-Return-Withdraw/main-categories-of-regional-std-enrollments-in-COL-courses_170308-1pgus9z.pdf#page=1) with your advisor. Confirm credits earned after high school, cumulative OSU GPA, college requirements, travel and permission before enrolling.
 
-**Try a later term** keeps the course on the selected route. The planner can check up to three eligible later terms, favoring fewer gaps and then a smaller credit shortfall. **Check original plan** restores the original constraints. Neither preview moves registered or completed courses. Saving a proposed change requires review and creates a separate plan. Projected credits alone cannot establish graduation eligibility.
+**Why adjust this course?** shows the original term, campus and courses with prerequisites to review. Opening it leaves the schedule intact. **Try a later term** checks up to three eligible terms on the original campus route. If a later term cannot produce an equally complete schedule, the planner explains why it kept the cross-campus suggestion.
+
+If an existing course blocks the search, **Schedule incomplete** shows credits on record and the target while the graduation projection is unavailable. Registered and completed courses remain in place. Saving a proposed change requires review and creates a separate plan. Check graduation eligibility separately.
 
 ## Scope and limits
 
