@@ -7,6 +7,7 @@ import {
   completionImpact,
 } from "../../src/lib/planning/reference-solver.ts";
 import * as client from "../../src/components/planning/study-worker-client.ts";
+import { studyStamp } from "../../src/lib/planning/study-session.ts";
 import { probeRisks } from "../../src/lib/planning/study-risk.ts";
 import {
   studyJobKey,
@@ -231,6 +232,110 @@ test("a newly keyed risk request cannot reuse a witness from a different assignm
   assert.equal(readStudyJob(job), undefined);
 });
 
+test("comparison is bound to its base assignment and catalog, validates each option and never accepts duplicate or malformed representatives", async (t) => {
+  const workers = control(t),
+    input = inputFor(),
+    preview = solveReference(input);
+  const start = () =>
+    client.runStudyComparison(
+      input,
+      preview,
+      new AbortController().signal,
+      1765,
+    );
+  const option = {
+    scenarioId: studyStamp(
+      preview.picks
+        .map((p) => [
+          p.code,
+          p.term,
+          p.campus ?? null,
+          p.credits,
+          p.estimatedHours ?? null,
+        ])
+        .sort(),
+    ),
+    preview,
+    objectives: ["timing", "regional", "work"],
+    declaredChanges: [],
+    metrics: { visits: 0, lastWindows: 0, peak: 3, unknown: 0, workdays: 3 },
+  };
+  const result = { options: [option], limited: false, reason: "same" };
+  const task = start();
+  const w = workers[0];
+  w.send(result);
+  assert.deepEqual(await task, result);
+  assert.equal(w.input.type, "compare");
+  assert.equal(w.input.remainingMs, 1765);
+  assert.equal(w.input.key, studyJobKey(w.input));
+  const preferred = client.runStudyComparison(
+    input,
+    preview,
+    new AbortController().signal,
+    1500,
+    option.scenarioId,
+  );
+  const second = workers.at(-1);
+  const noLabel = {
+    ...option,
+    objectives: [],
+    metrics: {
+      ...option.metrics,
+      workdays: null,
+      lastWindows: null,
+      missing: 1,
+      approvals: 1,
+      deviation: 2.17,
+    },
+  };
+  second.send({
+    ...result,
+    reason: "incomplete",
+    limited: true,
+    options: [noLabel],
+  });
+  assert.deepEqual((await preferred).options, [noLabel]);
+  assert.equal(second.input.preferred, option.scenarioId);
+  assert.notEqual(second.input.key, w.input.key);
+  const partial = start();
+  workers.at(-1).send({ options: [], reason: "incomplete", limited: true });
+  assert.deepEqual((await partial).options, []);
+  const stale = structuredClone(w.input);
+  stale.preview.picks[0].term = "1278";
+  assert.notEqual(studyJobKey(stale), w.input.key);
+  assert.equal(readStudyJob(stale), undefined);
+  for (const change of [
+    (o) => (o.scenarioId = studyStamp("other")),
+    (o) => (o.preview.key = "stale"),
+    (o) => (o.preview.publication = "stale"),
+    (o) => (o.preview.picks[0].credits = 12),
+    (o) => (o.objectives = ["timing", "timing"]),
+    (o) => (o.objectives = ["unknown"]),
+    (o) => (o.metrics.unknown = -1),
+    (o) => (o.metrics.workdays = 7),
+    (o) => (o.metrics.workdays = null),
+    (o) => (o.metrics.lastWindows = null),
+    (o) => (o.metrics.deviation = -1),
+    (o) => (o.metrics.approvals = 0.5),
+    (o) => (o.preview.blockedByExisting = true),
+    (o) => (o.declaredChanges = [1]),
+  ]) {
+    const bad = structuredClone(result);
+    change(bad.options[0]);
+    const next = start();
+    workers.at(-1).send(bad);
+    await assert.rejects(next, /^Error: invalid$/);
+  }
+  for (const bad of [
+    { ...result, options: [option, option], reason: "distinct" },
+    { ...result, options: [] },
+    { ...result, reason: "private" },
+  ]) {
+    const next = start();
+    workers.at(-1).send(bad);
+    await assert.rejects(next, /^Error: invalid$/);
+  }
+});
 test("timing responses are checked against their requested course and term index", async (t) => {
   const workers = control(t),
     input = inputFor();
@@ -283,6 +388,7 @@ test("the actual worker honors old calls and echoes the typed identity without c
     { type: "solve", input },
     { type: "timing", input, timing },
     { type: "risk", input, preview },
+    { type: "compare", input, preview },
   ]) {
     const job = {
       ...task,
@@ -297,7 +403,7 @@ test("the actual worker honors old calls and echoes the typed identity without c
       { remainingMs: Infinity },
       { remainingMs: -1 },
       { remainingMs: 40001 },
-      { type: "compare" },
+      { type: task.type === "compare" ? "risk" : "compare" },
       { key: "other" },
       { publication: "old" },
       { stray: 1 },

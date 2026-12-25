@@ -1,3 +1,4 @@
+import { validatesLocks } from "./study-adjustments.ts";
 import { fillStudySlots, replayChoices } from "./study-replay.ts";
 import {
   assignmentKey,
@@ -816,7 +817,7 @@ function searchRoutes(
           { ...search, width },
           report,
           snapshot,
-          false,
+          !!collect,
         );
         const identity =
           routeIdentity(choice.route) + assignmentKey(plan.picks);
@@ -1271,7 +1272,10 @@ function finalizeCandidate(
       )) && {
       scenarioOnly: true,
     }),
-    ...((solution.conflicts || conflict || evidenceBlocked) && {
+    ...((solution.conflicts ||
+      conflict ||
+      evidenceBlocked ||
+      !validatesLocks(input, { picks, gaps })) && {
       blockedByExisting: true,
     }),
     priorCredits: profile.priorCredits,
@@ -1453,6 +1457,7 @@ export function applyReferenceSchedule(
   if (
     input.experiment ||
     preview.scenarioOnly ||
+    !validatesLocks(input, preview) ||
     preview.blockedByExisting ||
     !report.success ||
     !["feasible", "unknown"].includes(report.data.result) ||

@@ -1334,3 +1334,5 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 在 Node 24 上运行 `node --test tests/planning/study-history.test.mjs tests/planning/reference-history.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
 
 在仓库根目录用非 root 用户和 Node 24 运行 `node --test tests/planning/reference-history.pg18.mjs`。测试仅使用临时 PostgreSQL 18 集群及合成数据，退出时清理，不使用应用数据库。离线回测执行 `node scripts/planning/history-backtest.mjs /path/to/public-observations.json`，输入为公开记录 JSON 数组，字段包括 campus、career、program、code、courseId、offering、term、publishedAt、state 和 critical。每轮以留出学期的首次发布为截止点，终端分别列出各组结果、缺失真值与弃答数，不表示实际可注册。
+
+在 Node 24 上运行 `node --test tests/planning/study-portfolio.test.mjs tests/planning/study-diff.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。

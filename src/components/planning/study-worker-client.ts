@@ -4,6 +4,7 @@ import type {
   StudyInput,
 } from "../../lib/planning/reference-solver.ts";
 import type { StudyRisk } from "../../lib/planning/study-risk.ts";
+import type { StudyPortfolio } from "../../lib/planning/study-portfolio.ts";
 import {
   maxStudyMs,
   readStudyReply,
@@ -44,6 +45,20 @@ export function runStudyRisk(
 ) {
   return run<StudyRisk[]>(
     { type: "risk", input, preview, request },
+    signal,
+    remainingMs,
+  );
+}
+
+export function runStudyComparison(
+  input: StudyInput,
+  preview: StudyPlan,
+  signal: AbortSignal,
+  remainingMs = maxStudyMs,
+  preferred?: string,
+) {
+  return run<StudyPortfolio>(
+    { type: "compare", input, preview, preferred },
     signal,
     remainingMs,
   );

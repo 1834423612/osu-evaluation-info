@@ -7,6 +7,8 @@ import { existsSync } from "node:fs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const suites = [
+  "tests/planning/study-portfolio.test.mjs",
+  "tests/planning/study-diff.test.mjs",
   "tests/planning/study-history.test.mjs",
   "tests/planning/reference-history.test.mjs",
   "tests/planning/reference-history.pg18.mjs",

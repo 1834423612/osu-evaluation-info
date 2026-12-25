@@ -11,6 +11,7 @@ import {
   type TimingRequest,
 } from "../../lib/planning/study-job.ts";
 import { probeRisks } from "../../lib/planning/study-risk.ts";
+import { compareStudy } from "../../lib/planning/study-portfolio.ts";
 
 type Legacy = StudyInput | { input: StudyInput; timing: TimingRequest };
 
@@ -56,14 +57,29 @@ self.onmessage = (event: MessageEvent) => {
     }
     // performance.now() belongs to this context. Never transfer a deadline.
     const deadline = performance.now() + job.remainingMs;
-    const result =
-      job.type === "risk"
-        ? probeRisks(job.input, job.preview, { deadline, request: job.request })
-        : job.type === "timing"
-          ? completionImpact(job.input, job.timing.code, job.timing.at, {
-              deadline,
-            })
-          : solveReference(job.input, { deadline });
+    let result;
+    switch (job.type) {
+      case "risk":
+        result = probeRisks(job.input, job.preview, {
+          deadline,
+          request: job.request,
+        });
+        break;
+      case "compare":
+        result = compareStudy(job.input, job.preview, {
+          deadline,
+          preferred: job.preferred,
+        });
+        break;
+      case "timing":
+        result = completionImpact(job.input, job.timing.code, job.timing.at, {
+          deadline,
+        });
+        break;
+      case "solve":
+        result = solveReference(job.input, { deadline });
+        break;
+    }
     self.postMessage({ ...identity, ok: true, result });
   } catch {
     self.postMessage({ ...identity, ok: false, error: "worker" });

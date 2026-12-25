@@ -148,7 +148,7 @@ function change(
   const label = periodLabel(e.term);
   if (e.kind === "removePin") {
     if (rows.length === 0) {
-      const pin = pins.find((p) => p.kind !== "pool" && p.term === e.term);
+      const pin = pins.find((p) => "term" in p && p.term === e.term);
       if (!pin) return "not_pinned";
       next.options.adjustments = o.adjustments?.filter((p) => p !== pin);
       return next;
@@ -172,7 +172,7 @@ function change(
       s.courses = s.courses.filter((c) => c.id !== row.course.id);
     next.plan = plan;
     next.options.adjustments = o.adjustments?.filter(
-      (p) => p.kind === "pool" || p.code !== e.code || p.term !== e.term,
+      (p) => !("term" in p) || p.code !== e.code || p.term !== e.term,
     );
     return next;
   }
@@ -182,6 +182,14 @@ function change(
     pins.some(
       (p) =>
         p.kind === "draft" ||
+        (p.kind === "term" &&
+          ((e.kind === "forceTerm" && p.term !== e.term) ||
+            ((e.kind === "missed" || e.kind === "excludeTerm") &&
+              p.term === e.term))) ||
+        (p.kind === "campus" &&
+          e.kind === "forceTerm" &&
+          !!e.campus &&
+          p.campus !== e.campus) ||
         (p.kind === "place" &&
           !allowsExperiment(experiment, p.code, p.term, p.campus)),
     )
@@ -190,8 +198,13 @@ function change(
   if (!base.picks.some((p) => p.code === e.code)) return "not_selected";
   if (e.kind === "forceTerm" && e.campus) {
     next.options.adjustments = [
-      ...(o.adjustments ?? []),
-      ...(!pins.length
+      ...(o.adjustments ?? []).filter(
+        (p) =>
+          p.kind === "pool" ||
+          p.code !== e.code ||
+          (p.kind !== "term" && p.kind !== "campus"),
+      ),
+      ...(!pins.some((p) => p.kind === "place")
         ? [
             {
               kind: "place" as const,

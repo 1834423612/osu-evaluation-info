@@ -1,15 +1,24 @@
 import type { Plan } from "./model.ts";
 import type { RefTree } from "./reference-model.ts";
+import type { StudyPlan } from "./reference-solver.ts";
 import type { StudyForm } from "./study-settings.ts";
 import { z } from "zod";
 import { domains } from "./study-preferences.ts";
-import { referenceCampuses } from "./reference-model.ts";
+import { refCodeParts, referenceCampuses } from "./reference-model.ts";
 
 // Keep settings and explicit choices only. No computed schedule, imported
 // records, credit estimates, or approval to save may cross a reload.
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const campus = z.enum(referenceCampuses);
 const period = z.string().regex(/^1\d{2}[248]$/);
+const lockedCode = z
+  .string()
+  .max(64)
+  .refine((code) => !!refCodeParts(code));
+const optionId = z
+  .string()
+  .regex(/^-?\d+--?\d+-\d+$/)
+  .max(48);
 const formFields: z.ZodType<StudyForm> = z.object({
   entry: period,
   start: period,
@@ -21,7 +30,7 @@ const formFields: z.ZodType<StudyForm> = z.object({
   campusChoices: z.record(period, campus).optional(),
   regionalFrom: z.union([period, z.literal("")]),
   campusApproved: z.boolean(),
-  admission: z.string(),
+  admission: period.or(z.enum(["pending", "admitted"])),
   entryPath: z.enum(["current_osu", "external_transfer", "unknown"]).optional(),
   specialization: period.or(z.enum(["pending", "admitted"])).optional(),
   visitMode: z.enum(["strict", "compare", "no_col", "no_travel"]).optional(),
@@ -45,24 +54,35 @@ const formFields: z.ZodType<StudyForm> = z.object({
     .optional(),
 });
 const inputs = z.object({
+  optionId: optionId.optional(),
   adjustments: z
     .array(
       z.discriminatedUnion("kind", [
-        z.object({
+        z.strictObject({
           kind: z.literal("pool"),
           path: z.string().max(300),
           codes: z.array(z.string().max(64)).min(1).max(100),
         }),
-        z.object({
+        z.strictObject({
           kind: z.literal("place"),
           code: z.string().max(64),
           term: period,
           campus,
           from: period,
         }),
-        z.object({
+        z.strictObject({
           kind: z.literal("draft"),
           code: z.string().max(64),
+          term: period,
+        }),
+        z.strictObject({
+          kind: z.literal("campus"),
+          code: lockedCode,
+          campus,
+        }),
+        z.strictObject({
+          kind: z.literal("term"),
+          code: lockedCode,
           term: period,
         }),
       ]),
@@ -89,6 +109,7 @@ const inputs = z.object({
 });
 export type StudyDraft = z.infer<typeof inputs>;
 const saved = inputs.extend({
+  revision: z.int().positive().optional(),
   id: z.number().int().positive(),
   version: z.number().int().positive(),
   code: z.string(),
@@ -115,6 +136,21 @@ export function studyStamp(value: unknown) {
   }
   return [a, b, data.length].join("-");
 }
+/** Course assignment only: presentation order and label changes do not
+ * distinguish scenarios. Recompute from the preview on each comparison. */
+export function scenarioId(preview: StudyPlan) {
+  return studyStamp(
+    preview.picks
+      .map((p) => [
+        p.code,
+        p.term,
+        p.campus ?? null,
+        p.credits,
+        p.estimatedHours ?? null,
+      ])
+      .sort(),
+  );
+}
 // The primary plan also owns sibling scenarios and personal calendars. They
 // must not invalidate or be copied into a preview for the selected degree.
 export function studyPlanStamp(plan: Plan) {
@@ -140,49 +176,86 @@ function studySource(plan: Plan) {
 function treeKey(t: RefTree) {
   return JSON.stringify([t.program.id, t.version.id, t.version.treeId]);
 }
+// Keep the stable settings slot. The envelope version controls migration.
+const storageKey = (scope: string) =>
+  scope.replace(prefix, "course-atlas:study-settings:v2:");
+const schema = 3;
 // Preserve v1 settings across the upgrade, but never replay v1 course
 // choices, totals, permissions, or draft movements.
 function entries(scope: string, store?: Store): Saved[] {
-  const key = scope.replace(prefix, "course-atlas:study-settings:v2:");
+  const key = storageKey(scope);
   const current = (store ?? localStorage).getItem(key);
   const raw = current ?? (store ?? sessionStorage).getItem(scope);
-  if (!raw || raw.length > maxLength) return [];
-  try {
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data.items) || data.check !== studyStamp(data.items))
-      return [];
-    return data.items.flatMap((row: Record<string, unknown>) => {
-      try {
-        if (!current) {
-          const [, program, version, tree] = JSON.parse(String(row.tree));
-          row = {
-            ...row,
-            tree: JSON.stringify([program, version, tree]),
-            mode: "auto",
-            adjustments: undefined,
-            source: "v1:" + String(row.board),
-            useSequence: !!(row.preview as { sequence?: unknown })?.sequence,
-          };
-        }
-        const item = saved.safeParse(row);
-        return item.success ? [item.data] : [];
-      } catch {
-        return [];
+  if (raw == null) return [];
+  if (!raw || raw.length > maxLength) throw Error("invalid_settings");
+  const data = JSON.parse(raw);
+  if (
+    (data.schema !== undefined && data.schema !== schema) ||
+    !Array.isArray(data.items) ||
+    data.check !== studyStamp(data.items)
+  )
+    throw Error("invalid_settings");
+  return data.items.flatMap((row: Record<string, unknown>) => {
+    try {
+      if (!current) {
+        const [, program, version, tree] = JSON.parse(String(row.tree));
+        row = {
+          ...row,
+          tree: JSON.stringify([program, version, tree]),
+          mode: "auto",
+          adjustments: undefined,
+          source: "v1:" + String(row.board),
+          useSequence: !!(row.preview as { sequence?: unknown })?.sequence,
+        };
       }
-    });
-  } catch {
-    return [];
-  }
+      if (!current || data.schema !== schema) {
+        // These fields did not exist in v1 or v2. Never synthesize a
+        // scenario selection or a single-axis lock from a legacy record.
+        delete row.optionId;
+        delete row.revision;
+        if (
+          Array.isArray(row.adjustments) &&
+          row.adjustments.some((e) => e.kind === "campus" || e.kind === "term")
+        )
+          delete row.adjustments;
+      }
+      return [saved.parse(row)];
+    } catch {
+      if (data.schema === schema) throw Error("invalid_settings");
+      return [];
+    }
+  });
 }
 function storeItems(scope: string, items: Saved[], store?: Store) {
   const cache = store ?? localStorage;
-  const key = scope.replace(prefix, "course-atlas:study-settings:v2:");
-  const raw = JSON.stringify({ items, check: studyStamp(items) });
+  const key = storageKey(scope);
+  const raw = JSON.stringify({ schema, items, check: studyStamp(items) });
   if (raw.length > maxLength) return false;
   if (items.length) cache.setItem(key, raw);
   else cache.removeItem(key);
   (store ?? sessionStorage).removeItem(scope);
   return true;
+}
+function withDraft(
+  items: Saved[],
+  plan: Plan,
+  tree: RefTree,
+  draft: StudyDraft,
+) {
+  const key = treeKey(tree);
+  const old = items.find((row) => row.tree === key);
+  const item = saved.parse({
+    ...draft,
+    id: tree.program.id,
+    version: tree.version.id,
+    tree: key,
+    source: studySource(plan),
+    code: tree.program.code,
+    revision: old?.revision ?? 1,
+  });
+  if (old && studyStamp(old) !== studyStamp(item))
+    item.revision = (old.revision ?? 0) + 1;
+  return [item, ...items.filter((row) => row.tree !== key)];
 }
 export function rememberStudy(
   scope: string,
@@ -192,17 +265,9 @@ export function rememberStudy(
   store?: Store,
 ) {
   try {
-    const item = saved.parse({
-      ...draft,
-      id: tree.program.id,
-      version: tree.version.id,
-      tree: treeKey(tree),
-      source: studySource(plan),
-      code: tree.program.code,
-    });
     return storeItems(
       scope,
-      [item, ...entries(scope, store).filter((x) => x.tree !== item.tree)],
+      withDraft(entries(scope, store), plan, tree, draft),
       store,
     );
   } catch {
@@ -227,38 +292,134 @@ export function recalledStudy(
 ): StudyDraft | null {
   try {
     const item = entries(scope, store).find((x) => x.tree === treeKey(tree));
-    if (!item) return null;
-    if (
-      item.source === studySource(plan) ||
-      (item.source.startsWith("v1:") &&
-        item.source === "v1:" + studyPlanStamp(plan))
-    )
-      return item;
-    // A replacement report may share the same workspace and program.
-    // Carry preferences forward, never the previous student's credit or eligibility.
-    const form = {
-      ...item.form,
-      earned: "",
-      campusApproved: false,
-      admission: "pending",
-      entryReady: false,
-      civicExempt: false,
-      recentEarthScience: false,
-      connection: false,
-      honors: false,
-    };
-    delete form.campusChoices;
-    delete form.entryPath;
-    delete form.specialization;
-    if (form.visitMode === "compare") delete form.visitMode;
-    if (form.incompleteCredits)
-      form.incompleteCredits = form.incompleteCredits.filter(
-        (field) => field !== "earned",
-      );
-    return { ...item, form, adjustments: undefined };
+    return restore(item, plan);
   } catch {
     return null;
   }
+}
+function restore(item: Saved | undefined, plan: Plan): StudyDraft | null {
+  if (!item) return null;
+  if (
+    item.source === studySource(plan) ||
+    (item.source.startsWith("v1:") &&
+      item.source === "v1:" + studyPlanStamp(plan))
+  )
+    return inputs.parse(item);
+  // A replacement report may share the same workspace and program.
+  // Carry preferences forward, never the previous student's credit or eligibility.
+  const form = {
+    ...item.form,
+    earned: "",
+    campusApproved: false,
+    admission: "pending",
+    entryReady: false,
+    civicExempt: false,
+    recentEarthScience: false,
+    connection: false,
+    honors: false,
+  };
+  delete form.campusChoices;
+  delete form.entryPath;
+  delete form.specialization;
+  if (form.visitMode === "compare") delete form.visitMode;
+  if (form.incompleteCredits)
+    form.incompleteCredits = form.incompleteCredits.filter(
+      (field) => field !== "earned",
+    );
+  return inputs.parse({
+    ...item,
+    form,
+    adjustments: undefined,
+    optionId: undefined,
+  });
+}
+
+type WriteResult = "saved" | "unavailable" | "conflict";
+/** One session per open builder. Compare only the selected program, merge
+ * siblings from storage, and adopt an external revision only on reload. */
+export function openStudySession(
+  scope: string,
+  plan: Plan,
+  tree: RefTree,
+  store?: Store,
+) {
+  const key = storageKey(scope);
+  const program = treeKey(tree);
+  const selected = (items: Saved[]) =>
+    items.find((row) => row.tree === program);
+  const stamp = (items: Saved[]) => studyStamp(selected(items) ?? null);
+  let baseline: string | undefined;
+  let source = studySource(plan);
+  let generation = 0;
+  function reload(next: Plan) {
+    generation++;
+    try {
+      const items = entries(scope, store);
+      baseline = stamp(items);
+      source = studySource(next);
+      return restore(selected(items), next);
+    } catch {
+      baseline = undefined;
+      return null;
+    }
+  }
+  function changed() {
+    try {
+      return (
+        baseline !== undefined && baseline !== stamp(entries(scope, store))
+      );
+    } catch {
+      return baseline !== undefined;
+    }
+  }
+  async function update(next?: {
+    plan: Plan;
+    draft: StudyDraft;
+  }): Promise<WriteResult> {
+    const started = generation;
+    function commit(): WriteResult {
+      if (started !== generation) return "conflict";
+      if (baseline === undefined) return "unavailable";
+      const items = entries(scope, store);
+      if (
+        baseline !== stamp(items) ||
+        (next && source !== studySource(next.plan))
+      )
+        return "conflict";
+      const latest = next
+        ? withDraft(items, next.plan, tree, next.draft)
+        : items.filter((row) => row.tree !== program);
+      if (!storeItems(scope, latest, store)) return "unavailable";
+      const expected = stamp(latest);
+      if (stamp(entries(scope, store)) !== expected) return "conflict";
+      baseline = expected;
+      return "saved";
+    }
+    try {
+      // Tabs share one envelope, so serialize the entire read/merge/write.
+      // On browsers without Web Locks still verify before and after writing.
+      const locks = globalThis.navigator?.locks;
+      return locks ? await locks.request(key, commit) : commit();
+    } catch {
+      return "unavailable";
+    }
+  }
+  return {
+    draft: reload(plan),
+    reload,
+    changed,
+    remember: (plan: Plan, draft: StudyDraft) => update({ plan, draft }),
+    forget: () => update(),
+    watch(onConflict: () => void) {
+      function inspect(event?: StorageEvent) {
+        if ((!event || event.key === key || event.key === null) && changed())
+          onConflict();
+      }
+      window.addEventListener("storage", inspect);
+      inspect();
+      return () => window.removeEventListener("storage", inspect);
+    },
+  };
 }
 export function forgetStudy(
   scope: string,

@@ -161,17 +161,30 @@ export function campusIndex(input: StudyInput) {
   }
   const compare = (term: string) => (a: Campus, b: Campus) =>
     campusRank(term, a) - campusRank(term, b) || a.localeCompare(b, "en");
-  const placements = new Map(
-    (options.adjustments ?? []).flatMap((e) =>
-      e.kind === "place" ? [[e.code, e] as const] : [],
-    ),
-  );
+  const placements = new Map<
+    string,
+    { term?: string; campus?: Campus; conflict?: boolean }
+  >();
+  for (const edit of options.adjustments ?? []) {
+    if (edit.kind === "pool" || edit.kind === "draft") continue;
+    const pin = placements.get(edit.code) ?? {};
+    if ("term" in edit) {
+      if (pin.term && pin.term !== edit.term) pin.conflict = true;
+      pin.term = edit.term;
+    }
+    if ("campus" in edit) {
+      if (pin.campus && pin.campus !== edit.campus) pin.conflict = true;
+      pin.campus = edit.campus;
+    }
+    placements.set(edit.code, pin);
+  }
   function visit(code: string, term: string) {
     const pin = placements.get(code);
     const origin = home(term);
     if (
       !pin ||
-      pin.term !== term ||
+      pin.conflict ||
+      (pin.term && pin.term !== term) ||
       pin.campus !== "COL" ||
       options.visitMode === "no_col" ||
       origin === "COL" ||
@@ -189,8 +202,8 @@ export function campusIndex(input: StudyInput) {
   }
   function candidates(code: string, term: string) {
     const pin = placements.get(code);
-    if (pin && pin.term !== term) return [];
-    const campuses = pin
+    if (pin?.conflict || (pin?.term && pin.term !== term)) return [];
+    const campuses = pin?.campus
       ? accepts(term, pin.campus, visit(code, term))
         ? [pin.campus]
         : []

@@ -6,7 +6,7 @@ import {
   type StudyPlan,
 } from "./reference-solver.ts";
 import { assignmentKey, policyVersion } from "./study-candidate.ts";
-import { studyStamp } from "./study-session.ts";
+import { scenarioId, studyStamp } from "./study-session.ts";
 import { searchReportSchema } from "./solver-status.ts";
 import type { RiskRequest } from "./study-risk.ts";
 
@@ -14,6 +14,7 @@ export type { RiskRequest };
 export type TimingRequest = { code: string; at: number };
 export type StudyTask = { input: StudyInput } & (
   | { type: "solve" }
+  | { type: "compare"; preview: StudyPlan; preferred?: string }
   | { type: "risk"; preview: StudyPlan; request?: RiskRequest }
   | { type: "timing"; timing: TimingRequest }
 );
@@ -36,6 +37,14 @@ export function studyJobKey(task: StudyTask) {
       return key;
     case "timing":
       return studyStamp([task.type, key, task.timing]);
+    case "compare":
+      return studyStamp([
+        task.type,
+        key,
+        policyVersion,
+        task.preview,
+        task.preferred,
+      ]);
     case "risk":
       return studyStamp([
         task.type,
@@ -88,9 +97,26 @@ const common = {
       "plan" in v,
   ),
 };
-// "compare" is reserved. An unsupported type must never fall back to solve.
+const preview = z.custom<StudyPlan>(
+  (v) =>
+    !!v &&
+    typeof v === "object" &&
+    "key" in v &&
+    "publication" in v &&
+    "picks" in v,
+);
 const requests = z.discriminatedUnion("type", [
   z.strictObject({ ...common, type: z.literal("solve") }),
+  z.strictObject({
+    ...common,
+    type: z.literal("compare"),
+    preview,
+    preferred: z
+      .string()
+      .regex(/^-?\d+--?\d+-\d+$/)
+      .max(48)
+      .optional(),
+  }),
   z.strictObject({
     ...common,
     type: z.literal("timing"),
@@ -99,14 +125,7 @@ const requests = z.discriminatedUnion("type", [
   z.strictObject({
     ...common,
     type: z.literal("risk"),
-    preview: z.custom<StudyPlan>(
-      (v) =>
-        !!v &&
-        typeof v === "object" &&
-        "key" in v &&
-        "publication" in v &&
-        "picks" in v,
-    ),
+    preview,
     request: riskRequest.optional(),
   }),
 ]);
@@ -121,7 +140,7 @@ export function readStudyJob(data: unknown): StudyJob | undefined {
   )
     return;
   if (
-    job.type === "risk" &&
+    (job.type === "risk" || job.type === "compare") &&
     !validSolve(job.preview, studySnapshot(job.input), job.publication)
   )
     return;
@@ -230,6 +249,42 @@ const riskResult = z.array(
     key: z.string().regex(/^-?\d+--?\d+-\d+$/),
   }),
 );
+const portfolioResult = z.strictObject({
+  trials: z
+    .array(
+      z.strictObject({
+        code: name,
+        from: term,
+        term,
+        campus: z.enum(referenceCampuses),
+        status: z.enum(["found", "incomplete", "locked"]),
+      }),
+    )
+    .max(3)
+    .optional(),
+  options: z
+    .array(
+      z.strictObject({
+        scenarioId: name,
+        preview,
+        objectives: z.array(z.enum(["regional", "timing", "work"])).max(3),
+        declaredChanges: list,
+        metrics: z.strictObject({
+          visits: count,
+          lastWindows: count.nullable(),
+          peak: z.number().nonnegative(),
+          unknown: count,
+          workdays: count.max(5).nullable(),
+          missing: count.optional(),
+          approvals: count.optional(),
+          deviation: z.number().nonnegative().optional(),
+        }),
+      }),
+    )
+    .max(3),
+  limited: z.boolean(),
+  reason: z.enum(["distinct", "same", "incomplete"]),
+});
 const response = z.discriminatedUnion("ok", [
   z.strictObject({
     ...identity.shape,
@@ -271,6 +326,35 @@ export function readStudyReply(job: StudyJob, data: unknown) {
   switch (job.type) {
     case "solve": {
       if (!validSolve(msg.result, job.key, job.publication)) return;
+      break;
+    }
+    case "compare": {
+      const portfolio = portfolioResult.safeParse(msg.result).data;
+      if (!portfolio) return;
+      const { options, reason } = portfolio;
+      if (
+        (reason === "same" && options.length !== 1) ||
+        (reason === "distinct" && options.length < 2)
+      )
+        return;
+      const base = studySnapshot(job.input);
+      const ids = new Set<string>();
+      for (const option of options) {
+        if (
+          ids.has(option.scenarioId) ||
+          new Set(option.objectives).size !== option.objectives.length ||
+          (option.metrics.lastWindows === null &&
+            option.objectives.includes("timing")) ||
+          (option.metrics.workdays === null &&
+            option.objectives.includes("work")) ||
+          !option.preview.witness ||
+          option.preview.blockedByExisting ||
+          !validSolve(option.preview, base, job.publication) ||
+          option.scenarioId !== scenarioId(option.preview)
+        )
+          return;
+        ids.add(option.scenarioId);
+      }
       break;
     }
     case "timing": {
