@@ -82,6 +82,7 @@ import { resultPlan } from "./course-results.ts";
 import { gradeIssue } from "./reference-grades.ts";
 
 export type StudyOptions = {
+  adjustments?: import("./study-adjustments.ts").StudyEdit[];
   start: string;
   count: number;
   summer: boolean;

@@ -228,8 +228,13 @@ export async function previewStudy(
   ];
   // Do not replace a viable schedule with the blocked baseline when the
   // student tries a later term. A visit must still pass the same checks.
+  const requested = input.options.adjustments?.find(
+    (e) => e.kind === "draft" && e.code === issue.title,
+  );
   const candidates = periods.filter((t) => t > from);
-  if (preference === "later") candidates.push(from);
+  if (requested?.kind === "draft")
+    candidates.splice(0, candidates.length, requested.term);
+  else if (preference === "later") candidates.push(from);
   else candidates.unshift(from);
   for (const to of candidates) {
     if (to !== from && tried >= 3) continue;

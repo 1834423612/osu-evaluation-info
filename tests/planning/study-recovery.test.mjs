@@ -147,6 +147,16 @@ test("replacing a report preserves preferences but clears report-specific decisi
     p = setup();
   p.documents = [{ id: "source-a", source: "student-plan" }];
   const draft = {
+    adjustments: [
+      { kind: "pool", path: "0.1", codes: ["TEST 2121", "TEST 2122"] },
+      {
+        kind: "place",
+        code: "TEST 2122",
+        term: "1282",
+        campus: "COL",
+        from: "1288",
+      },
+    ],
     form: {
       ...form,
       campusChoices: { 1278: "COL" },
@@ -158,6 +168,10 @@ test("replacing a report preserves preferences but clears report-specific decisi
     pace: { pace: {}, challenge: "MATH", interests: "", maxHeavy: 1 },
   };
   assert.ok(rememberStudy(scope, p, tree, draft, store));
+  assert.deepEqual(
+    recalledStudy(scope, p, tree, store).adjustments,
+    draft.adjustments,
+  );
   assert.equal(
     recalledStudy(scope, { ...p, reviewed: true }, tree, store).form.earned,
     "45",
@@ -167,6 +181,7 @@ test("replacing a report preserves preferences but clears report-specific decisi
     { ...p, documents: [{ id: "source-b", source: "student-plan" }] },
   ]) {
     const saved = recalledStudy(scope, next, tree, store);
+    assert.equal(saved.adjustments, undefined);
     assert.equal(saved.form.earned, "");
     assert.equal(saved.form.campusApproved, false);
     assert.equal(saved.form.admission, "pending");

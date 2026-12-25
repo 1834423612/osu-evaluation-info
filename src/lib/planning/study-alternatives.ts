@@ -30,12 +30,15 @@ type Placement = Pick<
 export function studyAlternatives(
   input: StudyInput,
   preview: StudyPlan,
+  // Interactive rows can show all eligible seasons. Summary consumers keep
+  // the first useful lead per course.
+  expand?: { draft?: { code: string; from: string } },
 ): StudyAlternative[] {
   const { plan, options, catalog } = input;
   if (
     !catalog.publication ||
     preview.publication !== catalog.publication ||
-    !input.catalogs?.length
+    (!expand && !input.catalogs?.length)
   )
     return [];
   const index = campusIndex(input);
@@ -103,7 +106,7 @@ export function studyAlternatives(
     if (!row?.verifiedRules || !hours) return;
     const load = loads.get(term);
     const needsRoom =
-      kind !== "visit" &&
+      term !== p.scheduledTerm &&
       (!load ||
         load.blocked ||
         units(load.load) + units(load.reservedHours ?? 0) + units(hours) >
@@ -176,6 +179,29 @@ export function studyAlternatives(
 
   for (const p of drafts) {
     const { code, scheduledTerm, scheduledCampus, original } = p;
+    if (expand) {
+      if (expand.draft?.code !== code) continue;
+      const from = expand.draft.from;
+      for (const term of periods) {
+        if (term < from || term === scheduledTerm) continue;
+        const alt =
+          term === from
+            ? away(p, term)
+            : lead(
+                p,
+                term < scheduledTerm ? "earlier" : "later",
+                term,
+                index.home(term),
+              );
+        if (alt) {
+          priority.push(alt);
+          // Later seasons have to leave room for the prerequisite chain.
+          // Offer the nearest home fallback, as in automatic recovery.
+          if (term > scheduledTerm) break;
+        }
+      }
+      continue;
+    }
     const home = index.home(scheduledTerm);
     const blocked = preview.gaps.some(
       (g) =>
@@ -206,6 +232,55 @@ export function studyAlternatives(
   }
   // The summary is short, but every course row needs its own alternatives.
   for (const p of preview.picks) {
+    if (expand) {
+      const placement = {
+        code: p.code,
+        scheduledTerm: p.term,
+        scheduledCampus: p.campus ?? index.home(p.term),
+      };
+      for (const term of periods) {
+        if (term > p.term) break;
+        if (
+          (before.get(term) ?? 0) < units(p.minimumPrior ?? 0) ||
+          p.prerequisites.some((code) => (scheduled.get(code) ?? "") >= term)
+        )
+          continue;
+        const home = index.home(term);
+        const campuses = index.allowed(term);
+        if (
+          home !== "COL" &&
+          term > index.latest &&
+          input.tree.program.career === "UGRD" &&
+          visitingDraft(
+            { homeCampus: home, campus: "COL", term: periodLabel(term) },
+            home,
+            term,
+            entry,
+          ) &&
+          !drafts.some(
+            (d) => d.scheduledTerm === term && d.scheduledCampus === "COL",
+          ) &&
+          !preview.picks.some(
+            (other) =>
+              other.code !== p.code &&
+              other.term === term &&
+              other.campus === "COL",
+          )
+        )
+          campuses.push("COL");
+        for (const campus of campuses) {
+          if (term === p.term && campus === placement.scheduledCampus) continue;
+          const alt = lead(
+            placement,
+            term === p.term ? "other-campus" : "earlier",
+            term,
+            campus,
+          );
+          if (alt) earlier.push(alt);
+        }
+      }
+      continue;
+    }
     earlierTerm(
       {
         code: p.code,

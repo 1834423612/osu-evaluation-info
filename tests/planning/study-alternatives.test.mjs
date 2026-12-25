@@ -4,6 +4,8 @@ import { clause, course, fixture, record } from "./reference-fixtures.mjs";
 import { solveReference } from "../../src/lib/planning/reference-solver.ts";
 import { previewStudy } from "../../src/lib/planning/study-draft-move.ts";
 import { studyAlternatives } from "../../src/lib/planning/study-alternatives.ts";
+import { adjustStudy } from "../../src/lib/planning/study-adjustments.ts";
+import { applyReferenceSchedule } from "../../src/lib/planning/reference-solver.ts";
 
 const intro = "CSE 1223",
   stat = "STAT 1430.02",
@@ -207,4 +209,97 @@ test("an earlier suggestion needs enough prior credit and prefers a term with ro
   );
   pick.minimumPrior = 60;
   assert.ok(!studyAlternatives(f, preview).some((r) => r.code === intro));
+});
+
+test("a requested second-year visit is scoped to one proposal and survives a new plan", async () => {
+  for (const campus of ["LMA", "MNS", "MRN", "NWK", "WST"]) {
+    const f = transfer(campus, "TEST 2121");
+    f.plan.semesters.shift();
+    f.plan.semesters[0].courses[0].id = "regional-course";
+    record(f, "TEST 1100", "completed", "Autumn2026", 15);
+    record(f, "TEST 1200", "in-progress", "Spring2027", 15);
+    const initial = solveReference(f);
+    const offers = studyAlternatives(f, initial, {}).filter(
+      (o) => o.code === "TEST 2121",
+    );
+    assert.deepEqual(
+      offers.map((o) => o.term),
+      ["1278", "1282"],
+    );
+    const earlier = offers[0];
+    const pin = {
+      kind: "place",
+      code: earlier.code,
+      term: earlier.term,
+      campus: earlier.campus,
+      from: earlier.scheduledTerm,
+    };
+    const adjusted = await adjustStudy(
+      f,
+      [pin],
+      solveReference,
+      f.plan,
+      "auto",
+      initial,
+    );
+    assert.ok(
+      adjusted.preview.picks.some(
+        (p) =>
+          p.term === "1278" && p.campus === "COL" && p.code === earlier.code,
+      ),
+    );
+    assert.ok(
+      !adjusted.preview.picks.some(
+        (p) =>
+          p.term === "1278" && p.campus === "COL" && p.code !== earlier.code,
+      ),
+    );
+    let seq = 0;
+    const copy = applyReferenceSchedule(
+      adjusted.input,
+      adjusted.preview,
+      () => "copy-" + ++seq,
+      { drafts: true, acknowledge: true },
+    );
+    assert.equal(copy.schedule.campuses.Autumn2027, campus);
+    assert.equal(
+      copy.semesters.flatMap((s) => s.courses).find((c) => c.number === "2121")
+        .draftCampus.campus,
+      "COL",
+    );
+    f.options.degree.entry = "1278";
+    await assert.rejects(
+      adjustStudy(f, [pin], solveReference, f.plan, "auto", initial),
+    );
+  }
+});
+test("an imported draft can choose the exact later term and return to the original visit", async () => {
+  const f = transfer();
+  record(f, "TEST 1100", "completed", "Autumn2026", 15);
+  record(f, "TEST 1200", "in-progress", "Spring2027", 15);
+  const initial = await previewStudy(f, solveReference);
+  const pin = { kind: "draft", code: intro, term: "1288" };
+  const delayed = await adjustStudy(
+    f,
+    [pin],
+    solveReference,
+    f.plan,
+    "auto",
+    initial.preview,
+  );
+  assert.equal(delayed.move.to, pin.term);
+  const earlier = studyAlternatives(delayed.input, delayed.preview, {
+    draft: delayed.move,
+  }).find((r) => r.code === intro && r.kind === "earlier");
+  assert.equal(earlier.term, "1278");
+  const back = await adjustStudy(
+    f,
+    [{ ...pin, term: earlier.term }],
+    solveReference,
+    f.plan,
+    "later",
+    delayed.preview,
+  );
+  assert.equal(back.move.visit, true);
+  assert.ok(back.preview.picks.length > 0);
 });

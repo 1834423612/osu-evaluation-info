@@ -417,6 +417,8 @@ function studentEvidence(
       p.term,
       p.campus ?? index.home(p.term),
       "suggested",
+      false,
+      index.visit(p.code, p.term),
     );
     selected.push(item);
     if (
@@ -494,7 +496,17 @@ export function visitConflict(
       (c) => c.status === "planned" && c.draftCampus?.campus === "COL",
     ),
   );
-  if (!visits) return null;
+  if (
+    !visits &&
+    !preview.picks.some(
+      (p) =>
+        p.campus === "COL" &&
+        input.options.adjustments?.some(
+          (e) => e.kind === "place" && e.code === p.code,
+        ),
+    )
+  )
+    return null;
   const { start, count, summer } = input.options;
   const periods = planningHorizon(start, count, summer);
   const index = campusIndex(input);

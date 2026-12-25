@@ -99,6 +99,7 @@ export function ruleRoutes(
   pinned: ReadonlyMap<string, string> = new Map(),
   guided = false,
   poolRisk?: (route: Route) => number,
+  selections?: ReadonlyMap<string, ReadonlySet<string>>,
 ) {
   const nodes = new Map(tree.nodes.map((n) => [n.path, n]));
   // Evaluate a posted attempt in the context of this specific path. A C-
@@ -670,11 +671,15 @@ export function ruleRoutes(
       .concat(metChildren.flatMap((r) => r.checks));
     if (manual) checks.push(check("condition", limits.grade ?? undefined));
     let floor: string | undefined;
+    // Narrow only this choice. Existing seats, sibling limits, exclusions
+    // and the original audit tree still participate in the ordinary search.
+    const selected = selections?.get(n.path);
     for (const code of options) {
       const assigned = pinned.get(code);
       if (assigned && !mayShare(assigned, n.path)) continue;
       const entry = estimates.get(code);
       if (!entry?.available) continue;
+      if (selected && !entry.fixed && !selected.has(code)) continue;
       const blocked = unmetGrade(code, n.path);
       if (blocked) {
         floor = blocked;

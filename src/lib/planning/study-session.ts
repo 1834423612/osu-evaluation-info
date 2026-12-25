@@ -5,8 +5,8 @@ import { z } from "zod";
 import { domains } from "./study-preferences.ts";
 import { referenceCampuses } from "./reference-model.ts";
 
-// Persist just the controls. Solver outputs, courses, approval to save and
-// the board itself must never become inputs to a later computation.
+// Keep settings and explicit choices only. No computed schedule, imported
+// records, credit estimates, or approval to save may cross a reload.
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const campus = z.enum(referenceCampuses);
 const period = z.string().regex(/^1\d{2}[248]$/);
@@ -39,6 +39,30 @@ const formFields: z.ZodType<StudyForm> = z.object({
   incompleteCredits: z.array(z.enum(["earned", "target", "limit"])).optional(),
 });
 const inputs = z.object({
+  adjustments: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({
+          kind: z.literal("pool"),
+          path: z.string().max(300),
+          codes: z.array(z.string().max(64)).min(1).max(100),
+        }),
+        z.object({
+          kind: z.literal("place"),
+          code: z.string().max(64),
+          term: period,
+          campus,
+          from: period,
+        }),
+        z.object({
+          kind: z.literal("draft"),
+          code: z.string().max(64),
+          term: period,
+        }),
+      ]),
+    )
+    .max(200)
+    .optional(),
   form: formFields,
   pace: z.object({
     pace: z.partialRecord(
@@ -129,6 +153,7 @@ function entries(scope: string, store?: Store): Saved[] {
             ...row,
             tree: JSON.stringify([program, version, tree]),
             mode: "auto",
+            adjustments: undefined,
             source: "v1:" + String(row.board),
             useSequence: !!(row.preview as { sequence?: unknown })?.sequence,
           };
@@ -221,7 +246,7 @@ export function recalledStudy(
       form.incompleteCredits = form.incompleteCredits.filter(
         (field) => field !== "earned",
       );
-    return { ...item, form };
+    return { ...item, form, adjustments: undefined };
   } catch {
     return null;
   }

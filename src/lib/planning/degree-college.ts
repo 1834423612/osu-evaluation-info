@@ -255,7 +255,7 @@ export function collegeHours(input: StudyInput, preview: StudyPlan) {
     const seasonal = pick.observedTerm !== pick.term;
     const usable =
       current &&
-      index.allowed(pick.term).includes(campus) &&
+      index.accepts(pick.term, campus, index.visit(pick.code, pick.term)) &&
       index.observed(pick.term) === pick.observedTerm &&
       row?.verifiedRules &&
       (seasonal

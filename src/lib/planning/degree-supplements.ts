@@ -128,6 +128,13 @@ export function degreeRoutes(
   const policy = degreePolicy(input.tree.program, goal);
   if (!policy.bachelor) return routes;
   const existing = academicFacts(input, profile.index);
+  const chosen = new Map(
+    (input.options.adjustments ?? []).flatMap((e) =>
+      e.kind === "pool" && e.path.startsWith("degree/")
+        ? [[e.path.slice(7), new Set(e.codes)] as const]
+        : [],
+    ),
+  );
   const assignments = majorAssignments(input.tree, input.plan);
   const avoid = new Set(
     profile.projection.tree.nodes.flatMap((n) =>
@@ -223,7 +230,12 @@ export function degreeRoutes(
       cost(f) + (usedFields.get(keyOf(f)) ?? 0) * 14;
     const usable = (tag: string) =>
       candidates
-        .filter((f) => f.tags.includes(tag) && canAdd(f.code))
+        .filter(
+          (f) =>
+            f.tags.includes(tag) &&
+            (!chosen.has(tag) || chosen.get(tag)!.has(f.code)) &&
+            canAdd(f.code),
+        )
         .sort((a, b) => breadthCost(a) - breadthCost(b));
     function enroll(tag: string, ...courses: CourseFact[]) {
       for (const c of courses) {
@@ -358,7 +370,11 @@ export function degreeRoutes(
           break;
         }
       }
-      const best = bundles.sort((a, b) => a.cost - b.cost)[0];
+      const best = bundles.sort(
+        (a, b) =>
+          Number(chosen.has(b.tag)) - Number(chosen.has(a.tag)) ||
+          a.cost - b.cost,
+      )[0];
       if (best) enroll(best.tag, ...best.courses);
     }
     if (policy.civicSeparate) {

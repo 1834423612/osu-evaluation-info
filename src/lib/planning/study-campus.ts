@@ -137,15 +137,45 @@ export function campusIndex(input: StudyInput) {
   }
   const compare = (term: string) => (a: Campus, b: Campus) =>
     campusRank(term, a) - campusRank(term, b) || a.localeCompare(b, "en");
+  const placements = new Map(
+    (options.adjustments ?? []).flatMap((e) =>
+      e.kind === "place" ? [[e.code, e] as const] : [],
+    ),
+  );
+  function visit(code: string, term: string) {
+    const pin = placements.get(code);
+    const origin = home(term);
+    if (
+      !pin ||
+      pin.term !== term ||
+      pin.campus !== "COL" ||
+      origin === "COL" ||
+      term <= latest ||
+      !options.forecast ||
+      tree.program.career !== "UGRD"
+    )
+      return;
+    const draft = {
+      term: periodLabel(term),
+      homeCampus: origin,
+      campus: pin.campus,
+    };
+    if (visitingDraft(draft, origin, term, options.degree?.entry)) return draft;
+  }
   function candidates(code: string, term: string) {
     const seen = observed(term);
     if (!seen) return [];
-    return allowed(term)
-      .sort(compare(term))
-      .flatMap((campus) => {
-        const row = at(code, seen, campus);
-        return row?.verifiedRules && exactHours(row) !== null ? [row] : [];
-      });
+    const pin = placements.get(code);
+    if (pin && pin.term !== term) return [];
+    const campuses = pin
+      ? accepts(term, pin.campus, visit(code, term))
+        ? [pin.campus]
+        : []
+      : allowed(term);
+    return campuses.sort(compare(term)).flatMap((campus) => {
+      const row = at(code, seen, campus);
+      return row?.verifiedRules && exactHours(row) !== null ? [row] : [];
+    });
   }
   // Permission to add a second campus is derived from the home semester.
   // A pending Columbus move therefore affects every seat in that semester.
@@ -163,6 +193,7 @@ export function campusIndex(input: StudyInput) {
     at,
     observed,
     candidates,
+    visit,
     compare,
     campusRank,
     latest,

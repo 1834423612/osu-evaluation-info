@@ -394,6 +394,14 @@ export function studyProblems(
     )
       reserved.set(survey.code, node.path);
   }
+  const selections = new Map<string, Set<string>>();
+  for (const edit of input.options.adjustments ?? []) {
+    if (edit.kind !== "pool" || edit.path.startsWith("degree/")) continue;
+    const codes = new Set(edit.codes);
+    for (const n of profile.projection.tree.nodes)
+      if (n.path === edit.path || n.parent === edit.path)
+        selections.set(n.path, codes);
+  }
   const compiled = ruleRoutes(
     profile.projection.tree,
     profile.estimates,
@@ -401,6 +409,7 @@ export function studyProblems(
     reserved,
     !!input.options.degree,
     poolRisk(profile),
+    selections,
   );
   // The compiler groups an exhausted OR under its parent. When its last
   // remaining course conflicts with a saved placement, preserve the specific
@@ -1353,7 +1362,7 @@ export function applyReferenceSchedule(
         observedTerm: pick.observedTerm,
         intent: savedIntent(input.tree, pick.path),
       };
-      if (campus !== home && home === "COL" && campus !== "COL")
+      if (campus !== home)
         record.draftCampus = { term, campus, homeCampus: home };
     } else
       record.catalogPlacement = {
