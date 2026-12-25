@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fixture, clause, course } from "./reference-fixtures.mjs";
+import { fixture, clause, course, record } from "./reference-fixtures.mjs";
+import { collegeHours } from "../../src/lib/planning/degree-college.ts";
 import {
   solveReference,
   applyReferenceSchedule,
@@ -13,10 +14,10 @@ import {
 import { studyExportV2 } from "../../src/lib/planning/study-export-v2.ts";
 const code = "STATS 1101.01H";
 const terms = ["1248", "1258", "1268"];
-const build = (states, latest = false) => {
-  const f = fixture(code, {
+const build = (states, latest = false, key = code) => {
+  const f = fixture(key, {
     terms: ["1268", "1272"],
-    [code]: { terms: latest ? ["1268", "1272"] : ["1272"] },
+    [key]: { terms: latest ? ["1268", "1272"] : ["1272"] },
     options: { honors: true, start: "1278", count: 1, forecast: true },
   });
   const { publishedAt: asOf, publication } = f.catalog;
@@ -40,10 +41,10 @@ const build = (states, latest = false) => {
         entries: states.map((state, i) => ({
           term: terms[i],
           state,
-          code,
-          courseId: code,
+          code: key,
+          courseId: key,
           offering: "1",
-          title: code + " title",
+          title: key + " title",
           credits: 3,
         })),
       },
@@ -268,6 +269,26 @@ test("A12 | rolling folds never see future corrections or use missing truths to 
   assert.equal(folds.find((x) => x.term === "1288").history.unknownTruth, 1);
   assert.deepEqual(rollingBacktest([...testCases].reverse()), folds);
 });
+test("A12 | an unknown latest class record cannot become a seasonal draft from the catalog alone", () => {
+  for (const states of [
+    [U, U, U],
+    [O, O, U],
+    [U, X, U],
+    [O, O, X],
+  ]) {
+    const f = build(states, true);
+    for (const entry of f.history.pages[0].entries)
+      if (entry.state !== O) entry.credits = null;
+    assert.equal(solveReference(f).picks.length, 0, states.join());
+    f.options.start = "1268";
+    assert.equal(solveReference(f).picks[0].credits, 3);
+    f.options.start = "1278";
+    f.history.pages[0].entries = [];
+    assert.equal(solveReference(f).picks[0].observedTerm, "1268");
+    f.history = undefined;
+    assert.equal(solveReference(f).picks[0].observedTerm, "1268");
+  }
+});
 test("A12 | a catalog-only entry with all sections cancelled cannot supply the observedTerm", () => {
   const f = build([O, O, A], true);
   f.history.pages[0].entries[2].credits = null;
@@ -277,6 +298,41 @@ test("A12 | a catalog-only entry with all sections cancelled cannot supply the o
   f.history.pages[0].entries[0].state = U;
   f.history.pages[0].entries[1].state = U;
   assert.equal(solveReference(f).picks.length, 0);
+});
+test("A12 | historical picks and reservations contribute only to forecast college hours", () => {
+  const key = "CSE 2123";
+  const f = build([O, O, A], true, key);
+  f.history.pages[0].entries[2].credits = null;
+  Object.assign(f.tree.program, {
+    college: "Arts and Sciences",
+    code: "HISTORY-BA",
+    degree: "Bachelor of Arts",
+    category: "major",
+  });
+  f.options.degree = {
+    entry: "1268",
+    graduation: "1278",
+    education: "auto",
+    admission: "admitted",
+    complete: false,
+  };
+  for (const reserved of [false, true]) {
+    if (reserved) record(f, key, "planned", "Autumn2027", null);
+    const p = solveReference(f);
+    assert.equal((reserved ? p.reservations : p.picks)[0].observedTerm, "1258");
+    assert.equal(p.scenarioOnly, true);
+    const hours = collegeHours(f, p);
+    assert.deepEqual(hours.unknownCodes, []);
+    for (const ledger of [hours.upper, hours.approved, hours.regular]) {
+      assert.equal(ledger.forecast, 3);
+      assert.equal(ledger.earned, 0);
+      assert.equal(ledger.planned, 0);
+    }
+    assert.deepEqual(
+      collegeHours(f, { ...p, publication: "old" }).unknownCodes,
+      [key],
+    );
+  }
 });
 test("A12 | preserve a validated one-season draft across a history outage but invalidate the old preview", () => {
   const f = build([U, U, O], true);

@@ -124,11 +124,16 @@ export function campusIndex(input: StudyInput) {
     if (input.history && code && campus && options.forecast && term > latest) {
       const seen = terms.find((t) => t[3] === term[3]);
       const evidence = history.summary(code, term, campus);
-      const latestState = evidence?.observations.at(-1)?.state;
-      if (latestState === "ambiguous") return;
+      const last = evidence?.observations.at(-1);
+      if (
+        last?.state === "ambiguous" ||
+        (last?.state === "unknown" &&
+          history.hasObservation(code, last.term, campus))
+      )
+        return;
       if (
         !seen ||
-        latestState === "absent" ||
+        last?.state === "absent" ||
         offerings.get(code)?.get(campus + "|" + seen) === undefined
       ) {
         const projection = history.projection(code, term, campus);
@@ -136,7 +141,7 @@ export function campusIndex(input: StudyInput) {
           projected.set([code, campus, projection.term].join("|"), projection);
           return projection.term;
         }
-        if (latestState === "absent") return;
+        if (last?.state === "absent") return;
       }
     }
     return terms.includes(term)

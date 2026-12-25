@@ -223,5 +223,10 @@ export function historyIndex(input: StudyInput) {
       return;
     return { ...current, term: data.lastOffered };
   }
-  return { summary, projection };
+  // A missing snapshot leaves the single-season fallback intact. A returned
+  // record with unknown section evidence cannot certify a historical class.
+  function hasObservation(code: string, term: string, campus: Campus) {
+    return records.get(id(code, campus))?.some((r) => r.term === term) ?? false;
+  }
+  return { summary, projection, hasObservation };
 }

@@ -217,14 +217,17 @@ export function collegeHours(input: StudyInput, preview: StudyPlan) {
     const observed = reserved?.observedTerm ?? date;
     const identity = course.catalogPlacement;
     const draft = course.draftCampus;
-    const fixed = index.at(code, observed, campus);
+    // Resolve the season first. Historical offerings are projected on demand.
+    const fixed =
+      index.observed(date, code, campus) === observed
+        ? index.at(code, observed, campus)
+        : undefined;
     const hours = exactHours(fixed);
     const valid =
       current &&
       !conflicts.has(code + "|" + term) &&
       semesterCampus(plan, term) === index.home(date) &&
       index.accepts(date, campus, draft) &&
-      index.observed(date, code, campus) === observed &&
       (!identity ||
         (course.id &&
           proof.has(course.id) &&
@@ -250,13 +253,15 @@ export function collegeHours(input: StudyInput, preview: StudyPlan) {
   for (const pick of preview.picks) {
     if (!periods.has(pick.term) || pick.term > goal.graduation) continue;
     const campus = pick.campus ?? index.home(pick.term);
-    const row = index.at(pick.code, pick.observedTerm, campus);
+    const row =
+      index.observed(pick.term, pick.code, campus) === pick.observedTerm
+        ? index.at(pick.code, pick.observedTerm, campus)
+        : undefined;
     const hours = exactHours(row);
     const seasonal = pick.observedTerm !== pick.term;
     const usable =
       current &&
       index.accepts(pick.term, campus, index.visit(pick.code, pick.term)) &&
-      index.observed(pick.term, pick.code, campus) === pick.observedTerm &&
       row?.verifiedRules &&
       (seasonal
         ? pick.credits === null && pick.estimatedHours === hours
