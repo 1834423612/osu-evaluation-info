@@ -12,6 +12,35 @@ export type DraftMove = {
   visit?: true;
 };
 
+// Import confirms a match to a requirement, not a lock on the course's
+// semester. A repeated mention can be labelled "option" in the same audit.
+// Keep every link intact and require an observed match from that report.
+function auditMatchesOnly(
+  requirements: (Plan["requirements"][number] | undefined)[],
+  course: PlanCourse,
+  documentId: string,
+) {
+  let observed = false;
+  for (const r of requirements) {
+    if (
+      !r ||
+      r.documentId !== documentId ||
+      r.referenceRule ||
+      r.reportedTerm ||
+      r.reportedStatus === "completed" ||
+      r.reportedStatus === "in-progress"
+    )
+      return false;
+    const match = r.alternatives.find(
+      (a) => a.subject === course.subject && a.number === course.number,
+    );
+    if (!match || !["observation", "option"].includes(match.evidenceRole ?? ""))
+      return false;
+    if (match.evidenceRole === "observation") observed = true;
+  }
+  return observed;
+}
+
 // A student plan and multiple audits can describe the same future seat.
 // Match the source records before a route change can clear placement proof.
 // Undated audit echoes do not acquire a placement. Every dated copy moves
@@ -24,9 +53,15 @@ function draftCopies(plan: Plan, course: PlanCourse, term: string) {
   const placements = new Map(
     plan.schedule.placements.map((p) => [p.courseId, p.term]),
   );
-  const locked = new Set(
-    plan.allocations.filter((a) => a.confirmed).map((a) => a.courseId),
-  );
+  const rules = new Map(plan.requirements.map((r) => [r.id, r]));
+  const links = new Map<string, (Plan["requirements"][number] | undefined)[]>();
+  for (const a of plan.allocations) {
+    if (!a.confirmed) continue;
+    const matches = links.get(a.courseId) ?? [];
+    matches.push(rules.get(a.requirementId));
+    links.set(a.courseId, matches);
+  }
+  const locked = new Set<string>();
   for (const group of plan.schedule.groups ?? [])
     for (const id of group.courseIds) locked.add(id);
   let campus: Plan["semesters"][number]["campus"];
@@ -62,16 +97,18 @@ function draftCopies(plan: Plan, course: PlanCourse, term: string) {
         (hours !== null && c.credits !== null && hours !== c.credits)
       )
         throw Error("changed");
+      const source = c.documentId ?? semester.documentId ?? "";
+      const matches = links.get(c.id);
+      if (
+        matches &&
+        (!audits.has(source) || !auditMatchesOnly(matches, c, source))
+      )
+        throw Error("changed");
       hours ??= c.credits;
       campus ??= semester.campus;
       const printed = semester.term ?? c.term;
       const scheduled = placements.has(c.id) ? placements.get(c.id) : printed;
-      if (
-        !printed &&
-        !placements.has(c.id) &&
-        audits.has(c.documentId ?? semester.documentId ?? "")
-      )
-        continue;
+      if (!printed && !placements.has(c.id) && audits.has(source)) continue;
       if (scheduled?.replaceAll(" ", "") !== term) throw Error("changed");
       ids.add(c.id);
     }

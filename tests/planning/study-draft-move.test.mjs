@@ -334,6 +334,73 @@ function repeatedReports(f, undated = false) {
   }
   return f;
 }
+// An audit repeats a scheduled attempt under several requirements. One
+// requirement can also list it as an option, even when its link is confirmed.
+function withAuditLinks(f) {
+  const p = f.plan;
+  for (const semester of p.semesters) {
+    const documentId = semester.documentId;
+    if (
+      !p.documents.find((d) => d.id === documentId)?.source.endsWith("-audit")
+    )
+      continue;
+    const programId = "program-" + documentId;
+    p.programs.push({
+      id: programId,
+      documentId,
+      code: null,
+      title: "Audit",
+      declaration: "unknown",
+      appliedVersion: null,
+      catalogTerm: null,
+      remainingCredits: null,
+    });
+    const c = semester.courses[0];
+    c.term = semester.term;
+    semester.term = null;
+    for (const role of ["observation", "option"]) {
+      const id = documentId + "-" + role;
+      p.requirements.push({
+        id,
+        documentId,
+        programId,
+        parentId: null,
+        title: "Degree category",
+        hierarchyReviewed: true,
+        kind: "courses",
+        minimumCredits: null,
+        minimumCourses: 1,
+        alternatives: [
+          { subject: c.subject, number: c.number, evidenceRole: role },
+        ],
+        page: null,
+      });
+      p.allocations.push({
+        courseId: c.id,
+        requirementId: id,
+        confirmed: true,
+      });
+    }
+  }
+  return f;
+}
+test("a date-specific or unrelated audit link remains protected", () => {
+  for (const mutate of [
+    (r) => (r.reportedTerm = "Autumn2027"),
+    (r) => (r.reportedStatus = "completed"),
+    (r) => (r.documentId = "other"),
+    (r) => (r.alternatives[0].number = "1101"),
+    (r) => (r.alternatives[0].evidenceRole = "option"),
+  ]) {
+    const f = withAuditLinks(repeatedReports(secondYear()));
+    mutate(f.plan.requirements[0]);
+    assert.throws(
+      () => replayDraftMove(f, { code: intro, from: "1278", to: "1288" }),
+      /changed/,
+      String(mutate),
+    );
+  }
+});
 test("a second report with a conflicting term, status or lock still blocks a draft change", () => {
   for (const mutate of [
     (c, s) => (s.term = "Spring2028"),
@@ -409,7 +476,7 @@ test("a seven-term degree preview recovers from 65.5 of 121 without dropping a l
   for (const o of f.catalogs[0].offerings)
     if (o.code === more.at(-1))
       Object.assign(o, { min: 0.5, max: 0.5, credits: 0.5 });
-  repeatedReports(f);
+  withAuditLinks(repeatedReports(f));
   const board = setSemesterCampuses(f.plan, {
     Autumn2027: "COL",
     Spring2028: "COL",
@@ -433,6 +500,15 @@ test("a seven-term degree preview recovers from 65.5 of 121 without dropping a l
       drafts: true,
     });
     assert.deepEqual(board, original);
+    for (const link of original.allocations)
+      assert.ok(
+        saved.allocations.some(
+          (a) =>
+            a.courseId === link.courseId &&
+            a.requirementId === link.requirementId &&
+            a.confirmed,
+        ),
+      );
     assert.deepEqual(replayDraftMove(f, job.move, board).plan, job.input.plan);
     const copies = saved.semesters
       .flatMap((s) => s.courses)
