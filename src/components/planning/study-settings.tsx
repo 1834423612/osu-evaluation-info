@@ -1,4 +1,5 @@
 "use client";
+import { studyFeatures } from "@/lib/planning/study-features";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -632,21 +633,28 @@ export function StudySettings({
                     "转校前的主校课程",
                   )}
                   value={visitMode}
-                  options={[
-                    ["strict", t("One course at most", "每学期最多一门")],
+                  options={(
                     [
-                      "compare",
-                      t(
-                        "Compare courses needing approval",
-                        "比较需批准的跨校安排",
-                      ),
-                    ],
-                    ["no_col", t("No Columbus courses", "不选主校开设的课")],
-                    [
-                      "no_travel",
-                      t("No travel to Columbus", "不到主校现场上课"),
-                    ],
-                  ]}
+                      ["strict", t("One course at most", "每学期最多一门")],
+                      [
+                        "compare",
+                        t(
+                          "Compare courses needing approval",
+                          "比较需批准的跨校安排",
+                        ),
+                      ],
+                      ["no_col", t("No Columbus courses", "不选主校开设的课")],
+                      [
+                        "no_travel",
+                        t("No travel to Columbus", "不到主校现场上课"),
+                      ],
+                    ] as Pair[]
+                  ).filter(
+                    ([key]) =>
+                      key !== "compare" ||
+                      studyFeatures.visitScenarios ||
+                      visitMode === "compare",
+                  )}
                   disabled={active}
                   onChange={(value) =>
                     update({ visitMode: value as StudyForm["visitMode"] })

@@ -9,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
 import { studyExport, type StudyDocument } from "@/lib/planning/study-export";
+import { studyFeatures } from "@/lib/planning/study-features";
 import { studyExportV2 } from "@/lib/planning/study-export-v2";
 import { studyExportV1Schema } from "@/lib/planning/study-export-schema";
 import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
@@ -142,6 +143,7 @@ function Formats({
     const { signal } = controller;
     async function prepare(): Promise<Sheet> {
       if (format === "pdf") {
+        if (!studyFeatures.nativeStudyPdf) throw Error("pdf_disabled");
         const doc = studyExportV2(input, preview, locale);
         const [{ createStudyPdf }, { previewStudyPdf }] = await Promise.all([
           import("@/lib/planning/study-pdf"),
@@ -207,7 +209,11 @@ function Formats({
           aria-label={t("File format", "文件格式")}
           value={format}
           onValueChange={(value) => {
-            if (value === "pdf" || value === "png" || value === "json") {
+            if (
+              (studyFeatures.nativeStudyPdf && value === "pdf") ||
+              value === "png" ||
+              value === "json"
+            ) {
               if (value !== format) {
                 setPage(0);
                 setZoom(false);
@@ -218,16 +224,18 @@ function Formats({
           }}
           className="max-sm:w-full"
         >
-          {(["pdf", "png", "json"] as const).map((key) => (
-            <ToggleGroupItem
-              key={key}
-              value={key}
-              disabled={saving || (key !== "json" && !plan.terms.length)}
-              className="min-h-11 max-sm:flex-1"
-            >
-              {key.toUpperCase()}
-            </ToggleGroupItem>
-          ))}
+          {(["pdf", "png", "json"] as const)
+            .filter((f) => f !== "pdf" || studyFeatures.nativeStudyPdf)
+            .map((key) => (
+              <ToggleGroupItem
+                key={key}
+                value={key}
+                disabled={saving || (key !== "json" && !plan.terms.length)}
+                className="min-h-11 max-sm:flex-1"
+              >
+                {key.toUpperCase()}
+              </ToggleGroupItem>
+            ))}
         </ToggleGroup>
         {format === "json" ? (
           <ToggleGroup

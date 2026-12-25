@@ -132,7 +132,9 @@ export function StudyRiskList({
                       ·{" "}
                       {risk.candidateTerms.length
                         ? t(
-                            risk.candidateTerms.length + " candidate terms",
+                            risk.candidateTerms.length === 1
+                              ? "1 candidate term"
+                              : risk.candidateTerms.length + " candidate terms",
                             "候选 " + risk.candidateTerms.length + " 期",
                           )
                         : t("Check availability", "需核实开课")}

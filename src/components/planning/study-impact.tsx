@@ -61,7 +61,7 @@ export function StudyImpact(props: Props) {
   );
   return (
     <div key={key} className="grid gap-2">
-      {cap < 19 && <Comparison {...props} step />}
+      {cap < 4 && <Comparison {...props} step />}
       <Comparison {...props} />
     </div>
   );

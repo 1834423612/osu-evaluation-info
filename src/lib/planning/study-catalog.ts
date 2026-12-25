@@ -1,3 +1,4 @@
+import { studyFeatures } from "./study-features.ts";
 import {
   refCodeParts,
   referenceCampuses,
@@ -385,8 +386,10 @@ export async function loadStudyHistory(
   input: StudyInput,
   signal: AbortSignal,
   transport: typeof fetch = fetch,
+  features = studyFeatures,
 ): Promise<StudyHistory | undefined> {
   signal.throwIfAborted();
+  if (!features.historyEvidence) return;
   const { options, catalog, tree } = input;
   if (!options.forecast) return;
   const timeout = new AbortController();

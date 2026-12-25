@@ -153,7 +153,7 @@ export function StudyReviewPanel({
   };
   return (
     <section
-      className="grid min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] gap-1 text-control wrap-anywhere"
+      className="grid min-w-0 scroll-mt-[calc(var(--app-header-height)+8rem)] gap-1 text-control wrap-anywhere"
       data-study-assessment={model.coverage}
       aria-labelledby={id + "-title"}
     >
@@ -202,11 +202,22 @@ export function StudyReviewPanel({
       >
         <span>
           {t(
-            counts.flaggedCourses + " courses to check",
+            counts.flaggedCourses === 1
+              ? "1 course to check"
+              : counts.flaggedCourses + " courses to check",
             counts.flaggedCourses + " 门课需核实",
           )}
         </span>
-        <span>{t(counts.checks + " checks", counts.checks + " 条检查")}</span>
+        {counts.checks > 0 && (
+          <span>
+            {t(
+              counts.checks === 1
+                ? "1 rule check"
+                : counts.checks + " rule checks",
+              counts.checks + " 条条件检查",
+            )}
+          </span>
+        )}
         {!!counts.gaps && (
           <span>
             {t(counts.gaps + " unresolved", counts.gaps + " 项待解决")}
@@ -232,7 +243,7 @@ export function StudyReviewPanel({
         hidden={!open}
         data-review-center=""
         tabIndex={-1}
-        className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] border-t border-border focus-visible:outline-2 focus-visible:outline-ring"
+        className="min-w-0 scroll-mt-[calc(var(--app-header-height)+8rem)] border-t border-border focus-visible:outline-2 focus-visible:outline-ring"
       >
         <div className="flex flex-wrap items-center gap-2 py-2">
           <Button

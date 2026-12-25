@@ -17,6 +17,8 @@ import { StudyTiming, TermTiming } from "./study-timing";
 import { publicUrl } from "@/lib/planning/curriculum";
 import { assessStudy } from "@/lib/planning/study-assessment";
 import { StudyReviewPanel, type ReviewJump } from "./study-review-panel";
+import { studyFeatures } from "@/lib/planning/study-features";
+import { StudyExplanation } from "./study-explanation";
 import { StudyOverview } from "./study-overview";
 import { DegreeChecklist, areas } from "./degree-checklist";
 import { CampusReview } from "./campus-review";
@@ -233,7 +235,12 @@ export function StudyPreview({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const term = (code: string) => semesterLabel(periodLabel(code), locale);
   const { tree, catalog, options } = input;
-  const tools = useStudyRisk(input, preview, active, riskRemaining);
+  const tools = useStudyRisk(
+    input,
+    preview,
+    active || !studyFeatures.assessmentV2,
+    riskRemaining,
+  );
   const enriched = useMemo(
     () => (tools.rows.length ? { ...preview, risks: tools.rows } : preview),
     [preview, tools.rows],
@@ -437,14 +444,23 @@ export function StudyPreview({
           </a>
         )}
       </div>
-      <StudyReviewPanel
-        key={preview.key + "-review"}
-        model={model}
-        preview={preview}
-        locale={locale}
-        tools={tools}
-        jump={jumpFromReview}
-      />
+      {studyFeatures.assessmentV2 ? (
+        <StudyReviewPanel
+          key={preview.key + "-review"}
+          model={model}
+          preview={preview}
+          locale={locale}
+          tools={tools}
+          jump={jumpFromReview}
+        />
+      ) : (
+        <p className="m-0 text-meta font-medium">
+          {t(
+            "Course draft only. Review the requirements, enrollment restrictions and schedule before using it.",
+            "仅供课程草拟。使用前请核对毕业要求、选课限制和时间安排。",
+          )}
+        </p>
+      )}
       {input.history?.state === "unavailable" && (
         <div
           data-study-history-outage=""
@@ -491,6 +507,9 @@ export function StudyPreview({
         <StudyComparison {...{ input, preview, locale }} tools={comparison} />
       )}
       {controls}
+      {studyFeatures.explanation && (
+        <StudyExplanation input={input} preview={enriched} locale={locale} />
+      )}
       <StudyExport input={input} preview={enriched} locale={locale} />
       <CollegeEntry
         {...{ input, preview, locale }}

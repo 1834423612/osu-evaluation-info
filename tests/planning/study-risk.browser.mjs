@@ -371,6 +371,10 @@ async function exercise(width, locale, limit) {
       assert.ok(auto[0] > 0 && auto[0] <= 1500);
     }
     await shot(limit ?? "assessment");
+    assert.doesNotMatch(
+      await assessment.innerText(),
+      /(?:^|\s)0 (?:checks|条检查)|(?:^|\s)1 candidate terms/,
+    );
     if (!limit) {
       assert.ok(historyRequests.length > 0, "Missing public history request");
       const warning = page.locator("[data-study-history-outage]");
@@ -637,7 +641,38 @@ async function exercise(width, locale, limit) {
         );
         await page.evaluate(() => (window.sandboxProbe.fault = "hold"));
         await missed.press("Enter");
-        await picked.locator("[data-risk-cancel]").press("Enter");
+        const cancel = picked.locator("[data-risk-cancel]");
+        await cancel.evaluate((button) => {
+          const row = button.closest("li");
+          window.cancelTime = null;
+          button.addEventListener(
+            "click",
+            () => {
+              const start = performance.now();
+              const watch = new MutationObserver(() => {
+                if (
+                  button.isConnected ||
+                  !row.querySelector("[data-risk-missed]:enabled")
+                )
+                  return;
+                watch.disconnect();
+                window.cancelTime = performance.now() - start;
+              });
+              watch.observe(row, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+              });
+            },
+            { once: true, capture: true },
+          );
+        });
+        await cancel.press("Enter");
+        await missed.waitFor();
+        await page.waitForFunction(() => typeof window.cancelTime === "number");
+        const delta = await page.evaluate(() => window.cancelTime);
+        console.log("Cancel to interactive", width, locale, delta, "ms");
+        assert.ok(delta >= 0 && delta <= 200);
         await page.evaluate(() => window.finishProbe());
         assert.equal(await retry.count(), 0);
         assert.equal(
@@ -687,6 +722,46 @@ async function exercise(width, locale, limit) {
         await page.evaluate(() => {
           document.documentElement.style.fontSize = "";
         });
+        // Chromium pinch zoom, distinct from the 200% text-only check.
+        const cdp = await context.newCDPSession(page);
+        try {
+          await cdp.send("Emulation.setPageScaleFactor", {
+            pageScaleFactor: 2,
+          });
+          await page.waitForFunction(() => visualViewport.scale === 2);
+          await missed.evaluate((el) =>
+            el.scrollIntoView({
+              block: "center",
+              inline: "center",
+              behavior: "instant",
+            }),
+          );
+          await checkWidth();
+          const visible = await missed.evaluate((el) => {
+            const b = el.getBoundingClientRect(),
+              v = visualViewport;
+            return (
+              b.top < v.offsetTop + v.height &&
+              b.bottom > v.offsetTop &&
+              b.left < v.offsetLeft + v.width &&
+              b.right > v.offsetLeft
+            );
+          });
+          assert.ok(
+            visible,
+            "The timing action must stay reachable at 200% zoom",
+          );
+          if (out)
+            await page.screenshot({
+              path: out + "/" + locale + width + "-zoom200.png",
+              animations: "disabled",
+            });
+        } finally {
+          await cdp.send("Emulation.setPageScaleFactor", {
+            pageScaleFactor: 1,
+          });
+          await cdp.detach();
+        }
         const move = picked.getByRole("combobox");
         await move.selectOption({ index: 1 });
         await picked
@@ -839,6 +914,32 @@ async function exercise(width, locale, limit) {
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "hidden" });
       assert.deepEqual(await courseList(), edited);
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+        origin: base,
+      });
+      const advisor = page.locator("[data-study-explanation]");
+      const toggle = advisor.locator("summary").first();
+      await toggle.press("Enter");
+      const questions = advisor.locator("[data-advisor-questions]");
+      const expected = await questions.inputValue();
+      assert.ok(expected.trim().length > 0);
+      assert.doesNotMatch(
+        expected,
+        /\bGPA\b|private-|course-atlas:|@|\b\d{7,}\b/i,
+      );
+      await advisor.locator("[data-advisor-copy]").press("Enter");
+      await advisor
+        .locator('[data-advisor-status][data-copy-state="copied"]')
+        .waitFor();
+      assert.equal(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        expected,
+      );
+      await shot("advisor", advisor);
+      await toggle.press("Enter");
+      assert.deepEqual(await courseList(), edited);
+      await context.clearPermissions();
+      console.log("PASS advisor copy after language switch", width, locale);
       await button(t("切换到英文", "Switch to Chinese")).press("Enter");
       await board.locator("[data-comparison-undo]").press("Enter");
       await lock.waitFor({ state: "detached", timeout: 45000 });

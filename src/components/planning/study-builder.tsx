@@ -1,4 +1,5 @@
 "use client";
+import { studyFeatures, studyActions } from "@/lib/planning/study-features";
 import { assessStudy } from "@/lib/planning/study-assessment";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -52,6 +53,7 @@ import { semesterLabel } from "@/lib/planning/workspace";
 import type { RefTree } from "@/lib/planning/reference-model";
 import {
   applyReferenceSchedule,
+  studySnapshot,
   readyProposal,
   periodLabel,
   type StudyInput,
@@ -124,6 +126,10 @@ export function StudyBuilder({
   );
   const [pace, setPace] = useState(draft?.pace ?? initialPace);
   const { start, campus } = form;
+  const actions = studyActions(studyFeatures, {
+    visitMode: form.visitMode,
+    optionId,
+  });
   const recorded = recordedHours(plan, start);
   const {
     request,
@@ -235,6 +241,7 @@ export function StudyBuilder({
     [current],
   );
   const canSave =
+    actions.apply &&
     !checkingSections &&
     !conflict &&
     !current?.unapplied &&
@@ -363,7 +370,7 @@ export function StudyBuilder({
         );
       const baseline = await previewStudy(input, run, plan, mode);
       let result = baseline;
-      let unapplied = false;
+      let unapplied = actions.unavailable;
       if (edits.length && !c.signal.aborted) {
         try {
           result = await adjustStudy(
@@ -457,7 +464,7 @@ export function StudyBuilder({
     setFailure("");
   }
   async function compare() {
-    if (active || !current) return;
+    if (!actions.compare || active || !current) return;
     const c = begin();
     setStatus("comparing");
     setBackground(false);
@@ -556,7 +563,7 @@ export function StudyBuilder({
       );
       if (c.signal.aborted) return null;
       let portfolio: StudyPortfolio | undefined;
-      if (!reset && (optionId || current.portfolio)) {
+      if (actions.compare && !reset && (optionId || current.portfolio)) {
         portfolio = await runStudyComparison(
           job.input,
           job.preview,
@@ -715,7 +722,29 @@ export function StudyBuilder({
             change.codes[0])
         : change.code,
     );
-  function switchPreview(next: Job["preview"], input: StudyInput) {
+  async function recheckInput(input: StudyInput, evidenceSignal: AbortSignal) {
+    if (!request) throw Error("changed");
+    const fresh = await loadStudyCatalog(
+      tree,
+      campus,
+      request.compare,
+      evidenceSignal,
+    );
+    evidenceSignal.throwIfAborted();
+    const refreshed = {
+      ...input,
+      ...fresh,
+      tree,
+      plan: effectivePlan,
+    };
+    refreshed.history = await loadStudyHistory(refreshed, evidenceSignal);
+    const checked = replayDraftMove(refreshed, move, plan);
+    if (useSequence)
+      checked.sequence = await loadSequence(checked, evidenceSignal);
+    evidenceSignal.throwIfAborted();
+    return checked;
+  }
+  async function switchPreview(next: Job["preview"], input: StudyInput) {
     if (
       active ||
       !current ||
@@ -724,17 +753,41 @@ export function StudyBuilder({
         input.options.heavyLimit !== current.input.options.heavyLimit + 1)
     )
       return;
-    rememberCurrent();
-    setJob({
-      ...current,
-      input,
-      preview: next,
-      uncap: true,
-      sections: undefined,
-      portfolio: undefined,
-      changed: diffPlans(current.preview, next, current.input, input),
-      riskRemaining: 0,
-    });
+    if (!request || conflict || session.changed()) return;
+    const c = begin();
+    setStatus("loading");
+    setAcknowledge(false);
+    try {
+      const checked = await recheckInput(
+        input,
+        AbortSignal.any([c.signal, AbortSignal.timeout(40000)]),
+      );
+      if (c.signal.aborted) return;
+      if (session.changed()) {
+        setConflict(true);
+        return;
+      }
+      if (
+        studySnapshot(checked) !== next.key ||
+        checked.catalog.publication !== next.publication
+      )
+        throw Error("changed");
+      rememberCurrent();
+      setJob({
+        ...current,
+        input: checked,
+        preview: next,
+        uncap: true,
+        sections: undefined,
+        portfolio: undefined,
+        changed: diffPlans(current.preview, next, current.input, input),
+        riskRemaining: 0,
+      });
+    } catch {
+      if (!c.signal.aborted) setFailure("changed");
+    } finally {
+      if (controller.current === c) setStatus("idle");
+    }
   }
   async function accept() {
     if (
@@ -759,23 +812,7 @@ export function StudyBuilder({
     ]);
     setStatus("saving");
     try {
-      const fresh = await loadStudyCatalog(
-        tree,
-        campus,
-        request.compare,
-        evidenceSignal,
-      );
-      if (c.signal.aborted) return;
-      const refreshed = {
-        ...current.input,
-        ...fresh,
-        tree,
-        plan: effectivePlan,
-      };
-      refreshed.history = await loadStudyHistory(refreshed, evidenceSignal);
-      const checked = replayDraftMove(refreshed, move, plan);
-      if (useSequence)
-        checked.sequence = await loadSequence(checked, evidenceSignal);
+      const checked = await recheckInput(current.input, evidenceSignal);
       if (current.sections?.status === "confirmed") {
         try {
           await recheckStudySections(
@@ -965,8 +1002,19 @@ export function StudyBuilder({
               setForm(next);
               edit();
             }}
-            pace={pace}
+            pace={
+              current?.uncap
+                ? { ...pace, maxHeavy: current.input.options.heavyLimit }
+                : pace
+            }
             onPace={(next) => {
+              // The selected trial is visible in the form. Editing another
+              // field must not persist its temporary limit as a default.
+              if (current?.uncap) {
+                if (next.maxHeavy === current.input.options.heavyLimit)
+                  next = { ...next, maxHeavy: pace.maxHeavy };
+                rerun((n) => n + 1);
+              }
               setPace(next);
               edit();
             }}
@@ -1035,7 +1083,7 @@ export function StudyBuilder({
         {(current || failure) && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3
-              className="m-0 scroll-mt-[calc(var(--app-header-height)+6rem)] text-card-title font-semibold tracking-tight outline-none"
+              className="m-0 scroll-mt-[calc(var(--app-header-height)+8rem)] text-card-title font-semibold tracking-tight outline-none"
               tabIndex={-1}
               ref={head}
             >
@@ -1257,24 +1305,28 @@ export function StudyBuilder({
               </div>
             )}
             <StudyPreview
-              comparison={{
-                readOnly: conflict || (active && status !== "comparing"),
-                portfolio: sectionPortfolio(
-                  current.portfolio,
-                  current.sections,
-                ),
-                activeId: scenarioId(current.preview),
-                changed: current.changed,
-                loading: status === "comparing",
-                compare,
-                select,
-                adjust: applyEdits,
-                edits,
-                undo,
-                canUndo,
-                cancel,
-                unavailable: current.unavailable,
-              }}
+              comparison={
+                !actions.compare
+                  ? undefined
+                  : {
+                      readOnly: conflict || (active && status !== "comparing"),
+                      portfolio: sectionPortfolio(
+                        current.portfolio,
+                        current.sections,
+                      ),
+                      activeId: scenarioId(current.preview),
+                      changed: current.changed,
+                      loading: status === "comparing",
+                      compare,
+                      select,
+                      adjust: applyEdits,
+                      edits,
+                      undo,
+                      canUndo,
+                      cancel,
+                      unavailable: current.unavailable,
+                    }
+              }
               riskRemaining={active ? 0 : current.riskRemaining}
               adjust={adjust}
               draft={move}
@@ -1328,27 +1380,32 @@ export function StudyBuilder({
               active={active}
               onUncap={switchPreview}
             />
-            <StudySections
-              key={id + ":" + scenarioId(current.preview)}
-              locale={locale}
-              input={current.input}
-              preview={current.preview}
-              active={active || conflict}
-              portfolio={current.portfolio}
-              value={current.sections}
-              onBusy={setCheckingSections}
-              onChange={(sections) => {
-                setJob((old) =>
-                  old?.preview === current.preview ? { ...old, sections } : old,
-                );
-                setAcknowledge(false);
-                setFailure("");
-              }}
-              select={select}
-            />
+            {studyFeatures.sections && (
+              <StudySections
+                key={id + ":" + scenarioId(current.preview)}
+                locale={locale}
+                input={current.input}
+                preview={current.preview}
+                active={active || conflict}
+                portfolio={current.portfolio}
+                value={current.sections}
+                onBusy={setCheckingSections}
+                onChange={(sections) => {
+                  setJob((old) =>
+                    old?.preview === current.preview
+                      ? { ...old, sections }
+                      : old,
+                  );
+                  setAcknowledge(false);
+                  setFailure("");
+                }}
+                select={select}
+              />
+            )}
             {(n > 0 || tentative > 0 || matches.length > 0) && (
               <div
                 ref={review}
+                data-study-save-paused={!actions.apply ? "" : undefined}
                 tabIndex={-1}
                 className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-4 text-control"
               >
@@ -1457,6 +1514,19 @@ export function StudyBuilder({
                     )}
                   </label>
                 )}
+                {!actions.apply && (
+                  <p role="status" className="text-meta font-medium">
+                    {actions.unavailable
+                      ? t(
+                          "This saved scenario is unavailable. Check the choices before using another preview.",
+                          "已保存的情景暂不可用，采用其他预览前请先核对条件。",
+                        )
+                      : t(
+                          "Saving schedules is paused. You can still view and export this draft.",
+                          "暂时无法保存排课结果，仍可查看和导出草案。",
+                        )}
+                  </p>
+                )}
                 <p data-study-apply-counts="" className="text-meta font-medium">
                   {t(
                     "Add " +
@@ -1517,36 +1587,43 @@ export function StudyBuilder({
                   className="h-auto min-h-11 w-full whitespace-normal"
                   onClick={() => void accept()}
                 >
-                  {conflict || current.unapplied
-                    ? t("Review changed settings first", "请先复核变动的条件")
-                    : !canSave
-                      ? t(
-                          "Choose an existing course to count",
-                          "请选择要计入要求的已有课程",
-                        )
-                      : n > 0
-                        ? copy
+                  {!actions.apply
+                    ? t("Preview only", "仅供预览")
+                    : checkingSections
+                      ? t("Checking sections…", "正在核验班次…")
+                      : conflict || current.unapplied
+                        ? t(
+                            "Review changed settings first",
+                            "请先复核变动的条件",
+                          )
+                        : !canSave
                           ? t(
-                              "Create plan with " +
-                                n +
-                                (n === 1
-                                  ? " proposed course"
-                                  : " proposed courses"),
-                              "新建方案并加入 " + n + " 门课",
+                              "Choose an existing course to count",
+                              "请选择要计入要求的已有课程",
                             )
-                          : t(
-                              "Add " +
-                                n +
-                                (n === 1 ? " course" : " courses") +
-                                " to current plan",
-                              "向当前方案加入 " + n + " 门课",
-                            )
-                        : copy
-                          ? t(
-                              "Save requirement choices in a new plan",
-                              "把所选课程的归类保存到新方案",
-                            )
-                          : t("Save requirement choices", "保存课程归类")}
+                          : n > 0
+                            ? copy
+                              ? t(
+                                  "Create plan with " +
+                                    n +
+                                    (n === 1
+                                      ? " proposed course"
+                                      : " proposed courses"),
+                                  "新建方案并加入 " + n + " 门课",
+                                )
+                              : t(
+                                  "Add " +
+                                    n +
+                                    (n === 1 ? " course" : " courses") +
+                                    " to current plan",
+                                  "向当前方案加入 " + n + " 门课",
+                                )
+                            : copy
+                              ? t(
+                                  "Save requirement choices in a new plan",
+                                  "把所选课程的归类保存到新方案",
+                                )
+                              : t("Save requirement choices", "保存课程归类")}
                   {n > 0 && links.length > 0
                     ? t(
                         " · count " + links.length + " existing",

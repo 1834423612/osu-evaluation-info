@@ -289,7 +289,7 @@ export function RiskActions({
           onClick={() => run("excludeTerm")}
         >
           <Iconify
-            iconify="lucide:calendar-minus"
+            iconify="lucide:circle-minus"
             size={16}
             className="shrink-0 text-primary"
           />
@@ -307,7 +307,7 @@ export function RiskActions({
           onClick={() => run("missed")}
         >
           <Iconify
-            iconify="lucide:clock-alert"
+            iconify="lucide:calendar-clock"
             size={16}
             className="shrink-0 text-primary"
           />
@@ -335,7 +335,7 @@ export function RiskActions({
             }
           >
             <Iconify
-              iconify="lucide:calendar-x"
+              iconify="lucide:x-circle"
               size={16}
               className="shrink-0 text-primary"
             />
@@ -412,7 +412,7 @@ export function RiskActions({
                 onClick={expand}
               >
                 <Iconify
-                  iconify="lucide:calendar-plus"
+                  iconify="lucide:plus"
                   size={16}
                   className="shrink-0 text-primary"
                 />

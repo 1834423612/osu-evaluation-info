@@ -623,6 +623,76 @@ async function checkCancellation(page, t) {
   console.log("PASS cancel and close in-flight PDF");
 }
 
+// Track only this dialog's nodes: the surrounding Next dev client can retain
+// other detached elements. Never hold a handle to a closed modal in Node.
+async function repeatedPreviews(page, t, output) {
+  const modal = page.getByRole("dialog", {
+    name: t("Export preview", "导出预览"),
+  });
+  const open = page.locator("[data-study-export]");
+  const cdp = await page.context().newCDPSession(page);
+  const traces = [];
+  try {
+    const started = await page.evaluate(() => {
+      window.pdfProbe.previews = [];
+      return window.pdfProbe.pdf.length;
+    });
+    const workers = page.workers().length;
+    for (let cycle = 1; cycle <= 20; cycle++) {
+      await open.press("Enter");
+      await modal.getByText("PDF", { exact: true }).press("Enter");
+      await pdfPage(modal, 1).waitFor();
+      await modal.evaluate((node) => {
+        window.pdfProbe.previews.push([
+          new WeakRef(node),
+          new WeakRef(node.querySelector("img")),
+        ]);
+      });
+      await page.keyboard.press("Escape");
+      await modal.waitFor({ state: "detached" });
+      if (cycle % 5) continue;
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await cdp.send("HeapProfiler.collectGarbage");
+      const counters = await cdp.send("Memory.getDOMCounters");
+      const sample = await page.evaluate(() => {
+        const { previews, active, pdf } = window.pdfProbe;
+        const retained = previews.flatMap((pair, i) =>
+          pair.some((ref) => ref.deref()) ? [i + 1] : [],
+        );
+        return { retained, urls: active.length, pdfReads: pdf.length };
+      });
+      const trace = {
+        cycle,
+        ...counters,
+        ...sample,
+        workers: page.workers().length,
+      };
+      traces.push(trace);
+      console.log("Preview lifecycle", JSON.stringify(trace));
+      if (output)
+        await writeFile(
+          output + "/preview-lifecycle.json",
+          JSON.stringify(traces, null, 2),
+        );
+      assert.equal(trace.pdfReads, started + cycle);
+      assert.equal(trace.urls, 0);
+      assert.ok(trace.workers <= workers, "PDF workers left running");
+      assert.ok(
+        trace.retained.every((n) => n > cycle - 2),
+        "Old previews have accumulated",
+      );
+    }
+    console.log("PASS 20 open/close cycles");
+  } finally {
+    await cdp.detach();
+  }
+}
+
 async function synthetic() {
   const { chromium } = await import(
     process.env.PLAYWRIGHT_MODULE ?? "playwright"
@@ -754,6 +824,8 @@ async function synthetic() {
       await race.waitFor({ state: "hidden" });
       await exerciseStudyExport({ page, base, locale, width, output, t });
       await checkCancellation(page, t);
+      if (width === 390 && locale === "en")
+        await repeatedPreviews(page, t, output);
       assert.deepEqual(errors, []);
       assert.deepEqual(
         await page.evaluate(
