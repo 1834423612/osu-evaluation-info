@@ -266,7 +266,10 @@ test("R full heavy-course slots preserve the better supported elective gap on re
       "TEST 1001": {
         terms: ["1278"],
         rules: [
-          clause({ op: "any", args: [course("TEST 9999"), { op: "permission" }] }),
+          clause({
+            op: "any",
+            args: [course("TEST 9999"), { op: "permission" }],
+          }),
         ],
       },
       "TEST 1002": {
@@ -275,7 +278,10 @@ test("R full heavy-course slots preserve the better supported elective gap on re
           clause({
             op: "minimum_grade",
             grade: "C",
-            arg: { op: "any", args: [course("TEST 1003"), course("TEST 9998")] },
+            arg: {
+              op: "any",
+              args: [course("TEST 1003"), course("TEST 9998")],
+            },
           }),
         ],
       },
@@ -284,10 +290,14 @@ test("R full heavy-course slots preserve the better supported elective gap on re
     },
   );
   const preview = solveReference(input);
-  assert.deepEqual(preview.picks.map((p) => p.code), ["TEST 1003", "TEST 1004"]);
-  assert.deepEqual(preview.gaps.map((g) => [g.kind, g.title]), [
-    ["prior", "TEST 1002"],
-  ]);
+  assert.deepEqual(
+    preview.picks.map((p) => p.code),
+    ["TEST 1003", "TEST 1004"],
+  );
+  assert.deepEqual(
+    preview.gaps.map((g) => [g.kind, g.title]),
+    [["prior", "TEST 1002"]],
+  );
   const plan = save(input, preview);
   const reopened = solveReference({ ...input, plan });
   assert.deepEqual(reopened.picks, []);
@@ -295,9 +305,10 @@ test("R full heavy-course slots preserve the better supported elective gap on re
   assert.equal(recheck(input, preview).state, "stable");
   input.options.heavyLimit = 2;
   const unlocked = solveReference({ ...input, plan });
-  assert.deepEqual(unlocked.picks.map((p) => [p.code, p.conditional]), [
-    ["TEST 1002", true],
-  ]);
+  assert.deepEqual(
+    unlocked.picks.map((p) => [p.code, p.conditional]),
+    [["TEST 1002", true]],
+  );
 });
 test("R replay considers a smaller elective before presenting a capped two-term plan", () => {
   const input = limited();

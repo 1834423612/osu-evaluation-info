@@ -8,7 +8,12 @@ import {
   specialExperience,
 } from "./degree-fit.ts";
 import { minimums } from "./reference-plan.ts";
-import { units, scale, dependencies, type Slot } from "./reference-optimizer.ts";
+import {
+  units,
+  scale,
+  dependencies,
+  type Slot,
+} from "./reference-optimizer.ts";
 
 type Profile = ReturnType<typeof prepareStudy>;
 type Need = Route["needs"][number];
