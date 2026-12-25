@@ -238,6 +238,7 @@ node --test \
   tests/planning/study-catalog.test.mjs \
   tests/planning/study-comparison-report.test.mjs \
   tests/planning/study-comparison.test.mjs \
+  tests/planning/study-alternatives.test.mjs \
   tests/planning/study-draft-move.test.mjs \
   tests/planning/study-examples.test.mjs \
   tests/planning/study-mix.test.mjs \
@@ -267,7 +268,7 @@ node tests/planning/study-recovery.browser.mjs
 PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 ```
 
-单测覆盖 PDF 校区来源、学期冲突选择、学科检索和预览隔离。浏览器用合成 PDF 验证手动及批量确认，检查 320 至 1536 像素布局、中英文学科标签、已有课关联和刷新恢复。恢复时统计排课计算次数，验证勾选项保留、最终确认重置、另存后原方案不变。校区导入使用回环地址 `PLANNING_TEST_BASE_URL`，截图目录可用 `PLANNING_SCREENSHOT_DIR` 指定，默认写入临时目录。
+单测覆盖 PDF 校区来源、学期冲突选择、学科检索和预览隔离。浏览器用合成 PDF 验证手动及批量确认，检查 320 至 1536 像素布局、中英文学科标签、已有课关联和刷新恢复。刷新或切换后验证按当前资料重新排课、偏好保留、最终确认重置、另存后原方案不变。用合成目录检查更早的跨校学期和延后方案，确保提示不改写课表。校区导入使用回环地址 `PLANNING_TEST_BASE_URL`，截图目录可用 `PLANNING_SCREENSHOT_DIR` 指定，默认写入临时目录。
 
 分校测试检查开课缺口、计划转校、保留单课校区和键盘导航。设置测试检查日期分离和关联值清除。课程树和示例测试检查状态、分级、筛选、键盘操作与加载失败恢复。
 
