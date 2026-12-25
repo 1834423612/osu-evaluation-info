@@ -1,5 +1,13 @@
+import {
+  assignmentKey,
+  routeIdentity,
+  rankVector,
+  compareRank,
+  policyVersion,
+  type StudyWitness,
+} from "./study-candidate.ts";
 import { studyStamp, studyPlanStamp } from "./study-session.ts";
-import type { SearchReport } from "./solver-status.ts";
+import { searchReportSchema, type SearchReport } from "./solver-status.ts";
 import {
   reviewSequence,
   sequenceEvidence,
@@ -58,6 +66,7 @@ import {
   supportingCourses,
   dependencies,
   validateAssignment,
+  replayAssignment,
   placementAt,
   type PlacementProblem,
   type Solution,
@@ -96,6 +105,7 @@ export type ExistingMatch = {
   linked: boolean;
 };
 export type StudyPlan = {
+  witness?: StudyWitness;
   sequence?: SequenceReview;
   report?: SearchReport;
   search?: RouteSearch;
@@ -113,6 +123,7 @@ export type StudyPlan = {
   picks: Proposal[];
   terms: {
     term: string;
+    abovePreference?: number;
     load: number;
     reservedHours?: number;
     practicum?: import("./degree-practicum.ts").FieldReserve;
@@ -272,6 +283,9 @@ function createProblem(
     locked: profile.locked,
     base: profile.base,
     fixed: profile.fixed,
+    ...(input.options.preferredLimit && {
+      preferredCapacity: units(input.options.preferredLimit),
+    }),
     capacity: units(input.options.limit),
     heavyLimit: input.options.heavyLimit,
     prior: units(profile.priorCredits),
@@ -605,12 +619,17 @@ function tentativeCodes(
   return uncertain;
 }
 type RouteBudget = {
+  perRoute?: number;
+  collect?: (p: StudyPlan) => void;
   nodes?: number;
   maxWidth?: number;
   deadline?: number;
   frontier?: number;
 };
 type RouteSearch = {
+  finalized?: number;
+  rejectedCandidates?: number;
+  rankVector?: number[];
   generated: number;
   discarded: number;
   duplicates: number;
@@ -639,9 +658,19 @@ export function placementWidth(n: number) {
 
 function searchRoutes(
   input: StudyInput,
-  { nodes = 200000, maxWidth = 48, deadline = Infinity, frontier }: RouteBudget,
+  {
+    nodes = 200000,
+    maxWidth = 48,
+    deadline = Infinity,
+    frontier,
+    perRoute = 3,
+    collect,
+  }: RouteBudget,
 ) {
   if (
+    !Number.isInteger(perRoute) ||
+    perRoute < 1 ||
+    perRoute > 3 ||
     !Number.isSafeInteger(nodes) ||
     nodes < 0 ||
     nodes > 200000 ||
@@ -657,6 +686,10 @@ function searchRoutes(
   let batch = studyProblems(input, { width }),
     selectedBatch = batch;
   let selected: Ranked | undefined;
+  let incumbent: StudyPlan | undefined;
+  let tie = "";
+  const retained = new Map<string, { plan: StudyPlan; rank: number[] }>();
+  const snapshot = studySnapshot(input);
   const seen = new Set<string>();
   const search: RouteSearch = {
     generated: 0,
@@ -668,9 +701,12 @@ function searchRoutes(
     unfinished: 0,
     width,
     rounds: 0,
+    finalized: 0,
+    rejectedCandidates: 0,
   };
   const full = (x?: Ranked) =>
     !!x &&
+    !incumbent?.blockedByExisting &&
     !x.solution.conflicts &&
     !x.solution.requiredMissing &&
     !x.route.gaps.length;
@@ -704,7 +740,15 @@ function searchRoutes(
       // return unused nodes, which the next route can immediately borrow.
       const reserve = Math.min(512, Math.floor(left / (runnable.length - i)));
       const allowance = left - (runnable.length - i - 1) * reserve;
+      const others: Solution[] = [];
       const solution = optimizePlacement(choice.problem, placementWidth(n), {
+        alternatives:
+          perRoute === 1
+            ? undefined
+            : (other) => {
+                others.push(other);
+                return others.length < perRoute - 1;
+              },
         nodes: allowance,
         deadline,
         frontier,
@@ -722,27 +766,98 @@ function searchRoutes(
         continue;
       }
       search.evaluated++;
-      const extra =
-        input.options.degree && !solution.conflicts
-          ? distributionGaps(batch.profile, choice.route, solution.selection)
-          : [];
-      const candidate: Ranked = {
-        ...choice,
-        solution,
-        ...(extra.length && {
-          route: { ...choice.route, gaps: [...choice.route.gaps, ...extra] },
-        }),
-      };
-      if (!selected || score(candidate, selected) < 0) {
-        selected = candidate;
-        selectedBatch = batch;
-        search.width = width;
+      const signatures = new Set<string>();
+      for (const attempt of [solution, ...others]) {
+        if (signatures.size && performance.now() >= deadline) {
+          limited.add("time");
+          break;
+        }
+        const solution = attempt;
+        const extra =
+          input.options.degree && !solution.conflicts
+            ? distributionGaps(batch.profile, choice.route, solution.selection)
+            : [];
+        const candidate: Ranked = {
+          ...choice,
+          solution,
+          ...(extra.length && {
+            route: { ...choice.route, gaps: [...choice.route.gaps, ...extra] },
+          }),
+        };
+
+        const report: SearchReport = {
+          scope: "route",
+          result: "feasible",
+          proof: "witness",
+          optimal: false,
+          limitedBy: [],
+          outputTruncated: false,
+          evidence: {
+            eligibility: "confirmed",
+            meeting: "unknown",
+            linkage: "unknown",
+            seat: "unknown",
+          },
+          counters,
+          reasons: [],
+        };
+        const plan = finalizeCandidate(
+          input,
+          batch,
+          candidate,
+          { ...search, width },
+          report,
+          snapshot,
+          false,
+        );
+        const identity =
+          routeIdentity(choice.route) + assignmentKey(plan.picks);
+        if (signatures.has(identity)) continue;
+        signatures.add(identity);
+        search.finalized!++;
+        if (plan.blockedByExisting) {
+          search.rejectedCandidates!++;
+          if (signatures.size >= perRoute) limited.add("candidate");
+        }
+        const vector = rankVector(plan, candidate.route, solution);
+        const order = search.rankVector
+          ? compareRank(vector, search.rankVector)
+          : -1;
+        if (
+          !selected ||
+          order < 0 ||
+          (order === 0 &&
+            (score(candidate, selected) < 0 ||
+              (score(candidate, selected) === 0 &&
+                routeIdentity(candidate.route) !==
+                  routeIdentity(selected.route) &&
+                identity < tie)))
+        ) {
+          selected = candidate;
+          incumbent = plan;
+          selectedBatch = batch;
+          search.width = width;
+          search.rankVector = vector;
+          tie = identity;
+        }
+        if (collect && !plan.blockedByExisting) {
+          retained.set(identity, { plan, rank: vector });
+          if (retained.size > 12) {
+            const last = [...retained.entries()]
+              .sort((a, b) => compareRank(a[1].rank, b[1].rank))
+              .at(-1)!;
+            retained.delete(last[0]);
+            limited.add("candidate");
+          }
+        }
       }
     }
     if (
       !batch.limited ||
       width >= maxWidth ||
-      full(selected) ||
+      (full(selected) &&
+        !(incumbent?.budget?.remaining && input.options.degree?.target) &&
+        !collect) ||
       counters.expanded >= nodes ||
       (deadline !== Infinity && performance.now() >= deadline)
     )
@@ -789,13 +904,57 @@ function searchRoutes(
       evidenceRefs: [],
     })),
   };
-  return { selected, batch: selectedBatch, search, report };
+  if (collect)
+    for (const { plan } of retained.values()) {
+      const proof =
+        plan.gaps.length || plan.blockedByExisting ? "none" : "witness";
+      const limitedBy = [
+        ...new Set([...report.limitedBy, ...(plan.report?.limitedBy ?? [])]),
+      ];
+      collect({
+        ...plan,
+        limited: limitedBy.some(
+          (k) => k !== "missing_evidence" && k !== "catalog_partial",
+        ),
+        report: {
+          ...report,
+          limitedBy,
+          optimal: false,
+          result: proof === "none" ? "unknown" : "feasible",
+          proof,
+          evidence: plan.report!.evidence,
+        },
+      });
+    }
+  return { selected, batch: selectedBatch, search, report, snapshot };
 }
 export function solveReference(
   input: StudyInput,
   options: RouteBudget = {},
 ): StudyPlan {
-  const { batch, selected, search, report } = searchRoutes(input, options);
+  const { batch, selected, search, report, snapshot } = searchRoutes(
+    input,
+    options,
+  );
+  return finalizeCandidate(
+    input,
+    batch,
+    selected,
+    search,
+    report,
+    snapshot,
+    true,
+  );
+}
+function finalizeCandidate(
+  input: StudyInput,
+  batch: ReturnType<typeof studyProblems>,
+  selected: Ranked | undefined,
+  search: RouteSearch,
+  report: SearchReport,
+  snapshot: string,
+  includeTiming: boolean,
+): StudyPlan {
   const { profile, pinned, blockedByExisting } = batch;
   const { expanded } = report.counters;
   const bounded = report.limitedBy.some(
@@ -803,7 +962,7 @@ export function solveReference(
   );
   if (!selected)
     return {
-      key: studySnapshot(input),
+      key: snapshot,
       publication: input.catalog.publication!,
       limited: bounded,
       expanded,
@@ -824,7 +983,11 @@ export function solveReference(
             { kind: "limit", path: "0", title: input.tree.program.title },
           ],
     };
-  const { route, problem, solution } = selected;
+  const { route, problem } = selected;
+  const solution = {
+    ...selected.solution,
+    selection: { ...selected.solution.selection },
+  };
   const sequence = reviewSequence(
     input,
     problem,
@@ -835,7 +998,7 @@ export function solveReference(
   const checks = profile.checks.concat(route.checks);
   for (const course of sequence?.conflicts ?? [])
     checks.push({ kind: "condition", path: "", title: course });
-  const gaps = profile.gaps.concat(route.gaps);
+  const gaps = profile.gaps.concat(route.gaps).map((g) => ({ ...g }));
   const picks: Proposal[] = [];
   const matched = route.needs.filter((n) =>
     Object.hasOwn(profile.fixed, n.code),
@@ -945,6 +1108,13 @@ export function solveReference(
   }
   const terms = solution.loads.map((t, i) => ({
     term: profile.periods[i],
+    ...(input.options.preferredLimit !== undefined && {
+      abovePreference:
+        Math.max(
+          0,
+          t.amount + (t.reserve ?? 0) - units(input.options.preferredLimit),
+        ) / scale,
+    }),
     load: t.amount / scale,
     ...(t.reserve && {
       reservedHours: t.reserve / scale,
@@ -983,7 +1153,17 @@ export function solveReference(
   return {
     report,
     search,
-    timing: fullRouteDomains(problem).timing(profile.periods),
+    ...(includeTiming && {
+      timing: fullRouteDomains(problem).timing(profile.periods),
+    }),
+    witness: {
+      version: 1,
+      route: routeIdentity(route),
+      width: search.width,
+      assignment: assignmentKey(picks),
+      publication: input.catalog.publication!,
+      policy: policyVersion,
+    },
     ...(sequence && { sequence }),
     ...((solution.conflicts || conflict) && { blockedByExisting: true }),
     priorCredits: profile.priorCredits,
@@ -992,7 +1172,7 @@ export function solveReference(
     gaps,
     checks,
     limited: bounded,
-    key: studySnapshot(input),
+    key: snapshot,
     publication: input.catalog.publication!,
     expanded,
     degree: checkDegree(input, picks, matched, profile.index),
@@ -1161,7 +1341,14 @@ export function applyReferenceSchedule(
     input.catalog.publication !== preview.publication
   )
     throw Error("stale_preview");
-  if (preview.blockedByExisting) throw Error("invalid_placement");
+  const report = searchReportSchema.safeParse(preview.report);
+  if (
+    preview.blockedByExisting ||
+    !report.success ||
+    !["feasible", "unknown"].includes(report.data.result) ||
+    report.data.evidence.eligibility === "blocked"
+  )
+    throw Error("invalid_placement");
   if (
     drafts &&
     (!acknowledge ||
@@ -1185,9 +1372,8 @@ export function applyReferenceSchedule(
   const width = preview.search?.width ?? 12;
   if (!Number.isInteger(width) || width < 1 || width > 48)
     throw Error("invalid_placement");
-  const { profile, choices, pinned, blockedByExisting } = studyProblems(input, {
-    width,
-  });
+  const batch = studyProblems(input, { width });
+  const { profile, choices, pinned, blockedByExisting } = batch;
   if (blockedByExisting) throw Error("invalid_placement");
   if (
     visitConflict(input, { picks: chosen, reservations: profile.reservations })
@@ -1209,8 +1395,19 @@ export function applyReferenceSchedule(
     !b.linked;
   if (links.some((l) => !preview.matches.some((m) => same(l, m))))
     throw Error("invalid_match");
+  const w = preview.witness;
+  if (
+    !w ||
+    w.version !== 1 ||
+    w.policy !== policyVersion ||
+    w.publication !== input.catalog.publication ||
+    w.width !== width ||
+    w.assignment !== assignmentKey(preview.picks)
+  )
+    throw Error("invalid_placement");
   const verified = choices.find(
     ({ problem, route }) =>
+      routeIdentity(route) === w.route &&
       links.every((l) =>
         existingMatches(route, profile, pinned).some((m) => same(l, m)),
       ) &&
@@ -1239,6 +1436,36 @@ export function applyReferenceSchedule(
       validateAssignment(problem, assignment, campuses),
   );
   if (!verified) throw Error("invalid_placement");
+  const fullAssignment = Object.fromEntries(
+    preview.picks.map((p) => [p.code, profile.periods.indexOf(p.term)]),
+  );
+  const fullCampuses = Object.fromEntries(
+    preview.picks.map((p) => [p.code, p.campus ?? input.catalog.campus]),
+  );
+  const replay = replayAssignment(
+    verified.problem,
+    fullAssignment,
+    fullCampuses,
+  );
+  if (!replay || !preview.report || !preview.search)
+    throw Error("invalid_placement");
+  const rebuilt = finalizeCandidate(
+    input,
+    batch,
+    { ...verified, solution: replay },
+    preview.search,
+    report.data,
+    preview.key,
+    false,
+  );
+  if (
+    rebuilt.blockedByExisting ||
+    assignmentKey(rebuilt.picks) !== w.assignment ||
+    JSON.stringify(rebuilt.budget) !== JSON.stringify(preview.budget) ||
+    JSON.stringify(rebuilt.degree) !== JSON.stringify(preview.degree) ||
+    JSON.stringify(rebuilt.terms) !== JSON.stringify(preview.terms)
+  )
+    throw Error("invalid_placement");
   const selection = Object.fromEntries(
     verified.problem.variables.map((v) => [
       v.code,

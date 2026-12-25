@@ -82,6 +82,7 @@ import { resultPlan } from "./course-results.ts";
 import { gradeIssue } from "./reference-grades.ts";
 
 export type StudyOptions = {
+  preferredLimit?: number;
   adjustments?: import("./study-adjustments.ts").StudyEdit[];
   start: string;
   count: number;
@@ -375,6 +376,10 @@ export function prepareStudy(input: StudyInput) {
   )
     throw Error("reference_mismatch");
   if (
+    (options.preferredLimit !== undefined &&
+      (!Number.isFinite(options.preferredLimit) ||
+        options.preferredLimit < 1 ||
+        options.preferredLimit > options.limit)) ||
     !Number.isFinite(options.limit) ||
     options.limit < 1 ||
     options.limit > 30 ||

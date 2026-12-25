@@ -49,3 +49,9 @@ The offline audit accepts a 32-bit unsigned seed and 1–10,000 synthetic cases.
 | Identity and evidence | Course, term, campus and slot ID. A missing slot ID uses the input position. Locks already count in base. Standing checks prior hours, inter-term changes and provisional reservations only within the compiled projection.                                                                                  |
 | Objective             | Minimize required omissions when optional seats exist, total omissions, review cost and load plus timing. Fix each proven optimum before the next stage. Non-negative credits use millionths, rounded half up to tenths for load cost.                                                                       |
 | Limits                | Each stage uses one worker, seed 20261212, three seconds and 200,000 conflicts. The result includes status, bounds and branches. Guided objectives, mixed workload, practicum and out-of-range integers are unsupported. A compiled assignment cannot prove the accuracy of its source or degree completion. |
+
+## Choosing and rechecking a route
+
+The solver compares complete placements after checking the term's campus totals, unmatched requirements and credit floor. A lower workload score cannot override a known conflict. Up to three assignments per route can enter comparison. A bounded shortlist can miss another valid option. For a truncated pool the solver can widen from 12 to 48 routes when the initial result fails the visit check or misses an explicit target.
+
+Before a change is saved, the planner rebuilds the selected route at its recorded width, reconstructs the assignment and checks hours, degree rows, prerequisites and teaching campuses again. A changed witness calls for recalculation. The internal witness stays out of the public download.
