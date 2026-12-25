@@ -162,7 +162,7 @@ test("1223 placement and 2123 propagate unknown equivalence, grade failure and e
       result,
     );
 });
-import { fixture } from "./reference-fixtures.mjs";
+import { fixture, clause, record } from "./reference-fixtures.mjs";
 import {
   solveReference,
   applyReferenceSchedule,
@@ -264,6 +264,49 @@ test("A07 | a verified alternative removes only its own prerequisite", () => {
   assert.equal(solve(all(placement, prerequisite))[1].picks.length, 0);
   assert.equal(solve(all(placement, unknown))[1].picks[0].conditional, true);
   assert.equal(solve(all())[1].picks[0].conditional, true);
+});
+
+test("A07 | inline catalog grades need evidence even without a separate rule feed", () => {
+  const target = "CSE 2123",
+    java = "CSE 1223";
+  const f = fixture(
+    { children: [java, target] },
+    {
+      [target]: { rules: [clause({ op: "course", code: java, grade: "C" })] },
+    },
+  );
+  record(f, java, "completed", "Autumn2026", 3);
+  const p = solveReference(f);
+  assert.equal(p.picks[0].code, target);
+  assert.equal(p.picks[0].conditional, true);
+  assert.throws(
+    () => applyReferenceSchedule(f, p, () => "id"),
+    /no_exact_placements/,
+  );
+  f.plan.semesters[0].courses[0].bdpGrade = "B";
+  assert.ok(!solveReference(f).picks[0].conditional);
+  f.plan.semesters[0].courses[0].bdpGrade = "D";
+  assert.equal(solveReference(f).picks.length, 0);
+});
+test("A07 | a disputed registration condition follows the actual prerequisite chain", () => {
+  const code = "CSE 2123",
+    successor = "CSE 3241";
+  const f = fixture(
+    { children: [code, successor] },
+    {
+      [successor]: { rules: [clause(course(code))] },
+    },
+  );
+  const id = "java-equivalence";
+  f.options.ruleEvidence = [
+    rule("java", { op: "milestone", id }, { code, validFrom: "1268" }),
+  ];
+  f.options.milestones = [mark(id, "1268"), mark(id, "1268", "unmet")];
+  const disputed = solveReference(f);
+  assert.equal(disputed.picks.length, 2);
+  assert.ok(disputed.picks.every((p) => p.conditional));
+  f.options.milestones = [mark(id, "1268")];
+  assert.ok(solveReference(f).picks.every((p) => !p.conditional));
 });
 
 test("typed rules participate in optimizer and source changes invalidate evidence", () => {

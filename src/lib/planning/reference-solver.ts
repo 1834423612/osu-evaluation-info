@@ -553,6 +553,7 @@ function tentativeCodes(
   profile: Prepared,
   problem: PlacementProblem,
   selection: Solution["selection"],
+  pending: ReadonlySet<string> = new Set(),
 ) {
   const uncertain = new Set(
     profile.reservations
@@ -560,6 +561,7 @@ function tentativeCodes(
       .map((r) => r.code),
   );
   const campuses = profile.projection.tree.program.campuses;
+  for (const code of pending) uncertain.add(code);
   const items = problem.variables.flatMap((v) => {
     const s = selection[v.code];
     if (!s) return [];
@@ -1406,7 +1408,11 @@ function finalizeCandidate(
   }
   let evidenceBlocked = false;
   const rules = input.options.ruleEvidence;
-  const uncertain = tentativeCodes(profile, problem, solution.selection);
+  const pending = new Set(
+    picks.filter((p) => p.review.includes("rule_unknown")).map((p) => p.code),
+  );
+  for (const check of checks)
+    if (check.detail === "rule_unknown") pending.add(check.title);
   if (rules?.length) {
     const facts = [
       ...(input.options.milestones ?? []),
@@ -1466,12 +1472,18 @@ function finalizeCandidate(
           result.reason ??
           (result.state === "conditional" ? "rule_conditional" : "rule_unmet");
         if (!p.review.includes(detail)) p.review.push(detail);
-        uncertain.add(p.code);
+        pending.add(p.code);
         if (result.state === "unsatisfied") evidenceBlocked = true;
         checks.push({ path: "", kind: "condition", title: p.code, detail });
       }
     }
   }
+  const uncertain = tentativeCodes(
+    profile,
+    problem,
+    solution.selection,
+    pending,
+  );
   for (const p of picks)
     if (uncertain.has(p.code) && p.credits !== null) p.conditional = true;
   picks.sort(
@@ -1873,6 +1885,7 @@ export function applyReferenceSchedule(
   if (
     rebuilt.scenarioOnly ||
     rebuilt.blockedByExisting ||
+    links.some((l) => !rebuilt.matches.some((m) => same(l, m))) ||
     assignmentKey(rebuilt.picks) !== w.assignment ||
     JSON.stringify(rebuilt.budget) !== JSON.stringify(preview.budget) ||
     JSON.stringify(rebuilt.degree) !== JSON.stringify(preview.degree) ||

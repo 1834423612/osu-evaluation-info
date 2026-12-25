@@ -78,9 +78,13 @@ import {
   type Load,
 } from "./reference-optimizer.ts";
 import type { Estimate, StudyIssue } from "./reference-needs.ts";
-import { effectiveGrade } from "./final-grades.ts";
+import { effectiveGrade, meetsMinimum } from "./final-grades.ts";
 import { resultPlan } from "./course-results.ts";
-import { applicableRules, rulePredicate } from "./rule-resolution.ts";
+import {
+  applicableRules,
+  rulePredicate,
+  unverifiedCourse,
+} from "./rule-resolution.ts";
 import { gradeIssue } from "./reference-grades.ts";
 
 export type StudyOptions = {
@@ -159,10 +163,14 @@ function asPredicate(
   if (!value) return review;
   if ((value.op === "course" || value.op === "pattern") && value.code) {
     const code = value.code;
-    const required = (candidate: string): Predicate =>
-      gradeIssue(estimates.get(candidate)?.grade, value.grade)
-        ? { op: "false" }
-        : { op: "course", code: candidate, order };
+    const required = (candidate: string): Predicate => {
+      const grade = estimates.get(candidate)?.grade;
+      const course = { op: "course" as const, code: candidate, order };
+      if (gradeIssue(grade, value.grade)) return { op: "false" };
+      if (value.grade && meetsMinimum(grade, value.grade) === undefined)
+        return unverifiedCourse(course);
+      return course;
+    };
     // The collector incorrectly carried the hosting department across a
     // semicolon for this exact clause. Retain the literal and require review
     // when using the department specified before the first catalog number.

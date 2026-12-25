@@ -25,6 +25,15 @@ export type RuleEvidence = {
   condition?: Condition;
   supersedes?: string[];
 };
+export function unverifiedCourse(
+  course: Extract<Predicate, { op: "course" }>,
+): Predicate {
+  return {
+    op: "all",
+    args: [course, { op: "review", message: "rule_unknown" }],
+  };
+}
+
 export function rulePredicate(
   c: Condition,
   term: string,
@@ -52,7 +61,7 @@ export function rulePredicate(
   if (facts.some((m) => m.id === c.code) && state === "unsatisfied")
     return { op: "false" };
   return c.minimum || state === "unknown" || state === "conditional"
-    ? { op: "all", args: [course, { op: "review", message: "rule_unknown" }] }
+    ? unverifiedCourse(course)
     : course;
 }
 type Query = {
