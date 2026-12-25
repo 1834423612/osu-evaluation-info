@@ -119,6 +119,26 @@ export function studyExportV2(
         limitedBy: [...new Set(limits)],
       },
     },
-    risks: [],
+    risks: (preview.risks ?? [])
+      .filter((r) =>
+        terms.some(
+          (t) =>
+            t.term === r.term && t.courses.some((c) => c.code === r.course),
+        ),
+      )
+      .map((r) => ({
+        course: r.course,
+        term: r.term,
+        event: r.event,
+        outcome: r.outcome,
+        affected: [
+          ...new Set(
+            r.affected.filter((c) =>
+              terms.some((t) => t.courses.some((row) => row.code === c)),
+            ),
+          ),
+        ],
+        provenDelayTerms: r.provenDelayTerms,
+      })),
   });
 }

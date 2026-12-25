@@ -1328,3 +1328,5 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 运行 `node --test tests/planning/study-replay.test.mjs`，比较容量受限的合成计划在应用前后如何处理选修课。无需数据库或网络，结果输出到终端。
 
 在 Node 24 上运行 `node --test tests/planning/rule-resolution.test.mjs tests/planning/visit-policy.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+在 Node 24 上运行 `node --test tests/planning/study-concurrency.test.mjs tests/planning/study-risk-graph.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。

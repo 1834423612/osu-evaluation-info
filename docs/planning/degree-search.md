@@ -63,3 +63,9 @@ The maximum applies starting with the first term you select. Set a lower figure 
 Use the term's teaching campus for credit totals, even for a fully online course. Regional visitors can compare additional Columbus courses and tied workloads only within their selected terms. An approval-dependent comparison cannot be applied. The single-course and second-year defaults are conservative product limits. Never derive approval from a billing split. Only dated prior work can establish the planning threshold. Missing high-school dates, grades or registration evidence require review. [Campus change](https://campuschange.osu.edu/process.html) and [Fisher admission](https://fisher.osu.edu/undergraduate/admissions/current-buckeyes) use different evidence.
 
 An effective specialization is independent of college admission. Registration evidence is scoped to the selected offering. The audit uses the degree version at entry. Explicit applicable corrections can retire older evidence. Conflicting paths stay visible for advising. Edits and saves re-run term checks against the current inputs.
+
+### What if a course is missed?
+
+The first three risk checks share up to 1.5 seconds after preview. Expand a course for deeper analysis. Exclusion can move it earlier. Missing it freezes unaffected work through that term and moves unearned corequisites together. Losing a specific offering leaves other locations eligible. Forced terms, changed admission dates and unlocking a future plan are isolated experiments. The main result and saved credits do not change.
+
+A candidate window counts distinct terms. Confirmed windows need a complete scheduling witness. An optional extension adds two regular terms without enabling summer. The reported end of a conditional schedule is not necessarily the earliest possible end. An empty delay means it was not proved. Nodes, time and evidence can each limit the search. Confirm transfer, grade and program assumptions separately.

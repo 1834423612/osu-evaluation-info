@@ -107,6 +107,7 @@ export type ExistingMatch = {
   linked: boolean;
 };
 export type StudyPlan = {
+  risks?: import("./study-risk.ts").StudyRisk[];
   scenarioOnly?: true;
   witness?: StudyWitness;
   sequence?: SequenceReview;
@@ -153,13 +154,15 @@ export function studySnapshot(input: StudyInput) {
     input.catalog,
     input.catalogs,
     input.options,
+    policyVersion,
+    input.experiment,
     ...(input.sequence?.enabled ? [sequenceEvidence(input)] : []),
     studyPlanStamp(input.plan),
   ]);
 }
 
 type Prepared = ReturnType<typeof prepareStudy>;
-function createProblem(
+export function createProblem(
   input: StudyInput,
   profile: Prepared,
   route: Route,
@@ -1248,7 +1251,9 @@ function finalizeCandidate(
       policy: policyVersion,
     },
     ...(sequence && { sequence }),
-    ...(visit?.decision === "review" && { scenarioOnly: true }),
+    ...((visit?.decision === "review" || input.experiment) && {
+      scenarioOnly: true,
+    }),
     ...((solution.conflicts || conflict || evidenceBlocked) && {
       blockedByExisting: true,
     }),
@@ -1429,6 +1434,7 @@ export function applyReferenceSchedule(
     throw Error("stale_preview");
   const report = searchReportSchema.safeParse(preview.report);
   if (
+    input.experiment ||
     preview.scenarioOnly ||
     preview.blockedByExisting ||
     !report.success ||

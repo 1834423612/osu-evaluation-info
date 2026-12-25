@@ -1334,3 +1334,5 @@ Run `node --test tests/planning/study-candidate.test.mjs` on Node 24. Synthetic 
 Run `node --test tests/planning/study-replay.test.mjs` to compare capped electives before and after applying an isolated synthetic plan. It runs without a database or network and logs to the terminal.
 
 Run `node --test tests/planning/rule-resolution.test.mjs tests/planning/visit-policy.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/study-concurrency.test.mjs tests/planning/study-risk-graph.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.

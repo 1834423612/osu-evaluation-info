@@ -1,4 +1,5 @@
 import { departmentSurveys } from "./agriculture-credits.ts";
+import { allowsExperiment } from "./study-event.ts";
 import { studyIntent } from "./study-intent.ts";
 import { degreeCreditKey } from "./degree-overlap.ts";
 import {
@@ -109,6 +110,7 @@ export type StudyOptions = {
   regionalFrom?: string;
 };
 export type StudyInput = {
+  experiment?: import("./study-counterfactual.ts").Experiment;
   sequence?: import("./reference-solver-sequence.ts").SequenceRequest;
   tree: RefTree;
   catalog: ProgramCatalog;
@@ -1385,6 +1387,11 @@ export function prepareStudy(input: StudyInput) {
           !goal &&
           program.campuses.length &&
           !program.campuses.includes(r.campus)
+        )
+          return false;
+        if (
+          input.experiment &&
+          !allowsExperiment(input.experiment, code, term, r.campus)
         )
           return false;
         if (!eligibleInTerm(code, r, term)) return false;
