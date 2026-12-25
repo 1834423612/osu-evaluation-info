@@ -88,7 +88,7 @@ function offering(
   term: string,
   campus: Campus,
 ): Evidence | null | undefined {
-  const observedTerm = index.observed(term);
+  const observedTerm = index.observed(term, code, campus);
   if (!observedTerm) return undefined;
   const row = index.at(code, observedTerm, campus);
   if (row === undefined || row?.status === "inactive") return undefined;
@@ -120,7 +120,7 @@ function selection(
     .filter((x) => !!x);
   if (conflict || !index.accepts(term, campus, draft))
     return { ...selected, state: "conflict", evidence: alternatives };
-  if (!index.observed(term))
+  if (!index.observed(term, code, campus))
     return { ...selected, state: "unpublished", evidence: [] };
   if (
     row === null ||

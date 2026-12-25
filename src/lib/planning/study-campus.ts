@@ -1,3 +1,4 @@
+import { historyIndex } from "./study-offering-evidence.ts";
 import type { StudyInput, StudyOptions } from "./reference-profile.ts";
 import type { PlanCourse } from "./model.ts";
 import { periodLabel } from "./degree-policy.ts";
@@ -117,7 +118,27 @@ export function campusIndex(input: StudyInput) {
       options.visitMode !== "no_col" &&
       tree.program.career === "UGRD" &&
       visitingDraft(draft, home(term), term, options.degree?.entry));
-  function observed(term: string) {
+  const history = historyIndex(input);
+  const projected = new Map<string, TermOffering>();
+  function observed(term: string, code?: string, campus?: Campus) {
+    if (input.history && code && campus && options.forecast && term > latest) {
+      const seen = terms.find((t) => t[3] === term[3]);
+      const evidence = history.summary(code, term, campus);
+      const latestState = evidence?.observations.at(-1)?.state;
+      if (latestState === "ambiguous") return;
+      if (
+        !seen ||
+        latestState === "absent" ||
+        offerings.get(code)?.get(campus + "|" + seen) === undefined
+      ) {
+        const projection = history.projection(code, term, campus);
+        if (projection) {
+          projected.set([code, campus, projection.term].join("|"), projection);
+          return projection.term;
+        }
+        if (latestState === "absent") return;
+      }
+    }
     return terms.includes(term)
       ? term
       : options.forecast && term > latest
@@ -125,6 +146,8 @@ export function campusIndex(input: StudyInput) {
         : undefined;
   }
   function at(code: string, term: string, campus: Campus) {
+    if (!terms.includes(term))
+      return projected.get([code, campus, term].join("|"));
     return offerings.get(code)?.get(campus + "|" + term);
   }
   // On otherwise identical choices prefer a program-listed location,
@@ -165,8 +188,6 @@ export function campusIndex(input: StudyInput) {
     if (visitingDraft(draft, origin, term, options.degree?.entry)) return draft;
   }
   function candidates(code: string, term: string) {
-    const seen = observed(term);
-    if (!seen) return [];
     const pin = placements.get(code);
     if (pin && pin.term !== term) return [];
     const campuses = pin
@@ -175,7 +196,16 @@ export function campusIndex(input: StudyInput) {
         : []
       : allowed(term);
     return campuses.sort(compare(term)).flatMap((campus) => {
+      const seen = observed(term, code, campus);
+      if (!seen) return [];
       const row = at(code, seen, campus);
+      const summary = history.summary(code, term, campus);
+      if (
+        (summary?.reason === "ambiguous" &&
+          summary.observations.at(-1)?.state === "ambiguous") ||
+        (summary?.reason === "unavailable" && summary.known === 3)
+      )
+        return [];
       return row?.verifiedRules && exactHours(row) !== null ? [row] : [];
     });
   }
@@ -187,6 +217,7 @@ export function campusIndex(input: StudyInput) {
     input.catalog.campus !== "COL" &&
     home(term) === "COL";
   return {
+    history,
     catalogs,
     offerings,
     home,
@@ -205,6 +236,7 @@ export function campusIndex(input: StudyInput) {
 }
 
 export type ForecastReservation = {
+  history?: import("./study-offering-evidence.ts").OfferingEvidence;
   term: string;
   code: string;
   campus: Campus;
@@ -231,12 +263,22 @@ export function draftReservation(
     !index.accepts(term, campus, draft)
   )
     return null;
-  const observedTerm = index.observed(term);
+  const observedTerm = index.observed(term, code, campus);
   if (!observedTerm) return null;
   const exact = index.at(code, observedTerm, campus);
   const hours = exactHours(exact);
   if (exact?.verifiedRules && hours !== null)
-    return { term, code, observedTerm, campus, alternatives: [code], hours };
+    return {
+      term,
+      code,
+      observedTerm,
+      campus,
+      alternatives: [code],
+      hours,
+      ...(input.history?.state === "ready" && {
+        history: index.history.summary(code, term, campus),
+      }),
+    };
   if (exact !== undefined || !/^[A-Z& ]+ \d{4}$/.test(code)) return null;
   const family = (c: string) =>
     c.startsWith(code + ".") && /\.\d{1,2}$/.test(c);

@@ -59,9 +59,20 @@ export function rankVector(plan: StudyPlan, route: Route, s: Solution) {
     omissions,
     unresolved,
     Number(!!plan.budget?.remaining),
+    Number(!!plan.scenarioOnly),
     s.omitted,
     s.caution,
     Number(plan.picks.some((p) => p.conditional || p.credits === null)),
+    plan.picks.reduce(
+      (n, p) =>
+        n +
+        (p.history
+          ? Math.round(
+              1000 * (1 - (p.history.recencySupport ?? 0) * p.history.coverage),
+            )
+          : 0),
+      0,
+    ),
     plan.terms.reduce(
       (sum, t) => sum + Math.round((t.abovePreference ?? 0) * 1e6),
       0,

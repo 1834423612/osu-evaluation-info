@@ -158,8 +158,11 @@ export function replayDraftMove(
   if (
     from <= index.latest ||
     (pinned && pinned !== campus) ||
-    index.at(code, index.observed(from) ?? "", index.home(from)) !==
-      undefined ||
+    index.at(
+      code,
+      index.observed(from, code, index.home(from)) ?? "",
+      index.home(from),
+    ) !== undefined ||
     draftReservation(input, index, code, from, index.home(from))
   )
     throw Error("changed");

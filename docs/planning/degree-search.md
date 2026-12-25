@@ -69,3 +69,9 @@ An effective specialization is independent of college admission. Registration ev
 The first three risk checks share up to 1.5 seconds after preview. Expand a course for deeper analysis. Exclusion can move it earlier. Missing it freezes unaffected work through that term and moves unearned corequisites together. Losing a specific offering leaves other locations eligible. Forced terms, changed admission dates and unlocking a future plan are isolated experiments. The main result and saved credits do not change.
 
 A candidate window counts distinct terms. Confirmed windows need a complete scheduling witness. An optional extension adds two regular terms without enabling summer. The reported end of a conditional schedule is not necessarily the earliest possible end. An empty delay means it was not proved. Nodes, time and evidence can each limit the search. Confirm transfer, grade and program assumptions separately.
+
+### Seasonal evidence
+
+The original catalog remains authoritative for published terms. The optional history reader asks for public campus, career and page only. Each page must use the same publication time and accepted run vector. Unknown years keep their calendar positions. A full class counts as offered. A catalog row alone does not establish an available section.
+
+For unpublished terms the planner shows up to three prior observations of the same season. A recently cancelled offering with older support is a comparison only. If history fails to load, the previous single-season forecast remains available and labeled. After an edit or before saving, the browser refreshes the evidence and checks the version. V2 exports include counts and public observation states, excluding run IDs, internal scores and raw records.

@@ -118,7 +118,45 @@ const finding = z.strictObject({
   sourceIds: z.array(sourceId).refine(unique),
   action: z.enum(["show_rule", "compare", "retry", "inspect", "ask_advisor"]),
 });
+const seasonHistory = z
+  .strictObject({
+    observations: z
+      .array(
+        z.strictObject({
+          term,
+          state: z.enum(["offered", "absent", "unknown", "ambiguous"]),
+        }),
+      )
+      .length(3),
+    known: count.max(3),
+    observed: count.max(3),
+    simulationOnly: z.boolean(),
+    reason: z.enum([
+      "published",
+      "regular",
+      "limited",
+      "recent_absence",
+      "old",
+      "unavailable",
+      "rule_season",
+      "ambiguous",
+    ]),
+  })
+  .refine(
+    (v) =>
+      v.known ===
+        v.observations.filter(
+          (r) => r.state === "offered" || r.state === "absent",
+        ).length &&
+      v.observed ===
+        v.observations.filter((r) => r.state === "offered").length &&
+      v.observations.every(
+        (r, i) =>
+          !i || Number(r.term) - Number(v.observations[i - 1].term) === 10,
+      ),
+  );
 const detailedCourse = course.extend({
+  history: seasonHistory.optional(),
   id: courseId,
   origin: z.enum(["existing_unknown", "suggested", "practicum"]),
   reviewIds: z.array(reviewId).refine(unique),
@@ -144,6 +182,7 @@ const risk = z.strictObject({
     "not_applicable",
   ]),
   affected: z.array(code).refine(unique),
+  conditionalChain: z.boolean().optional(),
   provenDelayTerms: count.nullable(),
 });
 export const studyExportV2Schema = z
@@ -180,7 +219,7 @@ export const studyExportV2Schema = z
     sources: z.array(
       z.strictObject({
         id: sourceId,
-        kind: z.literal("catalog"),
+        kind: z.enum(["catalog", "history"]),
         term,
         campus,
       }),
@@ -239,6 +278,15 @@ export const studyExportV2Schema = z
               source.campus !== c.campus ||
               source.term > row.term
             : !!c.sourceId
+        )
+          invalid("sources");
+        if (
+          (c.history &&
+            (c.credits !== null ||
+              c.history.observations.some(
+                (r) => r.term >= row.term || r.term[3] !== row.term[3],
+              ))) ||
+          (source && source.kind === "history" && !c.history)
         )
           invalid("sources");
         if (

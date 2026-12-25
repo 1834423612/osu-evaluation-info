@@ -41,7 +41,10 @@ import {
   studyRequest,
   editedStudyGoal,
 } from "@/lib/planning/study-settings";
-import { loadStudyCatalog } from "@/lib/planning/study-catalog";
+import {
+  loadStudyCatalog,
+  loadStudyHistory,
+} from "@/lib/planning/study-catalog";
 import { loadSequence } from "@/lib/planning/reference-solver-sequence";
 import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
@@ -302,6 +305,7 @@ export function StudyBuilder({
         ...fresh,
         options: request.options,
       };
+      input.history = await loadStudyHistory(input, c.signal);
       if (useSequence) input.sequence = await loadSequence(input, c.signal);
       if (c.signal.aborted) return;
       const run = (trial: StudyInput) =>
@@ -386,6 +390,7 @@ export function StudyBuilder({
         options: request.options,
         ...fresh,
       };
+      base.history = await loadStudyHistory(base, c.signal);
       if (useSequence) base.sequence = await loadSequence(base, c.signal);
       if (c.signal.aborted) return null;
       const job = await adjustStudy(
@@ -533,11 +538,14 @@ export function StudyBuilder({
         AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
       );
       if (c.signal.aborted) return;
-      const checked = replayDraftMove(
-        { ...current.input, ...fresh, tree, plan: effectivePlan },
-        move,
-        plan,
-      );
+      const refreshed = {
+        ...current.input,
+        ...fresh,
+        tree,
+        plan: effectivePlan,
+      };
+      refreshed.history = await loadStudyHistory(refreshed, c.signal);
+      const checked = replayDraftMove(refreshed, move, plan);
       if (useSequence) checked.sequence = await loadSequence(checked, c.signal);
       if (c.signal.aborted) return;
       const next = applyReferenceSchedule(

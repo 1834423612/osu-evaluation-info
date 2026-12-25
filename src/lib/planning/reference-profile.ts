@@ -110,6 +110,7 @@ export type StudyOptions = {
   regionalFrom?: string;
 };
 export type StudyInput = {
+  history?: import("./reference-model.ts").StudyHistory;
   experiment?: import("./study-counterfactual.ts").Experiment;
   sequence?: import("./reference-solver-sequence.ts").SequenceRequest;
   tree: RefTree;
@@ -1458,6 +1459,7 @@ export function prepareStudy(input: StudyInput) {
         if (seenRows) {
           const key = JSON.stringify([
             { ...candidate, campus: undefined },
+            index.history.summary(code, term, row.campus),
             row.tags,
             row.title,
             program.campuses.includes(row.campus),

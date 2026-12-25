@@ -1336,3 +1336,7 @@ Run `node --test tests/planning/study-replay.test.mjs` to compare capped electiv
 Run `node --test tests/planning/rule-resolution.test.mjs tests/planning/visit-policy.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
 
 Run `node --test tests/planning/study-concurrency.test.mjs tests/planning/study-risk-graph.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/study-history.test.mjs tests/planning/reference-history.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/reference-history.pg18.mjs` from the repository root on Node 24 as a non-root user. The test creates an isolated PostgreSQL 18 cluster with synthetic records and removes it at exit. It does not use an application database. To compare seasons offline, run `node scripts/planning/history-backtest.mjs /path/to/public-observations.json` with a JSON array of dated public records including campus, career, program, code, courseId, offering, term, publishedAt, state and critical. It prints per-fold counts, including missing truth and abstentions, to standard output. The first publication of each held-out term is the cut-off. These checks make no enrollment promises.

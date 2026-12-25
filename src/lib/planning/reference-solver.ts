@@ -83,6 +83,7 @@ export {
 } from "./reference-profile.ts";
 export type { StudyIssue } from "./reference-needs.ts";
 export type Proposal = {
+  history?: import("./study-offering-evidence.ts").OfferingEvidence;
   conditional?: boolean;
   campus?: Campus;
   estimatedHours?: number;
@@ -156,6 +157,7 @@ export function studySnapshot(input: StudyInput) {
     input.options,
     policyVersion,
     input.experiment,
+    input.history,
     ...(input.sequence?.enabled ? [sequenceEvidence(input)] : []),
     studyPlanStamp(input.plan),
   ]);
@@ -1095,6 +1097,14 @@ function finalizeCandidate(
       path,
       term: profile.periods[picked.at],
       observedTerm: picked.observedTerm,
+      ...(input.history?.state === "ready" &&
+        picked.projected && {
+          history: profile.index.history.summary(
+            code,
+            profile.periods[picked.at],
+            picked.campus ?? input.catalog.campus,
+          ),
+        }),
       credits: picked.projected ? null : picked.amount / scale,
       campus: picked.campus,
       ...((picked.practicum ||
@@ -1251,7 +1261,14 @@ function finalizeCandidate(
       policy: policyVersion,
     },
     ...(sequence && { sequence }),
-    ...((visit?.decision === "review" || input.experiment) && {
+    ...((visit?.decision === "review" ||
+      input.experiment ||
+      picks.some((p) => p.history?.simulationOnly) ||
+      profile.reservations.some(
+        (r) =>
+          profile.index.history.summary(r.code, r.term, r.campus)
+            ?.simulationOnly,
+      )) && {
       scenarioOnly: true,
     }),
     ...((solution.conflicts || conflict || evidenceBlocked) && {

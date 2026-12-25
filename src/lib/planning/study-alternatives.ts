@@ -99,7 +99,7 @@ export function studyAlternatives(
     term: string,
     campus: Campus,
   ): StudyAlternative | undefined {
-    const observedTerm = index.observed(term);
+    const observedTerm = index.observed(term, p.code, campus);
     if (!observedTerm) return;
     const row = index.at(p.code, observedTerm, campus);
     const hours = exactHours(row);
@@ -128,7 +128,7 @@ export function studyAlternatives(
 
   function away(p: Placement, term: string) {
     const home = index.home(term);
-    const seen = index.observed(term);
+    const seen = index.observed(term, p.code, home);
     if (!seen || index.at(p.code, seen, home) !== undefined) return;
     const kind = term === p.scheduledTerm ? "other-campus" : "earlier";
     if (home === "COL") {

@@ -224,7 +224,7 @@ export function collegeHours(input: StudyInput, preview: StudyPlan) {
       !conflicts.has(code + "|" + term) &&
       semesterCampus(plan, term) === index.home(date) &&
       index.accepts(date, campus, draft) &&
-      index.observed(date) === observed &&
+      index.observed(date, code, campus) === observed &&
       (!identity ||
         (course.id &&
           proof.has(course.id) &&
@@ -256,7 +256,7 @@ export function collegeHours(input: StudyInput, preview: StudyPlan) {
     const usable =
       current &&
       index.accepts(pick.term, campus, index.visit(pick.code, pick.term)) &&
-      index.observed(pick.term) === pick.observedTerm &&
+      index.observed(pick.term, pick.code, campus) === pick.observedTerm &&
       row?.verifiedRules &&
       (seasonal
         ? pick.credits === null && pick.estimatedHours === hours

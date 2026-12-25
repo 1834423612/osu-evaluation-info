@@ -48,16 +48,25 @@ export function studyExportV2(
     courses: row.courses.map(
       (course): StudyDocumentV2["terms"][number]["courses"][number] => {
         const { code, campus, observedTerm } = course;
+        const item = [...preview.picks, ...(preview.reservations ?? [])].find(
+          (x) => x.code === code && x.term === row.term && x.campus === campus,
+        );
+        const h = item?.history;
+        const kind =
+          h && observedTerm && !input.catalog.terms.includes(observedTerm)
+            ? "history"
+            : "catalog";
         let sourceId: string | null = null;
         if (observedTerm) {
           const existing = sources.find(
-            (s) => s.campus === campus && s.term === observedTerm,
+            (s) =>
+              s.kind === kind && s.campus === campus && s.term === observedTerm,
           );
           sourceId = existing?.id ?? "s" + (sources.length + 1);
           if (!existing)
             sources.push({
               id: sourceId,
-              kind: "catalog",
+              kind,
               term: observedTerm,
               campus,
             });
@@ -76,6 +85,18 @@ export function studyExportV2(
         if (course.estimatedHours !== null) assumptions.add("forecast_hours");
         return {
           ...course,
+          ...(h && {
+            history: {
+              known: h.known,
+              observed: h.observed,
+              reason: h.reason,
+              simulationOnly: h.simulationOnly,
+              observations: h.observations.map(({ term, state }) => ({
+                term,
+                state,
+              })),
+            },
+          }),
           id: "c" + ++position,
           origin:
             course.source === "existing" ? "existing_unknown" : course.source,
@@ -138,6 +159,7 @@ export function studyExportV2(
             ),
           ),
         ],
+        ...(r.conditionalChain && { conditionalChain: true }),
         provenDelayTerms: r.provenDelayTerms,
       })),
   });
