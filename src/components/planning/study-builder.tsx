@@ -68,6 +68,7 @@ type Props = {
   save: (p: Plan, copy: boolean, title: string) => void;
 };
 type Job = StudyJob & {
+  riskRemaining?: number;
   unapplied?: boolean;
   restored?: boolean;
   id: string;
@@ -278,6 +279,7 @@ export function StudyBuilder({
     const jump = scrollNext.current;
     scrollNext.current = false;
     const c = begin();
+    const deadline = performance.now() + 40000;
     setBackground(!jump);
     setStatus("loading");
     setJob(null);
@@ -302,7 +304,12 @@ export function StudyBuilder({
       };
       if (useSequence) input.sequence = await loadSequence(input, c.signal);
       if (c.signal.aborted) return;
-      const run = (trial: StudyInput) => runStudyWorker(trial, c.signal);
+      const run = (trial: StudyInput) =>
+        runStudyWorker(
+          trial,
+          c.signal,
+          Math.max(0, deadline - performance.now()),
+        );
       const baseline = await previewStudy(input, run, plan, mode);
       let result = baseline;
       let unapplied = false;
@@ -323,7 +330,16 @@ export function StudyBuilder({
         }
       }
       if (c.signal.aborted) return;
-      setJob({ id, ...result, restored: !jump, unapplied });
+      setJob({
+        id,
+        ...result,
+        restored: !jump,
+        unapplied,
+        riskRemaining: Math.max(
+          0,
+          Math.min(1500, deadline - performance.now()),
+        ),
+      });
       if (jump) showPreview();
     } catch (e) {
       if (!c.signal.aborted)
@@ -355,6 +371,7 @@ export function StudyBuilder({
       return t("Wait for recalculation.", "请等待当前计算完成。");
     const c = begin();
     setStatus("solving");
+    const deadline = performance.now() + 40000;
     setBackground(false);
     try {
       const fresh = await loadStudyCatalog(
@@ -374,7 +391,12 @@ export function StudyBuilder({
       const job = await adjustStudy(
         base,
         next,
-        (i) => runStudyWorker(i, c.signal),
+        (i) =>
+          runStudyWorker(
+            i,
+            c.signal,
+            Math.max(0, deadline - performance.now()),
+          ),
         plan,
         mode,
         current.preview,
@@ -385,7 +407,14 @@ export function StudyBuilder({
       setSelectedLinks(null);
       setAcknowledge(false);
       setPublishedOnly(false);
-      setJob({ id, ...job });
+      setJob({
+        id,
+        ...job,
+        riskRemaining: Math.max(
+          0,
+          Math.min(1500, deadline - performance.now()),
+        ),
+      });
       if (focus) {
         requestAnimationFrame(() =>
           requestAnimationFrame(() => {
@@ -876,6 +905,7 @@ export function StudyBuilder({
               </p>
             )}
             <StudyPreview
+              riskRemaining={active ? 0 : current.riskRemaining}
               adjust={adjust}
               draft={move}
               controls={

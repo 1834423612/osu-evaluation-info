@@ -100,7 +100,8 @@ try {
     await page.addInitScript(() => {
       const post = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (message, ...rest) {
-        if (message?.tree?.version?.treeId && message.options && message.plan)
+        const input = message?.type === "solve" ? message.input : message;
+        if (input?.tree?.version?.treeId && input.options && input.plan)
           void window.recordStudySolve();
         return post.call(this, message, ...rest);
       };
