@@ -8,7 +8,7 @@ import {
   specialExperience,
 } from "./degree-fit.ts";
 import { minimums } from "./reference-plan.ts";
-import { units, scale, dependencies } from "./reference-optimizer.ts";
+import { units, scale, dependencies, type Slot } from "./reference-optimizer.ts";
 
 type Profile = ReturnType<typeof prepareStudy>;
 type Need = Route["needs"][number];
@@ -244,6 +244,13 @@ export function balancePools(p: Profile, r: Route) {
     Object.hasOwn(p.fixed, n.code) || shared.has(n.code);
   const swapped = new Set<number>();
   const program = p.projection.tree.program;
+  function missingPrerequisites(slots: Slot[], others: ReadonlySet<string>) {
+    return Math.min(
+      ...slots.map((s) =>
+        s.depends.reduce((sum, pred) => sum + missingSupport(pred, others), 0),
+      ),
+    );
+  }
   function difficulty(code: string, others: ReadonlySet<string>) {
     const slots = p.reachable.get(code);
     if (!slots?.length) return 50;
@@ -261,13 +268,8 @@ export function balancePools(p: Profile, r: Route) {
           )
         );
       });
-    const requirements = Math.min(
-      ...slots.map((s) =>
-        s.depends.reduce((sum, pred) => sum + missingSupport(pred, others), 0),
-      ),
-    );
     return (
-      requirements +
+      missingPrerequisites(slots, others) +
       Number(!!project) * 5 +
       Number(!!row && specialExperience(row)) * 4 +
       Number(!!row && restrictedToAnotherProgram(row, program)) * 6 +
@@ -446,6 +448,26 @@ export function balancePools(p: Profile, r: Route) {
     needs[at] = need;
     amounts[at] = value(p, need);
     delta.forEach((d, i) => (totals[i] += d));
+  }
+  // Saved courses can occupy every remaining slot in a pool. Keep comparing
+  // the prerequisites of unresolved alternatives even then, without making
+  // any of their original slots available to the placement search.
+  if (p.locked.length) {
+    for (const need of needs) {
+      if (immutable(need) || p.reachable.get(need.code)?.length) continue;
+      const pool = nodes.get(need.path)?.options;
+      const slots = p.slots.get(need.code);
+      if (
+        !slots?.length ||
+        !pool ||
+        pool.length < 2 ||
+        pool.some((code) => p.reachable.get(code)?.length)
+      )
+        continue;
+      const others = new Set(selected);
+      others.delete(need.code);
+      cost += missingPrerequisites(slots, others);
+    }
   }
   // An optional published pool can meet a joint floor after the subtree was
   // compiled. Do not suppress any count, manual, or unresolved child issue.

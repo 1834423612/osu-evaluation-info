@@ -238,6 +238,67 @@ test("R replay retains the same unresolved elective requirement across a full sa
   assert.equal(preview.gaps[0].detail, "TEST 9999");
   assert.equal(recheck(input, preview).state, "stable");
 });
+test("R full heavy-course slots preserve the better supported elective gap on reopen", () => {
+  const input = fixture(
+    {
+      children: [
+        {
+          options: ["TEST 1001", "TEST 1002", "TEST 1003"],
+          rules: [rule("xfromcourseset", 2, "courses")],
+        },
+        "TEST 1004",
+      ],
+    },
+    {
+      terms: ["1272", "1278"],
+      options: {
+        count: 2,
+        sensitive: ["TEST"],
+        heavyLimit: 1,
+        degree: {
+          entry: "1272",
+          graduation: "1278",
+          admission: "pending",
+          education: "legacy",
+          complete: true,
+        },
+      },
+      "TEST 1001": {
+        terms: ["1278"],
+        rules: [
+          clause({ op: "any", args: [course("TEST 9999"), { op: "permission" }] }),
+        ],
+      },
+      "TEST 1002": {
+        terms: ["1278"],
+        rules: [
+          clause({
+            op: "minimum_grade",
+            grade: "C",
+            arg: { op: "any", args: [course("TEST 1003"), course("TEST 9998")] },
+          }),
+        ],
+      },
+      "TEST 1003": { terms: ["1272"] },
+      "TEST 1004": { terms: ["1278"] },
+    },
+  );
+  const preview = solveReference(input);
+  assert.deepEqual(preview.picks.map((p) => p.code), ["TEST 1003", "TEST 1004"]);
+  assert.deepEqual(preview.gaps.map((g) => [g.kind, g.title]), [
+    ["prior", "TEST 1002"],
+  ]);
+  const plan = save(input, preview);
+  const reopened = solveReference({ ...input, plan });
+  assert.deepEqual(reopened.picks, []);
+  assert.deepEqual(reopened.gaps, preview.gaps);
+  assert.equal(recheck(input, preview).state, "stable");
+  input.options.heavyLimit = 2;
+  const unlocked = solveReference({ ...input, plan });
+  assert.deepEqual(unlocked.picks.map((p) => [p.code, p.conditional]), [
+    ["TEST 1002", true],
+  ]);
+});
 test("R replay considers a smaller elective before presenting a capped two-term plan", () => {
   const input = limited();
   const before = structuredClone(input);
