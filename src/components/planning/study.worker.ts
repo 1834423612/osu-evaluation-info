@@ -61,7 +61,10 @@ self.onmessage = (event: MessageEvent) => {
     switch (job.type) {
       case "risk":
         result = probeRisks(job.input, job.preview, {
-          deadline,
+          // The client creates one dedicated worker per job. Its local clock
+          // starts at creation, so startup and decoding consume the short
+          // automatic budget too. Do not restart it after loading the module.
+          deadline: job.request ? deadline : job.remainingMs,
           request: job.request,
         });
         break;

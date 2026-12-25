@@ -429,6 +429,21 @@ test("the actual worker honors old calls and echoes the typed identity without c
     };
     const reply = send(job);
     assert.equal(readStudyReply(job, reply)?.ok, true, job.type);
+    if (job.type === "risk") {
+      // This worker starts late under load. Module startup and decoding have
+      // already consumed the entire automatic analysis budget.
+      const clock = t.mock.method(performance, "now", () => 1550);
+      try {
+        const late = send(job);
+        assert.equal(readStudyReply(job, late)?.ok, true);
+        assert.ok(late.result.length);
+        assert.equal(late.result[0].outcome, "incomplete");
+        assert.equal(late.result[0].provenDelayTerms, null);
+        assert.equal(late.result[0].reason, "budget");
+      } finally {
+        clock.mock.restore();
+      }
+    }
     for (const bad of [
       { remainingMs: Infinity },
       { remainingMs: -1 },
