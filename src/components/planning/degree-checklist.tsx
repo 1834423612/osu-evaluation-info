@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import type { DegreeRow, DegreeState } from "@/lib/planning/degree-check";
@@ -54,8 +55,8 @@ const states: Record<DegreeState, [Label, string]> = {
 };
 
 const sections = {
-  seminars: ["Orientation and seminars", "入学课与研讨课"],
   foundations: ["GE foundations", "通识基础课"],
+  seminars: ["Orientation and seminars", "入学课与研讨课"],
   themes: ["GE themes", "通识主题课"],
   additional: ["Other degree requirements", "其他学位要求"],
 } satisfies Record<string, Label>;
@@ -197,8 +198,16 @@ function RequirementItem({ row, locale }: { row: DegreeRow; locale: Locale }) {
   return (
     <li
       data-degree-state={phase}
-      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 py-3 wrap-anywhere @min-[640px]/checklist:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_8rem]"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-1 py-2.5 wrap-anywhere @min-[420px]/checklist:gap-x-3 @min-[420px]/checklist:px-2"
     >
+      <span
+        className={
+          "row-span-2 grid size-7 place-items-center rounded-full @min-[420px]/checklist:size-8 " +
+          tones[phase].label
+        }
+      >
+        <Iconify iconify={icon} size={18} strokeWidth={2} />
+      </span>
       <div className="min-w-0 font-medium">
         {area ? translate(area) : row.key}
         {detail && (
@@ -209,34 +218,39 @@ function RequirementItem({ row, locale }: { row: DegreeRow; locale: Locale }) {
       </div>
       <span
         className={
-          "col-start-2 row-start-1 inline-flex min-h-6 items-center gap-1 self-start justify-self-end rounded-md px-2 py-0.5 text-meta font-medium whitespace-nowrap @min-[640px]/checklist:col-start-3 " +
+          "inline-flex min-h-6 items-center rounded-md px-1.5 py-0.5 text-meta font-medium whitespace-nowrap " +
           tones[phase].label
         }
       >
-        <Iconify iconify={icon} size={15} />
         {translate(state)}
       </span>
-      {(row.codes.length > 0 || note) && (
-        <div className="col-span-2 grid min-w-0 gap-1 text-meta text-muted-foreground @min-[640px]/checklist:col-span-1 @min-[640px]/checklist:col-start-2 @min-[640px]/checklist:row-start-1">
+      {row.codes.length > 0 && (
+        <div className="col-span-2 col-start-2 grid min-w-0 gap-1 text-meta tabular-nums">
           {row.codes.map((code, i) => (
-            <div key={code}>
-              <span className="font-semibold text-foreground tabular-nums">
-                {code}
-              </span>
-              {row.source[i] && " · " + translate(sources[row.source[i]])}
+            <div
+              key={code}
+              className="flex flex-wrap items-baseline justify-between gap-x-2"
+            >
+              <span className="font-semibold">{code}</span>
+              {row.source[i] && (
+                <span className="text-muted-foreground">
+                  <span className="sr-only"> · </span>
+                  {translate(sources[row.source[i]])}
+                </span>
+              )}
             </div>
           ))}
-          {note && (
-            <p
-              className={
-                "m-0 max-w-prose leading-relaxed " +
-                (phase === "check" ? "text-warning" : "")
-              }
-            >
-              {note}
-            </p>
-          )}
         </div>
+      )}
+      {note && (
+        <p
+          className={
+            "col-span-2 col-start-2 m-0 max-w-prose text-meta leading-relaxed " +
+            (phase === "check" ? "text-warning" : "text-muted-foreground")
+          }
+        >
+          {note}
+        </p>
       )}
     </li>
   );
@@ -288,103 +302,162 @@ export function DegreeChecklist({
     const items = rows.filter((row) => group(row.key) === key);
     if (!items.length) return [];
     const priority = items.filter((row) => progress(row) === "check");
-    return [{ key, heading, items, priority }];
+    const rest = items.filter((row) => progress(row) !== "check");
+    return [
+      {
+        key,
+        heading,
+        items: [...priority, ...rest],
+        priority: priority.length,
+      },
+    ];
   });
-  const firstCheck = groups.find((g) => g.priority.length);
+  const completed = rows.filter(complete).length;
   return (
     <section
       className="@container/checklist min-w-0 text-control"
       data-degree-checklist
     >
-      <header className="grid gap-3 pb-4">
-        <h3 className="m-0 text-section-title font-semibold">
-          {t("Degree checklist", "毕业要求清单")}
-        </h3>
-        <div
-          className="flex h-2 overflow-hidden rounded-full bg-muted"
-          aria-hidden="true"
-        >
-          {breakdown.map(
-            ({ count, bar }) =>
-              count > 0 && (
-                <span
-                  key={bar}
-                  className={bar}
-                  style={{ width: (100 * count) / rows.length + "%" }}
-                />
-              ),
-          )}
-        </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-meta font-medium tabular-nums @min-[640px]/checklist:flex @min-[640px]/checklist:flex-wrap @min-[640px]/checklist:gap-x-5">
-          {breakdown.map(({ label, bar }) => (
-            <span key={bar} className="inline-flex items-baseline gap-1.5">
-              <span
-                className={"size-2 shrink-0 rounded-sm " + bar}
-                aria-hidden="true"
-              />
-              {label}
-            </span>
-          ))}
-        </div>
-        <p className="m-0 max-w-prose text-meta text-muted-foreground">
-          {t(
-            "Forecasts carry no earned credit. Confirm each requirement in your degree audit.",
-            "预测课程不计入已修学分。各项毕业要求请以学位审核为准。",
-          )}
-        </p>
-      </header>
-      {groups.map(({ key, heading, items, priority }) => {
-        const count = items.filter(complete).length;
-        const note = sectionNote(key, items, locale);
-        const checked = items.filter((row) => progress(row) !== "check");
-        return (
-          <details
-            key={key}
-            data-degree-group={key}
-            className="group/check border-t border-border"
-            open={firstCheck ? key === firstCheck.key : count < items.length}
+      <header className="grid items-center gap-x-6 gap-y-3 pb-4 @min-[800px]/checklist:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className="d-radial-progress shrink-0 text-success ring-4 ring-border/50 ring-inset"
+            role="progressbar"
+            aria-label={t("Requirements completed", "已完成要求")}
+            aria-valuenow={completed}
+            aria-valuemin={0}
+            aria-valuemax={rows.length}
+            style={
+              {
+                "--d-value": Math.round((100 * completed) / rows.length),
+                "--d-size": "4rem",
+                "--d-thickness": "4px",
+              } as CSSProperties
+            }
           >
-            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-sm py-2 font-semibold hover:text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
-              <Iconify
-                iconify="lucide:chevron-down"
-                size={16}
-                className="shrink-0 -rotate-90 text-muted-foreground group-open/check:rotate-0"
-              />
-              <span className="grid min-w-0 flex-1 items-baseline gap-x-3 gap-y-0.5 wrap-anywhere @min-[540px]/checklist:flex">
-                {t(...heading)}
-                {priority.length > 0 && (
-                  <span className="text-meta font-medium text-warning tabular-nums">
-                    {t(
-                      priority.length + " to check",
-                      priority.length + " 项需处理",
-                    )}
-                  </span>
-                )}
+            <span className="text-card-title font-semibold text-foreground tabular-nums">
+              {completed}
+              <span className="text-meta font-normal text-muted-foreground">
+                {" "}
+                / {rows.length}
               </span>
-              <span
-                className={
-                  "shrink-0 text-meta font-medium tabular-nums " +
-                  (count === items.length
-                    ? "text-success"
-                    : "text-muted-foreground")
-                }
-              >
-                {t("Completed", "已完成")} {count} / {items.length}
-              </span>
-            </summary>
-            {note && (
-              <p className="m-0 rounded-md bg-muted/60 px-3 py-2 text-meta text-muted-foreground">
-                {note}
-              </p>
+            </span>
+          </span>
+          <div>
+            <h3 className="m-0 text-section-title font-semibold">
+              {t("Degree checklist", "毕业要求清单")}
+            </h3>
+            <p className="m-0 mt-1 max-w-prose text-meta text-muted-foreground">
+              {t(
+                "Forecasts carry no earned credit. Confirm each requirement in your degree audit.",
+                "预测课程不计入已修学分。各项毕业要求请以学位审核为准。",
+              )}
+            </p>
+          </div>
+        </div>
+        <div className="grid min-w-0 gap-2">
+          <div
+            className="flex h-2.5 gap-0.5 overflow-hidden rounded-sm"
+            aria-hidden="true"
+          >
+            {breakdown.map(({ count, bar }) =>
+              Array.from({ length: count }, (_, i) => (
+                <span
+                  key={bar + i}
+                  className={"min-w-0 flex-1 rounded-xs " + bar}
+                />
+              )),
             )}
-            <ul className="m-0 list-none divide-y divide-border/65 p-0">
-              {[...priority, ...checked].map((row) => (
-                <RequirementItem key={row.key} row={row} locale={locale} />
-              ))}
-            </ul>
-          </details>
-        );
-      })}
+          </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-meta font-medium tabular-nums @min-[1024px]/checklist:flex @min-[1024px]/checklist:flex-wrap @min-[1024px]/checklist:justify-between">
+            {breakdown.map(({ label, bar }) => (
+              <span key={bar} className="inline-flex items-baseline gap-1.5">
+                <span
+                  className={"size-2 shrink-0 rounded-sm " + bar}
+                  aria-hidden="true"
+                />
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </header>
+      <div
+        className={
+          groups.length > 1
+            ? "gap-6 @min-[840px]/checklist:columns-2"
+            : undefined
+        }
+      >
+        {groups.map(({ key, heading, items, priority }) => {
+          const count = items.filter(complete).length;
+          const note = sectionNote(key, items, locale);
+          return (
+            <details
+              key={key}
+              data-degree-group={key}
+              className="group/check break-inside-avoid-column pb-3"
+              open={count < items.length}
+            >
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-lg bg-muted px-2 py-2 hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring @min-[420px]/checklist:px-3 [&::-webkit-details-marker]:hidden">
+                <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
+                  <span className="text-card-title font-semibold">
+                    {t(...heading)}
+                  </span>
+                  {priority > 0 && (
+                    <span className="text-meta font-medium text-warning tabular-nums">
+                      {t(priority + " to check", priority + " 项需处理")}
+                    </span>
+                  )}
+                </span>
+                <span
+                  className={
+                    "grid min-w-14 shrink-0 justify-items-end gap-1 text-meta font-medium tabular-nums " +
+                    (count === items.length
+                      ? "text-success"
+                      : "text-muted-foreground")
+                  }
+                >
+                  <span>
+                    <span className="@max-[300px]/checklist:sr-only">
+                      {t("Completed", "已完成")}{" "}
+                    </span>
+                    {count} / {items.length}
+                  </span>
+                  <span
+                    className="flex h-1.5 w-full gap-0.5"
+                    aria-hidden="true"
+                  >
+                    {items.map((row) => (
+                      <span
+                        key={row.key}
+                        className={
+                          "flex-1 rounded-xs " + tones[progress(row)].bar
+                        }
+                      />
+                    ))}
+                  </span>
+                </span>
+                <Iconify
+                  iconify="lucide:chevron-down"
+                  size={16}
+                  className="shrink-0 -rotate-90 text-muted-foreground group-open/check:rotate-0"
+                />
+              </summary>
+              {note && (
+                <p className="m-0 px-2 pt-2 text-meta text-muted-foreground">
+                  {note}
+                </p>
+              )}
+              <ul className="m-0 list-none divide-y divide-border/65 p-0">
+                {items.map((row) => (
+                  <RequirementItem key={row.key} row={row} locale={locale} />
+                ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
     </section>
   );
 }
