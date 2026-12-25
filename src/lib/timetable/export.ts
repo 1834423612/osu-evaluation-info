@@ -11,7 +11,7 @@ import { sheetLayout, type SheetOptions } from "./sheet.ts";
 const width = 1100,
   height = 850; // landscape US Letter, 100 logical units / inch
 const scale = 2;
-const canvasPage = () => {
+export const canvasPage = () => {
   const canvas = document.createElement("canvas");
   canvas.width = width * scale;
   canvas.height = height * scale;
@@ -20,6 +20,38 @@ const canvasPage = () => {
   ctx.scale(scale, scale);
   return { canvas, ctx };
 };
+
+export function pageFont(size: number, bold = false) {
+  return (
+    (bold ? "600 " : "400 ") +
+    size +
+    'px "Segoe UI", "Noto Sans CJK SC", sans-serif'
+  );
+}
+
+export function pageLine(
+  ctx: CanvasRenderingContext2D,
+  content: string,
+  x: number,
+  y: number,
+  w: number,
+  size = 14,
+  bold = false,
+  color = "#252130",
+  align: "left" | "right" = "left",
+) {
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.font = pageFont(size, bold);
+  if (ctx.measureText(content).width > w) {
+    const chars = Array.from(content);
+    while (chars.length && ctx.measureText(chars.join("") + "…").width > w)
+      chars.pop();
+    content = chars.join("") + "…";
+  }
+  ctx.fillText(content, x, y, w);
+}
+
 function renderPages(options: SheetOptions) {
   const { week, locale, table, busyOnly, wholeTerm } = options;
   const t = (a: string, b: string) => text(locale, a, b),
@@ -49,18 +81,7 @@ function renderPages(options: SheetOptions) {
     bold = false,
     color = "#252130",
   ) {
-    ctx.fillStyle = color;
-    ctx.font =
-      (bold ? "600 " : "400 ") +
-      size +
-      'px "Segoe UI", "Noto Sans CJK SC", sans-serif';
-    if (ctx.measureText(content).width > w) {
-      const chars = Array.from(content);
-      while (chars.length && ctx.measureText(chars.join("") + "…").width > w)
-        chars.pop();
-      content = chars.join("") + "…";
-    }
-    ctx.fillText(content, x, y, w);
+    pageLine(ctx, content, x, y, w, size, bold, color);
   }
   const grey = "#526170",
     ink = "#1f2933",
@@ -71,10 +92,7 @@ function renderPages(options: SheetOptions) {
   const margin = 34,
     total = width - 2 * margin;
   function fontWidth(s: string, size: number, bold = false) {
-    ctx.font =
-      (bold ? "600 " : "400 ") +
-      size +
-      'px "Segoe UI", "Noto Sans CJK SC", sans-serif';
+    ctx.font = pageFont(size, bold);
     return ctx.measureText(s).width;
   }
   function centered(
@@ -432,13 +450,17 @@ function renderPages(options: SheetOptions) {
   }
   return pages;
 }
+export function pageImage(page: HTMLCanvasElement) {
+  const image = page.toDataURL("image/png");
+  if (!image.startsWith("data:image/png")) throw Error("Image unavailable");
+  return image;
+}
+
 export async function renderSchedule(options: SheetOptions) {
   await document.fonts.ready;
   const pages = renderPages(options);
   try {
-    const images = pages.map((page) => page.toDataURL("image/png"));
-    if (images.some((image) => !image.startsWith("data:image/png")))
-      throw Error("Image unavailable");
+    const images = pages.map(pageImage);
     const file =
       (options.busyOnly ? "Busy" : "Schedule") +
       "-" +
@@ -448,20 +470,28 @@ export async function renderSchedule(options: SheetOptions) {
     for (const page of pages) page.width = page.height = 0;
   }
 }
+export function saveBlob(blob: Blob, file: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.download = file;
+  anchor.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  anchor.click();
+}
+
 export async function saveSchedule(
   preview: Awaited<ReturnType<typeof renderSchedule>>,
   format: "png" | "pdf",
   page: number,
 ) {
   const { file, images } = preview;
-  const anchor = document.createElement("a");
-  anchor.download =
-    file +
-    (format === "png" && images.length > 1 ? "-" + (page + 1) : "") +
-    "." +
-    format;
-  if (format === "png") anchor.href = images[page];
-  else {
+  if (format === "png") {
+    const anchor = document.createElement("a");
+    anchor.download =
+      file + (images.length > 1 ? "-" + (page + 1) : "") + ".png";
+    anchor.href = images[page];
+    anchor.click();
+  } else {
     const pdf = (await import("pdfmake/build/pdfmake")).default;
     const fonts = (await import("pdfmake/build/vfs_fonts")).default;
     pdf.addVirtualFileSystem(fonts);
@@ -478,9 +508,6 @@ export async function saveSchedule(
         })),
       })
       .getBlob();
-    const url = URL.createObjectURL(blob);
-    anchor.href = url;
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    saveBlob(blob, file + ".pdf");
   }
-  anchor.click();
 }

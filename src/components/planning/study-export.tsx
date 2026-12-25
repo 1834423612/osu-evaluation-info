@@ -1,0 +1,274 @@
+"use client";
+
+import Image from "next/image.js";
+import { useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Iconify } from "@/components/ui/icons";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { text, type Locale } from "@/lib/i18n";
+import { studyExport, type StudyDocument } from "@/lib/planning/study-export";
+import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
+
+type Props = { input: StudyInput; preview: StudyPlan; locale: Locale };
+type Format = "pdf" | "png" | "json";
+
+export function StudyExport({ input, preview, locale }: Props) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        data-study-export
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!preview.terms.length}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Iconify iconify="lucide:download" size={16} />
+        {t("Export plan", "导出规划")}
+      </Button>
+      <WorkspaceDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t("Export preview", "导出预览")}
+        description={t(
+          "Includes courses in this plan. Grades and original reports stay private.",
+          "文件仅含本次规划的课程与安排，不含成绩或报告原文。",
+        )}
+        closeLabel={t("Close", "关闭")}
+        detectFormChanges={false}
+        className="w-[min(980px,calc(100vw-32px))]"
+      >
+        {open && <Preview input={input} preview={preview} locale={locale} />}
+      </WorkspaceDialog>
+    </>
+  );
+}
+
+function Preview({ input, preview, locale }: Props) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const plan = useMemo(
+    () => studyExport(input, preview, locale),
+    [input, preview, locale],
+  );
+  const [format, setFormat] = useState<Format>("pdf");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const [retry, again] = useState(0);
+  const [render, setRender] = useState<{
+    plan: StudyDocument;
+    images: string[] | null;
+  }>();
+  const [page, setPage] = useState(0);
+  const [zoom, setZoom] = useState(false);
+  const [viewed, setViewed] = useState<string>();
+  const json = format === "json" ? JSON.stringify(plan, null, 2) : null;
+  const images = render?.plan === plan ? render.images : undefined;
+  const current = Math.min(page, (images?.length ?? 1) - 1);
+  const canSave = !!json || (!!images && viewed === images[current]);
+  useEffect(() => {
+    let active = true;
+    void import("@/lib/planning/study-export-sheet")
+      .then(({ studyImages }) => (active ? studyImages(plan, locale) : null))
+      .then(
+        (images) => {
+          if (active) setRender({ plan, images });
+        },
+        () => {
+          if (active) setRender({ plan, images: null });
+        },
+      );
+    return () => {
+      active = false;
+    };
+  }, [plan, locale, retry]);
+
+  async function download() {
+    if (saving || !canSave) return;
+    setSaving(true);
+    setError(false);
+    try {
+      const { saveSchedule, saveBlob } = await import("@/lib/timetable/export");
+      const file =
+        "WahO-Study-Plan-" +
+        plan.terms[0].term +
+        "-" +
+        plan.terms[plan.terms.length - 1].term;
+      if (format === "json" && json)
+        saveBlob(
+          new Blob([json], { type: "application/json;charset=utf-8" }),
+          file + ".json",
+        );
+      else if (format !== "json" && images)
+        await saveSchedule({ images, file }, format, current);
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+  const imageAlt = t("Study plan preview", "学业规划预览");
+  const label = format.toUpperCase();
+  return (
+    <div className="grid min-w-0 gap-3" data-telemetry-private>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <ToggleGroup
+          type="single"
+          disabled={saving}
+          aria-label={t("File format", "文件格式")}
+          value={format}
+          onValueChange={(value) => {
+            if (value === "pdf" || value === "png" || value === "json") {
+              setFormat(value);
+              setError(false);
+            }
+          }}
+          className="max-sm:w-full"
+        >
+          {(["pdf", "png", "json"] as const).map((key) => (
+            <ToggleGroupItem
+              key={key}
+              value={key}
+              className="min-h-10 max-sm:flex-1"
+            >
+              {key.toUpperCase()}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <span className="text-meta text-muted-foreground">
+          {format === "json"
+            ? t(
+                "Structured data for AI and other tools",
+                "供 AI 等工具读取的结构化数据",
+              )
+            : format === "pdf"
+              ? t("All pages · US Letter", "全部页面 · 美式信纸")
+              : t("Image of this page", "当前页图片")}
+        </span>
+      </div>
+      {json ? (
+        <pre
+          tabIndex={0}
+          role="region"
+          aria-label={t("JSON preview", "JSON 预览")}
+          data-vaul-no-drag
+          className="m-0 max-h-[52dvh] min-w-0 overflow-auto overscroll-contain rounded-lg border border-border bg-background p-3 font-mono text-meta leading-relaxed wrap-anywhere whitespace-pre-wrap select-text"
+        >
+          {json}
+        </pre>
+      ) : images ? (
+        <div
+          key={current}
+          data-vaul-no-drag
+          tabIndex={0}
+          role="region"
+          aria-label={imageAlt}
+          className="max-h-[52dvh] min-w-0 overflow-auto overscroll-contain rounded-lg border border-border bg-white"
+        >
+          <Image
+            unoptimized
+            loading="eager"
+            src={images[current]}
+            onLoad={() => setViewed(images[current])}
+            onError={() => setRender({ plan, images: null })}
+            alt={imageAlt + " · " + (current + 1) + " / " + images.length}
+            width={2200}
+            height={1700}
+            className={
+              zoom
+                ? "h-auto w-[1100px] max-w-none select-auto [-webkit-touch-callout:default]"
+                : "mx-auto h-auto max-h-[52dvh] w-auto max-w-full object-contain select-auto [-webkit-touch-callout:default]"
+            }
+          />
+        </div>
+      ) : (
+        <div
+          role="status"
+          className="grid min-h-44 place-items-center gap-2 rounded-lg bg-muted p-4 text-control"
+        >
+          {images === null ? (
+            <>
+              <span>{t("Couldn’t load the preview.", "预览生成失败。")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setRender(undefined);
+                  again((n) => n + 1);
+                }}
+              >
+                {t("Retry preview", "重新生成预览")}
+              </Button>
+            </>
+          ) : (
+            t("Preparing preview…", "正在生成预览…")
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+        {!json && images && (
+          <>
+            {images.length > 1 && (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  aria-label={t("Previous page", "上一页")}
+                  disabled={saving || !current}
+                  onClick={() => setPage(current - 1)}
+                >
+                  <Iconify iconify="lucide:chevron-left" size={16} />
+                </Button>
+                <span
+                  aria-live="polite"
+                  className="px-2 text-control tabular-nums"
+                >
+                  {current + 1} / {images.length}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  aria-label={t("Next page", "下一页")}
+                  disabled={saving || current + 1 === images.length}
+                  onClick={() => setPage(current + 1)}
+                >
+                  <Iconify iconify="lucide:chevron-right" size={16} />
+                </Button>
+              </div>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              aria-pressed={zoom}
+              onClick={() => setZoom(!zoom)}
+              className="max-sm:ml-auto"
+            >
+              {zoom ? t("Fit page", "适应屏幕") : t("Zoom in", "放大预览")}
+            </Button>
+          </>
+        )}
+        <Button
+          type="button"
+          className="ml-auto min-h-11 max-sm:w-full"
+          disabled={saving || !canSave}
+          onClick={() => void download()}
+        >
+          <Iconify iconify="lucide:download" size={16} />
+          {saving
+            ? t("Preparing…", "正在生成…")
+            : t("Download ", "下载 ") + label}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="m-0 text-control text-destructive">
+          {t("Download failed. Try again.", "下载失败，请重试。")}
+        </p>
+      )}
+    </div>
+  );
+}
