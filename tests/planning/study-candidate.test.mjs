@@ -220,7 +220,15 @@ test("A10 | an explicit credit preference never overrides a hard limit or moves 
       { [local]: { credits: 16 }, options: { limit: n } },
     );
     record(f, local, "in-progress", "Spring2027", 16);
-    assert.equal(solveReference(f).terms[0].blocked, n < 16);
+    const strict = solveReference(f);
+    assert.equal(strict.terms[0].blocked, n < 16);
+    assert.ok(strict.picks.some((p) => p.code === other));
+    const save = () =>
+      applyReferenceSchedule(f, strict, () => crypto.randomUUID(), {
+        acknowledge: true,
+      });
+    if (n < 16) assert.throws(save, /invalid_placement/);
+    else assert.doesNotThrow(save);
     f.options.limit = 18;
     f.options.preferredLimit = n;
     const p = solveReference(f);

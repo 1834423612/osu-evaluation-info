@@ -7,6 +7,12 @@
 import { createMixCost, type ExistingWork } from "./study-mix.ts";
 export const scale = 1_000_000;
 export const units = (hours: number) => Math.round(hours * scale);
+export function exceedsStudyLimit(
+  term: { load: number; reservedHours?: number },
+  limit: number,
+) {
+  return units(term.load) + units(term.reservedHours ?? 0) > units(limit);
+}
 export type Ordering = "before" | "together" | "by";
 export type Predicate =
   | { op: "course"; code: string; order: Ordering }

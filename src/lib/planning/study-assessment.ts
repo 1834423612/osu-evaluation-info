@@ -7,6 +7,7 @@ import type { StudyInput, StudyPlan, StudyIssue } from "./reference-solver.ts";
 import { studyTerms, type StudyDocument } from "./study-export.ts";
 import { buildCreditLedger, type CreditLedger } from "./study-credit-ledger.ts";
 import { studyDegreeTarget } from "./degree-targets.ts";
+import { exceedsStudyLimit } from "./reference-optimizer.ts";
 export type Coverage = "covered" | "partial" | "unknown" | "invalid";
 export type Certainty =
   "verified_in_scope" | "conditional" | "insufficient" | "blocked";
@@ -94,9 +95,7 @@ export function assessStudy(
     invalid ||
     p.blockedByExisting ||
     r?.evidence.eligibility === "blocked" ||
-    p.terms.some(
-      (t) => t.load + (t.reservedHours ?? 0) > input.options.limit,
-    ) ||
+    p.terms.some((t) => exceedsStudyLimit(t, input.options.limit)) ||
     p.gaps.some((g) => g.kind === "load_conflict")
   );
   const grouped = new Map<string, Finding>();
@@ -138,10 +137,7 @@ export function assessStudy(
       "inspect",
       [],
       p.terms
-        .filter(
-          (t) =>
-            t.blocked || t.load + (t.reservedHours ?? 0) > input.options.limit,
-        )
+        .filter((t) => t.blocked || exceedsStudyLimit(t, input.options.limit))
         .map((t) => t.term),
     );
   for (const g of [...p.gaps, ...p.checks]) {

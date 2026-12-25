@@ -71,6 +71,7 @@ import {
 import {
   scale,
   units,
+  exceedsStudyLimit,
   optimizePlacement,
   reviewMessages,
   plannedPath,
@@ -1428,7 +1429,7 @@ function finalizeCandidate(
     if (check.detail === "rule_unknown") pending.add(check.title);
   if (rules?.length) {
     const facts = [
-      ...(input.options.milestones ?? []),
+      ...profile.ruleFacts,
       ...picks.map((p) => ({
         id: p.code,
         state: "projected" as const,
@@ -1898,6 +1899,7 @@ export function applyReferenceSchedule(
   if (
     rebuilt.scenarioOnly ||
     rebuilt.blockedByExisting ||
+    rebuilt.terms.some((t) => exceedsStudyLimit(t, input.options.limit)) ||
     links.some((l) => !rebuilt.matches.some((m) => same(l, m))) ||
     assignmentKey(rebuilt.picks) !== w.assignment ||
     JSON.stringify(rebuilt.budget) !== JSON.stringify(preview.budget) ||

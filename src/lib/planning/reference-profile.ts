@@ -250,11 +250,12 @@ function asPredicate(
       const restrict = (condition: Predicate): Predicate => {
         if (condition.op === "all" || condition.op === "any")
           return { ...condition, args: condition.args.map(restrict) };
-        if (
-          condition.op === "course" &&
-          gradeIssue(estimates.get(condition.code)?.grade, minimum)
-        )
-          return { op: "false" };
+        if (condition.op === "course") {
+          const grade = estimates.get(condition.code)?.grade;
+          if (gradeIssue(grade, minimum)) return { op: "false" };
+          if (meetsMinimum(grade, minimum) === undefined)
+            return unverifiedCourse(condition);
+        }
         return condition;
       };
       return { op: "all", args: [restrict(primary), review] };
@@ -1091,6 +1092,44 @@ export function prepareStudy(input: StudyInput) {
       detail: catalog.campus,
     });
   }
+  // Use the same accepted attempts as the placement compiler. Plan records
+  // carry dates and grades, but never establish independent authorization.
+  const ruleFacts = [...(options.milestones ?? [])];
+  if (options.ruleEvidence?.length) {
+    for (const [id, at] of Object.entries(fixed)) {
+      const row = observationsByCode.get(id);
+      const effectiveTerm = row
+        ? row.term === "credit" || row.term === "unassigned"
+          ? undefined
+          : semesterCatalogCode(row.term)
+        : periods[at];
+      // Never use a local copy of the same attempt to override a dated,
+      // verified decision. A separate retake has its own effective term.
+      if (
+        ruleFacts.some(
+          (m) =>
+            m.id === id &&
+            m.effectiveTerm === effectiveTerm &&
+            m.sourceKind !== "self" &&
+            m.verifiedAsOf &&
+            (m.state === "unmet" || m.state === "confirmed"),
+        )
+      )
+        continue;
+      ruleFacts.push({
+        id,
+        effectiveTerm,
+        state: !effectiveTerm
+          ? "unknown"
+          : row?.course.status === "completed"
+            ? "confirmed"
+            : "projected",
+        grade: estimates.get(id)?.grade,
+        sourceKind: "plan",
+        verifiedAsOf: null,
+      });
+    }
+  }
   const slots = new Map<string, Slot[]>();
   const eligible = new Set([
     ...Array.from(offerings.keys()).filter((code) => candidates.has(code)),
@@ -1122,11 +1161,7 @@ export function prepareStudy(input: StudyInput) {
       ) {
         const r = rules[0];
         if (r.condition && rules.every((x) => x.parseStatus === "structured")) {
-          const predicate = rulePredicate(
-            r.condition,
-            term,
-            options.milestones ?? [],
-          );
+          const predicate = rulePredicate(r.condition, term, ruleFacts);
           if (predicate) depends.push(predicate);
         } else review.push("rule_unknown");
       }
@@ -1612,6 +1647,7 @@ export function prepareStudy(input: StudyInput) {
     base,
     fixed,
     observationsByCode,
+    ruleFacts,
     locked,
     checks,
     gaps,

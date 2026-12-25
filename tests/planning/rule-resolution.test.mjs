@@ -167,6 +167,7 @@ import { fixture, clause, record } from "./reference-fixtures.mjs";
 import {
   solveReference,
   applyReferenceSchedule,
+  studyProblems,
 } from "../../src/lib/planning/reference-solver.ts";
 test("scope and dates constrain actual placements, stale replays cannot waive specialization", () => {
   const code = "MATH 2366";
@@ -345,6 +346,126 @@ test("A07 | a disputed registration condition follows the actual prerequisite ch
   assert.ok(solveReference(f).picks.every((p) => !p.conditional));
 });
 
+test("structured rules retain dated existing prerequisites through save and replay", () => {
+  const java = "CSE 1223",
+    target = "CSE 2123";
+  for (const status of ["completed", "in-progress", "planned"]) {
+    const f = fixture(
+      { children: [java, target] },
+      { terms: ["1272", "1278"], options: { start: "1272", count: 2 } },
+    );
+    record(
+      f,
+      java,
+      status,
+      status === "completed" ? "Autumn2026" : "Spring2027",
+      3,
+      status === "completed" ? { bdpGrade: "B" } : {},
+    );
+    f.options.campusPlan = {
+      entry: "1268",
+      graduation: "1278",
+      admission: "admitted",
+      education: "auto",
+    };
+    f.options.ruleEvidence = [
+      rule(
+        "entry",
+        { ...course(java), minimum: "C" },
+        { code: target, validFrom: "1268" },
+      ),
+    ];
+    const fact = studyProblems(f).profile.ruleFacts.find((m) => m.id === java);
+    assert.equal(fact.effectiveTerm, status === "completed" ? "1268" : "1272");
+    assert.equal(
+      fact.state,
+      status === "completed" ? "confirmed" : "projected",
+    );
+    assert.equal(fact.verifiedAsOf, null);
+    const p = solveReference(f);
+    assert.equal(p.blockedByExisting, undefined, status);
+    assert.notEqual(assessStudy(f, p).apply, "blocked", status);
+    const next = p.picks.find((x) => x.code === target);
+    assert.ok(next && !next.review.includes("rule_unmet"), status);
+    assert.equal(next.term, status === "completed" ? "1272" : "1278");
+    assert.equal(
+      next.conditional,
+      true,
+      "local record alone is not official permission",
+    );
+    const copy = applyReferenceSchedule(f, p, () => crypto.randomUUID(), {
+      acknowledge: true,
+      drafts: true,
+    });
+    assert.equal(
+      copy.semesters
+        .flatMap((s) => s.courses)
+        .filter((c) => c.number === "1223").length,
+      1,
+    );
+    if (status === "completed") {
+      f.options.milestones = [mark(java, "1268", "unmet")];
+      assert.equal(
+        solveReference(f).picks.length,
+        0,
+        "an explicit failed attempt cannot be waived by a local match",
+      );
+      delete f.options.milestones;
+      f.plan.semesters[0].courses[0].bdpGrade = "D";
+      assert.equal(solveReference(f).picks.length, 0);
+      assert.throws(
+        () =>
+          applyReferenceSchedule(f, p, () => crypto.randomUUID(), {
+            acknowledge: true,
+            drafts: true,
+          }),
+        /stale/,
+      );
+    }
+  }
+});
+test("undated transfer records remain unknown when a structured prerequisite needs a date", () => {
+  const f = fixture({ children: ["CSE 1223", "CSE 2123"] });
+  f.options.ruleEvidence = [
+    rule("entry", course("CSE 1223"), { code: "CSE 2123", validFrom: "1268" }),
+  ];
+  record(f, "CSE 1223", "completed", null, 3);
+  const fact = studyProblems(f).profile.ruleFacts.find(
+    (m) => m.id === "CSE 1223",
+  );
+  assert.equal(fact.state, "unknown");
+  assert.equal(fact.effectiveTerm, undefined);
+  const p = solveReference(f);
+  assert.ok(p.picks.some((c) => c.code === "CSE 2123" && c.conditional));
+});
+test("a minimum grade wrapper with missing evidence cannot authorize direct placement", () => {
+  const java = "CSE 1223",
+    target = "CSE 2123";
+  const f = fixture(
+    { children: [java, target] },
+    {
+      terms: ["1272"],
+      options: { count: 1 },
+      [target]: {
+        rules: [clause({ op: "minimum_grade", arg: course(java), grade: "C" })],
+      },
+    },
+  );
+  record(f, java, "completed", "Autumn2026", 3);
+  const p = solveReference(f);
+  assert.equal(p.picks[0].conditional, true);
+  assert.throws(
+    () =>
+      applyReferenceSchedule(f, p, () => crypto.randomUUID(), {
+        acknowledge: true,
+      }),
+    /no_exact_placements/,
+  );
+  f.plan.semesters[0].courses[0].bdpGrade = "D";
+  assert.equal(solveReference(f).picks.length, 0);
+  f.plan.semesters[0].courses[0].bdpGrade = "B";
+  assert.ok(!solveReference(f).picks[0].conditional);
+});
 test("typed rules participate in optimizer and source changes invalidate evidence", () => {
   const f = fixture({ children: [s.code, "ACCTMIS 3620"] });
   f.options.ruleEvidence = [{ ...a, validFrom: "1268" }];
