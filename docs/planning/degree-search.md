@@ -74,6 +74,8 @@ A candidate window counts distinct terms. Confirmed windows need a complete sche
 
 The original catalog remains authoritative for published terms. The optional history reader asks for public campus, career and page only. Each page must use the same publication time and accepted run vector. Unknown years keep their calendar positions. A full class counts as offered. A catalog row alone does not establish an available section.
 
+An active timetable section counts even when the archive omits live seat data. Cancelled and inactive sections do not count as active. If the entire campus and career lack section statuses for a term, the planner can still make a labeled single-season forecast from the catalog. When the term has evidence but the latest entry for a particular course is unknown or ambiguous, the planner withholds that suggestion.
+
 For unpublished terms the planner shows up to three prior observations of the same season. A recently cancelled offering with older support is a comparison only. If history fails to load, the previous single-season forecast remains available and labeled. After an edit or before saving, the browser refreshes the evidence and checks the version. V2 exports include counts and public observation states, excluding run IDs, internal scores and raw records.
 
 ### Comparing schedules and preserving choices

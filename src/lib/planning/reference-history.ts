@@ -26,12 +26,13 @@ type RecordRow = Parameters<typeof projectOfferings>[0][number] & {
   description: string | null;
   conflict: boolean;
   sections: number;
+  documented_sections: number;
   active_sections: number;
   cancellations: number;
 };
 type Snapshot = Omit<HistoryPage, "page" | "nextPage">;
 const limit = historyPageSize * historyPageLimit;
-const algorithm = "history-2";
+const algorithm = "history-3";
 
 // The head can span two academic years. Work backwards in calendar years
 // from its last term instead of compressing gaps in the publication list.
@@ -104,7 +105,10 @@ WITH chosen AS MATERIALIZED (
 ), classes AS (
  SELECT s.last_seen_run run_id,s.term_code term,s.course_id,s.offering_number,s.subject,s.catalog_number,
    CASE
-     WHEN coalesce(s.data->>'academicCareer',$3)<>$3 THEN 'unknown'
+     WHEN coalesce(s.data->>'academicCareer',$3)<>$3
+       OR coalesce(nullif(trim(s.data->>'status'),''),
+                   nullif(trim(s.data->>'classStatus'),''),
+                   nullif(trim(s.data->>'enrollmentStatus'),'')) IS NULL THEN 'missing'
      WHEN lower(trim(s.data->>'classStatus')) IN ('cancelled','canceled','c')
        OR lower(trim(s.data->>'status')) IN ('cancelled','canceled','c')
        OR lower(trim(s.data->>'enrollmentStatus')) IN ('cancelled','canceled') THEN 'cancelled'
@@ -121,6 +125,7 @@ WITH chosen AS MATERIALIZED (
  WHERE s.campus_code=$2
 ), counts AS (
  SELECT run_id,term,course_id,offering_number,subject,catalog_number,count(*)::int sections,
+  count(*) FILTER (WHERE state<>'missing')::int documented_sections,
   count(*) FILTER (WHERE state='offered')::int active_sections,
   count(*) FILTER (WHERE state='cancelled')::int cancellations
  FROM classes GROUP BY run_id,term,course_id,offering_number,subject,catalog_number
@@ -128,7 +133,8 @@ WITH chosen AS MATERIALIZED (
 SELECT c.run_id,c.term,c.code,c.course_id,c.offering_number,c.title,c.fetched_at,c.career,
  c.description,c.active,c.lo,c.hi,NULL::jsonb AS clauses,d.definition_id IS NOT NULL AS verified,
  (o.course_id IS NOT NULL AND d.definition_id IS NULL) AS conflict,
- coalesce(k.sections,0) sections,coalesce(k.active_sections,0) active_sections,coalesce(k.cancellations,0) cancellations
+ coalesce(k.sections,0) sections,coalesce(k.documented_sections,0) documented_sections,
+ coalesce(k.active_sections,0) active_sections,coalesce(k.cancellations,0) cancellations
 FROM courses c LEFT JOIN counts k USING(run_id,term,course_id,offering_number,subject,catalog_number)
 LEFT JOIN osu_planning_reference_20261212.course_offering o
  ON o.term_code=c.term AND o.campus_code=$2 AND o.course_id=c.course_id AND o.offering_number=c.offering_number
@@ -176,7 +182,9 @@ function project(rows: RecordRow[], head: Publication, campus: Campus) {
     const key = row.term + "|" + identity(i);
     if (seen.has(key)) bad.add(row.term);
     seen.add(key);
-    if (row.sections > 0) supported.add(row.term);
+    // A feed with no section states anywhere in this campus/career term
+    // provides no history. Preserve per-course unknowns in supported terms.
+    if (row.documented_sections > 0) supported.add(row.term);
   }
   const entries: HistoryRow[] = [];
   for (const [i, row] of rows.entries()) {
