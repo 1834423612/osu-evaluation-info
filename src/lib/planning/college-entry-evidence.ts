@@ -134,8 +134,18 @@ function formatWindow([m1, d1, m2, d2]: number[], zh = false) {
     : `${month(m1)} ${d1}–${month(m2)} ${d2}`;
 }
 export function fisherEvidence() {
-  const { course, credits, duration, notice, gpa, hours, graded, windows } =
-    sources.fisher;
+  const {
+    course,
+    credits,
+    duration,
+    notice,
+    gpa,
+    hours,
+    graded,
+    windows,
+    writing,
+    math,
+  } = sources.fisher;
   const url = sources.urls.fisher;
   return [
     rule(
@@ -144,15 +154,15 @@ export function fisherEvidence() {
       "First semester after changing to business",
       "转入 Fisher 商科后的第一学期",
       `Enroll in ${course} (${credits} ${credits === 1 ? "credit" : "credits"}) or attend the ${duration}-hour, in-person Major Change Workshop. Without the course, a registration lock remains until you complete the workshop. Look for sign-up details in your OSU email in the first ${notice} weeks.`,
-      `选修 ${course}（${credits} 学分），或参加 ${duration} 小时的线下转专业研讨会（Major Change Workshop）。未选课会被加上注册锁，须参加完研讨会才能解除。开学前 ${notice} 周内请查收 OSU 邮箱中的报名通知。`,
+      `选修 ${course}（${credits} 学分），或参加 ${duration} 小时的线下转专业研讨会（Major Change Workshop）。未选课会被加上注册锁，须参加完研讨会才能解除。开学后的前 ${notice} 周内请查收 OSU 邮箱中的报名通知。`,
     ),
     rule(
       "fisher-current",
       url,
       "Current OSU applicants",
       "OSU 在校生申请条件",
-      `You need a ${gpa} OSU GPA, ${hours} credits including eligible transfer or exam credit and at least ${graded} post-high-school, letter-graded OSU credits. Earn C or better in ENGLISH 1110 or a WIL GE and in MATH 1131 or 1151 or equivalent.`,
-      `须有 OSU 累计 GPA ${gpa}、共 ${hours} 学分（可含认可的转入或考试学分），其中至少 ${graded} 学分为高中毕业后在 OSU 修读的字母计分课程。ENGLISH 1110 或 WIL 通识课，以及 MATH 1131、1151 或等效课，两项均须达 C。`,
+      `You need a ${gpa} OSU GPA, ${hours} credits including eligible transfer or exam credit and at least ${graded} post-high-school, letter-graded OSU credits. Earn at least ${writing.minimum} in ENGLISH 1110 or a WIL GE and ${math.minimum} in MATH 1131 or 1151 or equivalent.`,
+      `须有 OSU 累计 GPA ${gpa}、共 ${hours} 学分（可含认可的转入或考试学分），其中至少 ${graded} 学分为高中毕业后在 OSU 修读的字母计分课程。ENGLISH 1110 或 WIL 通识课须达 ${writing.minimum}，MATH 1131、1151 或等效课须达 ${math.minimum}。`,
     ),
     rule(
       "fisher-windows",

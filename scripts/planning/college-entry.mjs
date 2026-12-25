@@ -207,9 +207,24 @@ export function extractFisher(html) {
       ),
     );
     windows[term] = window.split(" through ").flatMap(date);
+    const [from, first, to, last] = windows[term];
+    if (from > to || (from === to && first > last))
+      throw new Error("Reversed application window: " + term);
   }
   return {
     course,
+    writing: {
+      minimum: value(
+        text,
+        /Completion of English 1110 or any Writing and Information Literacy \(WIL\) GE with a grade of ([A-D][+-]?) or better/,
+      ).toUpperCase(),
+    },
+    math: {
+      minimum: value(
+        text,
+        /Completion of Math 1131 or 1151 or equivalent with a grade of ([A-D][+-]?) or better/,
+      ).toUpperCase(),
+    },
     credits: count(
       value(text, /Enroll in BUSADM [\d.]+.{0,80}?This (\w+)-credit/),
     ),
@@ -227,12 +242,15 @@ export function extractFisher(html) {
     ),
     gpa: value(text, /Minimum Ohio State GPA of ([0-4]\.\d+) or better/),
     hours: Number(
-      value(text, /Completion of (\d+) semester hours of coursework/),
+      value(
+        text,
+        /Completion of (\d+) semester hours of coursework \(this includes transfer credit, EM, AP, PSEO\)/,
+      ),
     ),
     graded: Number(
       value(
         text,
-        /Completion at least (\d+) semester hours of Ohio State letter-graded/,
+        /Completion at least (\d+) semester hours of Ohio State letter-graded coursework earned after high school graduation/,
       ),
     ),
     windows,

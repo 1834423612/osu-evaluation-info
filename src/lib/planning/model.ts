@@ -45,6 +45,11 @@ export const studyGoalSchema = z
     regionalFrom: studyTerm.or(z.literal("")),
     campusApproved: z.boolean(),
     admission: studyTerm.or(z.enum(["admitted", "pending"])),
+    specialization: studyTerm.or(z.enum(["admitted", "pending"])).optional(),
+    entryPath: z
+      .enum(["current_osu", "external_transfer", "unknown"])
+      .optional(),
+    visitMode: z.enum(["strict", "compare", "no_col", "no_travel"]).optional(),
     education: z.enum(["legacy", "auto", "new"]),
     tracks: z
       .record(branchPath, branchPath)

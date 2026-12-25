@@ -273,6 +273,12 @@
   ],
   "fisher": {
     "course": "BUSADM 1200",
+    "writing": {
+      "minimum": "C"
+    },
+    "math": {
+      "minimum": "C"
+    },
     "credits": 1,
     "duration": 2,
     "notice": 4,

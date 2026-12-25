@@ -1,6 +1,7 @@
 import type { Locale } from "../i18n.ts";
 import type { StudyInput, StudyPlan } from "./reference-solver.ts";
 import { assessStudy } from "./study-assessment.ts";
+import { relevantEntry } from "./college-entry.ts";
 import { studyExport } from "./study-export.ts";
 import {
   studyExportV2Schema,
@@ -92,6 +93,9 @@ export function studyExportV2(
   }));
   return studyExportV2Schema.parse({
     ...base,
+    entryGuidance: relevantEntry(input, preview, locale).map(
+      ({ title, detail, source }) => ({ title, detail, source }),
+    ),
     schema: "waho.study-plan.v2",
     terms,
     sources,

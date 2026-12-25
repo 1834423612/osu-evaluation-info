@@ -4,6 +4,14 @@
 
 2026-12-25 核对。规划器按公开目录中的学院、专业、学位和计划校区显示提示。这里不判断个人是否已录取、已完成研讨会或已解除注册锁。转校区、转专业与从外校转学分别办理。[转校区清单](https://campuschange.osu.edu/process.html)还涵盖 Columbus 开设的网课。
 
+## 选择入读路径
+
+请在规划设置中选择 OSU 在校生或外校转入。未确定时展示两个入口。已有转学分或某门课的授课校区都不会改变身份。预览与 v2 使用同一组当前提醒和后续手续，其他路径放入参考区。v1 导出保留原顺序。
+
+[校内申请 Fisher](https://fisher.osu.edu/undergraduate/admissions/current-buckeyes) 的 26 学分可含认可的考试学分和转学分。12 个 OSU 字母计分学分须在高中毕业后修得。OSU 累计 GPA 3.10、写作和数学成绩分别核对。[转入 Columbus](https://campuschange.osu.edu/process.html) 单独要求高中毕业后取得 30 学分（不含考试学分），且 OSU 累计 GPA 达到 2.0。缺少依据的条件保留为待核实。达到门槛不能证明已录取、专业方向已生效或已获注册许可。
+
+日期按预览时间戳换算为 `America/New_York` 当地日期。春季入读的常规申请期在前一年，首尾两日均计入。已过期窗口移入参考区，未来日期须向 OSU 确认。转入商科后请按首学期指引完成手续。只有课程计学分，研讨会日期未定时请等待邮件。
+
 ## 自动提取的范围
 
 运行 `node scripts/planning/college-entry.mjs` 可只读比对 [OSU 学院目录](https://oaa.osu.edu/about-office/campuses-and-colleges)、[在校生申报指南](https://exploration.osu.edu/student-resources/declaring-a-major-or-premajor/)、[外校转学条件](https://undergrad.osu.edu/apply/transfer/admission-criteria/enrollment-criteria)、[专业申报分类](https://exploration.osu.edu/exploring/exploring-your-academic-options/majors-by-criteria-to-enter/)、转校区清单和下表中 Fisher 的两个页面。运行时只请求公开页面，不发送个人数据。转校区、在校生申请和外校转学的门槛分别提取。

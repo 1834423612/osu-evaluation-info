@@ -25,6 +25,7 @@ import {
 } from "./college-entry-rules.ts";
 
 import sources from "./college-entry-snapshot.json" with { type: "json" };
+import { classifyEntry } from "./entry-applicability.ts";
 const { external } = sources;
 
 function businessEntry(code: string) {
@@ -279,4 +280,26 @@ export function collegeEntry(
   )
     notes.push(transferReview);
   return notes.map((n) => ({ id: n.id, source: n.source, ...n[locale] }));
+}
+
+export function entryGuidance(
+  input: StudyInput,
+  preview: StudyPlan,
+  locale: Locale,
+) {
+  return classifyEntry(
+    collegeEntry(input, preview, locale),
+    input,
+    preview,
+    locale,
+  );
+}
+/** V2 and the displayed review omit unrelated routes. V1 keeps its original order. */
+export function relevantEntry(
+  input: StudyInput,
+  preview: StudyPlan,
+  locale: Locale,
+) {
+  const { relevantNow, upcoming } = entryGuidance(input, preview, locale);
+  return [...relevantNow, ...upcoming];
 }

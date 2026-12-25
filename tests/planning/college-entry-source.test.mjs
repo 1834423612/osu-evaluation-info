@@ -67,8 +67,10 @@ test("new major names, repeated focus areas and different pre-major thresholds a
 const page = `
  <h2>Business</h2>
  <li>Minimum Ohio State GPA of <b>3.17</b> or better</li>
- <li>Completion of 28 semester hours of coursework</li>
- <li>Completion at least 14 semester hours of Ohio State letter-graded coursework</li>
+ <li>Completion of English 1110 or any Writing and Information Literacy (WIL) GE with a grade of C or better</li>
+ <li>Completion of Math 1131 or 1151 or equivalent with a grade of C or better</li>
+ <li>Completion of 28 semester hours of coursework (this includes transfer credit, EM, AP, PSEO)</li>
+ <li>Completion at least 14 semester hours of Ohio State letter-graded coursework earned after high school graduation.</li>
  <li>Autumn admission: April 9 through June 1</li>
  <li>Spring admission: August 15 through September 15</li>
  <li>Summer admission: January 1 through January 31</li>
@@ -81,6 +83,30 @@ const page = `
 
 test("Fisher values come from the current HTML and a changed lock or alternative cannot silently publish", () => {
   const info = extractFisher(page);
+  assert.equal(info.writing.minimum, "C");
+  assert.equal(info.math.minimum, "C");
+  assert.throws(() =>
+    extractFisher(page.replace("includes transfer", "excludes transfer")),
+  );
+  assert.throws(() => extractFisher(page.replace(", AP, PSEO", ", PSEO")));
+  assert.throws(() =>
+    extractFisher(page.replace("after high school", "before high school")),
+  );
+  assert.equal(
+    extractFisher(
+      page.replace(
+        "Math 1131 or 1151 or equivalent with a grade of C",
+        "Math 1131 or 1151 or equivalent with a grade of B-",
+      ),
+    ).math.minimum,
+    "B-",
+  );
+  assert.throws(() =>
+    extractFisher(page.replace("through June 1", "through April 8")),
+  );
+  assert.throws(() =>
+    extractFisher(page.replace("English 1110", "English 1111")),
+  );
   assert.equal(info.course, "BUSADM 1250");
   assert.equal(info.credits, 2);
   assert.equal(info.duration, 3);

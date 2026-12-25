@@ -4,6 +4,14 @@
 
 Reviewed 2026-12-25. The planner uses the public college, major, degree and planned campuses to show reminders. A preview cannot establish personal admission, workshop attendance or removal of a registration hold. Changing campuses, changing majors and transferring from another institution have different procedures. The [campus checklist](https://campuschange.osu.edu/process.html) also covers online Columbus classes.
 
+## Choose your route
+
+Select the current OSU or external transfer path in plan settings. If you leave it undecided, both starting points appear. Transfer credits and the campus teaching a class never select a path. The preview and v2 use the same current and upcoming reminders. Other paths remain available for reference. The v1 export keeps its original order.
+
+For [current Fisher applicants](https://fisher.osu.edu/undergraduate/admissions/current-buckeyes), the 26 recognized credits can include qualifying exam and transfer credit. The 12 letter-graded OSU credits must be earned after high school. The 3.10 OSU GPA and writing and math grades are separate checks. The [Columbus campus change](https://campuschange.osu.edu/process.html) has its own 30 post-high-school credits excluding exams and a 2.0 OSU GPA. Missing evidence stays unverified. Meeting a threshold cannot establish admission, specialization or permission to register.
+
+Dates use the preview timestamp in `America/New_York`. The recurring spring window falls in the preceding calendar year. Both endpoint dates count. Past windows move to reference. Confirm future dates with OSU. After changing to business, follow the first-term instructions. Only the course carries credit. Wait for email if the workshop dates are unknown.
+
 ## What the importer extracts
 
 Run `node scripts/planning/college-entry.mjs` for a read-only comparison with the [OSU college directory](https://oaa.osu.edu/about-office/campuses-and-colleges), [current-student declarations](https://exploration.osu.edu/student-resources/declaring-a-major-or-premajor/), [external transfer criteria](https://undergrad.osu.edu/apply/transfer/admission-criteria/enrollment-criteria), [major entry categories](https://exploration.osu.edu/exploring/exploring-your-academic-options/majors-by-criteria-to-enter/), the campus checklist and both Fisher pages below. The importer requests public pages without sending student data. It extracts campus change, current-student and external transfer thresholds separately.
