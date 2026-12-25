@@ -2,6 +2,7 @@ import {
   solveReference,
   studyProblems,
   completionImpact,
+  closedTimingCatalog,
   studySnapshot,
   type StudyInput,
   type StudyPlan,
@@ -196,6 +197,13 @@ function change(
   )
     return "locked";
   if (!base.picks.some((p) => p.code === e.code)) return "not_selected";
+  if (e.kind === "forceTerm" && !e.campus && !pins.some((p) => "term" in p)) {
+    // Filtering slots alone still lets another elective replace the target.
+    next.options.adjustments = [
+      ...(o.adjustments ?? []),
+      { kind: "term", code: e.code, term: e.term },
+    ];
+  }
   if (e.kind === "forceTerm" && e.campus) {
     next.options.adjustments = [
       ...(o.adjustments ?? []).filter(
@@ -235,6 +243,7 @@ function last(p: StudyPlan) {
     null
   );
 }
+
 // Exact earliest-end comparison is intentionally separate from the preference-ranked witness.
 function exactEnd(f: StudyInput, p: StudyPlan, deadline: number) {
   if (
@@ -248,9 +257,24 @@ function exactEnd(f: StudyInput, p: StudyPlan, deadline: number) {
     p.picks.length > 7 ||
     !p.picks.length ||
     p.picks.some((x) => x.conditional || x.review.length) ||
-    performance.now() >= deadline
+    performance.now() >= deadline ||
+    !closedTimingCatalog(f, horizon(f))
   )
     return;
+  const pins = f.options.adjustments ?? [];
+  // A validated witness ending at a mandatory placement attains that
+  // placement's lower bound, even if another route omits the elective.
+  const end = last(p);
+  if (
+    end &&
+    pins.some(
+      (pin) =>
+        (pin.kind === "term" || pin.kind === "place") &&
+        pin.term === end &&
+        p.picks.some((pick) => pick.code === pin.code && pick.term === end),
+    )
+  )
+    return end;
   const first = p.picks[0];
   const result = completionImpact(
     f,
@@ -259,11 +283,6 @@ function exactEnd(f: StudyInput, p: StudyPlan, deadline: number) {
     { deadline },
   ).current;
   if (!result.proven || !result.term) return;
-  if (
-    !f.experiment?.prefix.every((x) => result.placement[x.code] === x.term) &&
-    f.experiment
-  )
-    return;
   return result.term;
 }
 // Only a complete, small, single-campus model supports a negative proof.
@@ -288,15 +307,12 @@ function closedNegative(
     base.checks.length ||
     base.picks.some((p) => p.conditional || p.review.length) ||
     f.options.degree ||
-    f.options.campusPlan ||
-    f.options.regional?.length ||
     f.options.forecast ||
-    f.catalogs?.length ||
     f.tree.omitted ||
     f.options.adjustments?.length ||
-    f.options.ruleEvidence?.length ||
     f.plan.semesters.length ||
-    performance.now() >= deadline
+    performance.now() >= deadline ||
+    !closedTimingCatalog(f, horizon(f))
   )
     return false;
   const { choices, profile, limited, blockedByExisting } = studyProblems(f, {
@@ -307,8 +323,7 @@ function closedNegative(
     blockedByExisting ||
     profile.checks.length ||
     profile.gaps.length ||
-    choices.length !== 1 ||
-    !profile.periods.every((t) => f.catalog.terms.includes(t))
+    choices.length !== 1
   )
     return false;
   const { problem, route } = choices[0];
@@ -316,19 +331,7 @@ function closedNegative(
     route.gaps.length ||
     route.checks.length ||
     problem.variables.length !== base.picks.length ||
-    !problem.variables.every(
-      (v) =>
-        !v.supplemental &&
-        v.slots.length &&
-        f.catalog.offerings
-          .filter((r) => r.code === v.code && profile.periods.includes(r.term))
-          .every(
-            (r) =>
-              r.verifiedRules &&
-              r.status === "fixed" &&
-              r.rules.every((c) => c.parse === "exact_expression"),
-          ),
-    )
+    !problem.variables.every((v) => !v.supplemental && v.slots.length)
   )
     return false;
   const assignment: Record<string, number> = {};

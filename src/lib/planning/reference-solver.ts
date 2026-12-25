@@ -44,7 +44,11 @@ import { degreeRoutes } from "./degree-supplements.ts";
 import { planSchema, type Plan } from "./model.ts";
 import { addPlanningCourse, boardCourses } from "./workspace.ts";
 import { courseCampus } from "./schedule.ts";
-import { homeFor, type ForecastReservation } from "./study-campus.ts";
+import {
+  exactHours,
+  homeFor,
+  type ForecastReservation,
+} from "./study-campus.ts";
 import { resolveRules } from "./rule-resolution.ts";
 import { visitConflict, visitReview } from "./campus-feasibility.ts";
 import {
@@ -1615,6 +1619,39 @@ function finalizeCandidate(
   };
 }
 
+// The compiler can omit an entire elective before producing a route. Check
+// the original alternatives too, including ambiguous same-term offerings.
+export function closedTimingCatalog(f: StudyInput, periods: readonly string[]) {
+  const terms = new Set(periods);
+  if (
+    f.options.campusPlan ||
+    f.options.regional?.length ||
+    f.catalogs?.length ||
+    f.options.ruleEvidence?.length ||
+    f.tree.nodes.some((n) => n.unresolved.length) ||
+    [...terms].some(
+      (t) => !f.catalog.terms.includes(t) || homeFor(f, t) !== f.catalog.campus,
+    )
+  )
+    return false;
+  const codes = new Set(f.tree.nodes.flatMap((n) => n.options));
+  const seen = new Set<string>();
+  for (const row of f.catalog.offerings) {
+    if (!terms.has(row.term) || !codes.has(row.code)) continue;
+    const key = row.term + "|" + row.code;
+    if (
+      seen.has(key) ||
+      row.campus !== f.catalog.campus ||
+      !row.verifiedRules ||
+      exactHours(row) === null ||
+      row.rules.some((r) => r.parse !== "exact_expression")
+    )
+      return false;
+    seen.add(key);
+  }
+  return true;
+}
+
 export type CompletionImpact = ReturnType<typeof completionImpact>;
 /** Re-run all compiled alternatives twice. Filter actual slot identities,
  * never the evidence used by the compiler. A proof covers the supplied
@@ -1644,8 +1681,10 @@ export function completionImpact(
   if (!choices.some((c) => c.problem.variables.some((v) => v.code === code)))
     throw Error("invalid_timing_request");
   const { periods } = profile;
+  const closed = closedTimingCatalog(input, periods);
   function run(defer: boolean) {
     let proven =
+      closed &&
       !limited &&
       !blockedByExisting &&
       !profile.gaps.length &&
@@ -1705,6 +1744,32 @@ export function completionImpact(
           if (result.limited) proven = false;
           continue;
         }
+        // A faster elective route that omits a mandatory course is not a
+        // witness for this request. Do not claim it or infer a delay from it.
+        const selected = (name: string, term?: string, campus?: Campus) => {
+          const s = result.selection[name];
+          return (
+            !!s &&
+            (!term || term === periods[s.at]) &&
+            (!campus || (s.campus ?? input.catalog.campus) === campus)
+          );
+        };
+        if (
+          input.options.adjustments?.some(
+            (pin) =>
+              pin.kind === "pool" ||
+              pin.kind === "draft" ||
+              !selected(
+                pin.code,
+                "term" in pin ? pin.term : undefined,
+                "campus" in pin ? pin.campus : undefined,
+              ),
+          ) ||
+          input.experiment?.prefix.some(
+            (x) => !selected(x.code, x.term, x.campus),
+          )
+        )
+          return { term: null, proven: false, expanded, placement };
         for (const [name, s] of Object.entries(result.selection))
           if (s) {
             placement[name] = periods[s.at];

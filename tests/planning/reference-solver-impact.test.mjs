@@ -452,3 +452,140 @@ test("A09 | a missed elective keeps alternative routes and a rejected offering i
   assert.equal(q.preview.picks[0].code, D);
   assert.equal(q.preview.picks[0].term, "1278");
 });
+
+test("A09 | a forced elective cannot prove an earlier finish by substituting a different course", () => {
+  const f = fixture(
+    { options: [A, D] },
+    { [A]: { credits: 1 }, [D]: { terms: ["1272"] } },
+  );
+  const p = planner.solveReference(f);
+  assert.equal(p.picks[0].term, "1272");
+  const event = { kind: "forceTerm", code: A, term: "1288", campus: "COL" };
+  const result = counterfactual(f, p, event);
+  assert.equal(result.outcome, "witness_on_time");
+  assert.equal(result.lastTerm, "1288");
+  assert.equal(result.preview.picks[0].code, A);
+  assert.equal(result.provenDelayTerms, 3);
+});
+
+test("A09 | forcing only the term keeps the chosen elective on the route", () => {
+  const f = fixture({ options: [A, D] }, { [D]: { terms: ["1272"] } });
+  const result = counterfactual(f, planner.solveReference(f), {
+    kind: "forceTerm",
+    code: A,
+    term: "1288",
+  });
+  assert.equal(result.outcome, "witness_on_time");
+  assert.equal(result.preview.picks[0].code, A);
+  assert.equal(result.lastTerm, "1288");
+  assert.equal(result.provenDelayTerms, 3);
+});
+
+test("A09 | a campus-specific witness cannot inherit an alternate route's completion proof", () => {
+  const f = fixture(
+    { options: [A, D] },
+    {
+      [A]: { credits: 1 },
+      [D]: { terms: ["1272"] },
+      options: { regional: ["MNS"] },
+    },
+  );
+  f.tree.program.campuses.push("MNS");
+  f.catalogs = [
+    {
+      ...f.catalog,
+      campus: "MNS",
+      offerings: f.catalog.offerings.map((r) => ({ ...r, campus: "MNS" })),
+    },
+  ];
+  const result = counterfactual(f, planner.solveReference(f), {
+    kind: "forceTerm",
+    code: A,
+    term: "1288",
+    campus: "MNS",
+  });
+  assert.equal(result.outcome, "witness_on_time");
+  assert.equal(result.preview.picks[0].campus, "MNS");
+  assert.equal(result.lastTerm, "1288");
+  assert.equal(result.provenDelayTerms, null);
+});
+
+test("A09 | both timing proofs respect an existing elective lock", () => {
+  for (const pin of [
+    { kind: "term", code: A, term: "1288" },
+    { kind: "place", code: A, term: "1288", campus: "COL", from: "1272" },
+    { kind: "campus", code: A, campus: "COL" },
+  ]) {
+    const f = fixture(
+      { children: [{ options: [A, D] }, B] },
+      {
+        [A]: { terms: ["1288"] },
+        [D]: { terms: ["1272"] },
+        [B]: { terms: ["1272", "1278"] },
+        options: { adjustments: [pin] },
+      },
+    );
+    const base = planner.solveReference(f);
+    const result = counterfactual(f, base, {
+      kind: "excludeTerm",
+      code: B,
+      term: "1272",
+    });
+    assert.equal(result.outcome, "witness_on_time");
+    assert.equal(result.lastTerm, "1288");
+    assert.equal(result.provenDelayTerms, pin.kind === "campus" ? null : 0);
+  }
+});
+
+test("direct timing never uses an unpinned alternative as proof for a pinned course", () => {
+  const input = fixture(
+    { options: [A, D] },
+    {
+      [A]: { terms: ["1288"] },
+      [D]: { terms: ["1272"] },
+      options: { adjustments: [{ kind: "term", code: A, term: "1288" }] },
+    },
+  );
+  const { current, later, delay } = planner.completionImpact(input, A, 3);
+  assert.ok(!current.proven || current.placement[A] === "1288");
+  assert.equal(later.proven, false);
+  assert.equal(delay, null);
+});
+test("direct timing cannot prove an earliest term when an alternative has unknown credits", () => {
+  const f = fixture(
+    { options: [A, D] },
+    {
+      [A]: { terms: ["1278", "1288"] },
+      [D]: { terms: ["1272"], status: "variable" },
+    },
+  );
+  const result = planner.completionImpact(f, A, 1);
+  assert.equal(result.current.proven, false);
+  assert.equal(result.delay, null);
+});
+test("A09 | an uncertain alternate blocks both negative and earliest-end proofs", () => {
+  for (const alternate of [
+    { verifiedRules: false },
+    { status: "variable" },
+    { min: 2 },
+    { terms: ["1278", "1278"] },
+  ]) {
+    for (const later of [false, true]) {
+      const f = fixture(
+        { options: [A, D] },
+        {
+          [A]: { terms: later ? ["1272", "1288"] : ["1272"] },
+          [D]: { terms: ["1278"], ...alternate },
+        },
+      );
+      const result = counterfactual(f, planner.solveReference(f), {
+        kind: "missed",
+        code: A,
+        term: "1272",
+      });
+      assert.equal(result.outcome, later ? "witness_on_time" : "incomplete");
+      assert.equal(result.lastTerm, later ? "1288" : null);
+      assert.equal(result.provenDelayTerms, null);
+    }
+  }
+});
