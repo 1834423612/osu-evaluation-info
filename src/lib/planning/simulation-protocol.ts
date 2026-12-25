@@ -137,6 +137,18 @@ export function readSimulation(raw: unknown, request: SimulationRequest) {
   )
     return null;
   const { result } = raw as { result: ReturnType<typeof simulateSchedule> };
+  return validateSimulation(result, request);
+}
+
+/** Replay the membership, lock, component, meeting and metrics checks at
+ * every provider boundary, including in-process simulation adapters. */
+export function validateSimulation(
+  result: ReturnType<typeof simulateSchedule>,
+  request: Pick<
+    SimulationRequest,
+    "courses" | "fixed" | "preferences" | "context"
+  >,
+) {
   if (
     result.report.scope !== "section" ||
     (result.report.result === "feasible") !== !!result.alternatives.length
