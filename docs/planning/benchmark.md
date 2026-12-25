@@ -56,3 +56,7 @@ test "$changed" -eq 0
 ## Refresh
 
 Preserve the old inputs and hashes. Only for a trusted public origin, substitute `--base-url ORIGIN --save-snapshot DIR` for `--snapshot-dir` on the first solve. This enables public GETs. When the catalog changes, check versions, suffixes, terms, credit ranges, availability and exclusions. Create a new batch with fresh hashes. Changing the timestamp alone is insufficient. Run `node scripts/planning/generate-simulated-examples.mjs` and inspect the allowlisted public projection. Exclude all student records, session identifiers and completion states.
+
+### Compare a release candidate
+
+Keep the baseline and candidate in separate directories. Match the snapshot hashes, program version, scenario, seed and node limits. Record additions, dropped coverage, term loads, review reasons, invalid placements and replay changes separately for every major. Use both nine locked entries and a six-entry control to distinguish reproducing a choice from discovering it. Check an isolated process with five warmups and 30 trials. Report p50 and p95 for successful solves, timeouts and memory independently. A feasible section combination proves nothing about later terms. A changed recommendation still requires investigation even if the placements are legal.

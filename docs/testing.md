@@ -1350,3 +1350,11 @@ With Node 24 and Chromium, run `node tests/planning/study-pdf.browser.mjs` again
 Run `node --test tests/planning/study-section-bridge.test.mjs tests/planning/study-workdays.test.mjs tests/planning/study-witness.test.mjs tests/planning/study-rating.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
 
 For class identity, races, weekday constraints and recovery, run `node tests/planning/study-sections.browser.mjs` with the local synthetic Playwright environment above. Set `PLANNING_SECTIONS_REFERENCE=release02` for an isolated release02 sandbox. The app uses its disposable local database. The test supplies simulated meetings and seats. Screenshots and summaries go to `PLANNING_TEST_OUTPUT`.
+
+Run `node --test tests/planning/study-replay.test.mjs` for the initial and residual search passes. The local fixtures cover insufficient capacity, locked and tentative courses, forged branch identities, the common node budget and a serialized round trip. No database is used. Results go to the terminal.
+
+### Local explanation and rollback checks
+
+Run `node --test tests/planning/study-explanation.test.mjs tests/planning/study-boundaries.test.mjs tests/planning/study-features.test.mjs` on Node 24 to check evidence, small exhaustive assignment sets and independent switches. These print to the terminal without a database. For clipboard denial and keyboard recovery run `node tests/planning/study-explanation.browser.mjs` with the synthetic development database and Playwright setup above. The browser writes only to the sandbox, temporary browser profile and `PLANNING_TEST_OUTPUT`. Use `PLANNING_TEST_BASE_URL` for the loopback address.
+
+For the rollback rehearsal, start a separate no-dump sandbox with `NEXT_PUBLIC_WAHO_STUDY_DISABLED=portfolio,historyEvidence,visitScenarios,nativeStudyPdf,assessmentV2,candidateValidation,explanation,sections` in the server environment. Run `node tests/planning/study-rollback.browser.mjs` against this instance. It verifies disabled writes, absence of history reads and the actual bytes of both JSON downloads against their previews. Restart without this variable to restore normal behavior.

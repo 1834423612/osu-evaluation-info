@@ -233,6 +233,31 @@ test("24 alternatives stop at 48 shared reads and target evidence cannot color o
   assert.equal(option.metrics.workdays, null);
   assert(!option.objectives.length);
 });
+test("A11 | a valid course plan cannot certify missing labs, full classes, unknown seats or times", async () => {
+  for (const key of ["component", "full", "unknown", "time"]) {
+    const f = setup();
+    const detail = f.courses.get(A);
+    const section = detail.sections[0];
+    section.meetings[0].days = [3];
+    assert.equal(f.preview.report.proof, "witness");
+    assert.equal((await f.check()).status, "confirmed");
+    if (key === "component") detail.sectionsPartial = true;
+    if (key === "full")
+      Object.assign(f.live, {
+        isOpen: false,
+        availableSeats: 0,
+        enrollmentTotal: 10,
+        enrollmentStatus: "Closed",
+      });
+    if (key === "unknown") f.services.availability.read = async () => null;
+    if (key === "time") section.meetings = [];
+    const check = await f.check();
+    assert.equal(check.status, "review", key);
+    assert.equal(check.exclusions.length, 0, key);
+    assert.equal(f.preview.report.proof, "witness");
+  }
+});
+
 test("TBA, missing ranges, unsupported linkage, hard work conflict, read failure never confirm or prune", async () => {
   const f = setup(),
     c = f.courses.get(A),

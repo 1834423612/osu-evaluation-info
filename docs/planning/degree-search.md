@@ -82,6 +82,10 @@ Compare keeps the selected program, terms, credits, locks, campus route and evid
 
 Use term, campus, class or elective locks to try a change. A partial adoption recomputes the entire preview from the merged locks. Undo restores the last valid in-memory preview. Only settings, choices and a placement identifier survive refresh. Reopening recalculates and requires a new confirmation. A conflicting edit from another tab blocks applying the preview. Export the current version before loading the saved settings if needed. The storage fallback verifies revisions before and after writing but lacks atomic cross-tab locking on browsers without Web Locks.
 
+### When the target exceeds the available hours
+
+For an empty plan in full-degree mode, a target above the sum of the term limits leaves a shortfall even if every term fills. The planner reserves up to one eighth of its node budget to check leftover spaces after the first placements. It can add up to two rounds of compatible suggestions, including smaller electives. It holds earlier placements fixed, rebuilds the branch from the same catalog and validates the combined assignment again. All passes share a deadline. Unresolved requirements and estimated hours stay visible. On save, each branch is reconstructed before any changes are written.
+
 ### Exporting a reviewed schedule
 
 Open Export plan to freeze the current findings and course list. Open it again to include any risk checks that arrived later. JSON starts with the detailed v2 document. Choose v1 for earlier readers. Both use the first and last term in the file name and include the schema version. The PDF uses the same v2 projection. It contains searchable text, internal navigation and links to registered public sources. PDF previews are rendered from the exact bytes saved on download. PNG saves the displayed page. Generating these files runs locally. If PDF font loading fails, retry or choose PNG or JSON. A successful export does not authorize applying the plan.

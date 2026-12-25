@@ -1344,3 +1344,11 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 在 Node 24 上运行 `node --test tests/planning/study-section-bridge.test.mjs tests/planning/study-workdays.test.mjs tests/planning/study-witness.test.mjs tests/planning/study-rating.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
 
 使用上述隔离合成环境及 Playwright 运行 `node tests/planning/study-sections.browser.mjs`，验证班次身份、竞态、工作日和恢复。独立 release02 沙箱另设 `PLANNING_SECTIONS_REFERENCE=release02`。应用使用一次性本机数据库，测试提供合成会议和余位。截图及结果写到 `PLANNING_TEST_OUTPUT`。
+
+运行 `node --test tests/planning/study-replay.test.mjs` 检查首轮排课与后续补位。合成样例覆盖容量不足、锁定与暂定课程、伪造的路径标识、共用节点预算和序列化重开。不用数据库，结果输出到终端。
+
+### 本机解释与回退演练
+
+使用 Node 24 运行 `node --test tests/planning/study-explanation.test.mjs tests/planning/study-boundaries.test.mjs tests/planning/study-features.test.mjs`，核验解释来源、小图穷举和独立开关。结果输出到终端，不使用数据库。按上文合成开发库和 Playwright 环境运行 `node tests/planning/study-explanation.browser.mjs`，检查键盘操作和拒绝剪贴板后的恢复。浏览器只使用本机沙箱、临时浏览器配置及 `PLANNING_TEST_OUTPUT`，回环地址由 `PLANNING_TEST_BASE_URL` 指定。
+
+回退演练另启不加载 dump 的独立沙箱，在服务进程设置 `NEXT_PUBLIC_WAHO_STUDY_DISABLED=portfolio,historyEvidence,visitScenarios,nativeStudyPdf,assessmentV2,candidateValidation,explanation,sections`，运行 `node tests/planning/study-rollback.browser.mjs`。核对写入禁用、无历史请求和两版 JSON 的下载字节与预览。移除变量并重启以恢复功能。

@@ -249,3 +249,7 @@ A schedule can cover the selected courses even when the search ran out of time o
 Review the credit breakdown separately. Prior credit entered as an estimate does not establish a dated campus milestone. Forecast hours and reserved field work occupy space without awarding credit. A shortfall, an unknown amount and a missing degree requirement need different follow-up. A draft never confirms registration or graduation.
 
 Preview the detailed v2 JSON for structured reasons or use the compatible v1 summary. A v1 file cannot tell you which search limit was reached. Neither download authorizes a change to your plan.
+
+### Prepare for advising
+
+Open **Questions for your advisor** in a schedule preview. Expand a reason to check the affected course, term, assumption and source. The questions come from this option and change when a new option is selected. Only a completed search can support a claim about the absence of an alternative. Partial searches leave the question open. Use **Copy questions** to copy the visible text locally. If clipboard access fails the text is selected for manual copying. The planner never sends these questions to anyone.
