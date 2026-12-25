@@ -1324,3 +1324,5 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 运行 `node --test tests/planning/study-assessment.test.mjs tests/planning/study-credit-ledger.test.mjs tests/planning/study-export-v2.test.mjs`，检查搜索受限时的排法、学分分账和公开文档边界。离线用例只用合成输入，不写数据库。双语复核流程用 Chromium 和 Playwright 运行 `node tests/planning/study-risk.browser.mjs`。将 `PLANNING_TEST_BASE_URL` 指向独立的 DEV 服务，`PLANNING_TEST_OUTPUT` 指向新的仓库外目录。浏览器存储和截图与真实账号隔离。
 
 在 Node 24 上运行 `node --test tests/planning/study-candidate.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+运行 `node --test tests/planning/study-replay.test.mjs`，比较容量受限的合成计划在应用前后如何处理选修课。无需数据库或网络，结果输出到终端。

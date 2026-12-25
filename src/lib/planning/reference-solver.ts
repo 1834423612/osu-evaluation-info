@@ -1,3 +1,4 @@
+import { fillStudySlots, replayChoices } from "./study-replay.ts";
 import {
   assignmentKey,
   routeIdentity,
@@ -936,7 +937,7 @@ export function solveReference(
     input,
     options,
   );
-  return finalizeCandidate(
+  const plan = finalizeCandidate(
     input,
     batch,
     selected,
@@ -944,6 +945,24 @@ export function solveReference(
     report,
     snapshot,
     true,
+  );
+  return fillStudySlots(
+    input,
+    batch.profile,
+    selected,
+    createProblem,
+    plan,
+    (candidate) =>
+      finalizeCandidate(
+        input,
+        batch,
+        candidate,
+        search,
+        structuredClone(report),
+        snapshot,
+        true,
+      ),
+    options.deadline,
   );
 }
 function finalizeCandidate(
@@ -1405,7 +1424,14 @@ export function applyReferenceSchedule(
     w.assignment !== assignmentKey(preview.picks)
   )
     throw Error("invalid_placement");
-  const verified = choices.find(
+  const verified = replayChoices(
+    input,
+    batch.profile,
+    choices,
+    createProblem,
+    w.route,
+    preview.picks,
+  ).find(
     ({ problem, route }) =>
       routeIdentity(route) === w.route &&
       links.every((l) =>

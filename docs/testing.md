@@ -1330,3 +1330,5 @@ Run `node --test tests/planning/waho-infosys-regression.test.mjs tests/planning/
 Run `node --test tests/planning/study-assessment.test.mjs tests/planning/study-credit-ledger.test.mjs tests/planning/study-export-v2.test.mjs` for bounded witnesses, separate credit totals and the public document boundary. The offline tests use synthetic inputs and do not write to a database. For the bilingual review flow run `node tests/planning/study-risk.browser.mjs` with Chromium, Playwright, `PLANNING_TEST_BASE_URL` set to an isolated DEV server and `PLANNING_TEST_OUTPUT` set to a fresh external directory. Keep the browser storage and screenshots separate from live accounts.
 
 Run `node --test tests/planning/study-candidate.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/study-replay.test.mjs` to compare capped electives before and after applying an isolated synthetic plan. It runs without a database or network and logs to the terminal.

@@ -1,0 +1,187 @@
+import { creditBudget, isBreadth } from "./degree-budget.ts";
+import { degreeCreditKey } from "./degree-overlap.ts";
+import type { Route } from "./reference-needs.ts";
+import {
+  replayAssignment,
+  type PlacementProblem,
+  type Slot,
+  type Solution,
+} from "./reference-optimizer.ts";
+import type { prepareStudy, StudyInput } from "./reference-profile.ts";
+import type { StudyPlan } from "./reference-solver.ts";
+import { assignmentKey, routeIdentity } from "./study-candidate.ts";
+
+type Profile = ReturnType<typeof prepareStudy>;
+type Choice = { route: Route; problem: PlacementProblem };
+type Candidate = Choice & { solution: Solution };
+type Compile = (
+  input: StudyInput,
+  profile: Profile,
+  route: Route,
+) => PlacementProblem;
+const path = "degree/elective/space/";
+const courseKey = (code: string) =>
+  degreeCreditKey(code).replace(/\.\d{1,2}$/, "");
+
+// The same deterministic extension is compiled from current catalog evidence
+// for both preview and application. Only ordinary breadth candidates qualify.
+function extend(
+  input: StudyInput,
+  profile: Profile,
+  choice: Choice,
+  compile: Compile,
+  planned: StudyPlan["picks"],
+  expected?: string,
+) {
+  const { route, problem } = choice;
+  if (
+    !input.options.degree?.complete ||
+    input.plan.semesters.some((s) => s.courses.length) ||
+    !route.needs.some((n) => isBreadth(n.path)) ||
+    !creditBudget(input, profile, [], route)?.beyondCapacity
+  )
+    return;
+  const chosen = new Set(planned.map((p) => p.code));
+  const vacancies = route.needs.filter(
+    (n) =>
+      isBreadth(n.path) && !chosen.has(n.code) && profile.breadth.has(n.code),
+  );
+  if (!vacancies.length) return;
+  const used = new Set(
+    [...Object.keys(profile.fixed), ...route.needs.map((n) => n.code)].map(
+      courseKey,
+    ),
+  );
+  const excluded = new Set(
+    problem.variables.flatMap((v) => v.slots.flatMap((s) => s.excludes)),
+  );
+  const candidates = [...profile.breadth]
+    .filter(
+      ([code, b]) =>
+        b.hours <= 2 &&
+        !used.has(courseKey(code)) &&
+        !excluded.has(code) &&
+        profile.reachable.get(code)?.length,
+    )
+    .sort(([a, x], [b, y]) => x.rank - y.rank || (a < b ? -1 : a > b ? 1 : 0));
+  // Replace only omitted optional choices one-for-one. A substitution may
+  // neither grow the route nor increase the credits allocated to breadth.
+  const needs = route.needs.slice();
+  let replaced = 0;
+  for (const [code, item] of candidates) {
+    if (replaced >= 2 || !vacancies.length) break;
+    if (used.has(courseKey(code))) continue;
+    const i = vacancies.findIndex(
+      (n) => profile.breadth.get(n.code)!.hours >= item.hours,
+    );
+    if (i < 0) continue;
+    const [vacancy] = vacancies.splice(i, 1);
+    needs[needs.indexOf(vacancy)] = { code, path: path + String(++replaced) };
+    used.add(courseKey(code));
+  }
+  if (!replaced) return;
+  const augmented = { ...route, needs };
+  if (expected !== undefined && routeIdentity(augmented) !== expected) return;
+  return { route: augmented, problem: compile(input, profile, augmented) };
+}
+
+export function replayChoices(
+  input: StudyInput,
+  profile: Profile,
+  choices: Choice[],
+  compile: Compile,
+  identity: string,
+  planned: StudyPlan["picks"],
+) {
+  if (typeof identity !== "string" || !identity.includes(path)) return choices;
+  return choices.flatMap(
+    (c) => extend(input, profile, c, compile, planned, identity) ?? [],
+  );
+}
+
+// Never put these optional variables into the beam. The selected course,
+// term, campus and assignment of every original pick must survive unchanged.
+export function fillStudySlots(
+  input: StudyInput,
+  profile: Profile,
+  selected: Candidate | undefined,
+  compile: Compile,
+  plan: StudyPlan,
+  finalize: (candidate: Candidate) => StudyPlan,
+  deadline = Infinity,
+): StudyPlan {
+  if (
+    !selected ||
+    plan.blockedByExisting ||
+    !plan.budget?.beyondCapacity ||
+    plan.budget.paused ||
+    !plan.picks.length ||
+    selected.solution.unfinished ||
+    performance.now() >= deadline
+  )
+    return plan;
+  const extension = extend(input, profile, selected, compile, plan.picks);
+  if (!extension) return plan;
+  const { problem } = extension;
+  const assignment: Record<string, number> = {};
+  const campuses: Record<string, Slot["campus"]> = {};
+  for (const [code, s] of Object.entries(selected.solution.selection))
+    if (s) {
+      assignment[code] = s.at;
+      campuses[code] = s.campus;
+    }
+  const free = selected.solution.loads.map((t) =>
+    t.blocked
+      ? 0
+      : Math.min(
+          problem.capacity,
+          problem.preferredCapacity ?? problem.capacity,
+        ) -
+        t.amount -
+        (t.reserve ?? 0),
+  );
+  const extras = problem.variables.filter((v) => v.path.startsWith(path));
+  const heavy = selected.solution.loads.map((t) => t.heavy);
+  let added = 0;
+  for (const v of extras) {
+    // A named missing course keeps its reserved credits, even if it does not fit today.
+    const slot = v.slots
+      .filter(
+        (s) =>
+          !s.practicum &&
+          s.amount <= free[s.at] &&
+          s.heavy + heavy[s.at] <= problem.heavyLimit,
+      )
+      .sort((a, b) => free[a.at] - free[b.at] || a.at - b.at)[0];
+    if (!slot) continue;
+    assignment[v.code] = slot.at;
+    campuses[v.code] = slot.campus;
+    free[slot.at] -= slot.amount;
+    heavy[slot.at] += slot.heavy;
+    added++;
+  }
+  if (!added || performance.now() >= deadline) return plan;
+  const verified = replayAssignment(problem, assignment, campuses);
+  if (
+    !verified ||
+    verified.requiredMissing !== selected.solution.requiredMissing ||
+    verified.caution > selected.solution.caution
+  )
+    return plan;
+  const result = finalize({
+    ...extension,
+    solution: { ...selected.solution, ...verified },
+  });
+  if (
+    performance.now() >= deadline ||
+    result.blockedByExisting ||
+    !result.budget ||
+    result.budget.projected <= plan.budget.projected ||
+    JSON.stringify(result.gaps) !== JSON.stringify(plan.gaps) ||
+    JSON.stringify(result.degree) !== JSON.stringify(plan.degree) ||
+    assignmentKey(result.picks.filter((p) => !p.path.startsWith(path))) !==
+      assignmentKey(plan.picks)
+  )
+    return plan;
+  return result;
+}

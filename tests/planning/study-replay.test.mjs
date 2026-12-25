@@ -1,0 +1,208 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  fixture,
+  rule,
+  clause,
+  course,
+  record,
+} from "./reference-fixtures.mjs";
+import { recheck } from "../../scripts/planning/recheck-study-schedules.mjs";
+import {
+  solveReference,
+  applyReferenceSchedule,
+} from "../../src/lib/planning/reference-solver.ts";
+import { planSchema, serializePlan } from "../../src/lib/planning/model.ts";
+
+function limited() {
+  const terms = ["1272", "1278"];
+  const input = fixture(
+    { children: ["TEST 2100"] },
+    {
+      terms,
+      options: {
+        start: "1272",
+        count: 2,
+        sensitive: [],
+        heavyLimit: 20,
+        limit: 5,
+        degree: {
+          entry: "1268",
+          graduation: "1278",
+          admission: "admitted",
+          education: "auto",
+          target: 12,
+          complete: true,
+        },
+      },
+    },
+  );
+  Object.assign(input.tree.program, {
+    degree: "Bachelor of Science",
+    college: "Example",
+    category: "major",
+  });
+  for (const [code, credits] of [
+    ["ENR 3311", 3],
+    ["MUSIC 3312", 3],
+    ["HISTORY 2212", 2],
+  ])
+    input.catalog.offerings.push(
+      ...fixture(code, { terms, [code]: { credits } }).catalog.offerings,
+    );
+  return input;
+}
+function save(input, preview, options = {}) {
+  let id = 0;
+  const applied = applyReferenceSchedule(
+    input,
+    preview,
+    () => "record-" + ++id,
+    { acknowledge: true, drafts: true, ...options },
+  );
+  return planSchema.parse(JSON.parse(serializePlan(applied)));
+}
+test("R replay retains the same unresolved elective requirement across a full save", () => {
+  const unavailable = { rules: [clause(course("TEST 9999"))] };
+  const input = fixture(
+    {
+      options: ["TEST 1001", "TEST 1002", "TEST 1003"],
+      rules: [rule("xfromcourseset", 2, "courses")],
+    },
+    {
+      terms: ["1272"],
+      options: {
+        start: "1272",
+        count: 1,
+        limit: 8,
+        sensitive: ["TEST"],
+        heavyLimit: 1,
+        degree: {
+          entry: "1272",
+          graduation: "1272",
+          admission: "pending",
+          education: "legacy",
+        },
+      },
+      "TEST 1001": unavailable,
+      "TEST 1002": unavailable,
+    },
+  );
+  const preview = solveReference(input);
+  assert.deepEqual(
+    preview.picks.map((c) => c.code),
+    ["TEST 1003"],
+  );
+  assert.equal(preview.gaps.length, 1);
+  assert.equal(preview.gaps[0].kind, "prior");
+  assert.equal(preview.gaps[0].detail, "TEST 9999");
+  assert.equal(recheck(input, preview).state, "stable");
+});
+test("R replay considers a smaller elective before presenting a capped two-term plan", () => {
+  const input = limited();
+  const before = structuredClone(input);
+  const preview = solveReference(input);
+  assert.ok(preview.picks.some((p) => p.code === "HISTORY 2212"));
+  assert.equal(preview.picks.length, 3);
+  assert.equal(preview.budget.projected, 8);
+  assert.equal(preview.budget.remaining, 4);
+  assert.equal(preview.budget.earned, 0);
+  assert.equal(preview.budget.placed, 0);
+  assert.ok(preview.terms.every((t) => t.load <= 5 && t.locked === 0));
+  assert.equal(
+    preview.terms.reduce((s, t) => s + t.load, 0),
+    8,
+  );
+  assert.equal(recheck(input, preview).state, "stable");
+  assert.deepEqual(input, before);
+  const saved = save(input, preview);
+  assert.equal(saved.allocations.length, 1);
+  assert.equal(
+    saved.semesters
+      .flatMap((t) => t.courses)
+      .filter((c) => c.studySuggestion && c.credits === null).length,
+    2,
+  );
+  const partial = save(input, preview, { drafts: false });
+  assert.deepEqual(
+    partial.semesters.flatMap((t) => t.courses).map((c) => c.subject),
+    ["TEST"],
+  );
+});
+test("R replay leaves user locks untouched and still responds to a newly available course", () => {
+  const input = limited();
+  input.catalog.offerings = input.catalog.offerings.filter(
+    (row) => row.code !== "HISTORY 2212",
+  );
+  const preview = solveReference(input);
+  const plan = save(input, preview);
+  const before = structuredClone(plan);
+  const updated = { ...limited(), plan };
+  updated.catalog.publication = "new-release";
+  const next = solveReference(updated);
+  assert.deepEqual(
+    next.picks.map((p) => p.code),
+    ["HISTORY 2212"],
+  );
+  assert.equal(next.budget.projected, 8);
+  assert.deepEqual(plan, before);
+  assert.throws(() => save(updated, preview), /stale_preview/);
+});
+test("R replay respects a manual fixed enrollment and tight search budgets", () => {
+  const input = limited();
+  record(input, "TEST 2100", "planned", "Spring2027", 3);
+  const p = solveReference(input);
+  assert.ok(!p.blockedByExisting);
+  assert.ok(p.picks.length > 0);
+  assert.ok(p.picks.every((c) => c.code !== "TEST 2100"));
+  assert.equal(p.terms[0].locked, 3);
+  for (const nodes of [0, 1, 3, 15, 80]) {
+    const r = solveReference(limited(), { nodes });
+    assert.ok(r.expanded <= nodes);
+    if (nodes === 0) assert.equal(r.picks.length, 0);
+  }
+  const expired = solveReference(limited(), { deadline: 0 });
+  assert.equal(expired.picks.length, 0);
+  assert.ok(expired.report.limitedBy.includes("time"));
+});
+
+test("R replay revalidates the extended route and its optional slot on every save", () => {
+  const input = limited();
+  const preview = solveReference(input);
+  const small = preview.picks.find((p) => p.code === "HISTORY 2212");
+  assert.ok(small?.conditional);
+  assert.throws(
+    () =>
+      save(input, {
+        ...preview,
+        witness: { ...preview.witness, route: "other" },
+      }),
+    /invalid_placement/,
+  );
+  const moved = structuredClone(preview);
+  moved.picks.find((p) => p.code === "HISTORY 2212").credits = 0;
+  assert.throws(() => save(input, moved), /invalid_placement/);
+  assert.throws(
+    () => save(input, preview, { acknowledge: false }),
+    /confirm_conditions/,
+  );
+  const changed = structuredClone(input);
+  changed.catalog.offerings.find(
+    (o) => o.code === small.code && o.term === small.term,
+  ).verifiedRules = false;
+  assert.throws(() => save(changed, preview), /stale_preview/);
+});
+test("R replay leaves uncertain electives and courses with missing prerequisites out", () => {
+  for (const change of [
+    { verifiedRules: false },
+    { rules: [clause(course("TEST 9999"))] },
+    { status: "variable", min: 1, max: 2 },
+  ]) {
+    const input = limited();
+    for (const row of input.catalog.offerings)
+      if (row.code === "HISTORY 2212") Object.assign(row, change);
+    const preview = solveReference(input);
+    assert.ok(preview.picks.every((p) => p.code !== "HISTORY 2212"));
+    assert.ok(preview.picks.some((p) => p.code === "TEST 2100"));
+  }
+});
