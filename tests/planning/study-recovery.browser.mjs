@@ -1,5 +1,4 @@
-// The preview belongs to this tab. Reload and re-entry must not modify
-// the semester board, rerun the solver, or restore consent to apply changes.
+// Only settings survive. Re-entry runs a fresh worker and never restores consent.
 import {
   emptyPlan,
   planSchema,
@@ -118,9 +117,7 @@ try {
     const jumps = page.getByRole("group", {
       name: t("Jump to a semester", "跳转到学期"),
     });
-    const drafts = page.getByRole("checkbox", {
-      name: /Include \d+ tentative|另存方案时/,
-    });
+    const drafts = page.locator("[data-study-save-summary]");
     const ack = page.getByRole("checkbox", { name: /I reviewed|我已查看限制/ });
     const unchanged = async () => {
       const stored = await page.evaluate(
@@ -163,6 +160,26 @@ try {
     assert.ok(await preview.isEnabled());
     await route.click();
     assert.equal(await route.getAttribute("aria-pressed"), "true");
+    await page
+      .locator("summary")
+      .filter({ hasText: /偏科、学习负担|Workload and interests/ })
+      .click();
+    await page.locator('[data-study-browse="interests"]').click();
+    const filter = page.locator("[data-study-subject-filter]");
+    await filter.waitFor();
+    assert.ok((await page.locator("[data-study-subject]").count()) >= 242);
+    await filter.fill("心理");
+    const psych = page.locator('[data-study-subject="PSYCH"]');
+    await psych.click();
+    await filter.fill("数学");
+    const math = page.locator('[data-study-subject="MATH"]');
+    await math.click();
+    assert.equal(await math.getAttribute("aria-pressed"), "true");
+    await math.click();
+    await filter.fill("PSYCH");
+    assert.equal(await psych.getAttribute("aria-pressed"), "true");
+    await psych.click();
+    await page.locator("[data-study-browse-done]").click();
     await preview.click();
     await jumps.waitFor({ timeout: 60000 });
     const labels = await jumps.innerText();
@@ -196,7 +213,18 @@ try {
       document.activeElement?.innerText?.match(/Course timing|课程时机/),
     );
     assert.equal(jobs.length, 1, "Timing check should not replace the preview");
-    await drafts.check();
+    await drafts.waitFor();
+    const remembered = await page.evaluate(
+      () =>
+        Object.entries(localStorage).find(([k]) =>
+          k.startsWith("course-atlas:study-settings:v2:"),
+        )?.[1],
+    );
+    assert.ok(remembered);
+    assert.doesNotMatch(
+      remembered,
+      /"preview"|"picks"|"budget"|"acknowledge"|"semesters"/,
+    );
     await ack.check();
     await unchanged();
     const restored = async (state) => {
@@ -204,9 +232,13 @@ try {
       assert.equal(await jumps.innerText(), labels);
       assert.equal(await route.getAttribute("aria-pressed"), "true");
       assert.match(await campus.innerText(), /Mansfield|曼斯菲尔德/);
-      assert.ok(await drafts.isChecked());
+      assert.ok(await drafts.isVisible());
       assert.ok(!(await ack.isChecked()));
-      assert.equal(jobs.length, 1, "Recovery reran the solver");
+      assert.equal(
+        jobs.length,
+        state === "reload" ? 2 : 3,
+        "A fresh solve is required on every return",
+      );
       await unchanged();
       assert.ok(
         await page.evaluate(
@@ -257,14 +289,26 @@ try {
       });
       assert.ok(!(await sequence.isChecked()));
       await sequence.check();
-      await preview.click();
       const notice = page.locator("[data-study-sequence]");
       await notice.waitFor({ timeout: 60000 });
       assert.match(await notice.innerText(), /missing or conflicting/);
       assert.equal(knowledgeReads, 1);
       assert.equal(await jumps.innerText(), labels);
       await unchanged();
-      await button("Clear preview").click();
+      assert.equal(
+        jobs.length,
+        4,
+        "Editing the preference recalculates automatically",
+      );
+      await button("Reset settings").click();
+      assert.equal(
+        await page.evaluate(() =>
+          Object.keys(localStorage).some((k) =>
+            k.startsWith("course-atlas:study-settings:v2:"),
+          ),
+        ),
+        false,
+      );
       await jumps.waitFor({ state: "detached" });
       await views.getByRole("button", { name: "Plans", exact: true }).click();
       await button("Balance semesters").waitFor();

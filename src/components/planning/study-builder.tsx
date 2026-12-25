@@ -1,6 +1,13 @@
 "use client";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { text, type Locale, localizedCampus } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { resolveStudyCampuses } from "@/lib/planning/study-campus-choice";
@@ -17,6 +24,7 @@ import {
   markActiveStudy,
 } from "@/lib/planning/study-session";
 import { StudySettings } from "./study-settings";
+import { automaticMatches } from "@/lib/planning/study-save";
 import { StudyCourseLinks } from "./study-course-links";
 import { initialPace, parsePace } from "./study-pace";
 import {
@@ -34,7 +42,6 @@ import type { RefTree } from "@/lib/planning/reference-model";
 import {
   applyReferenceSchedule,
   readyProposal,
-  studySnapshot,
   periodLabel,
   type StudyPlan,
   type StudyInput,
@@ -70,7 +77,13 @@ export function StudyBuilder({
 }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [draft] = useState(() => recalledStudy(scope, plan, tree));
-  const [useSequence, setUseSequence] = useState(!!draft?.preview.sequence);
+  const [useSequence, setUseSequence] = useState(draft?.useSequence ?? false);
+  const [remember, setRemember] = useState(!!draft);
+  const [mode, setMode] = useState<"auto" | "original" | "later" | null>(
+    draft?.mode ?? null,
+  );
+  const [runNumber, rerun] = useState(0);
+  const scrollNext = useRef(false);
   const [form, setForm] = useState(
     () => draft?.form ?? initialStudy(plan, new Date(), tree),
   );
@@ -92,119 +105,49 @@ export function StudyBuilder({
       ),
     [plan, form, tree, pace, recorded],
   );
-  const [drafts, setDrafts] = useState(draft?.drafts ?? false);
+  const [publishedOnly, setPublishedOnly] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [status, setStatus] = useState<
-    "idle" | "loading" | "solving" | "saving" | "restoring"
-  >(draft ? "restoring" : "idle");
+    "idle" | "loading" | "solving" | "saving"
+  >("idle");
   const [failure, setFailure] = useState("");
   const controller = useRef<AbortController | null>(null);
   const head = useRef<HTMLHeadingElement>(null);
-  const [separate, setCopy] = useState(draft?.copy ?? true);
+  const [separate, setCopy] = useState(true);
   const [cached, setCached] = useState<boolean | null>(null);
-  const [selectedLinks, setSelectedLinks] = useState<string[]>(
-    draft?.links ?? [],
-  );
+  const [selectedLinks, setSelectedLinks] = useState<string[] | null>(null);
   const [acknowledge, setAcknowledge] = useState(false);
   const boardStamp = useMemo(() => studyPlanStamp(plan), [plan]);
-  function identity(value: typeof request) {
-    return JSON.stringify([
-      tree.version.treeId,
-      useSequence,
-      campus,
-      value,
-      boardStamp,
-      form.campusChoices,
-    ]);
-  }
-  const id = identity(request);
-  const current = !pending && job?.id === id ? job : null;
+  const id = JSON.stringify([
+    scope,
+    tree.version.treeId,
+    form,
+    pace,
+    useSequence,
+    mode,
+    boardStamp,
+    runNumber,
+  ]);
+  const current = visible && !pending && job?.id === id ? job : null;
   const move = current?.move;
-  const copy = separate || changedBoard || drafts || !!move;
-  // Only on opening this version. A recalculation always goes through generate().
-  const [initial] = useState(() => ({
-    original: plan,
-    id,
-    tree,
-    request,
-    campus,
-    plan: effectivePlan,
-    pending,
-  }));
   useEffect(() => {
-    if (!draft) return;
-    const c = new AbortController();
-    controller.current = c;
-    async function restore() {
-      try {
-        const { tree, request, campus, plan, id, pending } = initial;
-        if (!request || pending) throw Error("changed");
-        const fresh = await loadStudyCatalog(
-          tree,
-          campus,
-          request.compare,
-          AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
-        );
-        if (c.signal.aborted || !draft) return;
-        const input = replayDraftMove(
-          {
-            tree,
-            plan,
-            ...fresh,
-            options: request.options,
-          },
-          draft.move,
-          initial.original,
-        );
-        if (draft.preview.sequence)
-          input.sequence = await loadSequence(input, c.signal);
-        if (c.signal.aborted) return;
-        if (
-          input.catalog.publication !== draft.preview.publication ||
-          studySnapshot(input) !== draft.preview.key
-        )
-          throw Error("changed");
-        if (draft.move) setDrafts(true);
-        setJob({
-          id,
-          input,
-          preview: draft.preview,
-          move: draft.move,
-          restored: true,
-        });
-      } catch (error) {
-        if (!c.signal.aborted)
-          setFailure(
-            error instanceof Error && error.message === "changed"
-              ? "changed"
-              : "catalog",
-          );
-      } finally {
-        if (controller.current === c) setStatus("idle");
-      }
-    }
-    void restore();
-    return () => c.abort();
-  }, [initial, draft]);
-  useEffect(() => {
-    if (!current) return;
+    if (!remember || !visible) return;
     const ok = rememberStudy(scope, plan, tree, {
       form,
       pace,
-      preview: current.preview,
-      move: current.move,
-      copy,
-      drafts,
-      links: selectedLinks,
+      useSequence,
+      mode: mode === "original" ? "auto" : mode,
     });
     queueMicrotask(() => setCached(ok));
-  }, [scope, plan, tree, form, pace, current, copy, drafts, selectedLinks]);
+  }, [scope, plan, tree, form, pace, useSequence, mode, remember, visible]);
   useEffect(() => {
-    if (!visible || !cached || !current) return;
+    if (!visible || !remember || !cached) return;
     return markActiveStudy(scope, tree);
-  }, [scope, tree, visible, cached, current]);
+  }, [scope, tree, visible, cached, remember]);
   const period = (v: string) => semesterLabel(periodLabel(v), locale);
   const active = status !== "idle";
+  const [background, setBackground] = useState(false);
+  const inputsBusy = status === "saving" || (active && !background);
   const preview = current?.preview;
   const readyPicks = preview && !preview.blockedByExisting ? preview.picks : [];
   const exact = readyPicks.filter(readyProposal).length;
@@ -212,13 +155,17 @@ export function StudyBuilder({
     current?.input.options.degree || current?.input.options.campusPlan
       ? readyPicks.length - exact
       : 0;
+  const drafts = tentative > 0 && (!publishedOnly || !!move || !exact);
+  const copy = separate || changedBoard || drafts || !!move;
   const n = exact + (drafts ? tentative : 0);
   const matches =
     preview && !preview.blockedByExisting
       ? preview.matches.filter((m) => !m.linked)
       : [];
-  const links = matches.filter((m) => selectedLinks.includes(m.courseId));
-  const canSave = (!move || drafts) && (n > 0 || links.length > 0);
+  const selected =
+    selectedLinks ?? (copy ? automaticMatches(matches, tree) : []);
+  const links = matches.filter((m) => selected.includes(m.courseId));
+  const canSave = n > 0 || links.length > 0;
   const updatedGoal =
     !pending &&
     !changedBoard &&
@@ -229,8 +176,8 @@ export function StudyBuilder({
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
       <p className="m-0 max-w-prose flex-[1_1_18rem] text-meta text-muted-foreground">
         {t(
-          "Save dates, campus route and degree settings without changing courses. Workload preferences, interests and manually entered prior credits stay in this preview.",
-          "只更新起止学期、校区路线和学位设置，保留所有课程。偏科、兴趣和手填的已修学分只用于当次预览。",
+          "Save dates, campus route and degree settings without changing courses. Your preferences and manual credit entry stay on this device.",
+          "只更新起止学期、校区路线和学位设置，保留所有课程。偏科、兴趣和手填的已修学分仅保存在此设备。",
         )}
       </p>
       <Button
@@ -242,6 +189,7 @@ export function StudyBuilder({
           setJob(null);
           setFailure("");
           setAcknowledge(false);
+          setMode(null);
           updateGoal(updatedGoal);
         }}
       >
@@ -255,7 +203,7 @@ export function StudyBuilder({
     () => () => {
       controller.current?.abort();
     },
-    [id],
+    [id, visible],
   );
   function begin() {
     controller.current?.abort();
@@ -267,6 +215,9 @@ export function StudyBuilder({
   function cancel() {
     controller.current?.abort();
     controller.current = null;
+    scrollNext.current = false;
+    if (status === "saving") setAcknowledge(false);
+    else setMode(null);
     setStatus("idle");
   }
   function showPreview() {
@@ -276,14 +227,31 @@ export function StudyBuilder({
       head.current?.scrollIntoView({ block: "start" });
     });
   }
-  async function generate(mode: "auto" | "original" | "later" = "auto") {
-    if (active || !request || pending) return;
-    const c = begin();
-    setStatus("loading");
-    setCached(null);
+  function generate(next: "auto" | "original" | "later" = "auto") {
+    if (!request || pending || status === "saving") return;
+    setRemember(true);
+    scrollNext.current = true;
+    setMode(next);
     setJob(null);
-    setSelectedLinks([]);
-    setDrafts(false);
+    rerun((n) => n + 1);
+  }
+  function edit() {
+    setRemember(true);
+    setJob(null);
+    setAcknowledge(false);
+    setFailure("");
+    if (mode) setMode("auto");
+  }
+  const calculate = useEffectEvent(async () => {
+    if (!visible || !mode || !request || pending) return;
+    const jump = scrollNext.current;
+    scrollNext.current = false;
+    const c = begin();
+    setBackground(!jump);
+    setStatus("loading");
+    setJob(null);
+    setSelectedLinks(null);
+    setPublishedOnly(false);
     setCopy(true);
     setAcknowledge(false);
     try {
@@ -309,42 +277,44 @@ export function StudyBuilder({
           ? { input, preview: await run(input) }
           : await previewStudy(input, run, plan, mode === "auto");
       if (c.signal.aborted) return;
-      setDrafts(!!result.move);
-      setJob({ id, ...result });
-      showPreview();
+      setJob({ id, ...result, restored: !jump });
+      if (jump) showPreview();
     } catch (e) {
       if (!c.signal.aborted)
         setFailure(e instanceof Error ? e.message : "unavailable");
     } finally {
       if (controller.current === c) setStatus("idle");
     }
-  }
-  function switchPreview(next: Job["preview"], input: StudyInput) {
-    if (active || !current || !request || next.blockedByExisting) return;
-    const trial = { ...pace, maxHeavy: 20 };
-    const { request: fresh } = resolveStudyCampuses(
-      plan,
-      form,
-      studyRequest(tree, form, parsePace(trial), recorded),
+  });
+  // Reopen and edit both go through a fresh catalog and worker. Never
+  // restore a result or an acknowledgment from browser storage.
+  const runnable = visible && !!mode && !!request && !pending;
+  useEffect(() => {
+    if (!runnable) {
+      queueMicrotask(() => {
+        setStatus("idle");
+        setJob(null);
+        setAcknowledge(false);
+      });
+      return;
+    }
+    const timer = setTimeout(
+      () => void calculate(),
+      scrollNext.current ? 0 : 400,
     );
+    return () => clearTimeout(timer);
+  }, [id, runnable]);
+  function switchPreview(next: Job["preview"], input: StudyInput) {
     if (
-      !fresh ||
-      JSON.stringify(fresh.options) !== JSON.stringify(input.options)
+      active ||
+      !current ||
+      next.blockedByExisting ||
+      input.options.heavyLimit !== 20
     )
       return;
-    setSelectedLinks([]);
-    setDrafts(!!move);
-    setCopy(true);
+    setPace({ ...pace, maxHeavy: 20 });
     setAcknowledge(false);
-    setFailure("");
-    setPace(trial);
-    setJob({
-      id: identity(fresh),
-      move,
-      input,
-      preview: next,
-    });
-    showPreview();
+    scrollNext.current = true;
   }
   async function accept() {
     if (
@@ -395,13 +365,11 @@ export function StudyBuilder({
     }
   }
   const busyLabel =
-    status === "restoring"
-      ? t("Checking your saved preview…", "正在核对上次预览…")
-      : status === "loading"
-        ? t("Checking the published catalog…", "正在核对已发布目录…")
-        : status === "saving"
-          ? t("Rechecking before adding…", "加入前正在复核…")
-          : t("Balancing terms on this device…", "正在本机计算学期负荷…");
+    status === "loading"
+      ? t("Checking the published catalog…", "正在核对已发布目录…")
+      : status === "saving"
+        ? t("Rechecking before adding…", "加入前正在复核…")
+        : t("Balancing terms on this device…", "正在本机计算学期负荷…");
   return (
     <div
       data-telemetry-private=""
@@ -414,13 +382,13 @@ export function StudyBuilder({
         }}
         className="min-w-0 rounded-lg border border-border bg-card p-3 @min-[540px]/ref:p-4"
       >
-        {current && cached !== null && (
+        {remember && cached !== null && (
           <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-[var(--subtle-surface)] px-3 py-1 text-meta">
             <span
               role="status"
               className="flex min-w-0 flex-auto items-center gap-1.5"
               data-study-saved={cached ? "" : undefined}
-              data-study-restored={current.restored ? "" : undefined}
+              data-study-restored={current?.restored ? "" : undefined}
             >
               <Iconify
                 iconify={cached ? "lucide:history" : "lucide:alert-triangle"}
@@ -429,42 +397,61 @@ export function StudyBuilder({
               />
               {!cached
                 ? t(
-                    "Tab storage unavailable. Refreshing will lose this preview.",
-                    "暂存空间不可用，刷新会丢失预览。",
+                    "Storage unavailable. Settings may be lost on refresh.",
+                    "设备存储不可用，刷新后可能丢失设置。",
                   )
-                : current.restored
+                : current?.restored
                   ? t(
-                      "Preview restored · review before saving",
-                      "已恢复预览 · 保存前请重新确认",
+                      "Settings restored · results recalculated",
+                      "已恢复设置并重新排课",
                     )
-                  : t("Preview saved in this tab", "预览已暂存于当前标签页")}
+                  : t(
+                      "Settings saved on this device",
+                      "排课设置已保存在此设备",
+                    )}
             </span>
-            <Button
-              type="button"
-              variant="link"
-              className="min-h-10 px-0"
-              onClick={showPreview}
-            >
-              {t("View results", "查看结果")}
-            </Button>
+            {current && (
+              <Button
+                type="button"
+                variant="link"
+                className="min-h-10 px-0"
+                onClick={showPreview}
+              >
+                {t("View results", "查看结果")}
+              </Button>
+            )}
             <Button
               type="button"
               disabled={active}
               variant="ghost"
               className="min-h-10 px-1"
               onClick={() => {
-                forgetStudy(scope, tree);
+                if (!forgetStudy(scope, tree)) {
+                  setCached(false);
+                  return;
+                }
+                setRemember(false);
+                setMode(null);
+                setForm(initialStudy(plan, new Date(), tree));
+                setPace(initialPace);
+                setUseSequence(false);
+                setSelectedLinks(null);
+                setPublishedOnly(false);
+                setCopy(true);
                 setJob(null);
                 setAcknowledge(false);
                 setFailure("");
                 setCached(null);
               }}
             >
-              {t("Clear preview", "清除预览")}
+              {t("Reset settings", "清空排课设置")}
             </Button>
           </div>
         )}
-        <fieldset className="m-0 grid min-w-0 border-0 p-0" disabled={active}>
+        <fieldset
+          className="m-0 grid min-w-0 border-0 p-0"
+          disabled={inputsBusy}
+        >
           <StudySettings
             locale={locale}
             plan={plan}
@@ -472,25 +459,25 @@ export function StudyBuilder({
             value={form}
             onChange={(next) => {
               setForm(next);
-              setAcknowledge(false);
+              edit();
             }}
             pace={pace}
             onPace={(next) => {
               setPace(next);
-              setAcknowledge(false);
+              edit();
             }}
             recorded={recorded}
-            active={active}
+            active={inputsBusy}
             invalid={!request}
           />
           <label className="mt-3 flex min-h-11 items-start gap-2 py-1 text-control">
             <Checkbox
               checked={useSequence}
-              disabled={active}
+              disabled={inputsBusy}
               className="mt-1"
               onCheckedChange={(value) => {
                 setUseSequence(value === true);
-                setAcknowledge(false);
+                edit();
               }}
             />
             <span className="grid gap-1">
@@ -511,12 +498,12 @@ export function StudyBuilder({
                     "请先核对上方学期校区。",
                   )
                 : t(
-                    "Previews stay in this tab until you close it.",
-                    "预览暂存在当前标签页，刷新后可继续。",
+                    "Settings stay on this device. Reopening or editing a preview recalculates it.",
+                    "设置保存在此设备。重新打开或修改排课条件后会自动重算。",
                   )}
             </span>
             <Button
-              disabled={!request || active || pending > 0}
+              disabled={!request || inputsBusy || pending > 0}
               className="min-h-11 w-full @min-[600px]/ref:w-auto"
               type="submit"
             >
@@ -588,24 +575,37 @@ export function StudyBuilder({
                     )}
           </p>
         )}
-        {job && !current && (
+        {runnable && job && !current && (
           <p role="status" className="m-0 text-meta text-muted-foreground">
-            {t(
-              "The inputs changed. Run again to refresh the preview.",
-              "条件已改变，请重新生成预览。",
-            )}
+            {t("Settings changed. Recalculating…", "排课条件已变化，正在重算…")}
           </p>
         )}
         {current && preview && (
           <>
             {!move && goalControl}
+            {mode !== "auto" && (
+              <Button
+                type="button"
+                onClick={() => generate("auto")}
+                disabled={active}
+                variant="outline"
+                className="h-auto min-h-11 w-fit whitespace-normal"
+              >
+                <Iconify iconify="lucide:route" size={16} />
+                {t(
+                  "Recheck cross-campus and later options",
+                  "重新比较跨校与延后方案",
+                )}
+              </Button>
+            )}
             {move && (
               <div
                 data-study-draft-move={move.visit ? "visit" : "later"}
                 role="status"
-                className="grid min-w-0 gap-2 rounded-md border border-border bg-card p-3 text-control"
+                className="grid min-w-0 gap-2 rounded-xl border border-[#cadbeb] bg-[#f1f6fc] p-3 text-control text-[#253f65] sm:p-4"
               >
-                <strong className="font-medium wrap-anywhere">
+                <strong className="flex flex-wrap items-center gap-x-2 gap-y-1 text-card-title font-semibold wrap-anywhere">
+                  <Iconify iconify="lucide:arrow-right-left" size={18} />
                   {move.visit
                     ? t(
                         "Cross-campus draft · approval pending",
@@ -624,12 +624,12 @@ export function StudyBuilder({
                 <p className="m-0 leading-relaxed">
                   {move.visit
                     ? t(
-                        "Only this course moves to Columbus. Your home campus stays the same. Columbus accounts for less than half the projected hours. Check the offering, travel, 30 post-high-school credits, OSU GPA of at least 2.0 and permission with your advisor. Saving creates a separate plan.",
-                        "仅这门课暂排在哥伦布，学籍校区不变。主校学分预计少于本学期的一半。请和顾问核对开课、通勤、高中毕业后取得的 30 学分、OSU 累计 GPA 是否达到 2.0 及选课许可。保存时只会另存新方案。",
+                        "Keep your regional campus and take this course at Columbus. Check for a Distance Learning section or plan your commute. Confirm eligibility with your advisor.",
+                        "这学期仍以分校为主，仅这门课暂排在哥伦布。可留意线上班，或安排通勤。请先与顾问确认跨校资格。",
                       )
                     : t(
-                        "The original campus has no matching offering in the same season. This preview moves one draft to make room for prerequisites. The new term is an estimate. Saving creates a separate plan and keeps your original unchanged.",
-                        "原校区的同季目录未列出这门课，无法估算该学期的负荷。预览将这一门草稿移到后续学期，为先修课留出位置。开课仍需确认。保存时只会另存新方案，原方案保持不变。",
+                        "The original campus has no matching same-season listing. A later term leaves room for prerequisites. Check earlier cross-campus or online sections when the schedule opens.",
+                        "原校区缺少同季开课记录。延后这门课可为先修课腾出位置。你也可以在班次公布后核对更早的跨校或线上选择。",
                       )}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -684,7 +684,7 @@ export function StudyBuilder({
                   <StudyCourseLinks
                     locale={locale}
                     matches={matches}
-                    selected={selectedLinks}
+                    selected={selected}
                     copy={copy}
                     disabled={active}
                     nodes={tree.nodes}
@@ -707,59 +707,83 @@ export function StudyBuilder({
                         )}
                   </p>
                 )}
-                {!custom && current.input.options.degree && (
-                  <p className="m-0 text-meta text-muted-foreground">
+                {tentative > 0 && (
+                  <section
+                    data-study-save-summary=""
+                    className="grid min-w-0 gap-2 rounded-xl bg-[#edf5f2] p-3 text-[#174e43]"
+                  >
+                    <h4 className="flex items-center gap-2 text-card-title font-semibold">
+                      <Iconify iconify="lucide:calendar-days" size={18} />
+                      {t("What gets saved", "将保存哪些课程")}
+                    </h4>
+                    <p className="m-0 leading-relaxed">
+                      {t(
+                        "The new plan includes all " +
+                          (exact + tentative) +
+                          " suggestions by default. " +
+                          tentative +
+                          " still depend on future offerings or eligibility. Check those before registration.",
+                        "默认将 " +
+                          (exact + tentative) +
+                          " 门建议课全部排进新方案。其中 " +
+                          tentative +
+                          " 门要等开课信息或修读条件确认，选课前再核对即可。",
+                      )}
+                    </p>
+                    <p className="m-0 text-meta leading-relaxed">
+                      {t(
+                        "They reserve space in the schedule. They do not add earned credits or enroll you.",
+                        "这些课会预留学期负荷，不增加已获学分，也不会替你注册。",
+                      )}
+                    </p>
+                    {exact > 0 && !move && (
+                      <label className="flex min-h-11 cursor-pointer items-center gap-2 border-t border-[#c6dfd7] pt-2 text-control">
+                        <Checkbox
+                          checked={publishedOnly}
+                          disabled={active}
+                          onCheckedChange={(v) => {
+                            setPublishedOnly(v);
+                            setCopy(true);
+                            if (!copy) setSelectedLinks(null);
+                            setAcknowledge(false);
+                          }}
+                        />
+                        {t(
+                          "Only add the " +
+                            exact +
+                            " courses with confirmed offerings",
+                          "只添加已有明确开课依据的 " + exact + " 门课",
+                        )}
+                      </label>
+                    )}
+                  </section>
+                )}
+                {copy && (drafts || changedBoard || !!move) ? (
+                  <p className="m-0 flex items-center gap-2 font-medium">
+                    <Iconify iconify="lucide:copy" size={17} />
                     {t(
-                      "The plan remembers your dates, campus route and degree options. Difficulty and interests stay in this preview.",
-                      "方案会记住起止学期、校区和学位选项。偏科与兴趣只用于当次预览。",
+                      "Save a separate plan. Your original stays unchanged.",
+                      "另存为新方案，原方案保持不变。",
                     )}
                   </p>
-                )}
-                {tentative > 0 && (
-                  <label className="flex items-start gap-2 rounded-md bg-[var(--subtle-surface)] p-3">
+                ) : (
+                  <label className="flex items-start gap-2">
                     <Checkbox
-                      className="mt-1"
-                      checked={drafts}
-                      disabled={active || !!move}
+                      className="mt-0.5"
+                      checked={copy}
+                      disabled={active || drafts || changedBoard || !!move}
                       onCheckedChange={(nextChecked) => {
-                        setDrafts(nextChecked);
+                        setCopy(nextChecked);
+                        setSelectedLinks(null);
                         setAcknowledge(false);
-                        if (nextChecked) setCopy(true);
                       }}
                     />
-                    <span className="grid gap-1">
-                      <strong className="font-medium">
-                        {t(
-                          "Include " +
-                            tentative +
-                            " tentative courses in a separate plan",
-                          "另存方案时一并保留 " + tentative + " 门待确认课程",
-                        )}
-                      </strong>
-                      <span className="text-meta text-muted-foreground">
-                        {t(
-                          "Forecasts and conditional choices stay unlinked and carry no confirmed credit. Check the new catalog when it’s published.",
-                          "预测与有条件的课程仅作草稿，不关联专业要求，不写入确定学分。开课信息公布后请再确认。",
-                        )}
-                      </span>
-                    </span>
+                    {t(
+                      "Save as a separate plan and keep the original",
+                      "保存为独立方案，保留原方案",
+                    )}
                   </label>
                 )}
-                <label className="flex items-start gap-2">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={copy}
-                    disabled={active || drafts || changedBoard || !!move}
-                    onCheckedChange={(nextChecked) => {
-                      setCopy(nextChecked);
-                      setAcknowledge(false);
-                    }}
-                  />
-                  {t(
-                    "Save as a separate plan and keep the original",
-                    "保存为独立方案，保留原方案",
-                  )}
-                </label>
                 <label className="flex items-start gap-2">
                   <Checkbox
                     className="mt-0.5"
@@ -800,17 +824,10 @@ export function StudyBuilder({
                   onClick={() => void accept()}
                 >
                   {!canSave
-                    ? tentative
-                      ? t(
-                          "Select “Include " +
-                            tentative +
-                            " tentative courses” first",
-                          "请先勾选保留 " + tentative + " 门待确认课程",
-                        )
-                      : t(
-                          "Select an existing course to link",
-                          "请先勾选要关联的已有课程",
-                        )
+                    ? t(
+                        "Choose an existing course to count",
+                        "请选择要计入要求的已有课程",
+                      )
                     : n > 0
                       ? copy
                         ? t(
@@ -830,14 +847,14 @@ export function StudyBuilder({
                           )
                       : copy
                         ? t(
-                            "Create plan with selected links",
-                            "新建方案并关联所选课程",
+                            "Save requirement choices in a new plan",
+                            "把所选课程的归类保存到新方案",
                           )
-                        : t("Link selected courses", "关联所选课程")}
+                        : t("Save requirement choices", "保存课程归类")}
                   {n > 0 && links.length > 0
                     ? t(
-                        " · link " + links.length,
-                        " · 关联 " + links.length + " 门",
+                        " · count " + links.length + " existing",
+                        " · 归类已有 " + links.length + " 门",
                       )
                     : ""}
                 </Button>

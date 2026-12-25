@@ -1,29 +1,66 @@
 import type { Plan } from "./model.ts";
 import type { RefTree } from "./reference-model.ts";
 import type { StudyForm } from "./study-settings.ts";
-import type { StudyPlan } from "./reference-solver.ts";
-import type { DraftMove } from "./study-draft-move.ts";
-import type { Pace } from "./study-preferences.ts";
+import { z } from "zod";
+import { domains } from "./study-preferences.ts";
+import { referenceCampuses } from "./reference-model.ts";
 
-// Tab-local and disposable. Never write a transcript, catalog, account identifier,
-// raw PDF or a confirmation to the preview cache or to a public URL.
+// Persist just the controls. Solver outputs, courses, approval to save and
+// the board itself must never become inputs to a later computation.
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-export type StudyDraft = {
-  move?: DraftMove;
-  form: StudyForm;
-  pace: { pace: Pace; challenge: string; interests: string; maxHeavy: number };
-  preview: StudyPlan;
-  links: string[];
-  drafts: boolean;
-  copy: boolean;
-};
-type Saved = StudyDraft & {
-  id: number;
-  version: number;
-  tree: string;
-  code: string;
-  board: string;
-};
+const campus = z.enum(referenceCampuses);
+const period = z.string().regex(/^1\d{2}[248]$/);
+const formFields: z.ZodType<StudyForm> = z.object({
+  entry: period,
+  start: period,
+  graduation: period,
+  summer: z.boolean(),
+  campus,
+  move: z.union([period, z.literal("")]),
+  regional: z.array(campus),
+  campusChoices: z.record(period, campus).optional(),
+  regionalFrom: z.union([period, z.literal("")]),
+  campusApproved: z.boolean(),
+  admission: z.string(),
+  education: z.enum(["auto", "new", "legacy"]),
+  tracks: z.record(z.string(), z.string()),
+  language: z.string(),
+  theme: z.string(),
+  connection: z.boolean(),
+  entryReady: z.boolean(),
+  recentEarthScience: z.boolean(),
+  civicExempt: z.boolean(),
+  complete: z.boolean(),
+  forecast: z.boolean(),
+  honors: z.boolean(),
+  earned: z.string(),
+  target: z.string(),
+  limit: z.string(),
+  incompleteCredits: z.array(z.enum(["earned", "target", "limit"])).optional(),
+});
+const inputs = z.object({
+  form: formFields,
+  pace: z.object({
+    pace: z.partialRecord(
+      z.enum(domains),
+      z.enum(["gentle", "normal", "confident"]),
+    ),
+    challenge: z.string(),
+    interests: z.string(),
+    maxHeavy: z.number().int(),
+  }),
+  useSequence: z.boolean().default(false),
+  mode: z.enum(["auto", "later", "original"]).nullable().default(null),
+});
+export type StudyDraft = z.infer<typeof inputs>;
+const saved = inputs.extend({
+  id: z.number().int().positive(),
+  version: z.number().int().positive(),
+  code: z.string(),
+  tree: z.string(),
+  source: z.string(),
+});
+type Saved = z.infer<typeof saved>;
 const prefix = "course-atlas:study-preview:v1:";
 const maxLength = 1_200_000;
 
@@ -57,60 +94,59 @@ export function studyPlanStamp(plan: Plan) {
   });
 }
 
-function treeKey(t: RefTree) {
-  return JSON.stringify([
-    t.edition,
-    t.program.id,
-    t.version.id,
-    t.version.treeId,
-  ]);
-}
-function entries(scope: string, store?: Store): Saved[] {
-  const raw = (store ?? sessionStorage).getItem(scope);
-  if (!raw || raw.length > maxLength) return [];
-  const data = JSON.parse(raw);
-  if (!Array.isArray(data.items) || data.check !== studyStamp(data.items))
-    return [];
-  return data.items.filter(
-    (x: Saved) =>
-      x?.form &&
-      x.pace &&
-      x.preview?.key &&
-      typeof x.tree === "string" &&
-      typeof x.code === "string" &&
-      Number.isSafeInteger(x.id) &&
-      Number.isSafeInteger(x.version) &&
-      [
-        x.links,
-        x.preview.terms,
-        x.preview.picks,
-        x.preview.matches,
-        x.preview.checks,
-        x.preview.gaps,
-        x.preview.matched,
-        x.form.regional,
-      ].every(Array.isArray),
+function studySource(plan: Plan) {
+  return studyStamp(
+    plan.documents
+      .filter((d) => d.source !== "manual")
+      .map((d) => d.id)
+      .sort(),
   );
 }
-function storeItems(scope: string, items: Saved[], store?: Store) {
-  const cache = store ?? sessionStorage;
-  if (!items.length) {
-    cache.removeItem(scope);
-    return true;
-  }
-  while (items.length) {
-    const raw = JSON.stringify({ items, check: studyStamp(items) });
-    if (raw.length <= maxLength) {
+function treeKey(t: RefTree) {
+  return JSON.stringify([t.program.id, t.version.id, t.version.treeId]);
+}
+// Preserve v1 settings across the upgrade, but never replay v1 course
+// choices, totals, permissions, or draft movements.
+function entries(scope: string, store?: Store): Saved[] {
+  const key = scope.replace(prefix, "course-atlas:study-settings:v2:");
+  const current = (store ?? localStorage).getItem(key);
+  const raw = current ?? (store ?? sessionStorage).getItem(scope);
+  if (!raw || raw.length > maxLength) return [];
+  try {
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data.items) || data.check !== studyStamp(data.items))
+      return [];
+    return data.items.flatMap((row: Record<string, unknown>) => {
       try {
-        cache.setItem(scope, raw);
-        return true;
+        if (!current) {
+          const [, program, version, tree] = JSON.parse(String(row.tree));
+          row = {
+            ...row,
+            tree: JSON.stringify([program, version, tree]),
+            mode: "auto",
+            source: "v1:" + String(row.board),
+            useSequence: !!(row.preview as { sequence?: unknown })?.sequence,
+          };
+        }
+        const item = saved.safeParse(row);
+        return item.success ? [item.data] : [];
       } catch {
-        /* try without older previews */
+        return [];
       }
-    }
-    items.pop();
+    });
+  } catch {
+    return [];
   }
-  return false;
+}
+function storeItems(scope: string, items: Saved[], store?: Store) {
+  const cache = store ?? localStorage;
+  const key = scope.replace(prefix, "course-atlas:study-settings:v2:");
+  const raw = JSON.stringify({ items, check: studyStamp(items) });
+  if (raw.length > maxLength) return false;
+  if (items.length) cache.setItem(key, raw);
+  else cache.removeItem(key);
+  (store ?? sessionStorage).removeItem(scope);
+  return true;
 }
 export function rememberStudy(
   scope: string,
@@ -120,41 +156,26 @@ export function rememberStudy(
   store?: Store,
 ) {
   try {
-    const { form, pace, preview, links, drafts, copy } = draft;
-    const item: Saved = {
-      ...(draft.move && { move: draft.move }),
-      form,
-      pace,
-      preview,
-      links,
-      drafts,
-      copy,
+    const item = saved.parse({
+      ...draft,
       id: tree.program.id,
       version: tree.version.id,
       tree: treeKey(tree),
+      source: studySource(plan),
       code: tree.program.code,
-      board: studyPlanStamp(plan),
-    };
+    });
     return storeItems(
       scope,
-      [
-        item,
-        ...entries(scope, store)
-          .filter((x) => x.tree !== item.tree)
-          .slice(0, 3),
-      ],
+      [item, ...entries(scope, store).filter((x) => x.tree !== item.tree)],
       store,
     );
   } catch {
     return false;
   }
 }
-export function recentStudy(scope: string, plan: Plan, store?: Store) {
+export function recentStudy(scope: string, _plan: Plan, store?: Store) {
   try {
-    const items = entries(scope, store);
-    if (!items.length) return null;
-    const board = studyPlanStamp(plan);
-    const item = items.find((x) => x.board === board);
+    const item = entries(scope, store)[0];
     return item
       ? { id: item.id, version: item.version, code: item.code }
       : null;
@@ -170,16 +191,45 @@ export function recalledStudy(
 ): StudyDraft | null {
   try {
     const item = entries(scope, store).find((x) => x.tree === treeKey(tree));
-    return item && item.board === studyPlanStamp(plan) ? item : null;
+    if (!item) return null;
+    if (
+      item.source === studySource(plan) ||
+      (item.source.startsWith("v1:") &&
+        item.source === "v1:" + studyPlanStamp(plan))
+    )
+      return item;
+    // A replacement report may share the same workspace and program.
+    // Carry preferences forward, never the previous student's credit or eligibility.
+    const form = {
+      ...item.form,
+      earned: "",
+      campusApproved: false,
+      admission: "pending",
+      entryReady: false,
+      civicExempt: false,
+      recentEarthScience: false,
+      connection: false,
+      honors: false,
+    };
+    delete form.campusChoices;
+    if (form.incompleteCredits)
+      form.incompleteCredits = form.incompleteCredits.filter(
+        (field) => field !== "earned",
+      );
+    return { ...item, form };
   } catch {
     return null;
   }
 }
-export function forgetStudy(scope: string, tree: RefTree, store?: Store) {
+export function forgetStudy(
+  scope: string,
+  tree: RefTree | null,
+  store?: Store,
+) {
   try {
     return storeItems(
       scope,
-      entries(scope, store).filter((x) => x.tree !== treeKey(tree)),
+      tree ? entries(scope, store).filter((x) => x.tree !== treeKey(tree)) : [],
       store,
     );
   } catch {

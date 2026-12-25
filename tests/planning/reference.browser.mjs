@@ -330,7 +330,7 @@ try {
     if (!pool) {
       await programs
         .getByText(
-          /ready to add|门可直接加入|No verified catalog publication|当前没有可核验/,
+          /ready to add|门可直接加入|tentative courses|门在新方案中预排|No verified catalog publication|当前没有可核验/,
         )
         .first()
         .waitFor({ timeout: 30000 });
@@ -355,7 +355,7 @@ try {
       await capture("term-details");
       const save = button(programs, /Create plan with|新建方案并加入/);
       const ack = programs.getByRole("checkbox", {
-        name: /I reviewed|我已查看限制/,
+        name: /I reviewed|我已核对将|我已查看限制/,
       });
       const review = button(programs, t("Review and add", "复核后加入"));
       await review.click();
@@ -534,15 +534,18 @@ try {
       await balance.click();
       await run.click();
       const matches = programs.locator("[data-match-options]");
+      await matches.locator("summary").click();
       const match = matches.getByRole("checkbox", { name: /CSE 1223/ });
       await match.waitFor({ timeout: 50000 });
-      assert.equal(await match.isChecked(), false);
+      const preset = await match.isChecked();
       const ack = programs.getByRole("checkbox", {
-        name: /I reviewed|我已查看限制/,
+        name: /I reviewed|我已核对将|我已查看限制/,
       });
       await ack.check();
-      await match.check();
+      if (preset) await match.uncheck();
+      else await match.check();
       assert.equal(await ack.isChecked(), false);
+      await match.check();
       const impact = matches.locator("[data-study-link-impact]");
       assert.match(await impact.innerText(), /new plan|新方案/i);
       assert.match(await impact.innerText(), /1/);
@@ -552,7 +555,10 @@ try {
         .getByRole("button", { name: /Clear selection|清空勾选/ })
         .click();
       assert.equal(await match.isChecked(), false);
-      assert.match(await impact.innerText(), /no links|不新增关联/i);
+      assert.match(
+        await impact.innerText(),
+        /No categories selected|不记录课程归类/i,
+      );
       await match.check();
       await capture("matches", matches);
       await ack.check();

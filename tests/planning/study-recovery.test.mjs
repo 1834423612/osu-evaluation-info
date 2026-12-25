@@ -14,7 +14,9 @@ import {
   forgetStudy,
   recentStudy,
   studyScope,
+  studyStamp,
 } from "../../src/lib/planning/study-session.ts";
+import { automaticMatches } from "../../src/lib/planning/study-save.ts";
 
 const tree = fixture("TEST 1101").tree;
 const plan = emptyPlan();
@@ -54,7 +56,7 @@ test("mismatched terms require a decision, and may each use a different publishe
     undefined,
   );
 });
-test("preview recovery is scoped to the account, workspace, degree version and input plan, never to a saved transcript", () => {
+test("only user inputs persist across board changes, scoped by account, scenario and audit version", () => {
   const map = new Map(),
     store = {
       getItem: (k) => map.get(k) ?? null,
@@ -82,9 +84,10 @@ test("preview recovery is scoped to the account, workspace, degree version and i
     copy: true,
   };
   assert.ok(rememberStudy(scope, p, tree, draft, store));
-  assert.deepEqual(
-    recalledStudy(scope, p, tree, store)?.preview,
-    draft.preview,
+  assert.deepEqual(recalledStudy(scope, p, tree, store)?.pace, draft.pace);
+  assert.doesNotMatch(
+    JSON.stringify([...map]),
+    /preview":|publication|sample|catalog"|c1|acknowledge/,
   );
   assert.equal(recentStudy(scope, p, store)?.id, tree.program.id);
   assert.equal(
@@ -100,7 +103,11 @@ test("preview recovery is scoped to the account, workspace, degree version and i
     null,
   );
   assert.equal(recalledStudy(studyScope("test-a", null), p, tree, store), null);
-  assert.equal(recalledStudy(scope, emptyPlan(), tree, store), null);
+  assert.deepEqual(recalledStudy(scope, emptyPlan(), tree, store)?.form, form);
+  assert.equal(
+    recalledStudy(scope, emptyPlan(), tree, store)?.preview,
+    undefined,
+  );
   assert.equal(
     recalledStudy(
       scope,
@@ -128,6 +135,119 @@ test("preview recovery is scoped to the account, workspace, degree version and i
   assert.equal(recalledStudy(scope, p, tree, store), null);
   assert.equal(recentStudy(scope, p, store), null);
 });
+
+test("replacing a report preserves preferences but clears report-specific decisions", () => {
+  const map = new Map(),
+    store = {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    };
+  const scope = studyScope(null, null),
+    p = setup();
+  p.documents = [{ id: "source-a", source: "student-plan" }];
+  const draft = {
+    form: {
+      ...form,
+      campusChoices: { 1278: "COL" },
+      earned: "45",
+      campusApproved: true,
+      admission: "admitted",
+      limit: "17",
+    },
+    pace: { pace: {}, challenge: "MATH", interests: "", maxHeavy: 1 },
+  };
+  assert.ok(rememberStudy(scope, p, tree, draft, store));
+  assert.equal(
+    recalledStudy(scope, { ...p, reviewed: true }, tree, store).form.earned,
+    "45",
+  );
+  for (const next of [
+    emptyPlan(),
+    { ...p, documents: [{ id: "source-b", source: "student-plan" }] },
+  ]) {
+    const saved = recalledStudy(scope, next, tree, store);
+    assert.equal(saved.form.earned, "");
+    assert.equal(saved.form.campusApproved, false);
+    assert.equal(saved.form.admission, "pending");
+    assert.equal(saved.form.campusChoices, undefined);
+    assert.equal(saved.pace.challenge, "MATH");
+    assert.equal(saved.form.limit, "17");
+  }
+});
+test("a v1 blocked preview migrates only settings and cannot come back after reset", () => {
+  const map = new Map(),
+    store = {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    };
+  const scope = studyScope(null, "demo"),
+    id = tree.program.id,
+    version = tree.version.id;
+  const items = [
+    {
+      form: { ...form, limit: "17", notes: "hidden" },
+      pace: { pace: {}, challenge: "MATH", interests: "", maxHeavy: 1 },
+      id,
+      version,
+      code: tree.program.code,
+      tree: JSON.stringify([tree.edition, id, version, tree.version.treeId]),
+      preview: {
+        key: "stale",
+        budget: { projected: 65.5 },
+        blockedByExisting: true,
+      },
+      links: ["personal"],
+      board: "old",
+    },
+  ];
+  store.setItem(scope, JSON.stringify({ items, check: studyStamp(items) }));
+  const controls = recalledStudy(scope, plan, tree, store);
+  assert.equal(controls.mode, "auto");
+  assert.equal(controls.form.limit, "17");
+  assert.equal(controls.pace.challenge, "MATH");
+  assert.equal(controls.preview, undefined);
+  assert.ok(rememberStudy(scope, plan, tree, controls, store));
+  assert.doesNotMatch(JSON.stringify([...map]), /65\.5|hidden|personal|stale/);
+  for (let i = 1; i <= 6; i++)
+    assert.ok(
+      rememberStudy(
+        scope,
+        plan,
+        { ...tree, version: { ...tree.version, id: version + i } },
+        controls,
+        store,
+      ),
+    );
+  assert.ok(recalledStudy(scope, plan, tree, store));
+  assert.ok(forgetStudy(scope, tree, store));
+  assert.equal(recalledStudy(scope, plan, tree, store), null);
+  assert.ok(
+    recalledStudy(
+      scope,
+      plan,
+      { ...tree, version: { ...tree.version, id: version + 1 } },
+      store,
+    ),
+  );
+});
+test("only unambiguous posted courses are preselected for the degree checklist", () => {
+  const t = fixture({
+    children: ["TEST 1234", "TEST 1235", "TEST 1235", "TEST 1236", "TEST 1237"],
+  }).tree;
+  const matches = t.nodes.slice(1).map((node, i) => ({
+    courseId: "id" + i,
+    code: node.options[0],
+    path: node.path,
+    status: i === 3 ? "planned" : i === 4 ? "in-progress" : "completed",
+    linked: false,
+  }));
+  assert.deepEqual(automaticMatches(matches, t), ["id0", "id4"]);
+  matches[0].linked = true;
+  assert.deepEqual(automaticMatches(matches, t), ["id4"]);
+});
+
 test("a Columbus board exception enables the requested visiting course before a later or absent move", () => {
   const plan = emptyPlan();
   plan.schedule.campuses = { Spring2027: "COL" };

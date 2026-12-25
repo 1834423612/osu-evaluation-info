@@ -645,7 +645,12 @@ function ProgramDetail(
                   <StudyBuilder
                     visible={balance}
                     scope={props.scope}
-                    key={v.id}
+                    key={JSON.stringify([
+                      props.scope,
+                      ref.program.id,
+                      v.id,
+                      v.treeId,
+                    ])}
                     tree={ref}
                     plan={plan}
                     locale={locale}

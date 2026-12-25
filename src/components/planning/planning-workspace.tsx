@@ -1,6 +1,7 @@
 "use client";
 import {
   studyScope,
+  forgetStudy,
   recentStudy,
   activeStudy,
 } from "@/lib/planning/study-session";
@@ -480,6 +481,7 @@ function PlanningWorkspaceBody({
         if (next === current) throw Error("report_preserved");
         return next;
       });
+      if (id === null) forgetStudy(scope, null);
       setMessage(
         id === null
           ? t("Current plan cleared.", "已清空当前方案。")

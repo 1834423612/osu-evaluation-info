@@ -135,7 +135,7 @@ async function run(browser, width, locale, withSelection) {
   const jumps = page.getByRole("group", {
     name: t("Jump to a semester", "跳转到学期"),
   });
-  const include = checkbox(/Include \d+ tentative|另存方案时/);
+  const include = page.locator("[data-study-save-summary]");
   const ack = checkbox(/I reviewed|我已查看限制/);
   const save = button(/Create plan with|新建方案并加入/);
   function assertCatalogSince(index) {
@@ -274,7 +274,7 @@ async function run(browser, width, locale, withSelection) {
       assert.ok(details.includes(main + " · " + spring));
       await capture("selected", existing);
     }
-    await include.check();
+    await include.waitFor();
     await ack.check();
     assert.ok(await save.isEnabled());
     await box(move).click();
@@ -320,7 +320,7 @@ async function run(browser, width, locale, withSelection) {
       await courseEvidence.evaluate((el) => document.activeElement === el),
     );
     assert.equal(await ack.isChecked(), false);
-    assert.equal(await include.isChecked(), false);
+    assert.ok(await include.isVisible());
     await review
       .getByRole("heading", {
         name: main + " · " + t("Degree listed", "列有该学位"),
@@ -361,7 +361,7 @@ async function run(browser, width, locale, withSelection) {
     );
 
     // Comparing locally must neither refetch catalogs nor authorize saving a different preview.
-    await include.check();
+    await include.waitFor();
     await ack.check();
     const before = reads.length;
     await button(t("Compare without the cap", "不设门数上限会怎样？")).click();
@@ -393,12 +393,12 @@ async function run(browser, width, locale, withSelection) {
         .isChecked(),
       true,
     );
-    assert.equal(await include.isChecked(), false);
+    assert.ok(await include.isVisible());
     assert.equal(await ack.isChecked(), false);
-    assert.equal(reads.length, before);
+    assertCatalogSince(before);
     assert.deepEqual(await read(), seed);
 
-    await include.check();
+    await include.waitFor();
     assert.ok(await save.isDisabled());
     await ack.check();
     assert.ok(await save.isEnabled());

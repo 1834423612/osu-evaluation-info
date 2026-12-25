@@ -29,129 +29,173 @@ export function StudyCourseLinks({
   const count = matches.filter((m) => selected.includes(m.courseId)).length;
   const dest = copy ? t("new plan", "新方案") : t("current plan", "当前方案");
   return (
-    <fieldset
-      data-match-options
-      disabled={disabled}
-      className="m-0 grid min-w-0 gap-2 border-0 p-0"
+    <details
+      data-match-options=""
+      className="group/matches min-w-0 rounded-xl border border-border bg-card"
     >
-      <legend className="font-semibold">
-        {t("Link existing courses", "关联已有课程")}
-      </legend>
-      <p className="m-0 text-meta leading-relaxed text-muted-foreground">
-        {t(
-          "The preview already uses these courses. On save, checked courses count toward the requirements shown below, without moving them or changing their status.",
-          "预览已考虑这些课。保存时，勾选的课程会计入对应的专业要求，不改变学期或修读状态。",
-        )}
-      </p>
-      <div className="flex flex-wrap items-center justify-between gap-x-2 text-meta">
-        <span className="tabular-nums">
-          {t("Selected", "已选")} {count} / {matches.length}
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl p-3 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <Iconify
+          iconify="lucide:list-checks"
+          size={20}
+          className="shrink-0 text-[#17604f]"
+        />
+        <span className="grid min-w-0 flex-1 gap-1">
+          <strong className="font-semibold">
+            {t("How your existing courses count", "已有课程能满足哪些要求")}
+          </strong>
+          <span className="text-meta leading-relaxed text-muted-foreground">
+            {count
+              ? t(
+                  count +
+                    " of " +
+                    matches.length +
+                    " selected for the " +
+                    dest +
+                    ". Review or change categories.",
+                  "已选 " +
+                    count +
+                    " / " +
+                    matches.length +
+                    " 门计入" +
+                    dest +
+                    "的专业要求，点开可调整。",
+                )
+              : t(
+                  "Optional. These courses are already in the schedule.",
+                  "可选。课表已包含这些课，无需重复添加。",
+                )}
+          </span>
         </span>
-        <div className="flex gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="link"
-            className="px-1 text-meta"
-            disabled={disabled || count === matches.length}
-            onClick={() => onChange(matches.map((m) => m.courseId))}
-          >
-            {t("Select all", "全部勾选")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="link"
-            className="px-1 text-meta"
-            disabled={disabled || count === 0}
-            onClick={() => onChange([])}
-          >
-            {t("Clear selection", "清空勾选")}
-          </Button>
-        </div>
-      </div>
-      <div className="grid max-h-72 divide-y divide-border overflow-y-auto overscroll-contain rounded-lg border border-border">
-        {matches.map((match) => {
-          const checked = selected.includes(match.courseId);
-          const node = byPath.get(match.path);
-          // A leaf often repeats the course code. Show the requirement it belongs to.
-          const requirement =
-            node?.title === match.code
-              ? (node.parent && byPath.get(node.parent)?.title) ||
-                t("Required course", "指定课程")
-              : node?.title || t("Program requirement", "专业要求");
-          return (
-            <label
-              key={match.courseId}
-              className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-2 p-3 hover:bg-muted/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-inset has-[[data-state=checked]]:bg-teal-50"
-            >
-              <Checkbox
-                checked={checked}
-                disabled={disabled}
-                className="mt-0.5"
-                onCheckedChange={(next) =>
-                  onChange(
-                    next
-                      ? [...selected, match.courseId]
-                      : selected.filter((id) => id !== match.courseId),
-                  )
-                }
-              />
-              <span className="grid min-w-0 items-center gap-1 wrap-anywhere @min-[660px]/ref:grid-cols-[minmax(10rem,1fr)_1.2fr]">
-                <span className="grid min-w-0">
-                  <strong className="font-semibold">{match.code}</strong>
-                  <span className="text-meta text-muted-foreground">
-                    {match.status === "completed"
-                      ? t("Completed", "已修")
-                      : match.status === "in-progress"
-                        ? t("In progress", "在修")
-                        : t("Planned", "计划中")}{" "}
-                    · {semesterLabel(match.term, locale)}
-                  </span>
-                </span>
-                <span className="flex min-w-0 items-start gap-1.5 text-meta">
-                  <Iconify
-                    iconify="lucide:arrow-right"
-                    size={16}
-                    className="mt-0.5 shrink-0 text-muted-foreground"
-                  />
-                  <span>
-                    <span className="sr-only">
-                      {t("Requirement ", "对应要求 ")}
-                    </span>
-                    {requirement}
-                  </span>
-                </span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
-      <p
-        role="status"
-        data-study-link-impact
-        className="m-0 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-meta"
+        <Iconify
+          iconify="lucide:chevron-down"
+          size={17}
+          className="shrink-0 group-open/matches:rotate-180"
+        />
+      </summary>
+      <fieldset
+        disabled={disabled}
+        className="m-0 grid min-w-0 gap-2 border-0 px-3 pb-3"
       >
-        <Iconify iconify="lucide:link" size={16} className="mt-px shrink-0" />
-        {count
-          ? t(
-              "Saving adds " +
-                count +
-                (count === 1 ? " link" : " links") +
-                " to the " +
+        <legend className="sr-only">
+          {t(
+            "Choose courses for the degree checklist",
+            "选择计入毕业清单的课程",
+          )}
+        </legend>
+        <p className="m-0 text-meta leading-relaxed text-muted-foreground">
+          {t(
+            "Each row shows a course and the requirement it can meet. A new plan preselects clear matches for completed or ongoing courses. Saving records the category without moving a course, changing its status or adding credits twice.",
+            "每门课下方或右侧列出它能满足的要求。新方案会预选归类明确的已修、在修课程。保存后，毕业清单会记下这项对应关系，不改变学期和修读状态，也不会重复算学分。",
+          )}
+        </p>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 text-meta">
+          <span className="tabular-nums">
+            {t("Selected", "已选")} {count} / {matches.length}
+          </span>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant="link"
+              className="px-1 text-meta"
+              disabled={disabled || count === matches.length}
+              onClick={() => onChange(matches.map((m) => m.courseId))}
+            >
+              {t("Select all", "全部勾选")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="link"
+              className="px-1 text-meta"
+              disabled={disabled || count === 0}
+              onClick={() => onChange([])}
+            >
+              {t("Clear selection", "清空勾选")}
+            </Button>
+          </div>
+        </div>
+        <div className="grid max-h-72 divide-y divide-border overflow-y-auto overscroll-contain rounded-lg border border-border">
+          {matches.map((match) => {
+            const checked = selected.includes(match.courseId);
+            const node = byPath.get(match.path);
+            // A leaf often repeats the course code. Show the requirement it belongs to.
+            const requirement =
+              node?.title === match.code
+                ? (node.parent && byPath.get(node.parent)?.title) ||
+                  t("Required course", "指定课程")
+                : node?.title || t("Program requirement", "专业要求");
+            return (
+              <label
+                key={match.courseId}
+                className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-2 p-3 hover:bg-muted/60 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-inset has-[[data-state=checked]]:bg-teal-50"
+              >
+                <Checkbox
+                  checked={checked}
+                  disabled={disabled}
+                  className="mt-0.5"
+                  onCheckedChange={(next) =>
+                    onChange(
+                      next
+                        ? [...selected, match.courseId]
+                        : selected.filter((id) => id !== match.courseId),
+                    )
+                  }
+                />
+                <span className="grid min-w-0 items-center gap-1 wrap-anywhere @min-[660px]/ref:grid-cols-[minmax(10rem,1fr)_1.2fr]">
+                  <span className="grid min-w-0">
+                    <strong className="font-semibold">{match.code}</strong>
+                    <span className="text-meta text-muted-foreground">
+                      {match.status === "completed"
+                        ? t("Completed", "已修")
+                        : match.status === "in-progress"
+                          ? t("In progress", "在修")
+                          : t("Planned", "计划中")}{" "}
+                      · {semesterLabel(match.term, locale)}
+                    </span>
+                  </span>
+                  <span className="flex min-w-0 items-start gap-1.5 text-meta">
+                    <Iconify
+                      iconify="lucide:arrow-right"
+                      size={16}
+                      className="mt-0.5 shrink-0 text-muted-foreground"
+                    />
+                    <span>
+                      <span className="sr-only">
+                        {t("Requirement ", "对应要求 ")}
+                      </span>
+                      {requirement}
+                    </span>
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        <p
+          role="status"
+          data-study-link-impact
+          className="m-0 flex items-start gap-2 rounded-md bg-muted px-3 py-2 text-meta"
+        >
+          <Iconify iconify="lucide:info" size={16} className="mt-px shrink-0" />
+          {count
+            ? t(
+                "The " +
+                  dest +
+                  " will count " +
+                  count +
+                  " selected courses toward these requirements. Your official audit stays unchanged.",
                 dest +
-                ". No duplicate courses or extra credits.",
-              "保存后将在" +
-                dest +
-                "新增 " +
-                count +
-                " 条关联，课程和学分不会重复添加。",
-            )
-          : t(
-              "No links selected. Existing courses stay in place.",
-              "不新增关联，保留原有课程。",
-            )}
-      </p>
-    </fieldset>
+                  "的专业要求将计入所选的 " +
+                  count +
+                  " 门课，不影响学校的正式审核。",
+              )
+            : t(
+                "No categories selected. These courses stay in place.",
+                "不记录课程归类，已有课程仍会保留。",
+              )}
+        </p>
+      </fieldset>
+    </details>
   );
 }
