@@ -32,7 +32,7 @@ type RecordRow = Parameters<typeof projectOfferings>[0][number] & {
 };
 type Snapshot = Omit<HistoryPage, "page" | "nextPage">;
 const limit = historyPageSize * historyPageLimit;
-const algorithm = "history-3";
+const algorithm = "history-4";
 
 // The head can span two academic years. Work backwards in calendar years
 // from its last term instead of compressing gaps in the publication list.
@@ -105,14 +105,14 @@ WITH chosen AS MATERIALIZED (
 ), classes AS (
  SELECT s.last_seen_run run_id,s.term_code term,s.course_id,s.offering_number,s.subject,s.catalog_number,
    CASE
-     WHEN coalesce(s.data->>'academicCareer',$3)<>$3
-       OR coalesce(nullif(trim(s.data->>'status'),''),
+     WHEN coalesce(nullif(trim(s.data->>'status'),''),
                    nullif(trim(s.data->>'classStatus'),''),
                    nullif(trim(s.data->>'enrollmentStatus'),'')) IS NULL THEN 'missing'
      WHEN lower(trim(s.data->>'classStatus')) IN ('cancelled','canceled','c')
        OR lower(trim(s.data->>'status')) IN ('cancelled','canceled','c')
        OR lower(trim(s.data->>'enrollmentStatus')) IN ('cancelled','canceled') THEN 'cancelled'
      WHEN lower(trim(s.data->>'classStatus')) IN ('inactive','i')
+       OR lower(trim(s.data->>'enrollmentStatus')) IN ('inactive','i')
        OR lower(trim(s.data->>'status')) IN ('inactive','i') THEN 'unknown'
      WHEN lower(trim(s.data->>'classStatus')) IN ('active','a')
        OR lower(trim(s.data->>'status')) IN ('active','a') THEN 'offered'
@@ -123,6 +123,8 @@ WITH chosen AS MATERIALIZED (
  FROM chosen r JOIN intact i ON i.id=r.run_id
  JOIN osu_catalog.section_snapshots s ON s.last_seen_run=r.run_id AND s.term_code=r.term
  WHERE s.campus_code=$2
+   AND coalesce(nullif(trim(s.data->>'academicCareer'),''),$3)=$3
+   AND coalesce(nullif(trim(s.data->>'career'),''),$5)=$5
 ), counts AS (
  SELECT run_id,term,course_id,offering_number,subject,catalog_number,count(*)::int sections,
   count(*) FILTER (WHERE state<>'missing')::int documented_sections,
@@ -242,6 +244,7 @@ async function load(
     campus,
     referenceCareers[career],
     limit + 1,
+    career,
   ]);
   if (rows.length > limit) throw Error("history_unavailable");
   const { entries, supported, bad } = project(rows, head, campus);

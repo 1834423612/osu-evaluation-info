@@ -183,6 +183,19 @@ test(
       [24, "1124", "Open"],
       [25, "1125", {}, { campus: "MRN" }],
       [26, "1126", {}],
+      [27, "1127", { status: "A", career: "GRAD" }],
+      [28, "1128", { status: "C", career: "GRAD" }],
+      [29, "1129", { status: "A", enrollmentStatus: "Inactive" }],
+      [30, "1130", { status: "A", career: "UGRD" }],
+      [31, "1131", { status: "A", academicCareer: "Graduate" }],
+      [
+        32,
+        "1132",
+        [
+          { status: "A", career: "GRAD" },
+          { status: "C", career: "UGRD" },
+        ],
+      ],
     ];
     await snapshot(db, 1, "1248", "2024-09-01T00:00:00Z", base);
     await snapshot(db, 2, "1248", "2024-09-02T00:00:00Z", [
@@ -296,6 +309,14 @@ test(
     // A missing section status on one course stays unknown. If the whole
     // campus term lacks the field, the source cannot veto the catalog.
     assert.equal(state(26), "unknown");
+    assert.deepEqual([27, 28, 29, 30, 31, 32].map(state), [
+      "unknown",
+      "unknown",
+      "unknown",
+      "offered",
+      "unknown",
+      "absent",
+    ]);
     const missing = await reader.history("MRN", "UGRD", 0);
     assert.ok(missing.terms.every((r) => !r.complete));
     assert.deepEqual(missing.entries, []);
