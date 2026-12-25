@@ -1141,11 +1141,19 @@ function finalizeCandidate(
       ...profile.locked.map(({ code, slot }) => ({
         code,
         campus: slot.campus,
+        observedTerm: slot.observedTerm,
         term: profile.periods[slot.at],
         review: [] as string[],
       })),
     ]) {
+      const row = profile.index.at(
+        p.code,
+        p.observedTerm,
+        p.campus ?? input.catalog.campus,
+      );
       const query = {
+        courseId: row?.courseId,
+        offering: row?.offering,
         term: p.term,
         code: p.code,
         campus: p.campus ?? input.catalog.campus,
@@ -1457,6 +1465,13 @@ export function applyReferenceSchedule(
   if (
     input.experiment ||
     preview.scenarioOnly ||
+    !Array.isArray(preview.picks) ||
+    !Array.isArray(preview.gaps) ||
+    !Array.isArray(preview.matches) ||
+    preview.picks.some(
+      (p) =>
+        !p || !Array.isArray(p.prerequisites) || !Array.isArray(p.review),
+    ) ||
     !validatesLocks(input, preview) ||
     preview.blockedByExisting ||
     !report.success ||

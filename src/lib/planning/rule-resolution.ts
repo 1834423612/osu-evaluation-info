@@ -8,6 +8,8 @@ import type { Predicate } from "./reference-optimizer.ts";
 import type { Campus } from "./reference-model.ts";
 export type RuleEvidence = {
   sourceId: string;
+  courseId?: string;
+  offering?: string;
   sourceKind:
     "registrar" | "department" | "catalog" | "sample" | "self" | "audit";
   code: string;
@@ -47,6 +49,8 @@ export function rulePredicate(
 }
 type Query = {
   code: string;
+  courseId?: string;
+  offering?: string;
   career: string;
   campus: Campus;
   term: string;
@@ -60,6 +64,10 @@ export function applicableRules(q: Query, rules: RuleEvidence[]) {
   const scoped = rules.filter(
     (r) =>
       r.code === q.code &&
+      (r.courseId === undefined ||
+        (!!r.courseId && r.courseId === q.courseId)) &&
+      (r.offering === undefined ||
+        (!!r.offering && r.offering === q.offering)) &&
       r.career === q.career &&
       r.campuses.includes(q.campus) &&
       at &&

@@ -55,3 +55,43 @@ test("B01 | posted credit inside the window contributes once, even in Chinese", 
   const p = solveReference(f);
   assert.equal(buildCreditLedger(f, p).projected, 4.5);
 });
+
+test("posted and proposed hours survive application and reopening exactly once even with shared requirements", async () => {
+  const { applyReferenceSchedule } =
+    await import("../../src/lib/planning/reference-solver.ts");
+  const { planSchema, serializePlan } =
+    await import("../../src/lib/planning/model.ts");
+  const f = fixture(
+    { children: ["HIST 1000", "NEXT 1100"] },
+    { "NEXT 1100": { credits: 1.5 } },
+  );
+  record(f, "HIST 1000", "completed", "Autumn2026", 3);
+  const preview = solveReference(f);
+  const before = buildCreditLedger(f, preview);
+  const extra = structuredClone(preview);
+  extra.degree = [{ codes: ["NEXT 1100"] }, { codes: ["NEXT 1100"] }];
+  assert.equal(buildCreditLedger(f, extra).projected, 4.5);
+  let id = 0;
+  const saved = applyReferenceSchedule(f, preview, () => "ledger-" + ++id, {
+    acknowledge: true,
+    drafts: false,
+  });
+  const reopened = {
+    ...f,
+    plan: planSchema.parse(JSON.parse(serializePlan(saved))),
+  };
+  const again = solveReference(reopened);
+  const after = buildCreditLedger(reopened, again);
+  assert.equal(again.picks.length, 0);
+  assert.equal(before.projected, 4.5);
+  for (const field of [
+    "projected",
+    "known",
+    "estimated",
+    "earned",
+    "reserved",
+    "unknown",
+    "terms",
+  ])
+    assert.deepEqual(after[field], before[field], field);
+});

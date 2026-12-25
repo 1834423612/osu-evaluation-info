@@ -199,3 +199,40 @@ test("typed rules participate in optimizer and source changes invalidate evidenc
     q.picks.find((x) => x.code === s.code).review.includes("rule_conflict"),
   );
 });
+test("a renumbered course, replacement ID or different offering cannot supply a rule by title or reused number", () => {
+  const facts = [mark("ACCTMIS 3620", "1278")];
+  const scope = { ...s, courseId: "111", offering: "1" };
+  const current = { ...a, courseId: "111", offering: "1" };
+  assert.equal(resolveRules(scope, [current], facts).state, "satisfied");
+  for (const change of [
+    { courseId: "222" },
+    { offering: "2" },
+    { code: "ACCTMIS 4661" },
+  ]) {
+    const different = { ...current, ...change };
+    assert.equal(resolveRules(scope, [different], facts).state, "unknown");
+    assert.deepEqual(
+      resolveRules(
+        scope,
+        [current, { ...different, sourceId: "new", supersedes: ["A"] }],
+        facts,
+      ).sources,
+      ["A"],
+    );
+  }
+  assert.equal(resolveRules(s, [current], facts).state, "unknown");
+  const f = fixture(s.code, {
+    terms: ["1282"],
+    options: { start: "1282", count: 1, ruleEvidence: [current] },
+  });
+  f.catalog.offerings[0].courseId = "222";
+  const result = solveReference(f);
+  assert.equal(result.picks.length, 1);
+  assert.ok(result.picks[0].review.includes("rule_unknown"));
+  const changed = structuredClone(f);
+  changed.catalog.offerings[0].courseId = "111";
+  assert.throws(
+    () => applyReferenceSchedule(changed, result, () => "id"),
+    /stale/,
+  );
+});

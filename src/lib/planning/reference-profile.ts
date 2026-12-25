@@ -1099,6 +1099,8 @@ export function prepareStudy(input: StudyInput) {
         {
           question: "registration",
           term,
+          courseId: row.courseId,
+          offering: row.offering,
           code,
           campus: row.campus,
           career: tree.program.career,
