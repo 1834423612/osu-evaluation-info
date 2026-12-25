@@ -245,6 +245,29 @@ test("A10 | an explicit credit preference never overrides a hard limit or moves 
     assert.ok(later.terms.every((t) => t.load <= n && !t.blocked));
   }
 });
+for (const heavyLimit of [1, 2]) {
+  test(`A10 | two locked math courses respect a hard heavy limit of ${heavyLimit} at review and save`, async () => {
+    const { assessStudy } =
+      await import("../../src/lib/planning/study-assessment.ts");
+    const f = fixture(
+      { children: ["MATH 1151", "MATH 1152", "CSE 2123"] },
+      { options: { limit: 18, heavyLimit } },
+    );
+    for (const code of ["MATH 1151", "MATH 1152"])
+      record(f, code, "in-progress", "Spring2027", 3);
+    const p = solveReference(f);
+    assert.equal(p.terms[0].heavy, 2);
+    assert.equal(p.terms[0].blocked, heavyLimit < 2);
+    assert.ok(p.picks.some((x) => x.code === "CSE 2123"));
+    const save = () =>
+      applyReferenceSchedule(f, p, () => crypto.randomUUID(), {
+        acknowledge: true,
+      });
+    if (heavyLimit < 2) assert.throws(save, /invalid_placement/);
+    else assert.doesNotThrow(save);
+    assert.equal(assessStudy(f, p).apply === "blocked", heavyLimit < 2);
+  });
+}
 test("B02 | never apply a cancelled or malformed result using a still valid placement", () => {
   const f = fixture({ children: [local] });
   for (const result of [

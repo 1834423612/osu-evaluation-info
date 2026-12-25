@@ -95,7 +95,7 @@ export function assessStudy(
     invalid ||
     p.blockedByExisting ||
     r?.evidence.eligibility === "blocked" ||
-    p.terms.some((t) => exceedsStudyLimit(t, input.options.limit)) ||
+    p.terms.some((t) => exceedsStudyLimit(t, input.options)) ||
     p.gaps.some((g) => g.kind === "load_conflict")
   );
   const grouped = new Map<string, Finding>();
@@ -137,7 +137,7 @@ export function assessStudy(
       "inspect",
       [],
       p.terms
-        .filter((t) => t.blocked || exceedsStudyLimit(t, input.options.limit))
+        .filter((t) => t.blocked || exceedsStudyLimit(t, input.options))
         .map((t) => t.term),
     );
   for (const g of [...p.gaps, ...p.checks]) {

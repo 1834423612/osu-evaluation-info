@@ -1964,7 +1964,7 @@ export function applyReferenceSchedule(
   if (
     rebuilt.scenarioOnly ||
     rebuilt.blockedByExisting ||
-    rebuilt.terms.some((t) => exceedsStudyLimit(t, input.options.limit)) ||
+    rebuilt.terms.some((t) => exceedsStudyLimit(t, input.options)) ||
     links.some((l) => !rebuilt.matches.some((m) => same(l, m))) ||
     assignmentKey(rebuilt.picks) !== w.assignment ||
     JSON.stringify(rebuilt.budget) !== JSON.stringify(preview.budget) ||
