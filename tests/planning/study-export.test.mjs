@@ -21,6 +21,22 @@ function example() {
   return input;
 }
 
+test("the reusable assessment terms are identical to the legacy public projection", async () => {
+  const { studyTerms } = await import("../../src/lib/planning/study-export.ts");
+  const input = example();
+  const preview = solveReference(input);
+  const legacy = studyExport(input, preview, "en");
+  assert.equal(legacy.schema, "waho.study-plan.v1");
+  assert.deepEqual(Object.keys(legacy.review).sort(), [
+    "blockedByExisting",
+    "checks",
+    "gaps",
+    "limited",
+  ]);
+  assert.equal(typeof studyTerms, "function");
+  assert.deepEqual(studyTerms(input, preview, "en"), legacy.terms);
+});
+
 test("the shareable plan keeps published and estimated hours separate and omits private records", () => {
   const input = example();
   record(input, "PAST 1234", "completed", "Autumn2026");
