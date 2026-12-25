@@ -80,6 +80,19 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.0) | 2026-12-24 | `v2.12.0` | BDP audits, report updates and large imports |
 | [v2.12.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.1) | 2026-12-24 | `v2.12.1` | Choosing a BDP audit format |
 | [v2.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.13.0) | 2026-12-24 | `v2.13.0` | Campus choices and resumable degree planning |
+| [v2.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.14.0) | 2026-12-25 | `v2.14.0` | Course choices and cross-campus degree plans |
+
+## v2.14.0 — Course choices and cross-campus degree plans
+
+Plan by major builds alternatives and bundles from your audit version and catalog. Try a different term or teaching campus, see the year and remaining flexibility, and check the revised credit load before you save. The checklist groups requirements by progress. Clear matches for completed or in-progress courses are automatic.
+
+The planner keeps explicit settings on this device and recalculates when you return. Matching BDP records move together in a proposed copy. If a conflict prevents a graduation estimate, the planner explains the missing information. Forecasts do not confirm seats or registration eligibility.
+
+Review college entry steps and the official sources. Preview a PDF of the full plan, an image of one page or structured JSON. Next-term search also checks compatible sections and seats, and the academic evidence tools keep reviewed sources separate from new downloads.
+
+OSU requirements checked December 25, 2026. Existing backups and published data remain compatible. No database migration is required for these planner controls. See [academic evidence](planning/knowledge.md) for optional source refresh and publication steps.
+
+[v2.13.0 → v2.14.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.13.0...v2.14.0)
 
 ## v2.13.0 — Campus choices and resumable degree planning
 
