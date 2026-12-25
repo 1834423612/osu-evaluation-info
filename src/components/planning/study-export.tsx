@@ -8,10 +8,14 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
 import { studyExport, type StudyDocument } from "@/lib/planning/study-export";
+import { studyExportV2 } from "@/lib/planning/study-export-v2";
+import { studyExportV1Schema } from "@/lib/planning/study-export-schema";
 import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
 
 type Props = { input: StudyInput; preview: StudyPlan; locale: Locale };
 type Format = "pdf" | "png" | "json";
+type Version = "v1" | "v2";
+type Sheet = { plan: StudyDocument; images: string[] | null };
 
 export function StudyExport({ input, preview, locale }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -23,7 +27,6 @@ export function StudyExport({ input, preview, locale }: Props) {
         type="button"
         variant="outline"
         size="sm"
-        disabled={!preview.terms.length}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -42,7 +45,14 @@ export function StudyExport({ input, preview, locale }: Props) {
         detectFormChanges={false}
         className="w-[min(980px,calc(100vw-32px))]"
       >
-        {open && <Preview input={input} preview={preview} locale={locale} />}
+        {open && (
+          <Preview
+            key={preview.key + locale}
+            input={input}
+            preview={preview}
+            locale={locale}
+          />
+        )}
       </WorkspaceDialog>
     </>
   );
@@ -54,60 +64,78 @@ function Preview({ input, preview, locale }: Props) {
     () => studyExport(input, preview, locale),
     [input, preview, locale],
   );
-  const [format, setFormat] = useState<Format>("pdf");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
-  const [retry, again] = useState(0);
-  const [render, setRender] = useState<{
-    plan: StudyDocument;
-    images: string[] | null;
-  }>();
+  const [format, setFormat] = useState<Format>("json");
+  const [request, setRequest] = useState<{ version: Version }>({
+    version: "v2",
+  });
+  const { version } = request;
+  const [saves, setSaves] = useState<
+    Partial<Record<Version | "pdf" | "png", "saving" | "failed">>
+  >({});
+  const [sheets, setSheets] = useState<Partial<Record<"pdf" | "png", Sheet>>>(
+    {},
+  );
+  const key = format === "json" ? version : format;
+  const saving = saves[key] === "saving";
+  const error = saves[key] === "failed";
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [viewed, setViewed] = useState<string>();
-  const json = format === "json" ? JSON.stringify(plan, null, 2) : null;
+  const json = useMemo(() => {
+    if (format !== "json") return null;
+    try {
+      const data =
+        request.version === "v2"
+          ? studyExportV2(input, preview, locale)
+          : studyExportV1Schema.parse(plan);
+      return JSON.stringify(data, null, 2);
+    } catch {
+      // Never silently replace a rejected detailed document with legacy data.
+      return null;
+    }
+  }, [format, request, input, preview, locale, plan]);
+  const render = format === "json" ? undefined : sheets[format];
   const images = render?.plan === plan ? render.images : undefined;
   const current = Math.min(page, (images?.length ?? 1) - 1);
   const canSave = !!json || (!!images && viewed === images[current]);
   useEffect(() => {
+    if (format === "json" || images !== undefined) return;
     let active = true;
+    function finish(images: string[] | null) {
+      if (active)
+        setSheets((prev) => ({ ...prev, [format]: { plan, images } }));
+    }
     void import("@/lib/planning/study-export-sheet")
       .then(({ studyImages }) => (active ? studyImages(plan, locale) : null))
-      .then(
-        (images) => {
-          if (active) setRender({ plan, images });
-        },
-        () => {
-          if (active) setRender({ plan, images: null });
-        },
-      );
+      .then(finish, () => finish(null));
     return () => {
       active = false;
     };
-  }, [plan, locale, retry]);
+  }, [plan, locale, format, images]);
 
   async function download() {
     if (saving || !canSave) return;
-    setSaving(true);
-    setError(false);
+    setSaves((prev) => ({ ...prev, [key]: "saving" }));
     try {
       const { saveSchedule, saveBlob } = await import("@/lib/timetable/export");
       const file =
-        "WahO-Study-Plan-" +
-        plan.terms[0].term +
-        "-" +
-        plan.terms[plan.terms.length - 1].term;
+        "WahO-Study-Plan" +
+        (plan.terms.length
+          ? "-" +
+            plan.terms[0].term +
+            "-" +
+            plan.terms[plan.terms.length - 1].term
+          : "");
       if (format === "json" && json)
         saveBlob(
           new Blob([json], { type: "application/json;charset=utf-8" }),
-          file + ".json",
+          file + "-" + version + ".json",
         );
       else if (format !== "json" && images)
         await saveSchedule({ images, file }, format, current);
+      setSaves((prev) => ({ ...prev, [key]: undefined }));
     } catch {
-      setError(true);
-    } finally {
-      setSaving(false);
+      setSaves((prev) => ({ ...prev, [key]: "failed" }));
     }
   }
   const imageAlt = t("Study plan preview", "学业规划预览");
@@ -117,13 +145,11 @@ function Preview({ input, preview, locale }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ToggleGroup
           type="single"
-          disabled={saving}
           aria-label={t("File format", "文件格式")}
           value={format}
           onValueChange={(value) => {
             if (value === "pdf" || value === "png" || value === "json") {
               setFormat(value);
-              setError(false);
             }
           }}
           className="max-sm:w-full"
@@ -132,22 +158,38 @@ function Preview({ input, preview, locale }: Props) {
             <ToggleGroupItem
               key={key}
               value={key}
-              className="min-h-10 max-sm:flex-1"
+              disabled={key !== "json" && !plan.terms.length}
+              className="min-h-11 max-sm:flex-1"
             >
               {key.toUpperCase()}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <span className="text-meta text-muted-foreground">
-          {format === "json"
-            ? t(
-                "Structured data for AI and other tools",
-                "供 AI 等工具读取的结构化数据",
-              )
-            : format === "pdf"
+        {format === "json" ? (
+          <ToggleGroup
+            type="single"
+            value={version}
+            aria-label={t("JSON version", "JSON 版本")}
+            onValueChange={(value) => {
+              if (value === "v1" || value === "v2")
+                setRequest({ version: value });
+            }}
+            className="max-sm:w-full"
+          >
+            <ToggleGroupItem value="v2" className="min-h-11 max-sm:flex-1">
+              {t("Detailed v2", "详细版 v2")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="v1" className="min-h-11 max-sm:flex-1">
+              {t("Compatible v1", "兼容版 v1")}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        ) : (
+          <span className="text-meta text-muted-foreground">
+            {format === "pdf"
               ? t("All pages · US Letter", "全部页面 · 美式信纸")
               : t("Image of this page", "当前页图片")}
-        </span>
+          </span>
+        )}
       </div>
       {json ? (
         <pre
@@ -155,13 +197,14 @@ function Preview({ input, preview, locale }: Props) {
           role="region"
           aria-label={t("JSON preview", "JSON 预览")}
           data-vaul-no-drag
-          className="m-0 max-h-[52dvh] min-w-0 overflow-auto overscroll-contain rounded-lg border border-border bg-background p-3 font-mono text-meta leading-relaxed wrap-anywhere whitespace-pre-wrap select-text"
+          key={version}
+          className="m-0 max-h-[clamp(10rem,calc(92dvh-25rem),52dvh)] min-w-0 overflow-auto overscroll-contain rounded-lg border border-border bg-background p-3 font-mono text-meta leading-relaxed wrap-anywhere whitespace-pre-wrap select-text"
         >
           {json}
         </pre>
       ) : images ? (
         <div
-          key={current}
+          key={format + current}
           data-vaul-no-drag
           tabIndex={0}
           role="region"
@@ -173,7 +216,12 @@ function Preview({ input, preview, locale }: Props) {
             loading="eager"
             src={images[current]}
             onLoad={() => setViewed(images[current])}
-            onError={() => setRender({ plan, images: null })}
+            onError={() =>
+              setSheets((prev) => ({
+                ...prev,
+                [format]: { plan, images: null },
+              }))
+            }
             alt={imageAlt + " · " + (current + 1) + " / " + images.length}
             width={2200}
             height={1700}
@@ -189,15 +237,15 @@ function Preview({ input, preview, locale }: Props) {
           role="status"
           className="grid min-h-44 place-items-center gap-2 rounded-lg bg-muted p-4 text-control"
         >
-          {images === null ? (
+          {images === null || format === "json" ? (
             <>
               <span>{t("Couldn’t load the preview.", "预览生成失败。")}</span>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => {
-                  setRender(undefined);
-                  again((n) => n + 1);
+                  if (format === "json") setRequest({ version });
+                  else setSheets((prev) => ({ ...prev, [format]: undefined }));
                 }}
               >
                 {t("Retry preview", "重新生成预览")}
@@ -261,7 +309,9 @@ function Preview({ input, preview, locale }: Props) {
           <Iconify iconify="lucide:download" size={16} />
           {saving
             ? t("Preparing…", "正在生成…")
-            : t("Download ", "下载 ") + label}
+            : t("Download ", "下载 ") +
+              label +
+              (format === "json" ? " " + version : "")}
         </Button>
       </div>
       {error && (

@@ -1,4 +1,5 @@
 "use client";
+import { assessStudy } from "@/lib/planning/study-assessment";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   useEffect,
@@ -186,7 +187,13 @@ export function StudyBuilder({
   const automatic = automaticMatches(matches, tree);
   const selected = selectedLinks ?? automatic;
   const links = matches.filter((m) => selected.includes(m.courseId));
-  const canSave = n > 0 || links.length > 0;
+  const applyMode = useMemo(
+    () => current && assessStudy(current.input, current.preview).apply,
+    [current],
+  );
+  const canSave =
+    (applyMode === "ready" || applyMode === "acknowledge") &&
+    (n > 0 || links.length > 0);
   const updatedGoal =
     !pending &&
     !changedBoard &&

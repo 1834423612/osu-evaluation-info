@@ -28,6 +28,14 @@ export function mansfieldScenario(archive) {
   };
 }
 
+// The no-dump planning browser suite uses the seeded public tree with an
+// anonymous local plan. It exercises a missing catalog and both search limits.
+export const studyReviewScenario = {
+  code: "DEV-INFO",
+  program: 990001,
+  version: 991001,
+};
+
 // Keep exact route names. A new endpoint needs a scenario, even when its
 // parent already has data. Mutations run against the same seeded entities.
 export const scenarios = [

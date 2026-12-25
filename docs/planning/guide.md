@@ -241,3 +241,11 @@ NODE_ENV=production node --env-file-if-exists=.env.local scripts/planning/databa
 Publishing validates all inputs before one atomic insert, deduplicates identical releases and preserves older releases. Schema backups include the release table. Run publication again after reviewing refreshed templates. Successful reads have a one-minute process cache and a five-minute HTTP cache.
 
 Choose **Export backup** to save the complete private planning workspace as JSON. **Import backup** previews a validated file and **Restore this backup** replaces the whole workspace through the regular local-save and account-sync path, including personal and independent plans and shared account calendars. It preserves IDs, campuses, groups, section choices, simulation preferences, reminders and personal course labels across database environments. Reimporting the same backup preserves its identities. The restore dialog also offers an export of the current workspace. The file limit is 4 MB. Formats 1 through 7 upgrade to format 8 automatically.
+
+## Read the result before applying
+
+A schedule can cover the selected courses even when the search ran out of time or examined only part of the alternatives. Check the scope and outstanding conditions above the terms. The number of checks counts entries. The number of courses counts affected rows. One issue can involve several courses.
+
+Review the credit breakdown separately. Prior credit entered as an estimate does not establish a dated campus milestone. Forecast hours and reserved field work occupy space without awarding credit. A shortfall, an unknown amount and a missing degree requirement need different follow-up. A draft never confirms registration or graduation.
+
+Preview the detailed v2 JSON for structured reasons or use the compatible v1 summary. A v1 file cannot tell you which search limit was reached. Neither download authorizes a change to your plan.

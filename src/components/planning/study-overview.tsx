@@ -1,6 +1,12 @@
 import { text, type Locale } from "@/lib/i18n";
 import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
 import { studyDegreeTarget } from "@/lib/planning/degree-targets";
+import { PlanningEvidence } from "./planning-evidence";
+import { Button } from "@/components/ui/button";
+import { Iconify } from "@/components/ui/icons";
+import type { CreditLedger } from "@/lib/planning/study-credit-ledger";
+import { periodLabel } from "@/lib/planning/reference-solver";
+import { semesterLabel } from "@/lib/planning/workspace";
 import { CollegeHourReview } from "./college-hour-review";
 import { areas } from "./degree-checklist";
 
@@ -8,9 +14,11 @@ export function StudyOverview({
   input,
   preview,
   locale,
+  ledger,
 }: {
   input: StudyInput;
   preview: StudyPlan;
+  ledger: CreditLedger;
   locale: Locale;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -33,7 +41,7 @@ export function StudyOverview({
         </p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
           <span>
-            {t("Earned", "已获得")} <strong>{b.earned}</strong>
+            {t("Earned", "已获得")} <strong>{ledger.earned}</strong>
           </span>
           {b.carry > 0 && (
             <span>
@@ -48,6 +56,7 @@ export function StudyOverview({
             {t("Credit target", "学分目标")} <strong>{b.goal}</strong>
           </span>
         </div>
+        <CreditBreakdown ledger={ledger} locale={locale} goal={b.goal} />
       </section>
     );
   }
@@ -67,10 +76,20 @@ export function StudyOverview({
     (sum, row) => sum + (row.reservedHours ?? 0),
     0,
   );
-  const open = b.beyondCapacity;
+  const open = ledger.projected === null ? 0 : b.beyondCapacity;
+  const verifiedProjection =
+    ledger.projected !== null && ledger.projected === b.projected;
   const extra = Math.ceil(open / input.options.limit);
   const entries = [
-    [t("Earned", "已获得"), b.earned],
+    [t("Earned", "已获得"), ledger.earned],
+    ...(ledger.unverifiedPrior
+      ? [
+          [
+            t("Prior credits to check", "待核对起始学分"),
+            ledger.unverifiedPrior,
+          ] as const,
+        ]
+      : []),
     [t("In progress before start", "开始前在修"), b.carry],
     [t("Already on your plan", "已有安排"), b.placed],
     [t("New suggestions", "本次建议"), sum],
@@ -89,7 +108,7 @@ export function StudyOverview({
         </h4>
         <span className="text-control tabular-nums">
           <strong className="text-section-title text-primary">
-            {b.projected}
+            {ledger.projected ?? t("Unknown", "待核对")}
           </strong>{" "}
           / {b.goal}
           <span className="ml-2 text-meta text-muted-foreground">
@@ -101,55 +120,67 @@ export function StudyOverview({
           </span>
         </span>
       </div>
-      <div
-        className="flex h-2 gap-px overflow-hidden rounded-sm"
-        aria-hidden="true"
-      >
-        {entries.map(
-          ([label, n], i) =>
-            n > 0 && (
-              <span
-                key={label}
-                className={
-                  [
-                    "bg-[#236650]",
-                    "bg-[#569d88]",
-                    "bg-[#527da2]",
-                    "bg-[#dab577]",
-                  ][i]
-                }
-                style={{ flex: n }}
-              />
-            ),
-        )}
-        {b.remaining > 0 && (
-          <span className="bg-muted" style={{ flex: b.remaining }} />
-        )}
-      </div>
-      <dl className="m-0 grid grid-cols-2 gap-3 @min-[610px]/ref:grid-cols-4">
-        {entries.map(([label, n], i) => (
-          <div key={label} className="flex flex-wrap items-baseline gap-x-2">
-            <dt className="flex items-center gap-1.5 text-meta text-muted-foreground">
-              <span
-                aria-hidden="true"
-                className={
-                  "size-2 shrink-0 rounded-sm " +
-                  [
-                    "bg-[#236650]",
-                    "bg-[#569d88]",
-                    "bg-[#527da2]",
-                    "bg-[#dab577]",
-                  ][i]
-                }
-              />
-              {label}
-            </dt>
-            <dd className="m-0 text-control font-semibold tabular-nums">{n}</dd>
+      {verifiedProjection && (
+        <>
+          <div
+            className="flex h-2 gap-px overflow-hidden rounded-sm"
+            aria-hidden="true"
+          >
+            {entries.map(
+              ([label, n], i) =>
+                n > 0 && (
+                  <span
+                    key={label}
+                    className={
+                      [
+                        "bg-[#236650]",
+                        ...(ledger.unverifiedPrior ? ["bg-warning"] : []),
+                        "bg-[#569d88]",
+                        "bg-[#527da2]",
+                        "bg-[#dab577]",
+                      ][i]
+                    }
+                    style={{ flex: n }}
+                  />
+                ),
+            )}
+            {b.remaining > 0 && (
+              <span className="bg-muted" style={{ flex: b.remaining }} />
+            )}
           </div>
-        ))}
-      </dl>
+          <dl className="m-0 grid grid-cols-2 gap-3 @min-[610px]/ref:grid-cols-4">
+            {entries.map(([label, n], i) => (
+              <div
+                key={label}
+                className="flex flex-wrap items-baseline gap-x-2"
+              >
+                <dt className="flex items-center gap-1.5 text-meta text-muted-foreground">
+                  <span
+                    aria-hidden="true"
+                    className={
+                      "size-2 shrink-0 rounded-sm " +
+                      [
+                        "bg-[#236650]",
+                        ...(ledger.unverifiedPrior ? ["bg-warning"] : []),
+                        "bg-[#569d88]",
+                        "bg-[#527da2]",
+                        "bg-[#dab577]",
+                      ][i]
+                    }
+                  />
+                  {label}
+                </dt>
+                <dd className="m-0 text-control font-semibold tabular-nums">
+                  {n}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
+      <CreditBreakdown ledger={ledger} locale={locale} goal={b.goal} />
       {b.paused && (
-        <p className="m-0 rounded-md border-s-2 border-amber-600 bg-amber-50 px-3 py-2 text-control leading-relaxed font-medium text-amber-950">
+        <p className="m-0 rounded-md bg-warning-soft px-3 py-2 text-control leading-relaxed font-medium text-warning">
           {b.paused === "columbus-required"
             ? t(
                 "This degree requires coursework in Columbus. Choose a move term to plan those courses.",
@@ -196,37 +227,38 @@ export function StudyOverview({
           )}
         </p>
       )}
-      {open > 0 ? (
-        <p className="m-0 text-control leading-relaxed font-medium text-amber-900">
-          {t(
-            "Even at the limit, the plan is " +
-              open +
-              " credits short. Allow at least " +
-              extra +
-              " more term" +
-              (extra === 1 ? "" : "s") +
-              (input.options.summer ? "." : " or add summers."),
-            "即使排满可用学期仍差 " +
-              open +
-              " 学分。按当前上限至少再留 " +
-              extra +
-              " 个学期" +
-              (input.options.summer ? "。" : "，也可以尝试加入暑期。"),
-          )}
-        </p>
-      ) : (
-        b.remaining > reserve && (
-          <p className="m-0 text-control font-medium text-amber-900">
+      {verifiedProjection &&
+        (open > 0 ? (
+          <p className="m-0 text-control leading-relaxed font-medium text-amber-900">
             {t(
-              b.remaining +
-                " credits still needed. Check unmet requirements before adding electives.",
-              "预计还差 " +
-                b.remaining +
-                " 学分。先查看未满足的要求，再补选修课。",
+              "Even at the limit, the plan is " +
+                open +
+                " credits short. Allow at least " +
+                extra +
+                " more term" +
+                (extra === 1 ? "" : "s") +
+                (input.options.summer ? "." : " or add summers."),
+              "即使排满可用学期仍差 " +
+                open +
+                " 学分。按当前上限至少再留 " +
+                extra +
+                " 个学期" +
+                (input.options.summer ? "。" : "，也可以尝试加入暑期。"),
             )}
           </p>
-        )
-      )}
+        ) : (
+          b.remaining > reserve && (
+            <p className="m-0 text-control font-medium text-amber-900">
+              {t(
+                b.remaining +
+                  " credits still needed. Check unmet requirements before adding electives.",
+                "预计还差 " +
+                  b.remaining +
+                  " 学分。先查看未满足的要求，再补选修课。",
+              )}
+            </p>
+          )
+        ))}
       {degree.length > 0 && (
         <p className="m-0 text-control leading-relaxed">
           <strong className="font-semibold">
@@ -251,5 +283,110 @@ export function StudyOverview({
       </p>
       <CollegeHourReview input={input} preview={preview} locale={locale} />
     </section>
+  );
+}
+function CreditBreakdown({
+  ledger,
+  locale,
+  goal,
+}: {
+  ledger: CreditLedger;
+  locale: Locale;
+  goal: number;
+}) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const label =
+    ledger.projected !== null && ledger.projected > goal
+      ? t("Why is the total above my target?", "为什么比目标学分多？")
+      : t("How credits are counted", "查看学分明细");
+  const categories = [
+    [t("Already earned", "此前已获得"), ledger.earned],
+    [t("Earlier courses still in progress", "开始前仍在修"), ledger.carry],
+    [t("Prior credits to check", "起始学分待核对"), ledger.unverifiedPrior],
+    [t("Matched requirements", "与要求匹配"), ledger.required],
+    [t("Optional electives", "可替换的选修建议"), ledger.optional],
+    [t("Not yet matched", "暂未匹配"), ledger.unmatched],
+    [
+      t("Entries with unknown credit", "学分未知的记录"),
+      t(ledger.unknown + " entries", ledger.unknown + " 条"),
+    ],
+  ] as const;
+  return (
+    <PlanningEvidence
+      title={label}
+      description={t(
+        "Passing a course and applying it to a degree are separate checks.",
+        "修完课程后，仍需核对它能否计入学位。",
+      )}
+      trigger={
+        <Button
+          type="button"
+          data-credit-ledger=""
+          variant="ghost"
+          className="h-auto min-h-11 max-w-full justify-self-start px-0 text-left whitespace-normal text-primary"
+        >
+          <Iconify iconify="lucide:list-checks" size={16} />
+          {label}
+          <Iconify iconify="lucide:chevron-right" size={16} />
+        </Button>
+      }
+    >
+      <dl className="m-0 divide-y divide-border">
+        {categories.map(([label, value]) => (
+          <div
+            key={label}
+            className="flex items-baseline justify-between gap-2 py-2"
+          >
+            <dt>{label}</dt>
+            <dd className="m-0 shrink-0 font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="my-3 text-meta text-muted-foreground">
+        {t(
+          "The projection counts a course once, even when it meets more than one requirement. Check repeated attempts and substitutions in BDP.",
+          "同一课程即使对应多项要求，也只计一次。重修和替代认定请在 BDP 中复核。",
+        )}
+      </p>
+      <h5 className="mt-5 mb-1 text-card-title font-semibold">
+        {t("Term workload", "每学期课业负荷")}
+      </h5>
+      <p className="mt-0 text-meta text-muted-foreground">
+        {t(
+          "Reserved hours take up space but add no earned credit.",
+          "预留课时占用学期容量，暂不计入已获学分。",
+        )}
+      </p>
+      <ul className="m-0 divide-y divide-border">
+        {ledger.terms.map((row) => (
+          <li
+            key={row.term}
+            className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 tabular-nums"
+          >
+            <strong className="font-medium">
+              {semesterLabel(periodLabel(row.term), locale)}
+            </strong>
+            <span className="flex flex-wrap gap-x-3 text-meta text-muted-foreground">
+              <span>
+                {t("Known", "已知")} {row.known}
+              </span>
+              <span>
+                {t("Estimated", "预估")} {row.estimated}
+              </span>
+              {!!row.reserved && (
+                <span>
+                  {t("Reserved", "预留")} {row.reserved}
+                </span>
+              )}
+              {!!row.unknown && (
+                <span className="text-warning">
+                  {t("Unknown", "未知")} {row.unknown}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </PlanningEvidence>
   );
 }

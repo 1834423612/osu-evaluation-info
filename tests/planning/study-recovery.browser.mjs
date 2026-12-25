@@ -6,7 +6,8 @@ import {
 } from "../../src/lib/planning/model.ts";
 import assert from "node:assert/strict";
 import { record } from "./reference-fixtures.mjs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { parseStudyExport } from "../../src/lib/planning/study-export-schema.ts";
 import { localOrigin } from "../ui-review/routes.mjs";
 
 const base = localOrigin(process.env.BASE_URL ?? "http://127.0.0.1:3000");
@@ -193,35 +194,111 @@ try {
     );
     const downloads = [];
     page.on("download", (file) => downloads.push(file));
+    const leaks = [];
+    const track = (request) => {
+      if (
+        /stored-id|stored%2did/i.test(
+          request.url() + " " + (request.postData() ?? ""),
+        )
+      )
+        leaks.push(request.method());
+    };
+    page.on("request", track);
+    // Fail only the planner's first sheet. Neither JSON version depends on
+    // canvas, and the PDF must remain usable after a PNG failure.
+    await page.evaluate(() => {
+      const original = HTMLCanvasElement.prototype.toDataURL;
+      window.exportSheets = 0;
+      HTMLCanvasElement.prototype.toDataURL = function (...args) {
+        if (
+          this.width === 2200 &&
+          this.height === 1700 &&
+          ++window.exportSheets === 1
+        )
+          throw Error("private-render-error");
+        return original.apply(this, args);
+      };
+    });
     await page.locator("[data-study-export]").click();
     const exportModal = page.getByRole("dialog", {
       name: t("Export preview", "导出预览"),
     });
-    for (const format of ["PDF", "PNG", "JSON"]) {
-      await exportModal.getByText(format, { exact: true }).click();
-      if (format === "JSON") {
-        const document = JSON.parse(
-          await exportModal.locator("pre").innerText(),
-        );
-        assert.equal(document.schema, "waho.study-plan.v1");
-        assert.ok(document.terms.length > 0);
-        assert.ok(!JSON.stringify(document).includes("stored-id"));
-      } else await exportModal.locator("img").first().waitFor();
+    const detailed = t("Detailed v2", "详细版 v2");
+    const compatible = t("Compatible v1", "兼容版 v1");
+    const visibleJson = () => exportModal.locator("pre").textContent();
+    const download = async (format, count) => {
       const save = exportModal.getByRole("button", {
         name: t("Download ", "下载 ") + format,
       });
       await save.waitFor();
-      assert.equal(
-        downloads.length,
-        format === "PDF" ? 0 : format === "PNG" ? 1 : 2,
-      );
+      assert.equal(downloads.length, count);
       const [file] = await Promise.all([
         page.waitForEvent("download"),
         save.click(),
       ]);
       assert.ok(file.suggestedFilename().endsWith("." + format.toLowerCase()));
       assert.equal(await file.failure(), null);
+      return file;
+    };
+    const checkJson = async (version, count) => {
+      const visible = await visibleJson();
+      const doc = parseStudyExport(JSON.parse(visible));
+      assert.equal(doc.schema, "waho.study-plan." + version);
+      assert.ok(doc.terms.length > 0);
+      assert.doesNotMatch(visible, /stored-id|private-render-error/);
+      const file = await download("JSON", count);
+      assert.equal(
+        file.suggestedFilename(),
+        "WahO-Study-Plan-" +
+          doc.terms[0].term +
+          "-" +
+          doc.terms.at(-1).term +
+          "-" +
+          version +
+          ".json",
+      );
+      const bytes = await readFile(await file.path());
+      assert.deepEqual(bytes, Buffer.from(visible));
+      assert.deepEqual(
+        parseStudyExport(JSON.parse(bytes.toString("utf8"))),
+        doc,
+      );
+      return doc;
+    };
+    await exportModal.getByText(detailed, { exact: true }).waitFor();
+    const v2 = await checkJson("v2", 0);
+    await exportModal.getByText(compatible, { exact: true }).click();
+    const v1 = await checkJson("v1", 1);
+    assert.deepEqual(
+      v1.terms.map((t) =>
+        t.courses.map((c) => [c.code, c.campus, c.credits, c.estimatedHours]),
+      ),
+      v2.terms.map((t) =>
+        t.courses.map((c) => [c.code, c.campus, c.credits, c.estimatedHours]),
+      ),
+    );
+    assert.equal(await page.evaluate(() => window.exportSheets), 0);
+    await exportModal.getByText(detailed, { exact: true }).click();
+    await exportModal.getByText("PNG", { exact: true }).click();
+    const retry = exportModal.getByRole("button", {
+      name: t("Retry preview", "重新生成预览"),
+    });
+    await retry.waitFor();
+    assert.ok(
+      await exportModal
+        .getByRole("button", { name: t("Download PNG", "下载 PNG") })
+        .isDisabled(),
+    );
+    await exportModal.getByText("JSON", { exact: true }).click();
+    assert.deepEqual(await checkJson("v2", 2), v2);
+    for (const format of ["PDF", "PNG"]) {
+      await exportModal.getByText(format, { exact: true }).click();
+      if (format === "PNG") await retry.click();
+      await exportModal.locator("img").first().waitFor();
+      await download(format, format === "PDF" ? 3 : 4);
     }
+    page.off("request", track);
+    assert.deepEqual(leaks, []);
     await page.keyboard.press("Escape");
     await exportModal.waitFor({ state: "hidden" });
     await unchanged();

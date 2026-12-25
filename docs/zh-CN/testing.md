@@ -1320,3 +1320,5 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 ## 学业规划回归用例
 
 在 Node 24 上运行 `node --test tests/planning/waho-infosys-regression.test.mjs tests/planning/study-sample.test.mjs`。六项 CASE 检查课程时机和先修契约，四项 SNAPSHOT 记录原有搜索摘要、预测和跨校限制的兼容行为。七学期合成报表用于检查分类计数、隐私和学分汇总。求解器只接收输入，另测撤去未来固定课的情形。测试不访问网络或数据库，结果只输出到终端。
+
+运行 `node --test tests/planning/study-assessment.test.mjs tests/planning/study-credit-ledger.test.mjs tests/planning/study-export-v2.test.mjs`，检查搜索受限时的排法、学分分账和公开文档边界。离线用例只用合成输入，不写数据库。双语复核流程用 Chromium 和 Playwright 运行 `node tests/planning/study-risk.browser.mjs`。将 `PLANNING_TEST_BASE_URL` 指向独立的 DEV 服务，`PLANNING_TEST_OUTPUT` 指向新的仓库外目录。浏览器存储和截图与真实账号隔离。

@@ -1,5 +1,5 @@
 "use client";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef, useEffect } from "react";
 import { PlanningEvidence } from "./planning-evidence";
 import { StudyCourseRow } from "./study-course-row";
 import { studyPools } from "@/lib/planning/study-adjustments";
@@ -11,6 +11,8 @@ import { SeasonMark } from "./semester-visuals";
 import { StudyImpact } from "./study-impact";
 import { StudyTiming, TermTiming } from "./study-timing";
 import { publicUrl } from "@/lib/planning/curriculum";
+import { assessStudy } from "@/lib/planning/study-assessment";
+import { StudyReviewPanel, type ReviewJump } from "./study-review-panel";
 import { StudyOverview } from "./study-overview";
 import { DegreeChecklist, areas } from "./degree-checklist";
 import { CampusReview } from "./campus-review";
@@ -217,6 +219,50 @@ export function StudyPreview({
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: "start" });
   };
+  const model = useMemo(() => assessStudy(input, preview), [input, preview]);
+  const returning = useRef<AbortController | null>(null);
+  useEffect(() => () => returning.current?.abort(), [preview]);
+  const jumpFromReview: ReviewJump = (term, source, code) => {
+    const panel = document.getElementById(id + term);
+    const timing = term === "timing";
+    const target = timing
+      ? panel?.querySelector<HTMLElement>("[data-study-timing]")
+      : code
+        ? Array.from(
+            panel?.querySelectorAll<HTMLElement>("[data-study-course]") ?? [],
+          ).find((e) => e.dataset.studyCourse === code)
+        : panel;
+    if (!target) return;
+    returning.current?.abort();
+    const controller = new AbortController();
+    returning.current = controller;
+    const back = () => {
+      controller.abort();
+      if (!source.isConnected) return;
+      source.focus({ preventScroll: true });
+      source.scrollIntoView({ block: "center" });
+    };
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+    if (timing) {
+      target.addEventListener("focus", () => queueMicrotask(back), {
+        once: true,
+        signal: controller.signal,
+      });
+      target.click();
+    } else {
+      target.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            back();
+          }
+        },
+        { signal: controller.signal },
+      );
+    }
+  };
   const affinity = studyRelevance(tree.program, options.degree);
   const nodes = new Map(tree.nodes.map((n) => [n.path, n]));
   const courses = useMemo(
@@ -290,6 +336,9 @@ export function StudyPreview({
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-muted-foreground">
         <span className="font-medium text-foreground">
+          {tree.program.code} · {term(options.start)}
+          {model.targetTerm && " – " + term(model.targetTerm)} ·{" "}
+          {options.adjustments?.length ? t("Edited · ", "编辑中 · ") : null}
           {(options.degree || options.campusPlan) && (
             <>
               {t("Entered ", "入学 ")}
@@ -324,7 +373,19 @@ export function StudyPreview({
           </a>
         )}
       </div>
-      <StudyOverview input={input} preview={preview} locale={locale} />
+      <StudyReviewPanel
+        key={preview.key + "-review"}
+        model={model}
+        preview={preview}
+        locale={locale}
+        jump={jumpFromReview}
+      />
+      <StudyOverview
+        input={input}
+        preview={preview}
+        locale={locale}
+        ledger={model.ledger}
+      />
       {controls}
       <StudyExport {...{ input, preview, locale }} />
       <CollegeEntry {...{ input, preview, locale }} />
@@ -552,10 +613,12 @@ export function StudyPreview({
           </ul>
         </PlanningEvidence>
       )}
-      <StudyTiming
-        key={preview.key + "-timing"}
-        {...{ input, preview, locale, active }}
-      />
+      <div id={id + "timing"} className="contents">
+        <StudyTiming
+          key={preview.key + "-timing"}
+          {...{ input, preview, locale, active }}
+        />
+      </div>
       {preview.terms.length > 0 && (
         <div
           id={id + "terms"}
