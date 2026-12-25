@@ -8,6 +8,7 @@ import type { ExistingMatch } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
 
 export function StudyCourseLinks({
+  automatic,
   locale,
   matches,
   selected,
@@ -16,6 +17,7 @@ export function StudyCourseLinks({
   nodes,
   onChange,
 }: {
+  automatic: string[];
   locale: Locale;
   matches: ExistingMatch[];
   selected: string[];
@@ -41,29 +43,45 @@ export function StudyCourseLinks({
         />
         <span className="grid min-w-0 flex-1 gap-1">
           <strong className="font-semibold">
-            {t("How your existing courses count", "已有课程能满足哪些要求")}
+            {t("Course matches", "已有课程归类")} · {count}/{matches.length}
           </strong>
           <span className="text-meta leading-relaxed text-muted-foreground">
-            {count
+            {count === automatic.length &&
+            automatic.every((id) => selected.includes(id))
               ? t(
-                  count +
-                    " of " +
-                    matches.length +
-                    " selected for the " +
-                    dest +
-                    ". Review or change categories.",
-                  "已选 " +
+                  "Automatically matched " +
                     count +
-                    " / " +
-                    matches.length +
-                    " 门计入" +
-                    dest +
-                    "的专业要求，点开可调整。",
+                    " courses. " +
+                    (count === matches.length
+                      ? "No action needed."
+                      : "Optional review for planned courses or multiple matches."),
+                  "已自动归类 " +
+                    count +
+                    " 门。" +
+                    (count === matches.length
+                      ? "无需操作，可展开查看。"
+                      : "可展开核对计划中的课程或有多种归属的课程。"),
                 )
-              : t(
-                  "Optional. These courses are already in the schedule.",
-                  "可选。课表已包含这些课，无需重复添加。",
-                )}
+              : count
+                ? t(
+                    count +
+                      " of " +
+                      matches.length +
+                      " selected for the " +
+                      dest +
+                      ". Review or change categories.",
+                    "已选 " +
+                      count +
+                      " / " +
+                      matches.length +
+                      " 门计入" +
+                      dest +
+                      "的专业要求，点开可调整。",
+                  )
+                : t(
+                    "Optional. These courses are already in the schedule.",
+                    "可选。课表已包含这些课，无需重复添加。",
+                  )}
           </span>
         </span>
         <Iconify

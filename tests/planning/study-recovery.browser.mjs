@@ -187,6 +187,44 @@ try {
     assert.ok(labels.length);
     await page.locator("[data-study-saved]").waitFor();
     assert.equal(jobs.length, 1);
+    assert.match(
+      await page.locator("[data-study-timing]").innerText(),
+      /20\d\d/,
+    );
+    const downloads = [];
+    page.on("download", (file) => downloads.push(file));
+    await page.locator("[data-study-export]").click();
+    const exportModal = page.getByRole("dialog", {
+      name: t("Export preview", "导出预览"),
+    });
+    for (const format of ["PDF", "PNG", "JSON"]) {
+      await exportModal.getByText(format, { exact: true }).click();
+      if (format === "JSON") {
+        const document = JSON.parse(
+          await exportModal.locator("pre").innerText(),
+        );
+        assert.equal(document.schema, "waho.study-plan.v1");
+        assert.ok(document.terms.length > 0);
+        assert.ok(!JSON.stringify(document).includes("stored-id"));
+      } else await exportModal.locator("img").first().waitFor();
+      const save = exportModal.getByRole("button", {
+        name: t("Download ", "下载 ") + format,
+      });
+      await save.waitFor();
+      assert.equal(
+        downloads.length,
+        format === "PDF" ? 0 : format === "PNG" ? 1 : 2,
+      );
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        save.click(),
+      ]);
+      assert.ok(file.suggestedFilename().endsWith("." + format.toLowerCase()));
+      assert.equal(await file.failure(), null);
+    }
+    await page.keyboard.press("Escape");
+    await exportModal.waitFor({ state: "hidden" });
+    await unchanged();
     const timing = page.getByRole("button", { name: /Course timing|课程时机/ });
     await timing.focus();
     await timing.press("Enter");

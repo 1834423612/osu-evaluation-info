@@ -2,11 +2,14 @@
 import { useId, useMemo } from "react";
 import { PlanningEvidence } from "./planning-evidence";
 import { StudyCourseRow } from "./study-course-row";
-import { StudyCourseOptions } from "./study-course-options";
+import { studyPools } from "@/lib/planning/study-adjustments";
+import type { TryStudyEdit } from "./study-choices";
+import { StudyExport } from "./study-export";
+import { CollegeEntry } from "./college-entry";
 import { studyAlternatives } from "@/lib/planning/study-alternatives";
 import { SeasonMark } from "./semester-visuals";
 import { StudyImpact } from "./study-impact";
-import { StudyTiming } from "./study-timing";
+import { StudyTiming, TermTiming } from "./study-timing";
 import { publicUrl } from "@/lib/planning/curriculum";
 import { StudyOverview } from "./study-overview";
 import { DegreeChecklist, areas } from "./degree-checklist";
@@ -185,8 +188,14 @@ export function StudyPreview({
   locale,
   active,
   onUncap,
+  adjust,
+  draft,
+  controls,
 }: {
   active: boolean;
+  adjust: TryStudyEdit;
+  draft?: { code: string; from: string };
+  controls: React.ReactNode;
   onUncap: (next: StudyPlan, input: StudyInput) => void;
   preview: StudyPlan;
   input: StudyInput;
@@ -196,9 +205,10 @@ export function StudyPreview({
   const term = (code: string) => semesterLabel(periodLabel(code), locale);
   const { tree, catalog, options } = input;
   const alternatives = useMemo(
-    () => studyAlternatives(input, preview),
-    [input, preview],
+    () => studyAlternatives(input, preview, { draft }),
+    [input, preview, draft],
   );
+  const pools = useMemo(() => studyPools(input, preview), [input, preview]);
   const choices = (code: string, term: string) =>
     alternatives.filter((o) => o.code === code && o.scheduledTerm === term);
   const id = useId();
@@ -315,7 +325,9 @@ export function StudyPreview({
         )}
       </div>
       <StudyOverview input={input} preview={preview} locale={locale} />
-      <StudyCourseOptions items={alternatives.slice(0, 3)} locale={locale} />
+      {controls}
+      <StudyExport {...{ input, preview, locale }} />
+      <CollegeEntry {...{ input, preview, locale }} />
       {checkMove && (
         <div
           data-transfer-note=""
@@ -502,10 +514,6 @@ export function StudyPreview({
           ))}
         </section>
       )}
-      <StudyTiming
-        key={preview.key + "-timing"}
-        {...{ input, preview, locale, active }}
-      />
       <StudyImpact
         key={preview.key}
         {...{ input, preview, locale, jump, active, onUncap }}
@@ -544,6 +552,10 @@ export function StudyPreview({
           </ul>
         </PlanningEvidence>
       )}
+      <StudyTiming
+        key={preview.key + "-timing"}
+        {...{ input, preview, locale, active }}
+      />
       {preview.terms.length > 0 && (
         <div
           id={id + "terms"}
@@ -729,6 +741,11 @@ export function StudyPreview({
                       style={{ width: extra + "%" }}
                     />
                   </div>
+                  <TermTiming
+                    preview={preview}
+                    term={row.term}
+                    locale={locale}
+                  />
                   {row.practicum && (
                     <p className="m-0 border-s-2 border-amber-600 bg-amber-50 px-2 py-1.5 text-meta leading-relaxed text-amber-950">
                       <strong>{row.practicum.code}</strong>
@@ -820,6 +837,11 @@ export function StudyPreview({
                               course={offering}
                               status={status}
                               options={choices(code, row.term)}
+                              adjust={adjust}
+                              busy={active}
+                              from={
+                                draft?.code === code ? draft.from : undefined
+                              }
                             />
                           );
                         })}
@@ -858,6 +880,16 @@ export function StudyPreview({
                           hours={p.credits ?? p.estimatedHours}
                           observed={p.observedTerm}
                           options={choices(p.code, row.term)}
+                          adjust={adjust}
+                          busy={active}
+                          pool={pools.get(p.code)}
+                          from={
+                            options.adjustments?.flatMap((e) =>
+                              e.kind === "place" && e.code === p.code
+                                ? [e.from]
+                                : [],
+                            )[0]
+                          }
                           reason={[
                             node?.parent
                               ? nodes.get(node.parent)?.title

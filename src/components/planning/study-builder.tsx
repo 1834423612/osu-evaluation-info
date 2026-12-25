@@ -24,6 +24,12 @@ import {
   markActiveStudy,
 } from "@/lib/planning/study-session";
 import { StudySettings } from "./study-settings";
+import {
+  adjustStudy,
+  updateEdits,
+  type StudyEdit,
+} from "@/lib/planning/study-adjustments";
+import type { TryStudyEdit } from "./study-choices";
 import { homeFor } from "@/lib/planning/study-campus";
 import { automaticMatches } from "@/lib/planning/study-save";
 import { StudyCourseLinks } from "./study-course-links";
@@ -60,6 +66,7 @@ type Props = {
   save: (p: Plan, copy: boolean, title: string) => void;
 };
 type Job = StudyJob & {
+  unapplied?: boolean;
   restored?: boolean;
   id: string;
 };
@@ -74,6 +81,8 @@ export function StudyBuilder({
 }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [draft] = useState(() => recalledStudy(scope, plan, tree));
+  const [edits, setEdits] = useState<StudyEdit[]>(draft?.adjustments ?? []);
+  const [history, setHistory] = useState<StudyEdit[][]>([]);
   const [useSequence, setUseSequence] = useState(draft?.useSequence ?? false);
   const [remember, setRemember] = useState(!!draft);
   const [mode, setMode] = useState<"auto" | "later" | null>(
@@ -127,16 +136,31 @@ export function StudyBuilder({
   ]);
   const current = visible && !pending && job?.id === id ? job : null;
   const move = current?.move;
+  const explicitDraft = current?.input.options.adjustments?.some(
+    (e) => e.kind === "draft",
+  );
   useEffect(() => {
     if (!remember || !visible) return;
     const ok = rememberStudy(scope, plan, tree, {
+      adjustments: edits.length ? edits : undefined,
       form,
       pace,
       useSequence,
       mode,
     });
     queueMicrotask(() => setCached(ok));
-  }, [scope, plan, tree, form, pace, useSequence, mode, remember, visible]);
+  }, [
+    scope,
+    plan,
+    tree,
+    form,
+    pace,
+    useSequence,
+    mode,
+    remember,
+    visible,
+    edits,
+  ]);
   useEffect(() => {
     if (!visible || !remember || !cached) return;
     return markActiveStudy(scope, tree);
@@ -159,8 +183,8 @@ export function StudyBuilder({
     preview && !preview.blockedByExisting
       ? preview.matches.filter((m) => !m.linked)
       : [];
-  const selected =
-    selectedLinks ?? (copy ? automaticMatches(matches, tree) : []);
+  const automatic = automaticMatches(matches, tree);
+  const selected = selectedLinks ?? automatic;
   const links = matches.filter((m) => selected.includes(m.courseId));
   const canSave = n > 0 || links.length > 0;
   const updatedGoal =
@@ -226,6 +250,8 @@ export function StudyBuilder({
   }
   function generate(next: "auto" | "later" = "auto") {
     if (!request || pending || status === "saving") return;
+    if (next !== mode && edits.some((e) => e.kind === "draft"))
+      setEdits(edits.filter((e) => e.kind !== "draft"));
     setRemember(true);
     scrollNext.current = true;
     setMode(next);
@@ -269,9 +295,27 @@ export function StudyBuilder({
       if (useSequence) input.sequence = await loadSequence(input, c.signal);
       if (c.signal.aborted) return;
       const run = (trial: StudyInput) => runStudyWorker(trial, c.signal);
-      const result = await previewStudy(input, run, plan, mode);
+      const baseline = await previewStudy(input, run, plan, mode);
+      let result = baseline;
+      let unapplied = false;
+      if (edits.length && !c.signal.aborted) {
+        try {
+          result = await adjustStudy(
+            input,
+            edits,
+            run,
+            plan,
+            mode,
+            baseline.preview,
+          );
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== "study_conflict")
+            throw error;
+          unapplied = true;
+        }
+      }
       if (c.signal.aborted) return;
-      setJob({ id, ...result, restored: !jump });
+      setJob({ id, ...result, restored: !jump, unapplied });
       if (jump) showPreview();
     } catch (e) {
       if (!c.signal.aborted)
@@ -298,6 +342,99 @@ export function StudyBuilder({
     );
     return () => clearTimeout(timer);
   }, [id, runnable]);
+  async function applyEdits(next: StudyEdit[], focus?: string, undo = false) {
+    if (active || !current || !request || !mode)
+      return t("Wait for recalculation.", "请等待当前计算完成。");
+    const c = begin();
+    setStatus("solving");
+    setBackground(false);
+    try {
+      const fresh = await loadStudyCatalog(
+        tree,
+        campus,
+        request.compare,
+        AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
+      );
+      const base: StudyInput = {
+        tree,
+        plan: effectivePlan,
+        options: request.options,
+        ...fresh,
+      };
+      if (useSequence) base.sequence = await loadSequence(base, c.signal);
+      if (c.signal.aborted) return null;
+      const job = await adjustStudy(
+        base,
+        next,
+        (i) => runStudyWorker(i, c.signal),
+        plan,
+        mode,
+        current.preview,
+      );
+      if (c.signal.aborted) return null;
+      setHistory(undo ? history.slice(0, -1) : [...history.slice(-19), edits]);
+      setEdits(next);
+      setSelectedLinks(null);
+      setAcknowledge(false);
+      setPublishedOnly(false);
+      setJob({ id, ...job });
+      if (focus) {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (c.signal.aborted) return;
+            const row =
+              review.current?.parentElement?.querySelector<HTMLElement>(
+                '[data-study-course="' + CSS.escape(focus) + '"]',
+              );
+            if (!row) return;
+            const reduced = window.matchMedia(
+              "(prefers-reduced-motion: reduce)",
+            ).matches;
+            row.focus({ preventScroll: true });
+            row.scrollIntoView({
+              block: "center",
+              behavior: reduced ? "instant" : "smooth",
+            });
+            if (!reduced)
+              row.animate(
+                [
+                  {
+                    transform: "translateY(10px)",
+                    boxShadow: "0 0 0 4px #bb23444d",
+                  },
+                  {
+                    transform: "translateY(0)",
+                    boxShadow: "0 0 0 0 transparent",
+                  },
+                ],
+                { duration: 700, easing: "ease-out" },
+              );
+          }),
+        );
+      }
+      return null;
+    } catch (e) {
+      return e instanceof Error && e.message === "study_conflict"
+        ? t(
+            "This change would leave a requirement or term unresolved. Check prerequisites, campus and available credits. Your preview is unchanged.",
+            "这次调整会留下未排入的课程或要求。请检查先修、校区或剩余学分，当前方案已保留。",
+          )
+        : t(
+            "Could not recheck the catalog. Your preview is unchanged.",
+            "未能完成目录复核，已保留当前方案。",
+          );
+    } finally {
+      if (controller.current === c) setStatus("idle");
+    }
+  }
+  const adjust: TryStudyEdit = (change, pool) =>
+    applyEdits(
+      updateEdits(edits, change, pool),
+      change.kind === "pool"
+        ? (change.codes.find((c) => !pool?.active.includes(c)) ??
+            change.codes[0])
+        : change.code,
+    );
   function switchPreview(next: Job["preview"], input: StudyInput) {
     if (
       active ||
@@ -425,6 +562,8 @@ export function StudyBuilder({
                   return;
                 }
                 setRemember(false);
+                setEdits([]);
+                setHistory([]);
                 setMode(null);
                 setForm(initialStudy(plan, new Date(), tree));
                 setPace(initialPace);
@@ -577,7 +716,7 @@ export function StudyBuilder({
         {current && preview && (
           <>
             {!move && goalControl}
-            {mode === "later" && move && (
+            {mode === "later" && move && !explicitDraft && (
               <Button
                 type="button"
                 onClick={() => generate("auto")}
@@ -617,15 +756,15 @@ export function StudyBuilder({
                 <p className="m-0 leading-relaxed">
                   {move.visit
                     ? t(
-                        "Keep your regional campus and take this course at Columbus. Check for a Distance Learning section or plan your commute. Confirm eligibility with your advisor.",
-                        "这学期仍以分校为主，仅这门课暂排在哥伦布。可留意线上班，或安排通勤。请先与顾问确认跨校资格。",
+                        "Your home campus stays the same. Columbus requires campus-change eligibility even for Distance Learning. Check sections and confirm permission with your advisor.",
+                        "本学期仍以分校为主。哥伦布线上班（Distance Learning）也要求具备转校区资格，请核对班次并向顾问确认。",
                       )
                     : t(
                         "The original campus has no matching same-season listing. A later term leaves room for prerequisites. Check earlier cross-campus or online sections when the schedule opens.",
                         "原校区缺少同季开课记录。延后这门课可为先修课腾出位置。你也可以在班次公布后核对更早的跨校或线上选择。",
                       )}
                 </p>
-                {move.visit && mode === "later" && (
+                {move.visit && mode === "later" && !explicitDraft && (
                   <p className="m-0 rounded-lg bg-white/70 px-3 py-2 font-medium">
                     {t(
                       "No later term worked as well with your current settings. The cross-campus suggestion is still shown.",
@@ -633,7 +772,7 @@ export function StudyBuilder({
                     )}
                   </p>
                 )}
-                {move.visit && mode !== "later" && (
+                {move.visit && mode !== "later" && !explicitDraft && (
                   <Button
                     type="button"
                     variant="outline"
@@ -700,6 +839,59 @@ export function StudyBuilder({
               </p>
             )}
             <StudyPreview
+              adjust={adjust}
+              draft={move}
+              controls={
+                (!!edits.length || !!history.length) && (
+                  <div
+                    className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-control"
+                    data-study-changes=""
+                  >
+                    <span className="flex-1 basis-48" role="status">
+                      {current.unapplied
+                        ? t(
+                            "Saved choices no longer fit. Showing the automatic plan. Your choices are still saved.",
+                            "已选条件与当前课表冲突，暂时展示自动方案。选择仍保留。",
+                          )
+                        : t("Custom selections", "自选调整") +
+                          " · " +
+                          edits.length}
+                    </span>
+                    {!!history.length && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        data-study-undo=""
+                        disabled={active}
+                        onClick={async () => {
+                          const error = await applyEdits(
+                            history.at(-1)!,
+                            undefined,
+                            true,
+                          );
+                          if (error) setFailure("changed");
+                        }}
+                      >
+                        <Iconify iconify="lucide:rotate-ccw" size={15} />
+                        {t("Undo", "撤销")}
+                      </Button>
+                    )}
+                    {!!edits.length && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        disabled={active}
+                        onClick={async () => {
+                          const error = await applyEdits([]);
+                          if (error) setFailure("changed");
+                        }}
+                      >
+                        {t("Clear choices", "清除自选调整")}
+                      </Button>
+                    )}
+                  </div>
+                )
+              }
               locale={locale}
               input={current.input}
               preview={preview}
@@ -714,6 +906,7 @@ export function StudyBuilder({
               >
                 {matches.length > 0 && (
                   <StudyCourseLinks
+                    automatic={automatic}
                     locale={locale}
                     matches={matches}
                     selected={selected}

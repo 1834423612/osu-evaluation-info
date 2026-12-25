@@ -1,112 +1,211 @@
 "use client";
+import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
+import {
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
 import { text, localizedCampus, type Locale } from "@/lib/i18n";
+import { semesterLabel } from "@/lib/planning/workspace";
 import { periodLabel } from "@/lib/planning/degree-policy";
 import type { StudyAlternative } from "@/lib/planning/study-alternatives";
-import { semesterLabel } from "@/lib/planning/workspace";
+import type { TryStudyEdit } from "./study-choices";
+import { SeasonMark } from "./semester-visuals";
 
+type Props = {
+  items: StudyAlternative[];
+  locale: Locale;
+  busy: boolean;
+  adjust: TryStudyEdit;
+  draft?: boolean;
+};
 export function StudyCourseOptions({
   items,
   locale,
-  compact = false,
-}: {
-  items: StudyAlternative[];
-  locale: Locale;
-  compact?: boolean;
-}) {
+  busy,
+  adjust,
+  draft,
+}: Props) {
+  const [open, setOpen] = useState(false);
+  const [error, fail] = useState("");
+  const [pending, setPending] = useState("");
   if (!items.length) return null;
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const term = (code: string) => semesterLabel(periodLabel(code), locale);
+  const term = (v: string) => semesterLabel(periodLabel(v), locale);
+  const { code, scheduledTerm, scheduledCampus } = items[0];
+  const earliest = items
+    .filter((i) => i.term < scheduledTerm)
+    .sort((a, b) => a.term.localeCompare(b.term))[0];
+  const away = items.some((i) => i.home !== i.campus);
+  const label = earliest
+    ? t("Earlier", "可提前") + " · " + term(earliest.term)
+    : away
+      ? t("Other campuses", "可跨校")
+      : t("Later term", "可延后");
   return (
-    <section
-      data-study-alternatives=""
-      className="@container/options grid min-w-0 gap-2 rounded-xl border border-[#c9d9ea] bg-[#f1f6fc] p-3 text-control text-[#253f65] sm:p-4"
+    <Sheet
+      open={open}
+      onOpenChange={(value) => {
+        setOpen(value);
+        fail("");
+      }}
     >
-      <h4 className="flex items-center gap-2 text-card-title font-semibold">
-        <Iconify iconify="lucide:map" size={19} className="shrink-0" />
-        {t("Other ways to take these courses", "跨校与其他修读时间")}
-      </h4>
-      <ul className="m-0 grid min-w-0 list-none divide-y divide-[#cddceb] p-0 @min-[810px]/options:auto-cols-fr @min-[810px]/options:grid-flow-col @min-[810px]/options:divide-x @min-[810px]/options:divide-y-0">
-        {items.map((item) => (
-          <li
-            key={[item.code, item.term, item.campus].join("-")}
-            data-study-option={item.kind}
-            className="grid min-w-0 content-start gap-1 py-2 wrap-anywhere @min-[810px]/options:px-4 @min-[810px]/options:first:pl-0"
-          >
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <strong className="text-card-title font-semibold">
-                {item.code}
-              </strong>
-              <span className="inline-flex items-center gap-1 text-meta font-medium">
+      <SheetTrigger asChild>
+        <button
+          type="button"
+          data-study-alternatives={code}
+          className="inline-flex min-h-10 flex-wrap items-center gap-1.5 rounded-lg px-1 text-left text-meta font-semibold text-[#224d80] hover:bg-[#e9f2ff]"
+          aria-label={
+            code +
+            " · " +
+            label +
+            " · " +
+            items.length +
+            t(" options", " 个选项")
+          }
+        >
+          <Iconify
+            iconify={away ? "lucide:map-pin" : "lucide:calendar-clock"}
+            size={15}
+          />
+          {label}
+          {away && earliest && t(" · Campus", " · 跨校")}
+          <span className="rounded-md bg-[#e8f0fc] px-1.5 tabular-nums">
+            {items.length}
+          </span>
+          <Iconify iconify="lucide:chevron-right" size={14} />
+        </button>
+      </SheetTrigger>
+      <SheetContent className="w-full max-w-lg gap-0 bg-white">
+        <SheetHeader className="gap-2 pb-3">
+          <SheetTitle className="text-section-title">
+            {code} · {items.length}
+            {t(" options", " 个可试排方案")}
+          </SheetTitle>
+          <SheetDescription>
+            {t("Now", "当前")} · {term(scheduledTerm)} ·{" "}
+            {localizedCampus(scheduledCampus, locale)} ({scheduledCampus})
+          </SheetDescription>
+        </SheetHeader>
+        <div className="grid min-h-0 content-start gap-3 overflow-y-auto overscroll-contain px-4 pb-4">
+          {items.map((item) => {
+            const id = item.term + item.campus;
+            const cross = item.campus !== item.home;
+            return (
+              <button
+                type="button"
+                key={id}
+                disabled={busy}
+                data-study-option={id}
+                onClick={async () => {
+                  fail("");
+                  setPending(id);
+                  const problem = await adjust(
+                    draft
+                      ? { kind: "draft", code, term: item.term }
+                      : {
+                          kind: "place",
+                          code,
+                          term: item.term,
+                          campus: item.campus,
+                          from: scheduledTerm,
+                        },
+                  );
+                  setPending("");
+                  if (problem) fail(problem);
+                  else setOpen(false);
+                }}
+                className="group grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border border-[#cbd9e9] bg-[#f6f9fd] p-3 text-left text-control transition-colors hover:border-[#336092] hover:bg-[#edf4fc] disabled:opacity-70"
+              >
+                <SeasonMark term={item.term} />
+                <span className="grid gap-1">
+                  <strong className="text-card-title text-[#163c63]">
+                    {term(item.term)}
+                  </strong>
+                  <span>
+                    {localizedCampus(item.campus, locale)} ({item.campus}) ·{" "}
+                    {item.hours}
+                    {t(" cr", " 学分")}
+                  </span>
+                </span>
                 <Iconify
                   iconify={
-                    item.kind === "earlier"
-                      ? "lucide:calendar-clock"
-                      : "lucide:map-pin"
+                    pending === id
+                      ? "lucide:loader-circle"
+                      : "lucide:arrow-right"
                   }
-                  size={14}
+                  className={
+                    pending === id
+                      ? "motion-safe:animate-spin"
+                      : "text-[#24527f] motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+                  }
+                  size={18}
                 />
-                {item.kind === "earlier"
-                  ? t("Could be earlier", "可查更早学期")
-                  : item.kind === "visit"
-                    ? t("Cross-campus in this plan", "本方案跨校修读")
-                    : item.kind === "later"
-                      ? t("Later on your route", "也可考虑延后")
-                      : t("Another campus", "可查其他校区")}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              {item.term !== item.scheduledTerm && (
-                <>
-                  <span className="text-meta">
-                    {t("Planned", "当前安排")} · {term(item.scheduledTerm)}
+                <span className="col-span-full flex flex-wrap items-center gap-1.5 text-meta">
+                  <span className="rounded-md bg-white px-2 py-1 font-medium text-[#224d80]">
+                    {item.kind === "earlier"
+                      ? t("Earlier", "提前")
+                      : item.kind === "later"
+                        ? t("Later", "延后")
+                        : t("Same term", "同学期")}
                   </span>
-                  <Iconify iconify="lucide:arrow-right" size={15} />
-                </>
-              )}
-              <strong className="font-semibold">
-                {term(item.term)} · {localizedCampus(item.campus, locale)} (
-                {item.campus})
-              </strong>
-              <span className="text-meta">
-                {item.hours}
-                {t(item.hours === 1 ? " credit" : " credits", " 学分")}
-              </span>
-            </div>
-            <p className="m-0 text-meta leading-relaxed">
-              {item.forecast
-                ? t("Estimate based on ", "预测依据 · ") +
-                  term(item.observedTerm) +
-                  t(" offerings.", " 开课记录。")
-                : t("Listed in the published catalog.", "已列入当期目录。")}
-              {item.needsRoom &&
-                t(
-                  " Review this term’s load before moving the course.",
-                  "调整前需核对该学期是否有余量。",
-                )}
+                  {cross && (
+                    <span className="rounded-md bg-[#fae8e7] px-2 py-1 font-medium text-[#962839]">
+                      {t("Visit", "跨校")} · {item.home} → {item.campus}
+                    </span>
+                  )}
+                  {item.needsRoom && (
+                    <span className="text-amber-900">
+                      {t("Needs rebalancing", "需重排腾出余量")}
+                    </span>
+                  )}
+                  <span className="text-muted-foreground">
+                    {item.forecast
+                      ? t("Forecast from ", "预测依据 · ") +
+                        term(item.observedTerm)
+                      : t("Published", "已有开课记录")}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-auto grid gap-2 border-t border-border p-4 text-meta leading-relaxed">
+          {error && (
+            <p role="alert" className="m-0 font-semibold text-[#9a301d]">
+              {error}
             </p>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-x-4 border-t border-[#cddceb] pt-2">
-        <p className="m-0 min-w-0 flex-[1_1_16rem] text-meta leading-relaxed">
-          {t(
-            "An online section may avoid a commute. Check Distance Learning, prerequisites and campus permission when sections are published. No online section is confirmed here.",
-            "想免去通勤，可以在班次公布后筛选线上授课（Distance Learning）。目前未确认有网课，还需核对先修和跨校许可。",
           )}
-        </p>
-        <a
-          className="inline-flex min-h-11 items-center gap-1 font-semibold underline underline-offset-4"
-          href="https://classes.osu.edu/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {compact
-            ? t("Check sections", "核对班次")
-            : t("Check OSU sections", "去 OSU 查班次")}{" "}
-          <Iconify iconify="lucide:arrow-up-right" size={14} />
-        </a>
-      </div>
-    </section>
+          <span role="status">
+            {pending
+              ? t("Rechecking the full schedule…", "正在复核全部学期…")
+              : t(
+                  "Select a term to recalculate. Only a compatible schedule will replace the preview.",
+                  "点击方案重新计算，满足排课条件后才更新预览。",
+                )}
+          </span>
+          {(away || draft) && (
+            <span className="text-muted-foreground">
+              {t(
+                "Columbus online sections also require campus-change eligibility. Check for Distance Learning when sections open.",
+                "哥伦布线上班同样需要转校区资格。班次公布后请核对是否提供线上课（Distance Learning）。",
+              )}{" "}
+              <a
+                href="https://classes.osu.edu/"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-[#24527f] underline"
+              >
+                {t("OSU sections", "查看班次")} ↗
+              </a>
+            </span>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
