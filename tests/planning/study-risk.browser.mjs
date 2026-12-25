@@ -58,11 +58,40 @@ async function exercise(width, locale, limit) {
       ([lang, bounded]) => {
         localStorage.setItem("course-atlas:locale:v1", lang);
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
-        if (!bounded) return;
+        const checks = { auto: [], manual: [], fault: null };
+        window.sandboxProbe = checks;
         const send = Worker.prototype.postMessage;
         Worker.prototype.postMessage = function (message, ...rest) {
           const input = message.input ?? message;
+          const { type, jobId, key, publication } = message;
+          const reply = (outcome) =>
+            this.dispatchEvent(
+              new MessageEvent("message", {
+                data: { type, jobId, key, publication, ...outcome },
+              }),
+            );
+          if (type === "risk") {
+            if (message.request) {
+              checks.manual.push({
+                event: message.request.event.kind,
+                extend: !!message.request.extend,
+              });
+              const fault = checks.fault;
+              checks.fault = null;
+              if (fault === "fail") {
+                queueMicrotask(() => reply({ ok: false, error: "worker" }));
+                return;
+              }
+              if (fault === "hold") {
+                window.finishProbe = () =>
+                  reply({ ok: false, error: "worker" });
+                return;
+              }
+            } else checks.auto.push(message.remainingMs);
+          }
           if (
+            bounded &&
+            (type === undefined || type === "solve") &&
             input.tree?.version?.treeId &&
             input.plan &&
             input.options &&
@@ -70,11 +99,7 @@ async function exercise(width, locale, limit) {
           ) {
             void window
               .limitedSolve(input)
-              .then((result) =>
-                this.dispatchEvent(
-                  new MessageEvent("message", { data: { ok: true, result } }),
-                ),
-              );
+              .then((result) => reply({ ok: true, result }));
             return;
           }
           return send.call(this, message, ...rest);
@@ -237,6 +262,21 @@ async function exercise(width, locale, limit) {
           animations: "disabled",
         });
     };
+    if (!limit) {
+      const state = assessment.locator("[data-risk-state]");
+      assert.equal(
+        await state.count(),
+        1,
+        "Missing automatic course impact analysis",
+      );
+      await assessment.locator('[data-risk-state="ready"]').waitFor();
+      const roots = assessment.locator("[data-study-risk]");
+      const size = await roots.count();
+      assert.ok(size > 0 && size <= 3);
+      const auto = await page.evaluate(() => window.sandboxProbe.auto);
+      assert.equal(auto.length, 1);
+      assert.ok(auto[0] > 0 && auto[0] <= 1500);
+    }
     await shot(limit ?? "assessment");
     if (!limit) {
       const guidance = page.locator("[data-entry-guidance]");
@@ -346,6 +386,20 @@ async function exercise(width, locale, limit) {
         "true",
       );
       await center.locator("[data-review-critical]").press("Space");
+      // The schedule restores before background probes are ready.
+      await center.locator("[data-review-risk-term]").first().waitFor();
+      const filter = center.locator("[data-review-filter]");
+      await filter.selectOption({ index: 1 });
+      const firstTerm = await filter.inputValue();
+      assert.ok(firstTerm);
+      for (const value of await center
+        .locator("[data-review-risk-term]")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => node.dataset.reviewRiskTerm),
+        ))
+        assert.equal(value, firstTerm);
+      await filter.selectOption("");
+      assert.ok((await center.locator("[data-review-risk-term]").count()) > 0);
       await shot("checks", center);
       const course = center.locator("[data-review-course]").first();
       const code = await course.getAttribute("data-review-course");
@@ -359,6 +413,7 @@ async function exercise(width, locale, limit) {
       assert.ok(await course.evaluate((e) => document.activeElement === e));
       await trigger.press("Space");
       assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+      await assessment.locator('[data-risk-state="ready"]').waitFor();
       const timing = assessment.locator("[data-review-timing]");
       const requested = await timing.locator("strong").innerText();
       await timing.press("Enter");
@@ -375,16 +430,139 @@ async function exercise(width, locale, limit) {
         requested,
         { timeout: 3000 },
       );
+      const picked = requestedButton.locator("xpath=ancestor::li[1]");
+      const missed = picked.locator("[data-risk-missed]");
+      await missed.waitFor();
+      const checkWidth = async () =>
+        assert.ok(
+          await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        );
+      await checkWidth();
+      if (custom) {
+        const result = picked.locator("[data-risk-result]");
+        await page.evaluate(() => (window.sandboxProbe.fault = "fail"));
+        await missed.press("Enter");
+        const retry = picked.locator("[data-risk-retry]");
+        await retry.waitFor();
+        await retry.press("Enter");
+        await picked
+          .locator('[data-risk-result="missed"][data-risk-manual]')
+          .waitFor({ timeout: 45000 });
+        assert.ok((await result.locator("[data-risk-windows]").count()) > 0);
+        assert.doesNotMatch(
+          await result.innerText(),
+          /null|undefined|必然延毕|will graduate/i,
+        );
+        await picked.locator("[data-risk-extend]").press("Enter");
+        await picked
+          .locator('[data-risk-extended="true"]')
+          .waitFor({ timeout: 45000 });
+        await requestedButton.press("Enter");
+        await picked
+          .locator('[data-risk-result="excludeTerm"]')
+          .waitFor({ timeout: 45000 });
+        assert.deepEqual(
+          (await page.evaluate(() => window.sandboxProbe.manual)).slice(-4),
+          [
+            { event: "missed", extend: false },
+            { event: "missed", extend: false },
+            { event: "missed", extend: true },
+            { event: "excludeTerm", extend: false },
+          ],
+        );
+        await page.evaluate(() => (window.sandboxProbe.fault = "hold"));
+        await missed.press("Enter");
+        await picked.locator("[data-risk-cancel]").press("Enter");
+        await page.evaluate(() => window.finishProbe());
+        assert.equal(await retry.count(), 0);
+        assert.equal(
+          await result.getAttribute("data-risk-result"),
+          "excludeTerm",
+        );
+        await result.evaluate((el) =>
+          el.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+        await checkWidth();
+      }
       if (out)
         await page.screenshot({
           path: out + "/" + locale + width + "-timing.png",
           animations: "disabled",
         });
+      if (custom) {
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        await missed.evaluate((el) =>
+          el.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+        await checkWidth();
+        assert.ok(await sheet.locator('[data-slot="sheet-description"]').evaluate(el=>el.scrollHeight<=el.clientHeight+1),"200% text must keep the timing distinction visible");
+        assert.ok(
+          await missed.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return (
+              r.top >= 0 &&
+              r.bottom <= innerHeight &&
+              r.left >= 0 &&
+              r.right <= innerWidth
+            );
+          }),
+        );
+        if (out)
+          await page.screenshot({
+            path: out + "/" + locale + width + "-text200.png",
+            animations: "disabled",
+          });
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "";
+        });
+        const move = picked.getByRole("combobox");
+        await move.selectOption({ index: 1 });
+        await picked
+          .getByRole("button", { name: /Test move|试算换期/ })
+          .press("Enter");
+        await picked
+          .locator('[data-risk-result="forceTerm"]')
+          .waitFor({ timeout: 45000 });
+      }
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "hidden" });
       await page.waitForFunction(() =>
         document.activeElement?.hasAttribute("data-review-timing"),
       );
+      if (custom) {
+        const target = page
+          .locator(
+            '[data-study-course="' + requested + '"] [data-course-evidence]',
+          )
+          .first();
+        await target.press("Enter");
+        await sheet.locator("[data-course-risk]").waitFor();
+        assert.equal(
+          await sheet
+            .locator("[data-risk-result]")
+            .getAttribute("data-risk-result"),
+          "forceTerm",
+        );
+        await sheet
+          .locator("[data-course-risk]")
+          .evaluate((el) =>
+            el.scrollIntoView({ block: "center", behavior: "instant" }),
+          );
+        await checkWidth();
+        if (out)
+          await page.screenshot({
+            path: out + "/" + locale + width + "-course-risk.png",
+            animations: "disabled",
+          });
+        await page.keyboard.press("Escape");
+        await sheet.waitFor({ state: "hidden" });
+        assert.equal(
+          await target.evaluate((el) => el === document.activeElement),
+          true,
+        );
+      }
       const ledger = page.locator("[data-credit-ledger]");
       await ledger.press("Enter");
       const dialog = page.getByRole("dialog");

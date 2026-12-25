@@ -13,9 +13,12 @@ import {
 import { semesterLabel } from "@/lib/planning/workspace";
 import { SeasonMark } from "./semester-visuals";
 import { PlanningEvidence } from "./planning-evidence";
+import type { RiskTools } from "./use-study-risk";
+import { RiskActions } from "./study-risk-actions";
 import { runTimingWorker } from "./study-worker-client";
 
 type Props = {
+  tools?: RiskTools;
   focusOnOpen?: React.RefObject<string | null>;
   input: StudyInput;
   preview: StudyPlan;
@@ -89,7 +92,7 @@ export function TermTiming({
       <strong className="font-semibold tabular-nums">{first.code}</strong>
       {first.latest && (
         <span className="text-muted-foreground tabular-nums">
-          {text(locale, "Latest on this route", "当前路线最晚可选")}{" "}
+          {text(locale, "Last candidate on this route", "当前路线最后候选期")}{" "}
           {termLabel(first.latest, locale)}
         </span>
       )}
@@ -103,6 +106,8 @@ export function StudyTiming(props: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { evaluated, oversized, unfinished } = preview.search;
   const picked = new Map(preview.picks.map((p) => [p.code, p.term]));
+  for (const row of props.tools?.automatic ?? [])
+    if (!picked.has(row.course)) picked.set(row.course, row.term);
   const rows = [...(preview.timing ?? [])].sort(byConstraint);
   const first = rows.find((r) => picked.has(r.code));
   const when = first && picked.get(first.code);
@@ -111,8 +116,8 @@ export function StudyTiming(props: Props) {
     <PlanningEvidence
       title={title}
       description={t(
-        "See what changes if you skip a suggested course. Your plan stays unchanged.",
-        "试算在建议学期不选某门课的影响，原计划保持不变。",
+        "Skip to reschedule. Missed courses must wait.",
+        "移出可提前，错过只能补修。",
       )}
       trigger={
         <Button
@@ -176,6 +181,7 @@ export function StudyTiming(props: Props) {
 // This child unmounts with the sheet. Its worker and results cannot change
 // the preview, the selected links or a confirmed row in the underlying plan.
 function TimingRows({
+  tools,
   focusOnOpen,
   input,
   preview,
@@ -226,7 +232,7 @@ function TimingRows({
       if (!c.signal.aborted) setPending("");
     }
   }
-  if (!rows.length)
+  if (!rows.length && !picked.size)
     return (
       <p className="my-3">
         {t(
@@ -242,7 +248,12 @@ function TimingRows({
     <div className="grid gap-2" ref={list}>
       {groups.map((when, index) => {
         const items = rows.filter((row) => picked.get(row.code) === when);
-        if (!items.length) return null;
+        const extra = Array.from(picked).filter(
+          ([code, period]) =>
+            period === when && !rows.some((r) => r.code === code),
+        );
+        if (!items.length && !extra.length) return null;
+        const count = items.length + extra.length;
         return (
           <section
             key={when ?? "unplaced"}
@@ -266,12 +277,24 @@ function TimingRows({
               )}
               <span className="ml-auto text-meta font-medium text-muted-foreground max-[350px]:sr-only">
                 {t(
-                  `${items.length} ${items.length === 1 ? "course" : "courses"}`,
-                  `${items.length} 门`,
+                  `${count} ${count === 1 ? "course" : "courses"}`,
+                  `${count} 门`,
                 )}
               </span>
             </h3>
             <ul className="m-0 list-none divide-y divide-border p-0">
+              {tools &&
+                extra.map(([code, term]) => (
+                  <li key={code} className="grid min-w-0 gap-2 px-1 py-3">
+                    <strong className="text-card-title font-semibold">
+                      {code}
+                    </strong>
+                    <RiskActions
+                      {...{ tools, code, term, locale }}
+                      locked={!preview.picks.some((p) => p.code === code)}
+                    />
+                  </li>
+                ))}
               {items.map((row) => {
                 const { code } = row;
                 const check = result?.code === code ? result : null;
@@ -284,11 +307,20 @@ function TimingRows({
                       <TimingLimit row={row} locale={locale} />
                     </div>
                     <TimingWindow row={row} locale={locale} />
+                    {when && tools && (
+                      <RiskActions
+                        {...{ tools, code, locale }}
+                        term={when}
+                        locked={input.options.adjustments?.some(
+                          (e) => e.kind !== "pool" && e.code === code,
+                        )}
+                      />
+                    )}
                     {when && (
                       <Button
-                        variant="outline"
+                        variant="ghost"
                         type="button"
-                        data-study-defer={code}
+                        data-study-route-estimate={code}
                         disabled={active}
                         className="h-auto min-h-11 w-full justify-start text-left whitespace-normal hover:text-primary max-sm:h-auto"
                         onClick={() => void compare(code, index)}
@@ -304,8 +336,8 @@ function TimingRows({
                         {pending === code
                           ? t("Cancel comparison", "取消对比")
                           : t(
-                              `Skip ${code} in ${termLabel(when, locale)}`,
-                              `${termLabel(when, locale)} 不选 ${code}`,
+                              `Compare route timing without ${code} this term`,
+                              `仅对比本期不选 ${code} 的路线时间`,
                             )}
                       </Button>
                     )}
@@ -365,7 +397,7 @@ function TimingWindow({ row, locale }: { row: RouteTiming; locale: Locale }) {
             </strong>
           </span>
           <span>
-            {t("Latest", "最晚")}{" "}
+            {t("Last candidate", "最后候选期")}{" "}
             <strong className="font-medium text-foreground">
               {termLabel(row.latest, locale)}
             </strong>
@@ -410,7 +442,7 @@ function TimingWindow({ row, locale }: { row: RouteTiming; locale: Locale }) {
             className="shrink-0 text-[#245777]"
           />
           <span>
-            {t("Required for ", "依赖本课的后续课程 ")}
+            {t("Later on this route ", "当前路线的后续课 ")}
             <strong className="font-medium text-foreground">
               {row.unlocks.map((code, i) => (
                 <span key={code} className="inline-block">
@@ -437,7 +469,7 @@ function Comparison({
   const complete = check.current.term && check.later.term;
   return (
     <div
-      data-study-timing-result=""
+      data-study-route-estimate-result=""
       className={
         "grid gap-2 rounded-lg p-3 " +
         (complete && check.delay === 0

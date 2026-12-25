@@ -6,6 +6,8 @@ import { text, type Locale } from "@/lib/i18n";
 import type { StudyAssessment, Finding } from "@/lib/planning/study-assessment";
 import { periodLabel, type StudyPlan } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
+import type { RiskTools } from "./use-study-risk";
+import { eventLabel, riskOutcome } from "./study-risk-actions";
 import { StudyRiskList } from "./study-risk-list";
 
 const sections = {
@@ -169,10 +171,12 @@ export type ReviewJump = (
 ) => void;
 export function StudyReviewPanel({
   model,
+  tools,
   preview,
   locale,
   jump,
 }: {
+  tools?: RiskTools;
   model: StudyAssessment;
   preview: StudyPlan;
   locale: Locale;
@@ -207,6 +211,12 @@ export function StudyReviewPanel({
             (c) => f.courses.includes(c.code) && term === c.term,
           ))),
   );
+  const impacts =
+    tools?.rows.filter(
+      (r) =>
+        (!term || term === r.term) &&
+        (!critical || r.outcome !== "witness_on_time"),
+    ) ?? [];
   const flags = limits.map((k) => t(limitNames[k][0], limitNames[k][1]));
   if (search.outputTruncated)
     flags.push(t("Output truncated", "结果仅部分展示"));
@@ -295,7 +305,7 @@ export function StudyReviewPanel({
       </button>
       {!open && (
         <StudyRiskList
-          {...{ model, preview, locale, jump, show }}
+          {...{ model, preview, locale, jump, show, tools }}
           review={openFromShortcut}
         />
       )}
@@ -319,6 +329,7 @@ export function StudyReviewPanel({
             {t("Focus on the target", "只看影响目标的项目")}
           </Button>
           <select
+            data-review-filter=""
             value={term}
             onChange={(event) => setTerm(event.target.value)}
             className="min-h-11 max-w-full min-w-0 rounded-md border border-border bg-card px-2 text-control focus-visible:outline-2 focus-visible:outline-ring"
@@ -338,7 +349,35 @@ export function StudyReviewPanel({
             {visible.length} / {findings.length}
           </span>
         </div>
-        {!visible.length && (
+        {tools?.pending === "auto" && (
+          <p role="status" className="m-0 py-2 text-meta text-muted-foreground">
+            {t("Checking key courses…", "正在试算关键课程…")}
+          </p>
+        )}
+        {impacts.length > 0 && (
+          <section className="border-t border-border py-2">
+            <h5 className="m-0 py-1 font-semibold">
+              {t("Course timing checks", "课程时机试算")} · {impacts.length}
+            </h5>
+            {impacts.map((r) => (
+              <button
+                key={r.course + "/" + r.term}
+                type="button"
+                data-review-risk-term={r.term}
+                onClick={(event) =>
+                  jump("timing", event.currentTarget, r.course)
+                }
+                className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-x-3 rounded-md py-1 text-left text-meta hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span className="font-medium text-primary">
+                  {r.course} · {termLabel(r.term, locale)}
+                </span>
+                {eventLabel(r.event, locale)} · {riskOutcome(r, locale)}
+              </button>
+            ))}
+          </section>
+        )}
+        {!visible.length && !impacts.length && (
           <p className="m-0 py-3 text-muted-foreground">
             {t("No checks match this filter.", "当前筛选条件下没有核对项。")}
           </p>

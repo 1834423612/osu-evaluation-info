@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/ui/page-header";
 import { WorkspacePanel } from "@/components/ui/workspace-panel";
 import { Iconify } from "@/components/ui/icons";
@@ -17,8 +17,8 @@ import {
   type CampusRequirement,
   type CampusSelection,
 } from "@/lib/planning/campus-feasibility";
-import { campusDecisions } from "@/lib/planning/visit-policy";
-import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
+import type { campusDecisions } from "@/lib/planning/visit-policy";
+import type { StudyInput } from "@/lib/planning/reference-solver";
 import type { RegionalCompletion } from "@/lib/planning/regional-programs";
 
 type Review = ReturnType<typeof campusFeasibility>;
@@ -823,23 +823,16 @@ function Results({
 }
 
 export function CampusReview({
-  preview,
+  visits,
   input,
   review,
   locale,
 }: {
   input: StudyInput;
-  preview: StudyPlan;
+  visits: Visit[];
   review: Review;
   locale: Locale;
 }) {
-  const visits = useMemo(
-    () =>
-      campusDecisions(input, preview).filter(
-        (row) => row.visitCount > 0 || row.reasons.includes("campus_unknown"),
-      ),
-    [input, preview],
-  );
   const { t, phase, campus, term } = labels(locale);
   const { initial, destination, phases, requirements, selected } = review;
   const first = input.catalog.campus,

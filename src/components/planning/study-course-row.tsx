@@ -11,6 +11,8 @@ import { StudyChoices, type TryStudyEdit } from "./study-choices";
 import type { StudyPool } from "@/lib/planning/study-adjustments";
 import { StudyCourseOptions } from "./study-course-options";
 import { PlanningEvidence } from "./planning-evidence";
+import type { RiskTools } from "./use-study-risk";
+import { RiskActions } from "./study-risk-actions";
 import { SubjectMark } from "./semester-visuals";
 
 function Detail({
@@ -34,6 +36,7 @@ function Detail({
 }
 
 export function StudyCourseRow({
+  tools,
   locale,
   code,
   scheduled,
@@ -55,6 +58,7 @@ export function StudyCourseRow({
   from,
 }: {
   locale: Locale;
+  tools?: RiskTools;
   code: string;
   scheduled: string;
   at: Campus;
@@ -106,6 +110,7 @@ export function StudyCourseRow({
     p?.minimumPrior !== undefined ||
     away ||
     p?.heavy;
+  const route = tools?.owner.timing?.find((t) => t.code === code);
   const moved = from && from !== scheduled;
   return (
     <div
@@ -297,6 +302,31 @@ export function StudyCourseRow({
               </div>
             </Detail>
           )}
+          {tools && (
+            <Detail
+              icon="lucide:calendar-clock"
+              title={t("What if the timing changes?", "换个学期会怎样？")}
+            >
+              {!!route?.unlocks.length && (
+                <p className="m-0">
+                  {t("Later courses on this route", "此路线的后续课程")} ·{" "}
+                  {route.unlocks.join(", ")}
+                </p>
+              )}
+              <p className="m-0 text-meta text-muted-foreground">
+                {t(
+                  "Skip lets the course move earlier or later. A missed course can only be made up later. Your plan stays unchanged.",
+                  "移出本学期可以提前或延后，已错过则只能在之后补修。试算不会更改原方案。",
+                )}
+              </p>
+              <RiskActions
+                {...{ tools, code, locale }}
+                term={scheduled}
+                details
+                locked={!p || !!from}
+              />
+            </Detail>
+          )}
           <Detail
             icon="lucide:book-open"
             title={t("Catalog basis", "目录依据")}
@@ -306,6 +336,12 @@ export function StudyCourseRow({
                 ? term(observed) + " · " + basis
                 : t("No matching catalog evidence.", "没有匹配的开课记录。")}
             </strong>
+            {course?.fetchedAt && (
+              <span className="text-meta text-muted-foreground">
+                {t("Catalog checked ", "目录核对日期 ")}
+                {course.fetchedAt.slice(0, 10)}
+              </span>
+            )}
             {forecast && (
               <p className="m-0 text-meta leading-relaxed text-[#77501a]">
                 {t(
