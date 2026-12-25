@@ -6,6 +6,7 @@ import { periodLabel } from "./degree-policy.ts";
 import { studyDegreeTarget } from "./degree-targets.ts";
 import type { Campus } from "./reference-model.ts";
 import { academicCampus, staleDraftScope } from "./schedule.ts";
+import { studyExportV1Schema } from "./study-export-schema.ts";
 import { campusIndex, exactHours } from "./study-campus.ts";
 
 type ExportCourse = {
@@ -139,7 +140,9 @@ export function studyExport(
               : "estimate",
         }
       : null;
-  return {
+  // Enforce scalar types even for the legacy download. A malformed worker
+  // field could otherwise smuggle nested data through a public property.
+  const result = studyExportV1Schema.safeParse({
     schema: "waho.study-plan.v1",
     program: {
       code: tree.program.code,
@@ -159,7 +162,10 @@ export function studyExport(
     entryGuidance: collegeEntry(input, preview, locale).map(
       ({ title, detail, source }) => ({ title, detail, source }),
     ),
-  };
+  });
+  // Validation details may contain untrusted field names.
+  if (!result.success) throw Error("invalid_study_export");
+  return result.data;
 }
 
 export type StudyDocument = ReturnType<typeof studyExport>;

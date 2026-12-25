@@ -1,3 +1,6 @@
+import { academicRows } from "./academic-evidence.ts";
+import { periodLabel } from "./degree-policy.ts";
+import { catalogSource } from "./study-source-url.ts";
 import type { Locale } from "../i18n.ts";
 import type { StudyInput, StudyPlan } from "./reference-solver.ts";
 import { assessStudy } from "./study-assessment.ts";
@@ -42,6 +45,31 @@ export function studyExportV2(
 
   // IDs are local to this file. An earlier catalog observation identifies a
   // teaching campus and term, never a registration, account or database row.
+  const records = academicRows(input.plan, undefined, "workload");
+  function existingOrigin(term: string, code: string) {
+    const matches = records.filter(
+      (r) =>
+        r.term === periodLabel(term) &&
+        r.course.subject + " " + r.course.number === code &&
+        !["withdrawn", "failed", "dropped"].includes(r.course.status),
+    );
+    if (matches.length !== 1) return "existing_unknown";
+    const { course, source } = matches[0];
+    if (course.studySuggestion?.term === periodLabel(term))
+      return "accepted_suggestion";
+    if (source?.source === "manual") return "manual";
+    if (
+      source &&
+      [
+        "student-plan",
+        "standard-audit",
+        "expanded-audit",
+        "compact-audit",
+      ].includes(source.source)
+    )
+      return "imported";
+    return "existing_unknown";
+  }
   let position = 0;
   const terms = base.terms.map((row) => ({
     ...row,
@@ -66,6 +94,7 @@ export function studyExportV2(
           if (!existing)
             sources.push({
               id: sourceId,
+              url: catalogSource,
               kind,
               term: observedTerm,
               campus,
@@ -99,7 +128,18 @@ export function studyExportV2(
           }),
           id: "c" + ++position,
           origin:
-            course.source === "existing" ? "existing_unknown" : course.source,
+            course.source === "existing"
+              ? existingOrigin(row.term, code)
+              : course.source,
+          locked:
+            course.source === "existing" ||
+            !!input.options.adjustments?.some((e) =>
+              e.kind === "pool"
+                ? e.codes.includes(code)
+                : e.code === code &&
+                  (!("term" in e) || e.term === row.term) &&
+                  (!("campus" in e) || e.campus === campus),
+            ),
           sourceId,
           reviewIds,
           evidenceLevel:
@@ -112,7 +152,8 @@ export function studyExportV2(
       },
     ),
   }));
-  return studyExportV2Schema.parse({
+  const result = studyExportV2Schema.safeParse({
+    locale,
     ...base,
     entryGuidance: relevantEntry(input, preview, locale).map(
       ({ title, detail, source }) => ({ title, detail, source }),
@@ -163,4 +204,6 @@ export function studyExportV2(
         provenDelayTerms: r.provenDelayTerms,
       })),
   });
+  if (!result.success) throw Error("invalid_study_export");
+  return result.data;
 }

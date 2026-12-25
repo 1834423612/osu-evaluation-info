@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { publicUrl } from "./curriculum.ts";
+import { studySourceUrl, catalogSource } from "./study-source-url.ts";
 import { refCodeParts, referenceCampuses } from "./reference-model.ts";
 import { searchReportSchema } from "./solver-status.ts";
 
@@ -22,14 +22,9 @@ const unique = (values: string[]) => new Set(values).size === values.length;
 
 // Guidance uses reviewed public pages. The graduate directory has a numeric
 // program selector, never a general-purpose query string or tracking token.
-const guidanceUrl = z.union([
-  publicUrl.refine((value) => !value.includes("?")),
-  z
-    .string()
-    .regex(
-      /^https:\/\/gpadmissions\.osu\.edu\/programs\/program\.aspx\?prog=\d{4}$/,
-    ),
-]);
+const guidanceUrl = z
+  .string()
+  .refine((value) => studySourceUrl(value) === value);
 const course = z.strictObject({
   code,
   title: z.string().nullable(),
@@ -158,7 +153,15 @@ const seasonHistory = z
 const detailedCourse = course.extend({
   history: seasonHistory.optional(),
   id: courseId,
-  origin: z.enum(["existing_unknown", "suggested", "practicum"]),
+  origin: z.enum([
+    "existing_unknown",
+    "accepted_suggestion",
+    "manual",
+    "imported",
+    "suggested",
+    "practicum",
+  ]),
+  locked: z.boolean().optional(),
   reviewIds: z.array(reviewId).refine(unique),
   sourceId: sourceId.nullable(),
   evidenceLevel: z.enum(["known_hours", "estimated_hours", "unknown"]),
@@ -188,6 +191,7 @@ const risk = z.strictObject({
 export const studyExportV2Schema = z
   .strictObject({
     schema: z.literal("waho.study-plan.v2"),
+    locale: z.enum(["zh", "en"]).optional(),
     ...base,
     review: review.extend({
       coverage: z.enum(["covered", "partial", "unknown", "invalid"]),
@@ -219,6 +223,7 @@ export const studyExportV2Schema = z
     sources: z.array(
       z.strictObject({
         id: sourceId,
+        url: z.literal(catalogSource).optional(),
         kind: z.enum(["catalog", "history"]),
         term,
         campus,
@@ -290,8 +295,14 @@ export const studyExportV2Schema = z
         )
           invalid("sources");
         if (
-          c.origin !==
-            (c.source === "existing" ? "existing_unknown" : c.source) ||
+          (c.source === "existing"
+            ? ![
+                "existing_unknown",
+                "accepted_suggestion",
+                "manual",
+                "imported",
+              ].includes(c.origin) || c.locked === false
+            : c.origin !== c.source) ||
           (c.credits !== null && c.estimatedHours !== null) ||
           c.evidenceLevel !==
             (c.credits !== null
@@ -333,6 +344,8 @@ export const studyExportSchema = z.discriminatedUnion("schema", [
   studyExportV2Schema,
 ]);
 export function parseStudyExport(value: unknown) {
-  return studyExportSchema.parse(value);
+  const result = studyExportSchema.safeParse(value);
+  if (!result.success) throw Error("invalid_study_export");
+  return result.data;
 }
 export type StudyDocumentV2 = z.infer<typeof studyExportV2Schema>;

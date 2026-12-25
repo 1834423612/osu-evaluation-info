@@ -192,3 +192,41 @@ test("strict version dispatch never promotes unknown v1 facts or downgrades malf
     assert.throws(() => parseStudyExport(corrupted), String(mutate));
   }
 });
+
+test("B07 | provenance and effective user locks remain independent without leaking identifiers", () => {
+  const [input, p] = sample();
+  const rows = input.plan.semesters.flatMap((s) => s.courses);
+  input.plan.documents.push(
+    { id: "user-private", source: "manual" },
+    { id: "import-private", source: "student-plan" },
+  );
+  rows.find((c) => c.subject === "TEST" && c.number === "1100").documentId =
+    "user-private";
+  rows.find((c) => c.subject === "TEST" && c.number === "1101").documentId =
+    "import-private";
+  const java = rows.find((r) => r.subject === "CSE" && r.number === "1223");
+  java.studySuggestion = {
+    kind: "season",
+    term: "Autumn2027",
+    observedTerm: "1268",
+  };
+  input.options.adjustments = [
+    { kind: "term", code: "MATH 2366", term: "1292" },
+  ];
+  const doc = studyExportV2(input, p, "zh"),
+    all = doc.terms.flatMap((r) => r.courses);
+  const get = (code) => all.find((r) => r.code === code);
+  assert.equal(get("CSE 1223").origin, "accepted_suggestion");
+  assert.equal(get("TEST 1100").origin, "manual");
+  assert.equal(get("TEST 1101").origin, "imported");
+  assert.equal(get("TEST 1102").origin, "existing_unknown");
+  assert.ok(all.filter((c) => c.source === "existing").every((c) => c.locked));
+  assert.equal(get("MATH 2366").origin, "suggested");
+  assert.equal(get("MATH 2366").locked, true);
+  assert.equal(get("CSE 3232").locked, false);
+  assert.doesNotMatch(JSON.stringify(doc), /user-private|import-private/);
+  const v1 = studyExport(input, p, "zh");
+  assert.ok(!("locked" in v1.terms[0].courses[0]));
+  get("CSE 3232").origin = "manual";
+  assert.throws(() => parseStudyExport(doc));
+});
