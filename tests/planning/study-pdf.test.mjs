@@ -314,6 +314,35 @@ for (const locale of ["en", "zh"]) {
     },
   );
   test(
+    "forceTerm PDF identifies the requested term in " + locale,
+    async (t) => {
+      localFont(t);
+      const doc = pdfFixture(locale, [1, 1]);
+      doc.risks.push({
+        course: "CSE 2100",
+        term: "1272",
+        destinationTerm: "1278",
+        event: "forceTerm",
+        outcome: "incomplete",
+        affected: [],
+        provenDelayTerms: null,
+      });
+      const { text } = await parse(doc);
+      assert.match(
+        text,
+        locale === "zh"
+          ? /CSE 2100 · 1272 · 指定学期 1278/
+          : /CSE 2100 · 1272 · Fixed term 1278/,
+      );
+      assert.match(
+        text,
+        locale === "zh"
+          ? /请问顾问[^？]*2027 秋季/
+          : /For your advisor[^?]*Autumn 2027/,
+      );
+    },
+  );
+  test(
     "mixed evidence preserves the load, risk scope, footnote targets and all distinct checks in " +
       locale,
     async (t) => {

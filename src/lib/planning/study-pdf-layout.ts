@@ -347,6 +347,18 @@ function checklist(
       admissionDelayed: ["Admission delayed", "录取推迟"],
       removePin: ["Lock removed", "取消锁定"],
     }[r.event][zh ? 1 : 0];
+    const destination = r.destinationTerm
+      ? localizedTermCode(r.destinationTerm, zh ? "zh" : "en")
+      : undefined;
+    const question = destination
+      ? zh
+        ? "请问顾问，改到 " + destination + " 修读会影响后续课程的先修要求吗？"
+        : "For your advisor   Would taking this course in " +
+          destination +
+          " affect prerequisites for later courses?"
+      : zh
+        ? "请问顾问，可在哪个学期补修？"
+        : "For your advisor   When could I take this course instead?";
     const verdict = {
       incomplete: ["Unresolved", "尚无结论"],
       witness_on_time: ["On-time option found", "找到按时完成的方案"],
@@ -355,7 +367,12 @@ function checklist(
       not_applicable: ["Does not apply", "不适用"],
     }[r.outcome][zh ? 1 : 0];
     checks.push({
-      title: [r.course, r.term, event, verdict].join(" · "),
+      title: [
+        r.course,
+        r.term,
+        r.destinationTerm ? event + " " + r.destinationTerm : event,
+        verdict,
+      ].join(" · "),
       render: () => [
         text(
           [
@@ -373,12 +390,7 @@ function checklist(
             .filter(Boolean)
             .join(" · "),
         ),
-        text(
-          zh
-            ? "请问顾问，可在哪个学期补修？"
-            : "For your advisor   When could I take this course instead?",
-          { color: muted },
-        ),
+        text(question, { color: muted }),
       ],
     });
   }

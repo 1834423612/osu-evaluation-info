@@ -16,6 +16,7 @@ type Pair = { course: string; term: string };
 export type Explanation = {
   code: ReviewCode | "event";
   event?: Risk["event"];
+  destinationTerm?: string;
   pairs: Pair[];
   title: string;
   basis: string;
@@ -270,16 +271,25 @@ function describeRisk(
   locale: Locale,
   doc: Evidence,
 ): Explanation | undefined {
-  const matching = doc.risks.find(
-    (x) =>
-      x.course === r.course &&
-      x.term === r.term &&
-      x.event === r.event &&
-      x.outcome === r.outcome,
-  );
+  const sameTrial = (x: Risk) =>
+    x.course === r.course &&
+    x.term === r.term &&
+    x.event === r.event &&
+    x.destinationTerm === r.destinationTerm &&
+    x.outcome === r.outcome;
+  const matching = doc.risks.find(sameTrial);
   const rows = scheduled(doc);
   const current = rows.find((x) => x.course === r.course && x.term === r.term);
   if (!current || !matching) return;
+  const destination = matching.destinationTerm;
+  if (
+    r.event === "forceTerm"
+      ? !destination ||
+        !validTerm(destination) ||
+        !doc.terms.some((t) => t.term === destination)
+      : destination !== undefined
+  )
+    return;
   const { t, term, incomplete } = copy(locale);
   const label = {
     missed: t("Missed course", "错过课程"),
@@ -294,7 +304,11 @@ function describeRisk(
     (x) => matching.affected.includes(x.course) && x.course !== current.course,
   );
   const root = { term: current.term, course: current.course };
-  const scope = current.course + " · " + term(current.term);
+  const scope =
+    current.course +
+    " · " +
+    term(current.term) +
+    (destination ? " → " + term(destination) : "");
   const delay = matching.provenDelayTerms;
   const later = Number.isSafeInteger(delay) && delay !== null && delay > 0;
   const result = {
@@ -324,13 +338,7 @@ function describeRisk(
   if (typeof result !== "string") return;
   const uncertain =
     matching.outcome === "incomplete" || matching.outcome === "not_applicable";
-  const scenario = doc.windows?.find(
-    (x) =>
-      x.course === r.course &&
-      x.term === r.term &&
-      x.event === r.event &&
-      x.outcome === r.outcome,
-  );
+  const scenario = doc.windows?.find(sameTrial);
   const earlier = uncertain
     ? undefined
     : scenario?.validatedTerms
@@ -375,6 +383,7 @@ function describeRisk(
   return {
     code: "event",
     event: r.event,
+    ...(destination && { destinationTerm: destination }),
     title: label,
     basis: scope + " · " + t("Scenario analysis", "情景试算"),
     impact,
@@ -570,7 +579,9 @@ export function explainStudy(
   }
   const seen = new Set<string>();
   for (const row of doc.risks) {
-    const key = [row.course, row.term, row.event].join("|");
+    const key = [row.course, row.term, row.event, row.destinationTerm].join(
+      "|",
+    );
     if (seen.has(key) || !known.has(row.course)) continue;
     seen.add(key);
     results.push(explainFinding(row, locale, evidence));

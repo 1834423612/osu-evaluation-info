@@ -235,6 +235,7 @@ const riskResult = z.array(
   z.strictObject({
     course: name,
     term,
+    destinationTerm: term.optional(),
     chain: list,
     conditionalChain: z.boolean().optional(),
     affected: list,
@@ -383,12 +384,22 @@ export function readStudyReply(job: StudyJob, data: unknown) {
       const rows = riskResult.safeParse(msg.result).data;
       if (!rows) return;
       const event = job.request?.event;
-      if (
-        event
-          ? rows.length !== 1 ||
-            rows[0].event !== event.kind ||
-            rows[0].course !== event.code
-          : rows.length > 3 || rows.some((r) => r.event !== "missed")
+      if (event) {
+        const selected = job.preview.picks.find((p) => p.code === event.code);
+        if (
+          rows.length !== 1 ||
+          rows[0].event !== event.kind ||
+          rows[0].course !== event.code ||
+          rows[0].term !== (selected?.term ?? event.term) ||
+          rows[0].destinationTerm !==
+            (event.kind === "forceTerm" ? event.term : undefined)
+        )
+          return;
+      } else if (
+        rows.length > 3 ||
+        rows.some(
+          (r) => r.event !== "missed" || r.destinationTerm !== undefined,
+        )
       )
         return;
       break;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fixture, studySample } from "./reference-fixtures.mjs";
 import { solveReference } from "../../src/lib/planning/reference-solver.ts";
+import { probeRisks } from "../../src/lib/planning/study-risk.ts";
 import { studyExport } from "../../src/lib/planning/study-export.ts";
 import { assessStudy } from "../../src/lib/planning/study-assessment.ts";
 
@@ -18,6 +19,34 @@ function sample() {
   });
   return [input, preview];
 }
+
+test("forceTerm exports keep the destination separate from the scheduled occurrence, even on timeout", () => {
+  const code = "TEST 1101";
+  const input = fixture(code);
+  const preview = solveReference(input);
+  for (const destinationTerm of ["1278", "1282"]) {
+    const request = {
+      event: { kind: "forceTerm", code, term: destinationTerm },
+    };
+    const risks = probeRisks(input, preview, { request, deadline: 0 });
+    const doc = studyExportV2(input, { ...preview, risks }, "en");
+    const [risk] = doc.risks;
+    assert.equal(risk.outcome, "incomplete");
+    assert.equal(risk.term, "1272");
+    assert.equal(risk.destinationTerm, destinationTerm);
+    assert.deepEqual(parseStudyExport(doc), doc);
+    for (const patch of [
+      { destinationTerm: undefined },
+      { destinationTerm: "1302" },
+      { destinationTerm: "PRIVATE" },
+      { event: "missed" },
+    ])
+      assert.throws(
+        () => parseStudyExport({ ...doc, risks: [{ ...risk, ...patch }] }),
+        /invalid_study_export/,
+      );
+  }
+});
 
 test("deadline and node exhaustion remain distinct even without scheduled semesters", () => {
   const input = fixture({ children: ["TEST 1210", "TEST 2210"] });

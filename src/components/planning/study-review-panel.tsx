@@ -291,7 +291,7 @@ export function StudyReviewPanel({
             </h5>
             {impacts.map((r) => (
               <button
-                key={r.course + "/" + r.term}
+                key={[r.course, r.term, r.event, r.destinationTerm].join("/")}
                 type="button"
                 data-review-risk-term={r.term}
                 onClick={(event) =>
@@ -302,7 +302,11 @@ export function StudyReviewPanel({
                 <span className="font-medium text-primary">
                   {r.course} · {termLabel(r.term, locale)}
                 </span>
-                {eventLabel(r.event, locale)} · {riskOutcome(r, locale)}
+                {eventLabel(r.event, locale)}
+                {r.destinationTerm &&
+                  " " + termLabel(r.destinationTerm, locale)}
+                {" · "}
+                {riskOutcome(r, locale)}
               </button>
             ))}
           </section>

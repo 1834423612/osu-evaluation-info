@@ -141,6 +141,23 @@ test("D05 preserve stationary repeats and do not project local occurrence IDs", 
   );
   assert.equal(diffPlans(plan([row]), plan([pick(a)])).removed.length, 0);
 });
+test("forceTerm trials with the same outcome but a different destination are distinct", () => {
+  const trial = (destinationTerm) =>
+    plan([pick(a)], {
+      terms: ["1272", "1278", "1282"].map((term) => ({ term, load: 3 })),
+      risks: [
+        {
+          course: a,
+          term: "1272",
+          event: "forceTerm",
+          destinationTerm,
+          outcome: "incomplete",
+        },
+      ],
+    });
+  assert.deepEqual(diffPlans(trial("1278"), trial("1282")).riskChanged, [a]);
+  assert.deepEqual(diffPlans(trial("1278"), trial("1278")).riskChanged, []);
+});
 test("D06 a change in a risk's evidence category or the effective board campus is material", () => {
   const old = {
     course: a,

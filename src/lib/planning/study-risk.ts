@@ -11,7 +11,9 @@ import { rankRiskWindows } from "./study-risk-graph.ts";
 
 export type StudyRisk = {
   course: string;
+  // Keep links anchored to the original pick, even if a forced move times out.
   term: string;
+  destinationTerm?: string;
   chain: string[];
   conditionalChain?: boolean;
   affected: string[];
@@ -122,6 +124,7 @@ export function probeRisks(
       ]),
       course: event.code,
       term: selected?.term ?? event.term,
+      ...(event.kind === "forceTerm" && { destinationTerm: event.term }),
       event: event.kind,
       candidateTerms: candidates,
       validatedTerms: confirmed,

@@ -191,6 +191,7 @@ export function studyExportV2(
       .map((r) => ({
         course: r.course,
         term: r.term,
+        ...(r.event === "forceTerm" && { destinationTerm: r.destinationTerm }),
         event: r.event,
         outcome: r.outcome,
         affected: [

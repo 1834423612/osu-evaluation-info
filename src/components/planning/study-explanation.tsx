@@ -119,7 +119,12 @@ function Guide({ input, preview, locale }: Props) {
       </h4>
       {rows.map((row, index) => (
         <details
-          key={JSON.stringify([row.code, row.event, row.pairs])}
+          key={JSON.stringify([
+            row.code,
+            row.event,
+            row.destinationTerm,
+            row.pairs,
+          ])}
           data-advisor-item=""
           data-advisor-code={row.code}
           className="border-t border-border text-sm [overflow-wrap:anywhere]"

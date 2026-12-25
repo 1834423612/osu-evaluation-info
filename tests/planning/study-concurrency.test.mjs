@@ -217,6 +217,36 @@ test("risk messages bind the assignment and event, reject stale or malformed res
   }
 });
 
+test("forceTerm replies must identify both the scheduled occurrence and the requested destination", async (t) => {
+  const workers = control(t),
+    input = inputFor(),
+    preview = solveReference(input);
+  const request = {
+    event: { kind: "forceTerm", code: "MATH 1151", term: "1278", to: "1278" },
+  };
+  const execute = (row) => {
+    const task = client.runStudyRisk(
+      input,
+      preview,
+      new AbortController().signal,
+      750,
+      request,
+    );
+    workers.at(-1).send([row]);
+    return task;
+  };
+  const [row] = probeRisks(input, preview, { request });
+  assert.equal(row.term, "1272");
+  assert.equal(row.destinationTerm, "1278");
+  assert.deepEqual(await execute(row), [row]);
+  for (const patch of [
+    { term: "1278" },
+    { destinationTerm: "1282" },
+    { destinationTerm: undefined },
+  ])
+    await assert.rejects(execute({ ...row, ...patch }), /^Error: invalid$/);
+});
+
 test("a newly keyed risk request cannot reuse a witness from a different assignment", () => {
   const input = inputFor();
   const preview = solveReference(input);

@@ -169,6 +169,7 @@ const detailedCourse = course.extend({
 const risk = z.strictObject({
   course: code,
   term,
+  destinationTerm: term.optional(),
   event: z.enum([
     "excludeTerm",
     "missed",
@@ -324,6 +325,9 @@ export const studyExportV2Schema = z
       }
     for (const r of doc.risks) {
       if (
+        (r.event === "forceTerm"
+          ? !r.destinationTerm || !periods.has(r.destinationTerm)
+          : r.destinationTerm !== undefined) ||
         !doc.terms.some(
           (t) =>
             t.term === r.term && t.courses.some((c) => c.code === r.course),

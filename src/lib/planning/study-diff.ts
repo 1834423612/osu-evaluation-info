@@ -93,6 +93,7 @@ function changedRisks(a: StudyPlan, b: StudyPlan) {
         .map((r) => ({
           event: r.event,
           term: r.term,
+          destinationTerm: r.destinationTerm,
           outcome: r.outcome,
           delay: r.provenDelayTerms,
           latest: r.latestWitness,

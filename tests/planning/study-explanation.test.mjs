@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture, studySample } from "./reference-fixtures.mjs";
 import { solveReference } from "../../src/lib/planning/reference-solver.ts";
+import { probeRisks } from "../../src/lib/planning/study-risk.ts";
 import { studyExportV2 } from "../../src/lib/planning/study-export-v2.ts";
 import { studySourceUrl } from "../../src/lib/planning/study-source-url.ts";
 import { reasons } from "../../src/lib/planning/study-finding-copy.ts";
@@ -111,6 +112,35 @@ test("explanations only use public codes, scheduled terms and registered URLs, n
   assert.doesNotMatch(JSON.stringify(item), /PRIVATE|%25/i);
   assert.match(item.question, /CSE 1223/);
 });
+test("forceTerm questions distinguish two requested moves while keeping one original course", () => {
+  const code = "TEST 1101";
+  const input = fixture(code);
+  const preview = solveReference(input);
+  const risks = ["1278", "1282"].flatMap((term) =>
+    probeRisks(input, preview, {
+      request: { event: { kind: "forceTerm", code, term } },
+    }),
+  );
+  for (const [locale, first, second] of [
+    ["en", /Spring 2027.*Autumn 2027/, /Spring 2027.*Spring 2028/],
+    ["zh", /2027 春季.*2027 秋季/, /2027 春季.*2028 春季/],
+  ]) {
+    const rows = explainStudy(input, { ...preview, risks }, locale).filter(
+      (r) => r.event === "forceTerm",
+    );
+    assert.equal(rows.length, 2);
+    assert.deepEqual(
+      rows.map((row) => row.destinationTerm),
+      ["1278", "1282"],
+    );
+    for (const [i, expected] of [first, second].entries()) {
+      assert.match(rows[i].basis, expected);
+      assert.match(rows[i].question, expected);
+      assert.deepEqual(rows[i].pairs, [{ course: code, term: "1272" }]);
+    }
+  }
+});
+
 test("the event scope and verified alternatives survive translation; no negative claim on timeout", () => {
   const [input, p] = sample();
   for (const locale of ["zh", "en"]) {
