@@ -124,6 +124,26 @@ async function exercise(width, locale, limit) {
       .fill(scenario.code);
     await page.locator("#ref-program-" + scenario.program).click();
     const preview = button(t("Preview schedule", "生成排课预览"));
+    await preview.waitFor();
+    const custom = !limit && (width === 390 || width === 1440);
+    const soft = page.getByRole("spinbutton", {
+      name: t("Preferred credits per term", "每学期希望不超过"),
+      exact: true,
+    });
+    if (custom) {
+      const toggle = page.locator("[data-study-preference] summary");
+      assert.equal(
+        await toggle.count(),
+        1,
+        "Missing optional workload preference",
+      );
+      await toggle.press("Enter");
+      await soft.fill("19");
+      assert.equal(await soft.getAttribute("aria-invalid"), "true");
+      assert.ok(await preview.isDisabled());
+      await soft.fill("10");
+      assert.equal(await soft.getAttribute("aria-invalid"), "false");
+    }
     await preview.click();
     if (offline) {
       await page
@@ -170,6 +190,36 @@ async function exercise(width, locale, limit) {
         });
     };
     await shot(limit ?? "assessment");
+    if (custom) {
+      const excess = page.locator("[data-study-above-preference]").first();
+      await excess.waitFor();
+      await shot("preferred", excess.locator("xpath=ancestor::section[1]"));
+      assert.match(await excess.innerText(), /over preference|超过偏好/);
+      await page.locator("[data-study-saved]").waitFor();
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.locator("[data-study-restored]").waitFor({ timeout: 60000 });
+      await excess.waitFor();
+      await page.locator("[data-study-preference] summary").press("Enter");
+      assert.equal(await soft.inputValue(), "10");
+      if (out) {
+        await soft.evaluate((e) =>
+          e.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+        await page.screenshot({
+          path: out + "/" + locale + width + "-settings.png",
+          animations: "disabled",
+        });
+      }
+      assert.equal(
+        await page
+          .getByRole("spinbutton", {
+            name: t("Credits per term, max", "每学期学分上限"),
+            exact: true,
+          })
+          .inputValue(),
+        "18",
+      );
+    }
     if (limit) {
       const key =
         limit === "time"

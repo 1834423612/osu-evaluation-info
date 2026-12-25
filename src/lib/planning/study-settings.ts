@@ -50,6 +50,7 @@ export type StudyForm = {
   earned: string;
   target: string;
   limit: string;
+  preferredLimit?: string;
   // Number inputs expose an empty value while editing e.g. "1e". Remember
   // badInput separately so optional fields cannot fall back to the default.
   incompleteCredits?: CreditField[];
@@ -296,6 +297,7 @@ type Preferences = {
 };
 export const creditFields = {
   limit: { required: true, min: 1, max: 30, step: 0.5 },
+  preferredLimit: { required: false, min: 1, max: 30, step: 0.5 },
   earned: { required: false, min: 0, max: 999, step: "any" },
   target: { required: false, min: 1, max: 300, step: "any" },
 } as const;
@@ -304,13 +306,14 @@ export function invalidCreditFields(form: StudyForm, recorded: number) {
   return (Object.keys(creditFields) as CreditField[]).filter((field) => {
     if (form.incompleteCredits?.includes(field)) return true;
     const { required, min, max, step } = creditFields[field];
-    const raw = form[field];
+    const raw = form[field] ?? "";
     if (raw === "" && field !== "earned") return required;
     const value = raw === "" ? recorded : Number(raw);
     return (
       !Number.isFinite(value) ||
       value < min ||
       value > max ||
+      (field === "preferredLimit" && value > Number(form.limit)) ||
       (step !== "any" && !Number.isInteger(value / step))
     );
   });
@@ -385,6 +388,7 @@ export function studyRequest(
     count: periods.length,
     summer: v.summer,
     limit,
+    ...(v.preferredLimit ? { preferredLimit: Number(v.preferredLimit) } : {}),
     priorCredits,
     forecast: v.forecast,
     honors: v.honors,

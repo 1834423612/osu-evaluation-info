@@ -276,12 +276,14 @@ export function StudySettings({
   const creditErrors = invalidCreditFields(v, recorded).filter(
     (field) =>
       field === "limit" ||
+      field === "preferredLimit" ||
       (field === "earned" ? program.career === "UGRD" : policy.bachelor),
   );
   const paceErrors = invalid ? invalidPaceCodes(pace) : [];
   const fields = [...creditErrors, ...paceErrors];
   const fieldLabels = {
     limit: t("Credits per term, max", "每学期学分上限"),
+    preferredLimit: t("Preferred credits per term", "每学期希望不超过"),
     earned: t(
       "Total earned before planning starts",
       "开始排课前已获得的总学分",
@@ -294,7 +296,11 @@ export function StudySettings({
   function creditField(field: CreditField, placeholder?: string) {
     const bounds = creditFields[field],
       error = creditErrors.includes(field);
-    const range = bounds.min + "–" + bounds.max;
+    const max =
+      field === "preferredLimit" && Number(v.limit) >= 1
+        ? Math.min(Number(v.limit), bounds.max)
+        : bounds.max;
+    const range = bounds.min + "–" + max;
     const hint =
       bounds.step === "any"
         ? t(
@@ -320,8 +326,9 @@ export function StudySettings({
             type="number"
             className={numberControl}
             {...bounds}
+            max={max}
             placeholder={placeholder}
-            value={v[field]}
+            value={v[field] ?? ""}
             onInput={(e) => {
               const incompleteCredits = (v.incompleteCredits ?? []).filter(
                 (name) => name !== field,
@@ -424,6 +431,45 @@ export function StudySettings({
           />
           {creditField("limit")}
         </div>
+        <details data-study-preference="" className="group/preference min-w-0">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 text-control font-medium [&::-webkit-details-marker]:hidden">
+            <Iconify
+              iconify="lucide:chevron-right"
+              size={16}
+              className="text-muted-foreground group-open/preference:rotate-90"
+            />
+            {t("Workload preference", "学分偏好")}
+            <span
+              className={
+                creditErrors.includes("preferredLimit")
+                  ? "text-meta text-destructive"
+                  : "text-meta font-normal text-muted-foreground"
+              }
+            >
+              {creditErrors.includes("preferredLimit")
+                ? checkField
+                : v.preferredLimit
+                  ? t(
+                      "Aim for up to " + v.preferredLimit + " credits",
+                      "尽量不超过 " + v.preferredLimit + " 学分",
+                    )
+                  : t("Optional", "选填")}
+            </span>
+          </summary>
+          <div className="grid items-end gap-2 pb-3 @min-[540px]/ref:grid-cols-[minmax(10rem,1fr)_2fr]">
+            {creditField("preferredLimit", t("No preference", "不设偏好"))}
+            <p className={note}>
+              {t(
+                "The maximum applies from " +
+                  label(v.start) +
+                  ". The planner may go above your preference to fit a required course, up to that maximum.",
+                "从 " +
+                  label(v.start) +
+                  " 起执行学分上限。为了排入必修课，建议负荷可能超过偏好，但仍受上限约束。",
+              )}
+            </p>
+          </div>
+        </details>
         <div className="-my-2 flex flex-wrap items-center gap-x-6 gap-y-0">
           <Check
             label={t("Include summers", "包含暑期")}
@@ -774,7 +820,7 @@ export function StudySettings({
       <More
         title={t("Credits and exceptions", "学分与特殊情况")}
         error={
-          creditErrors.some((field) => field !== "limit")
+          creditErrors.some((field) => field === "earned" || field === "target")
             ? checkField
             : undefined
         }

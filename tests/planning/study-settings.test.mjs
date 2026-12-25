@@ -21,9 +21,52 @@ import {
 } from "../../src/lib/planning/requirement-outline.ts";
 import { projectReference } from "../../src/lib/planning/reference-plan.ts";
 import { fixture, record, rule } from "./reference-fixtures.mjs";
+import {
+  rememberStudy,
+  recalledStudy,
+} from "../../src/lib/planning/study-session.ts";
 const now = new Date(2026, 11, 15);
 const start = () => initialStudy(emptyPlan(), now);
 const pace = { sensitive: [], heavyLimit: 20, interests: [], pace: {} };
+test("A10 | a workload preference survives reopening and never raises a hard cap", () => {
+  const form = { ...start(), limit: "18", preferredLimit: "15" };
+  const get = (change) => studyRequest(tree(), { ...form, ...change }, pace, 0);
+  assert.equal(get({}).options.preferredLimit, 15);
+  assert.equal(get({}).options.limit, 18);
+  assert.equal(get({ preferredLimit: "" }).options.preferredLimit, undefined);
+  assert.equal(
+    get({ preferredLimit: undefined }).options.preferredLimit,
+    undefined,
+  );
+  assert.equal(get({ preferredLimit: "18" }).options.preferredLimit, 18);
+  assert.equal(get({ preferredLimit: "14.5" }).options.preferredLimit, 14.5);
+  for (const preferredLimit of ["0", "18.5", "14.2", "Infinity", "bad"])
+    assert.equal(get({ preferredLimit }), null);
+  assert.equal(get({ limit: "14" }), null);
+  assert.equal(
+    get({ preferredLimit: "", incompleteCredits: ["preferredLimit"] }),
+    null,
+  );
+  const storage = new Map(),
+    store = {
+      getItem: (k) => storage.get(k),
+      setItem: (k, v) => storage.set(k, v),
+      removeItem: (k) => storage.delete(k),
+    };
+  const key = "course-atlas:study-preview:v1:local";
+  const plan = emptyPlan(),
+    program = tree();
+  const draft = {
+    form,
+    pace: { pace: {}, challenge: "", interests: "", maxHeavy: 20 },
+    mode: "auto",
+  };
+  assert.ok(rememberStudy(key, plan, program, draft, store));
+  const restored = recalledStudy(key, plan, program, store);
+  assert.equal(restored.form.preferredLimit, "15");
+  assert.equal(restored.form.limit, "18");
+  assert.equal(restored.mode, "auto");
+});
 function tree() {
   const t = fixture("TEST 1101").tree;
   Object.assign(t.program, {

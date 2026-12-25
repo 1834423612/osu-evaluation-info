@@ -36,7 +36,10 @@ const formFields: z.ZodType<StudyForm> = z.object({
   earned: z.string(),
   target: z.string(),
   limit: z.string(),
-  incompleteCredits: z.array(z.enum(["earned", "target", "limit"])).optional(),
+  preferredLimit: z.string().optional(),
+  incompleteCredits: z
+    .array(z.enum(["earned", "target", "limit", "preferredLimit"]))
+    .optional(),
 });
 const inputs = z.object({
   adjustments: z

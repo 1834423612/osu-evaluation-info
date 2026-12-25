@@ -631,6 +631,9 @@ export function StudyPreview({
             <span>
               {t("Term load", "学期负荷")} · {t("Cap ", "上限 ")}
               {options.limit}
+              {options.preferredLimit !== undefined &&
+                t(" · Preferred max ", " · 希望不超过 ") +
+                  options.preferredLimit}
             </span>
             <span>{t("Includes existing work", "含已安排课程")}</span>
           </div>
@@ -793,6 +796,22 @@ export function StudyPreview({
                           : creditLabel(row.knownCredits)}
                     </span>
                   </div>
+                  {!row.blocked && !!row.abovePreference && (
+                    <p
+                      data-study-above-preference=""
+                      className="m-0 inline-flex items-center gap-1.5 text-meta font-medium text-warning tabular-nums"
+                    >
+                      <Iconify
+                        iconify="lucide:calendar-clock"
+                        size={16}
+                        className="shrink-0"
+                      />
+                      {t(
+                        creditLabel(row.abovePreference) + " over preference",
+                        "超过偏好 " + creditLabel(row.abovePreference),
+                      )}
+                    </p>
+                  )}
                   <div
                     className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
                     aria-hidden="true"

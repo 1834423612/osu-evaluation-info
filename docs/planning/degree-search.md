@@ -55,3 +55,5 @@ The offline audit accepts a 32-bit unsigned seed and 1–10,000 synthetic cases.
 The solver compares complete placements after checking the term's campus totals, unmatched requirements and credit floor. A lower workload score cannot override a known conflict. Up to three assignments per route can enter comparison. A bounded shortlist can miss another valid option. For a truncated pool the solver can widen from 12 to 48 routes when the initial result fails the visit check or misses an explicit target.
 
 Before a change is saved, the planner rebuilds the selected route at its recorded width, reconstructs the assignment and checks hours, degree rows, prerequisites and teaching campuses again. A changed witness calls for recalculation. The internal witness stays out of the public download.
+
+The maximum applies starting with the first term you select. Set a lower figure under **Workload preference** to favor lighter terms while keeping your original maximum. A label on each affected term shows the excess over that preference. Clear the optional field to remove it. A locked overload still needs a change to the plan or to the hard maximum.
