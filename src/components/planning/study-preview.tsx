@@ -1,9 +1,11 @@
 "use client";
 import { useId, useMemo, useRef, useEffect } from "react";
 import { PlanningEvidence } from "./planning-evidence";
+import { HistoryGaps } from "./study-course-history";
 import { StudyCourseRow } from "./study-course-row";
 import { studyPools } from "@/lib/planning/study-adjustments";
 import type { TryStudyEdit } from "./study-choices";
+import { StudyComparison, type ComparisonTools } from "./study-comparison";
 import { StudyExport } from "./study-export";
 import { CollegeEntry } from "./college-entry";
 import { studyAlternatives } from "@/lib/planning/study-alternatives";
@@ -206,6 +208,7 @@ function Issues({
 }
 
 export function StudyPreview({
+  comparison,
   riskRemaining,
   preview,
   input,
@@ -216,6 +219,7 @@ export function StudyPreview({
   draft,
   controls,
 }: {
+  comparison?: ComparisonTools;
   riskRemaining?: number;
   active: boolean;
   adjust: TryStudyEdit;
@@ -483,6 +487,9 @@ export function StudyPreview({
         locale={locale}
         ledger={model.ledger}
       />
+      {comparison && (
+        <StudyComparison {...{ input, preview, locale }} tools={comparison} />
+      )}
       {controls}
       <StudyExport input={input} preview={enriched} locale={locale} />
       <CollegeEntry
@@ -685,6 +692,7 @@ export function StudyPreview({
         heading={t("Unplaced or unresolved", "未排入或待解决")}
         open
       />
+      <HistoryGaps {...{ input, preview, locale }} />
       <Issues
         items={preview.checks}
         locale={locale}
@@ -1131,6 +1139,17 @@ export function StudyPreview({
                           options={choices(p.code, row.term)}
                           adjust={adjust}
                           busy={active}
+                          locks={options.adjustments?.flatMap<
+                            "pool" | "term" | "campus" | "place"
+                          >((edit) =>
+                            edit.kind === "pool"
+                              ? edit.codes.includes(p.code)
+                                ? ["pool" as const]
+                                : []
+                              : edit.code === p.code && edit.kind !== "draft"
+                                ? [edit.kind]
+                                : [],
+                          )}
                           pool={pools.get(p.code)}
                           from={
                             options.adjustments?.flatMap((e) =>

@@ -1,3 +1,8 @@
+import { useMemo, useState } from "react";
+import { PlanningEvidence } from "./planning-evidence";
+import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
+import { refCodeParts } from "@/lib/planning/reference-model";
+import { historyIndex } from "@/lib/planning/study-offering-evidence";
 import { localizedTermCode, text, type Locale } from "@/lib/i18n";
 import type { HistoryPage } from "@/lib/planning/reference-model";
 import type { OfferingEvidence } from "@/lib/planning/study-offering-evidence";
@@ -137,6 +142,111 @@ export function HistoryRecord({
           )}
         </p>
       )}
+    </div>
+  );
+}
+
+type GapProps = { input: StudyInput; preview: StudyPlan; locale: Locale };
+// Reuse the accepted snapshot on this device. Never send a course list to
+// the history endpoint or rank a missing year as a verified absence.
+export function HistoryGaps({ input, preview, locale }: GapProps) {
+  if (
+    input.history?.state !== "ready" ||
+    !input.options.forecast ||
+    !preview.gaps.length
+  )
+    return null;
+  const codes = [
+    ...new Set(
+      preview.gaps
+        .flatMap((g) => [g.title, ...(g.options ?? [])])
+        .filter((v) => refCodeParts(v)),
+    ),
+  ];
+  if (!codes.length) return null;
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const title = t("Check past offerings", "核查未排入课程的开课记录");
+  return (
+    <PlanningEvidence
+      title={title}
+      description={t(
+        "Historical sections do not confirm future availability or eligibility.",
+        "历史开课记录不能确定未来班次和选课资格。",
+      )}
+      trigger={
+        <button
+          type="button"
+          className="text-link min-h-11 cursor-pointer text-left text-control font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          data-history-verify=""
+        >
+          {title} · {codes.length}
+        </button>
+      }
+    >
+      <GapLookup {...{ input, preview, locale, codes }} />
+    </PlanningEvidence>
+  );
+}
+
+function GapLookup({
+  input,
+  preview,
+  locale,
+  codes,
+}: GapProps & { codes: string[] }) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const [code, pick] = useState(codes[0]);
+  const index = useMemo(() => historyIndex(input), [input]);
+  const latest = input.catalog.terms.toSorted().at(-1) ?? "";
+  const seasons = new Set<string>();
+  const examples = preview.terms.filter(({ term }) => {
+    if (term <= latest || seasons.has(term[3])) return false;
+    seasons.add(term[3]);
+    return true;
+  });
+  const pages = input.history?.pages.filter((p) => p.page === 0) ?? [];
+  return (
+    <div className="grid min-w-0 gap-4">
+      <label className="grid min-w-0 gap-1 text-meta font-medium">
+        {t("Unplaced course or alternative", "未排入的课程或备选课")}
+        <select
+          value={code}
+          onChange={(e) => pick(e.target.value)}
+          className="min-h-11 min-w-0 rounded-md border border-border bg-card px-2 text-control focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {codes.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <a
+        className="text-link inline-flex min-h-11 items-center text-control underline underline-offset-4"
+        href="https://classes.osu.edu/"
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t("Verify with OSU class search", "前往 OSU 官方查询开课情况")} ↗
+      </a>
+      {pages.map((page) => (
+        <section
+          key={page.campus}
+          className="grid min-w-0 gap-3 border-t border-border pt-2"
+        >
+          <strong>
+            {code} · {page.campus}
+          </strong>
+          {examples.map(({ term }) => {
+            const evidence = index.summary(code, term, page.campus);
+            return evidence ? (
+              <HistoryRecord
+                key={term}
+                {...{ evidence, locale }}
+                source={page}
+              />
+            ) : null;
+          })}
+        </section>
+      ))}
     </div>
   );
 }

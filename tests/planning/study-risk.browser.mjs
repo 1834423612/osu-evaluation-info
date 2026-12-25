@@ -1,5 +1,6 @@
 // Run against the no-dump DEV sandbox. All inputs here are synthetic.
 import assert from "node:assert/strict";
+import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
 import { solveReference } from "../../src/lib/planning/reference-solver.ts";
@@ -128,6 +129,11 @@ async function exercise(width, locale, limit) {
                 data: { type, jobId, key, publication, ...outcome },
               }),
             );
+          if (type === "compare" && checks.fault === "compare") {
+            checks.fault = null;
+            queueMicrotask(() => reply({ ok: false, error: "worker" }));
+            return;
+          }
           if (type === "risk") {
             if (message.request) {
               checks.manual.push({
@@ -736,6 +742,177 @@ async function exercise(width, locale, limit) {
       await dialog.waitFor({ state: "hidden" });
       await page.waitForFunction(() =>
         document.activeElement?.hasAttribute("data-credit-ledger"),
+      );
+    }
+    if (custom) {
+      const board = page.locator("[data-study-comparison]");
+      assert.equal(
+        await board.count(),
+        1,
+        "Missing schedule comparison workspace",
+      );
+      const before = await page.evaluate(
+        (key) => localStorage.getItem(key),
+        PLAN_STORAGE_KEY,
+      );
+      const courseList = () =>
+        page
+          .locator("[data-study-course]")
+          .evaluateAll((rows) =>
+            rows.map((r) => [
+              r.closest("section")?.id.slice(-4),
+              r.dataset.studyCourse,
+            ]),
+          );
+      const primary = await courseList();
+      await page.evaluate(() => (window.sandboxProbe.fault = "compare"));
+      await board.locator("[data-compare-start]").press("Enter");
+      await board
+        .getByRole("button", { name: t("Retry", "重试"), exact: true })
+        .waitFor();
+      assert.deepEqual(await courseList(), primary);
+      await board.locator("[data-compare-start]").press("Enter");
+      const options = board.locator("[data-study-option]");
+      await options.first().waitFor({ timeout: 45000 });
+      console.log("Portfolio options", await options.count());
+      assert.ok(
+        (await options.count()) >= 2,
+        "The public catalog should expose different assignments",
+      );
+      assert.doesNotMatch(
+        await board.innerText(),
+        /undefined|null|最优|best route|0 个工作日|0 workdays/i,
+      );
+      await shot("comparison", board);
+      const alternate = board
+        .locator('[data-study-option][aria-pressed="false"]')
+        .first();
+      const scenario = await alternate.getAttribute("data-study-option");
+      await alternate.press("Enter");
+      const active = board.locator('[data-study-option][aria-pressed="true"]');
+      await page.waitForFunction(
+        (id) =>
+          document
+            .querySelector('[data-study-option][aria-pressed="true"]')
+            ?.getAttribute("data-study-option") === id,
+        scenario,
+      );
+      const chosen = await courseList();
+      assert.notDeepEqual(chosen, primary);
+      await board.locator("[data-lock-toggle]").press("Enter");
+      const picks = board.locator("[data-lock-course]");
+      const first = await picks.inputValue();
+      assert.ok(first);
+      await board.locator("[data-lock-kind]").selectOption("term");
+      await board.locator("[data-lock-try]").press("Enter");
+      const lock = board.locator('[data-active-lock="term"]');
+      await lock.waitFor({ timeout: 45000 });
+      assert.ok((await lock.innerText()).includes(first));
+      await shot("locked", board);
+      const lockedTag = page.locator(
+        '[data-study-course="' + first + '"] [data-study-locked="term"]',
+      );
+      assert.match(await lockedTag.innerText(), /Term locked|学期已锁/);
+      const electives = page
+        .locator("[data-study-course]")
+        .getByRole("button", { name: /Alternatives for |的备选课/ })
+        .first();
+      await electives.press("Enter");
+      const picker = page.getByRole("dialog");
+      await picker
+        .locator('[data-study-choice][aria-pressed="false"]:enabled')
+        .first()
+        .press("Enter");
+      const summary = picker.locator("[data-study-choice-diff]");
+      await summary.waitFor();
+      assert.match(await summary.innerText(), /Estimated change|预计变化/);
+      assert.match(await summary.innerText(), /sections|班次/i);
+      await shot("elective", summary);
+      await page.keyboard.press("Escape");
+      await picker.waitFor({ state: "hidden" });
+      const edited = await courseList();
+      await button(t("Switch to Chinese", "切换到英文")).press("Enter");
+      await page.locator("[data-study-export]").press("Enter");
+      const sheet = page.getByRole("dialog");
+      await sheet.locator("pre").waitFor();
+      assert.ok((await sheet.locator("pre").innerText()).includes(first));
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "hidden" });
+      assert.deepEqual(await courseList(), edited);
+      await button(t("切换到英文", "Switch to Chinese")).press("Enter");
+      await board.locator("[data-comparison-undo]").press("Enter");
+      await lock.waitFor({ state: "detached", timeout: 45000 });
+      assert.deepEqual(await courseList(), chosen);
+      assert.equal(await active.getAttribute("data-study-option"), scenario);
+      assert.equal(
+        await page.evaluate(
+          (key) => localStorage.getItem(key),
+          PLAN_STORAGE_KEY,
+        ),
+        before,
+        "Preview must not write the saved plan",
+      );
+      await page.locator("[data-study-saved]").waitFor();
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.locator("[data-study-restored]").waitFor({ timeout: 60000 });
+      await active.waitFor({ timeout: 60000 });
+      assert.equal(await active.getAttribute("data-study-option"), scenario);
+      assert.deepEqual(await courseList(), chosen);
+      const comparisonRow = alternate.locator("xpath=ancestor::li[1]");
+      await comparisonRow.locator("summary").press("Enter");
+      const piece = comparisonRow.getByRole("checkbox").first();
+      await piece.press("Space");
+      assert.ok(await piece.isChecked());
+      const pieceText = await piece.locator("xpath=parent::label").innerText();
+      const adopted = pieceText.split(" · ")[0];
+      await shot("changes", comparisonRow);
+      await comparisonRow.locator("[data-adopt-selection]").press("Enter");
+      await board.locator("[data-comparison-undo]").waitFor({ timeout: 45000 });
+      await board.locator("[data-lock-toggle]").press("Enter");
+      const partial = board.locator('[data-active-lock="place"]');
+      await partial.waitFor({ timeout: 45000 });
+      assert.match(await partial.innerText(), new RegExp(adopted));
+      await board.locator("[data-comparison-undo]").press("Enter");
+      await partial.waitFor({ state: "detached" });
+      assert.deepEqual(await courseList(), chosen);
+      const popup = context.waitForEvent("page");
+      await page.evaluate(() => {
+        window.open(location.href, "_blank");
+      });
+      const peer = await popup;
+      peer.setDefaultTimeout(45000);
+      await peer.locator("[data-study-restored]").waitFor();
+      await peer.locator("[data-study-preference] summary").press("Enter");
+      await peer
+        .getByRole("spinbutton", {
+          name: t("Preferred credits per term", "每学期希望不超过"),
+          exact: true,
+        })
+        .fill("11");
+      const conflict = page.locator("[data-study-conflict]");
+      await conflict.waitFor();
+      assert.ok(
+        await board.locator("[data-lock-toggle]").isDisabled(),
+        "Conflicting tabs cannot alter locks",
+      );
+      assert.deepEqual(await courseList(), chosen);
+      await shot("conflict", conflict);
+      await page.locator("[data-study-export]").press("Enter");
+      await sheet.locator("pre").waitFor();
+      assert.ok((await sheet.locator("pre").innerText()).includes(first));
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "hidden" });
+      await peer.close();
+      await conflict.getByRole("button").press("Enter");
+      await conflict.waitFor({ state: "hidden" });
+      await root.waitFor({ timeout: 60000 });
+      await page.locator("[data-study-preference] summary").press("Enter");
+      assert.equal(await soft.inputValue(), "11");
+      console.log("PASS multi-tab conflict and reload", locale, width);
+      console.log(
+        "PASS comparison, preview-only undo and reopen",
+        locale,
+        width,
       );
     }
     assert.deepEqual(errors, []);
