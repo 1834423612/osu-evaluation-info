@@ -24,6 +24,7 @@ import { campusFeasibility } from "@/lib/planning/campus-feasibility";
 import { academicRows } from "@/lib/planning/academic-evidence";
 import { academicCampus } from "@/lib/planning/schedule";
 import { homeFor } from "@/lib/planning/study-campus";
+import { historyIndex } from "@/lib/planning/study-offering-evidence";
 import { text, type Locale, localizedCampus } from "@/lib/i18n";
 import { Iconify } from "@/components/ui/icons";
 import { semesterLabel } from "@/lib/planning/workspace";
@@ -305,6 +306,18 @@ export function StudyPreview({
       ),
     [catalog, input.catalogs],
   );
+  // Earlier opportunity terms never belong to the current catalog. Only
+  // the solver’s verified identity can supply the current title and rules.
+  const historicalCourse = useMemo(
+    () =>
+      [...preview.picks, ...(preview.reservations ?? [])].some(
+        (p) =>
+          p.history?.lastOffered && !catalog.terms.includes(p.observedTerm),
+      )
+        ? historyIndex(input).projection
+        : undefined,
+    [input, preview, catalog],
+  );
   const recorded = useMemo(
     () =>
       academicRows(input.plan, undefined, "workload").filter(
@@ -368,6 +381,15 @@ export function StudyPreview({
   };
   const limits = preview.picks.filter((p) => p.review.length > 0);
   const campus = localizedCampus(catalog.campus.toLowerCase(), locale);
+  const historicalScenarios = [
+    ...new Set(
+      [...preview.picks, ...(preview.reservations ?? [])]
+        .filter((p) => p.history?.simulationOnly)
+        .map((p) => p.code),
+    ),
+  ];
+  const historySource = (campus: typeof catalog.campus) =>
+    input.history?.pages.find((p) => p.campus === campus);
   const credits = (n: number) => Number(n.toFixed(3));
   const creditLabel = (n: number) =>
     credits(n) + t(credits(n) === 1 ? " credit" : " credits", " 学分");
@@ -419,6 +441,42 @@ export function StudyPreview({
         tools={tools}
         jump={jumpFromReview}
       />
+      {input.history?.state === "unavailable" && (
+        <div
+          data-study-history-outage=""
+          role="status"
+          className="flex min-w-0 scroll-mt-36 items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed text-warning"
+        >
+          <Iconify
+            iconify="lucide:history"
+            size={17}
+            className="mt-0.5 shrink-0"
+          />
+          <span>
+            {t(
+              "Historical records are temporarily unavailable. Forecasts use only the latest matching season. Run the preview again to check for updates.",
+              "历史资料暂不可用。当前仅按最近同季记录预测，稍后可重新生成预览。",
+            )}
+          </span>
+        </div>
+      )}
+      {!!historicalScenarios.length && (
+        <div
+          data-history-scenario=""
+          className="grid min-w-0 gap-0.5 rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed wrap-anywhere text-warning"
+        >
+          <strong>
+            {t("Comparison only", "仅供比较")} ·{" "}
+            {historicalScenarios.join(", ")}
+          </strong>
+          <span>
+            {t(
+              "Recent offerings are uncertain. Open a course to test what happens if it isn’t offered. This schedule cannot be applied.",
+              "近期缺少可靠的开课依据。可在课程条件中试算停开的影响，当前方案不能应用。",
+            )}
+          </span>
+        </div>
+      )}
       <StudyOverview
         input={input}
         preview={preview}
@@ -970,11 +1028,16 @@ export function StudyPreview({
                               r.term === row.term &&
                               r.campus === at,
                           );
-                          const offering = courses.get(
-                            [code, reserved?.observedTerm ?? row.term, at].join(
-                              "|",
-                            ),
-                          );
+                          const offering =
+                            courses.get(
+                              [
+                                code,
+                                reserved?.observedTerm ?? row.term,
+                                at,
+                              ].join("|"),
+                            ) ??
+                            (reserved?.history &&
+                              historicalCourse?.(code, row.term, at));
                           const status =
                             course.userStatus === "registered"
                               ? t("Registered", "已注册")
@@ -1011,6 +1074,8 @@ export function StudyPreview({
                               observed={
                                 reserved?.observedTerm ?? offering?.term
                               }
+                              history={reserved?.history}
+                              source={historySource(at)}
                               course={offering}
                               status={status}
                               options={choices(code, row.term)}
@@ -1034,9 +1099,9 @@ export function StudyPreview({
                   <div className="grid min-w-0 items-start gap-2 @min-[760px]/term:grid-cols-2">
                     {items.map((p) => {
                       const at = p.campus ?? home;
-                      const course = courses.get(
-                        [p.code, p.observedTerm, at].join("|"),
-                      );
+                      const course =
+                        courses.get([p.code, p.observedTerm, at].join("|")) ??
+                        (p.history && historicalCourse?.(p.code, p.term, at));
                       const node = nodes.get(p.path);
                       const subjectMatch = affinity.interest(p.code);
                       const topic =
@@ -1053,6 +1118,7 @@ export function StudyPreview({
                           at={at}
                           home={home}
                           course={course}
+                          source={historySource(at)}
                           proposal={{
                             ...p,
                             review: p.review.map((note) =>

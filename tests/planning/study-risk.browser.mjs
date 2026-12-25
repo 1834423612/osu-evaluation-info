@@ -16,6 +16,64 @@ const { chromium } = await import(
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
 });
+// The no-dump database only covers one academic year. Produce a public,
+// versioned response with a gap in the previous year from its course IDs.
+// Other viewports exercise the actual API or a controlled service outage.
+function publicHistory(header) {
+  const { campus, publishedAt: asOf, publication } = header;
+  const latest = new Map(
+    header.terms
+      .slice()
+      .sort()
+      .map((t) => [t[3], t]),
+  );
+  const terms = [...latest.values()]
+    .flatMap((recent) =>
+      [20, 10, 0].map((age) => ({
+        term: String(Number(recent) - age),
+        complete: age !== 10,
+        publishedAt: age === 10 ? null : asOf,
+      })),
+    )
+    .sort((a, b) => Number(a.term) - Number(b.term));
+  const index = new Map(
+    header.offerings
+      .filter((row) => row.status === "fixed" && row.credits > 0)
+      .sort((a, b) => Number(a.term) - Number(b.term))
+      .map((row) => [row.code, row]),
+  );
+  const entries = terms
+    .filter((t) => t.complete)
+    .flatMap(({ term }) =>
+      [...index.values()].map(
+        ({ code, courseId, offering, title, credits }) => ({
+          term,
+          code,
+          courseId,
+          offering,
+          title,
+          credits,
+          state: "offered",
+        }),
+      ),
+    )
+    .sort((a, b) => {
+      for (const key of ["term", "code", "courseId", "offering"])
+        if (a[key] !== b[key]) return a[key] < b[key] ? -1 : 1;
+      return 0;
+    });
+  return {
+    campus,
+    publication,
+    asOf,
+    version: "a".repeat(64),
+    career: "UGRD",
+    page: 0,
+    nextPage: null,
+    terms,
+    entries,
+  };
+}
 async function exercise(width, locale, limit) {
   const t = (en, zh) => (locale === "en" ? en : zh);
   const context = await browser.newContext({
@@ -107,6 +165,10 @@ async function exercise(width, locale, limit) {
       },
       [locale, !!limit],
     );
+    const custom = !limit && (width === 390 || width === 1440);
+    const outage = width === 320 || width === 360;
+    const headers = new Map(),
+      historyRequests = [];
     let offline = width === 390 && !limit;
     await context.route("**/*", async (route) => {
       const req = route.request(),
@@ -132,6 +194,32 @@ async function exercise(width, locale, limit) {
       if (path === "/api/planning/reference") {
         if (offline && url.searchParams.get("view") === "catalog")
           return route.fulfill({ status: 503, json: {} });
+        if (custom && url.searchParams.get("view") === "catalog") {
+          const response = await route.fetch();
+          const header = await response.json();
+          headers.set(header.campus, { ...header, offerings: [] });
+          return route.fulfill({ response, json: header });
+        }
+        if (custom && url.searchParams.get("view") === "workload") {
+          const response = await route.fetch();
+          const data = await response.json();
+          headers.get(data.campus).offerings.push(...data.offerings);
+          return route.fulfill({ response, json: data });
+        }
+        if (url.searchParams.get("view") === "history") {
+          assert.deepEqual([...url.searchParams.keys()].sort(), [
+            "campus",
+            "career",
+            "page",
+            "view",
+          ]);
+          historyRequests.push(url.searchParams.get("campus"));
+          if (outage) return route.fulfill({ status: 503, json: {} });
+          if (custom)
+            return route.fulfill({
+              json: publicHistory(headers.get(url.searchParams.get("campus"))),
+            });
+        }
         // Assign a college to the synthetic major only. The actual public catalog,
         // eligibility pipeline, worker and UI are otherwise unchanged.
         if (url.searchParams.get("view") === "tree") {
@@ -160,7 +248,6 @@ async function exercise(width, locale, limit) {
     await page.locator("#ref-program-" + scenario.program).click();
     const preview = button(t("Preview schedule", "生成排课预览"));
     await preview.waitFor();
-    const custom = !limit && (width === 390 || width === 1440);
     const external = width === 768 || width === 1024;
     const campusTest = !limit && (external || width === 320 || width === 360);
     const choice = (name) => page.getByRole("combobox", { name, exact: true });
@@ -278,6 +365,63 @@ async function exercise(width, locale, limit) {
       assert.ok(auto[0] > 0 && auto[0] <= 1500);
     }
     await shot(limit ?? "assessment");
+    if (!limit) {
+      assert.ok(historyRequests.length > 0, "Missing public history request");
+      const warning = page.locator("[data-study-history-outage]");
+      if (outage) {
+        await warning.waitFor();
+        assert.match(
+          await warning.innerText(),
+          /历史资料暂不可用|historical records are temporarily unavailable/i,
+        );
+        await shot("history-outage", warning);
+      }
+      if (custom) {
+        assert.equal(await warning.count(), 0);
+        const first = page
+          .locator("[data-study-course] [data-study-history]")
+          .first();
+        assert.match(await first.innerText(), /2.*3|3.*2/);
+        const row = first.locator("xpath=ancestor::button[1]");
+        await row.press("Enter");
+        const details = page
+          .getByRole("dialog")
+          .locator("[data-history-record]");
+        await details.waitFor();
+        assert.equal(
+          await details.locator('[data-history-state="unknown"]').count(),
+          1,
+        );
+        assert.equal(
+          await details.locator('[data-history-state="offered"]').count(),
+          2,
+        );
+        assert.match(await details.innerText(), /20\d\d-\d\d-\d\d/);
+        assert.doesNotMatch(
+          await details.innerText(),
+          /概率|probability|[0-9]%|0\/3/i,
+        );
+        await shot("history", details.locator("xpath=ancestor::section[1]"));
+        await page
+          .getByRole("dialog")
+          .locator("[data-risk-lost]")
+          .press("Enter");
+        await page
+          .locator('[data-risk-result="lostOffering"][data-risk-manual]')
+          .waitFor({ timeout: 45000 });
+        await page.keyboard.press("Escape");
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.ok(await row.evaluate((el) => el === document.activeElement));
+      }
+      console.log(
+        "History",
+        width,
+        locale,
+        outage ? "503" : custom ? "synthetic 2/3" : "sandbox",
+        historyRequests.length,
+        "requests",
+      );
+    }
     if (!limit) {
       const guidance = page.locator("[data-entry-guidance]");
       const now = guidance.locator(
@@ -415,6 +559,16 @@ async function exercise(width, locale, limit) {
       assert.equal(await trigger.getAttribute("aria-expanded"), "false");
       await assessment.locator('[data-risk-state="ready"]').waitFor();
       const timing = assessment.locator("[data-review-timing]");
+      assert.ok(
+        await timing
+          .locator(":scope > span:last-child")
+          .evaluate(
+            (el) =>
+              el.clientHeight <=
+              parseFloat(getComputedStyle(el).lineHeight) + 1,
+          ),
+        "Compare label must fit one line",
+      );
       const requested = await timing.locator("strong").innerText();
       await timing.press("Enter");
       const sheet = page.getByRole("dialog");
@@ -433,6 +587,11 @@ async function exercise(width, locale, limit) {
       const picked = requestedButton.locator("xpath=ancestor::li[1]");
       const missed = picked.locator("[data-risk-missed]");
       await missed.waitFor();
+      if (custom)
+        assert.ok(
+          (await sheet.locator("[data-study-history]").count()) > 0,
+          "Course timing lacks seasonal evidence",
+        );
       const checkWidth = async () =>
         assert.ok(
           await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
@@ -497,7 +656,12 @@ async function exercise(width, locale, limit) {
           el.scrollIntoView({ block: "center", behavior: "instant" }),
         );
         await checkWidth();
-        assert.ok(await sheet.locator('[data-slot="sheet-description"]').evaluate(el=>el.scrollHeight<=el.clientHeight+1),"200% text must keep the timing distinction visible");
+        assert.ok(
+          await sheet
+            .locator('[data-slot="sheet-description"]')
+            .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+          "200% text must keep the timing distinction visible",
+        );
         assert.ok(
           await missed.evaluate((el) => {
             const r = el.getBoundingClientRect();

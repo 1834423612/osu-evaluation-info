@@ -2,7 +2,12 @@
 import type { ReactNode } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { localizedCampus, text, type Locale } from "@/lib/i18n";
-import type { Campus, TermOffering } from "@/lib/planning/reference-model";
+import { HistoryRecord, HistorySummary } from "./study-course-history";
+import type {
+  Campus,
+  HistoryPage,
+  TermOffering,
+} from "@/lib/planning/reference-model";
 import type { Proposal } from "@/lib/planning/reference-solver";
 import { periodLabel } from "@/lib/planning/degree-policy";
 import { semesterLabel } from "@/lib/planning/workspace";
@@ -46,6 +51,8 @@ export function StudyCourseRow({
   hours,
   observed,
   proposal,
+  history = proposal?.history,
+  source,
   course,
   status,
   reason,
@@ -67,6 +74,8 @@ export function StudyCourseRow({
   hours?: number | null;
   observed?: string;
   proposal?: Proposal;
+  history?: Proposal["history"];
+  source?: HistoryPage;
   course?: TermOffering;
   status?: string;
   reason?: string;
@@ -182,6 +191,7 @@ export function StudyCourseRow({
                   {title}
                 </span>
               )}
+              {history && <HistorySummary evidence={history} locale={locale} />}
               {away && (
                 <span className="flex items-center gap-1 text-meta font-semibold text-[#264f84]">
                   <Iconify iconify="lucide:map-pin" size={14} />
@@ -302,6 +312,18 @@ export function StudyCourseRow({
               </div>
             </Detail>
           )}
+          {history && (
+            <Detail
+              icon="lucide:history"
+              title={t("Same-season offering history", "同季开课记录")}
+            >
+              <HistoryRecord
+                locale={locale}
+                source={source}
+                evidence={history}
+              />
+            </Detail>
+          )}
           {tools && (
             <Detail
               icon="lucide:calendar-clock"
@@ -323,6 +345,7 @@ export function StudyCourseRow({
                 {...{ tools, code, locale }}
                 term={scheduled}
                 details
+                offeringCampus={forecast ? at : undefined}
                 locked={!p || !!from}
               />
             </Detail>

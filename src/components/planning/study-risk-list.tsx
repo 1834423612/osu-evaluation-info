@@ -157,7 +157,7 @@ export function StudyRiskList({
                     {t("If missed", "若错过")} · {riskOutcome(risk, locale)}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-meta font-medium text-primary">
+                <span className="inline-flex shrink-0 items-center gap-1 text-meta font-medium text-primary">
                   {t("Compare", "试算")}
                   <Iconify iconify="lucide:chevron-right" size={16} />
                 </span>

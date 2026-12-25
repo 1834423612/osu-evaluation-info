@@ -14,6 +14,7 @@ import { semesterLabel } from "@/lib/planning/workspace";
 import { SeasonMark } from "./semester-visuals";
 import { PlanningEvidence } from "./planning-evidence";
 import type { RiskTools } from "./use-study-risk";
+import { HistorySummary } from "./study-course-history";
 import { RiskActions } from "./study-risk-actions";
 import { runTimingWorker } from "./study-worker-client";
 
@@ -244,6 +245,18 @@ function TimingRows({
   // The worker takes an index in the original terms array. Keep that index
   // when empty groups are omitted and unplaced courses appear at the end.
   const groups = [...preview.terms.map((r) => r.term), undefined];
+  const seasons = new Map(
+    [...preview.picks, ...(preview.reservations ?? [])].map((p) => [
+      p.code,
+      p.history,
+    ]),
+  );
+  function seasonalEvidence(code: string) {
+    const evidence = seasons.get(code);
+    return evidence ? (
+      <HistorySummary evidence={evidence} locale={locale} />
+    ) : null;
+  }
   return (
     <div className="grid gap-2" ref={list}>
       {groups.map((when, index) => {
@@ -289,6 +302,7 @@ function TimingRows({
                     <strong className="text-card-title font-semibold">
                       {code}
                     </strong>
+                    {seasonalEvidence(code)}
                     <RiskActions
                       {...{ tools, code, term, locale }}
                       locked={!preview.picks.some((p) => p.code === code)}
@@ -307,6 +321,7 @@ function TimingRows({
                       <TimingLimit row={row} locale={locale} />
                     </div>
                     <TimingWindow row={row} locale={locale} />
+                    {when && seasonalEvidence(code)}
                     {when && tools && (
                       <RiskActions
                         {...{ tools, code, locale }}

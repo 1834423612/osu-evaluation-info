@@ -2,6 +2,7 @@
 import { useEffect, useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { localizedTermCode, text, type Locale } from "@/lib/i18n";
+import type { Campus } from "@/lib/planning/reference-model";
 import type { StudyEvent } from "@/lib/planning/study-counterfactual";
 import type { StudyRisk } from "@/lib/planning/study-risk";
 import type { RiskTools } from "./use-study-risk";
@@ -234,6 +235,7 @@ export function RiskActions({
   locale,
   locked = false,
   details = false,
+  offeringCampus,
 }: {
   tools: RiskTools;
   code: string;
@@ -241,6 +243,7 @@ export function RiskActions({
   locale: Locale;
   locked?: boolean;
   details?: boolean;
+  offeringCampus?: Campus;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const id = useId();
@@ -313,6 +316,35 @@ export function RiskActions({
             <span className="sr-only"> {code}</span>
           </span>
         </button>
+        {offeringCampus && (
+          <button
+            type="button"
+            className={control + " flex-1 basis-36"}
+            aria-controls={id}
+            disabled={!enabled || busy}
+            data-risk-lost={offeringCampus}
+            onClick={() =>
+              void tools.run({
+                event: {
+                  code,
+                  term,
+                  kind: "lostOffering",
+                  campus: offeringCampus,
+                },
+              })
+            }
+          >
+            <Iconify
+              iconify="lucide:calendar-x"
+              size={16}
+              className="shrink-0 text-primary"
+            />
+            {t(
+              "If " + offeringCampus + " doesn’t offer it",
+              "若 " + offeringCampus + " 本期不开课",
+            )}
+          </button>
+        )}
         {locked && (
           <button
             type="button"
