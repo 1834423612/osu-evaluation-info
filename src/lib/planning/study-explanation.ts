@@ -190,10 +190,13 @@ function copy(locale: Locale) {
       ),
     ],
     prerequisite_unmet: [
-      t("Course order may have to change.", "可能需要调整课程顺序。"),
       t(
-        "Which prerequisites must be completed in an earlier term?",
-        "哪些先修课必须提前一个学期完成？",
+        "Check eligibility before moving this course. A later term alone may not help.",
+        "调整学期前先核对选课资格。只把课程推迟可能仍不符合条件。",
+      ),
+      t(
+        "Which prerequisite courses or placement options satisfy this requirement?",
+        "哪些先修课或分级方式能满足这项要求？",
       ),
     ],
     credit_shortfall: [

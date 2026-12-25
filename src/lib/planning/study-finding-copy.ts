@@ -72,8 +72,8 @@ export const reasons = {
   ],
   prerequisite_unmet: [
     "entry",
-    "Review earlier prerequisites",
-    "核对先修课的完成时间",
+    "Check prerequisites and eligibility",
+    "核对先修课和修读资格",
   ],
   credit_shortfall: [
     "degree",

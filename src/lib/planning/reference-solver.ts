@@ -80,9 +80,19 @@ import {
   replayAssignment,
   placementAt,
   type PlacementProblem,
+  type Predicate,
   type Solution,
   type Variable,
 } from "./reference-optimizer.ts";
+
+// A rejected grade or placement compiles to false without a course code.
+// A reviewable or independently satisfiable OR arm must stay open.
+function rejectedRequirement(p: Predicate): boolean {
+  if (p.op === "all") return p.args.some(rejectedRequirement);
+  if (p.op === "any")
+    return p.args.length > 0 && p.args.every(rejectedRequirement);
+  return p.op === "false";
+}
 
 export {
   planningHorizon,
@@ -1341,6 +1351,9 @@ function finalizeCandidate(
       const excluded = slots
         .flatMap((s) => s.excludes)
         .filter((c) => !!solution.selection[c]);
+      const rejected =
+        slots.length > 0 &&
+        slots.every((s) => s.depends.some(rejectedRequirement));
       const standing =
         slots.length > 0 &&
         slots.every(
@@ -1362,13 +1375,13 @@ function finalizeCandidate(
         title: code,
         kind: excluded.length
           ? "duplicate"
-          : unavailable.length
+          : unavailable.length || rejected
             ? "prior"
             : standing
               ? "standing"
               : "capacity",
         detail:
-          standing && !unavailable.length && !excluded.length
+          standing && !rejected && !unavailable.length && !excluded.length
             ? String(Math.min(...slots.map((s) => s.minPrior!)) / scale)
             : [...new Set([...unavailable, ...excluded])].join(", "),
       });

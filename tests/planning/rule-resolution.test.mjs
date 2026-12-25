@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveRules } from "../../src/lib/planning/rule-resolution.ts";
 import { eligibility } from "../../src/lib/planning/study-eligibility.ts";
+import { assessStudy } from "../../src/lib/planning/study-assessment.ts";
 const s = {
   code: "ACCTMIS 4660",
   term: "1282",
@@ -232,6 +233,41 @@ test("A07 | contradictory placement records never certify the programming prereq
   );
 });
 
+test("A07 | failed eligibility is not a full semester, including nested alternatives", () => {
+  const code = "CSE 2123";
+  const milestone = (id) => ({ op: "milestone", id });
+  const f = fixture(
+    { children: [code] },
+    { terms: ["1272"], options: { start: "1272", count: 1 } },
+  );
+  const a = milestone("placement");
+  const b = milestone("credit");
+  const c = milestone("department");
+  f.options.milestones = [
+    mark(a.id, "1268", "unmet"),
+    mark(b.id, "1268", "unmet"),
+  ];
+  for (const condition of [a, any(a, all(b, c)), all(a, any(b, c))]) {
+    f.options.ruleEvidence = [
+      rule("entry", condition, { code, validFrom: "1268" }),
+    ];
+    const p = solveReference(f);
+    assert.equal(p.picks.length, 0);
+    assert.equal(p.gaps.find((g) => g.title === code)?.kind, "prior");
+    const reasons = assessStudy(f, p).findings.map((finding) => finding.code);
+    assert.ok(reasons.includes("prerequisite_unmet"));
+    assert.ok(!reasons.includes("load_exceeded"));
+  }
+  f.options.ruleEvidence = [
+    rule("entry", any(a, c), { code, validFrom: "1268" }),
+  ];
+  assert.equal(solveReference(f).picks[0].conditional, true);
+  f.options.limit = 2;
+  assert.equal(
+    solveReference(f).gaps.find((g) => g.title === code)?.kind,
+    "capacity",
+  );
+});
 test("A07 | a verified alternative removes only its own prerequisite", () => {
   const placement = { op: "milestone", id: "java-equivalence" };
   const unknown = { op: "milestone", id: "other" };
