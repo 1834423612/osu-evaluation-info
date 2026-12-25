@@ -155,6 +155,7 @@ async function parse(doc) {
           Math.abs(i.transform[4] - 41) < 0.05 &&
           /^[A-Z][A-Z& ]{1,11} \d{4}/.test(i.str),
       )) {
+        assert.ok(i.width <= 104, [i.str, i.width].join("/"));
         const row = items.filter(
           (s) => Math.abs(s.transform[5] - i.transform[5]) < 2,
         );
@@ -176,6 +177,14 @@ async function parse(doc) {
       assert.ok(items.length > 5);
     }
     const courses = doc.terms.flatMap((t) => t.courses);
+    for (const { dest } of links) {
+      if (!dest) continue;
+      const target =
+        typeof dest === "string" ? await pdf.getDestination(dest) : dest;
+      assert.ok(target?.length, "internal links need a real target");
+      const n = await pdf.getPageIndex(target[0]);
+      assert.match(pages[n], /Review checklist|复核清单/);
+    }
     assert.deepEqual(
       rows.map((r) => r.code),
       courses.map((c) => c.code),
@@ -221,6 +230,20 @@ test("the local Chinese font fails closed, can retry and never fetches private d
   assert.doesNotMatch(text, /复核清单/);
 });
 for (const locale of ["en", "zh"]) {
+  test(
+    "starts a fresh page when the next term fits only in part in " + locale,
+    async (t) => {
+      localFont(t);
+      const sample = pdfFixture(locale, [12, 10]);
+      sample.terms[1].courses[0].code = "WWWWWWWWWWWW 9999.99H";
+      const { rows, pages } = await parse(studyExportV2Schema.parse(sample));
+      assert.equal(pages.length, 2);
+      assert.ok(rows.slice(0, 12).every((r) => r.page === 1));
+      assert.ok(rows.slice(12).every((r) => r.page === 2));
+      assert.ok(pages[1].includes(sample.terms[1].label));
+      assert.doesNotMatch(pages[1], /续|continued/);
+    },
+  );
   test(
     "native text, exact hours, merged checks and verified links across seven terms in " +
       locale,
@@ -363,7 +386,7 @@ for (const locale of ["en", "zh"]) {
       assert.match(text, /1242 unknown/);
       assert.match(text, /1252 absent/);
       assert.match(text, /1262 offered/);
-      assert.match(text, /incomplete/);
+      assert.match(text, /CSE 2101 · 1272 · missed · incomplete/);
       assert.match(
         text,
         locale === "zh" ? /预计总负荷 待核/ : /Projected load pending/,

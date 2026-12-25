@@ -200,7 +200,9 @@ function termSection(
             text(c.code, {
               font: latin,
               bold: true,
-              fontSize: c.code.length > 17 ? 7 : 9,
+              fontSize:
+                c.code.length > 18 ? 6.65 : c.code.length > 13 ? 7.5 : 9,
+              margin: [0, c.code.length > 13 ? 2 : 0, 0, 0],
               noWrap: true,
             }),
             text(marker, {
@@ -357,6 +359,9 @@ function checklist(
       render: () => [
         text(
           [
+            r.course,
+            r.term,
+            r.event,
             r.outcome,
             r.conditionalChain ? (zh ? "条件链" : "Conditional chain") : "",
             r.affected.join(", "),
