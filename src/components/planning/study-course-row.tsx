@@ -51,6 +51,7 @@ export function StudyCourseRow({
   hours,
   observed,
   proposal,
+  locks,
   history = proposal?.history,
   source,
   course,
@@ -74,6 +75,7 @@ export function StudyCourseRow({
   hours?: number | null;
   observed?: string;
   proposal?: Proposal;
+  locks?: ("term" | "place" | "campus" | "pool")[];
   history?: Proposal["history"];
   source?: HistoryPage;
   course?: TermOffering;
@@ -180,6 +182,23 @@ export function StudyCourseRow({
                 >
                   {state}
                 </span>
+                {locks?.map((kind) => (
+                  <span
+                    key={kind}
+                    data-study-locked={kind}
+                    className="inline-flex items-center gap-1 text-meta font-medium text-foreground"
+                  >
+                    <Iconify iconify="lucide:lock" size={13} />
+                    {
+                      {
+                        place: t("Placement locked", "安排已锁"),
+                        term: t("Term locked", "学期已锁"),
+                        campus: t("Campus locked", "校区已锁"),
+                        pool: t("Group locked", "选修组已锁"),
+                      }[kind]
+                    }
+                  </span>
+                ))}
                 {p?.heavy && (
                   <span className="text-meta text-[#88500c]">
                     {t("Demanding", "吃力")}

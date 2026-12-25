@@ -77,6 +77,18 @@ function Picker({
   const [codes, select] = useState(pool.active);
   const chosen = pool.items.filter((i) => codes.includes(i.code));
   const hours = chosen.reduce((n, i) => n + (i.hours ?? 0), 0);
+  const previous = pool.items.filter((i) => pool.active.includes(i.code));
+  const delta =
+    previous.length === pool.active.length &&
+    chosen.length === codes.length &&
+    [...previous, ...chosen].every((i) => i.hours != null)
+      ? Number(
+          (
+            hours - previous.reduce((sum, i) => sum + (i.hours ?? 0), 0)
+          ).toFixed(3),
+        )
+      : null;
+  const published = chosen.filter((i) => i.published).length;
   const fits =
     fitsPool(pool, chosen) &&
     !chosen.some((_, n) =>
@@ -279,22 +291,44 @@ function Picker({
         )}
       </div>
       <div className="mt-auto grid gap-2 border-t border-border bg-white p-4 text-meta">
+        {!same && (
+          <div
+            role="status"
+            data-study-choice-diff=""
+            className="grid min-w-0 gap-0.5 text-meta wrap-anywhere tabular-nums"
+          >
+            <strong className="font-medium">
+              {pool.title} · {t("Estimated change", "预计变化")}{" "}
+              {delta === null
+                ? t("Unknown", "待核")
+                : (delta > 0 ? "+" : "") + delta + t(" cr", " 学分")}
+            </strong>
+            <span className="text-muted-foreground">
+              {t(
+                `${published} of ${codes.length} appear in published terms. Sections still need review. Rechecks the full schedule.`,
+                `已发布学期内有 ${published}/${codes.length} 门开课记录。班次待核，整份课表会重算。`,
+              )}
+            </span>
+          </div>
+        )}
         {error ? (
           <p className="m-0 text-[#9a301d]" role="alert">
             {error}
           </p>
         ) : (
-          <p className="m-0 text-muted-foreground">
-            {!fits
-              ? t(
-                  "Adjust the selection to meet the group requirement.",
-                  "请按本组要求调整所选课程。",
-                )
-              : t(
-                  "Recheck prerequisites and term limits before replacing the preview.",
-                  "将复核先修、开课和学期上限，通过后更新预览。",
-                )}
-          </p>
+          (!fits || same) && (
+            <p className="m-0 text-muted-foreground">
+              {!fits
+                ? t(
+                    "Adjust the selection to meet the group requirement.",
+                    "请按本组要求调整所选课程。",
+                  )
+                : t(
+                    "Recheck prerequisites and term limits before replacing the preview.",
+                    "将复核先修、开课和学期上限，通过后更新预览。",
+                  )}
+            </p>
+          )
         )}
         <Button
           type="button"
@@ -312,7 +346,7 @@ function Picker({
         >
           {busy
             ? t("Checking schedule…", "正在复核课表…")
-            : t("Apply selection", "应用选课")}
+            : t("Update preview", "更新预览")}
         </Button>
       </div>
     </>
