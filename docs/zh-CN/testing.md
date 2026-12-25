@@ -1329,6 +1329,8 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 
 在 Node 24 上运行 `node --test tests/planning/rule-resolution.test.mjs tests/planning/visit-policy.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
 
+在 Node 24 上运行 `node --test tests/planning/reference-grade-projection.test.mjs`，核对目录转换、排课和保存校验是否都保留最低成绩要求。测试只使用内存中的合成记录，不访问网络或数据库，结果输出到终端。
+
 在 Node 24 上运行 `node --test tests/planning/study-concurrency.test.mjs tests/planning/study-risk-graph.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
 
 在 Node 24 上运行 `node --test tests/planning/study-history.test.mjs tests/planning/reference-history.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。

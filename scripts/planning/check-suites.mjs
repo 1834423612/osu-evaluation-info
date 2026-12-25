@@ -35,6 +35,7 @@ const suites = [
   "tests/planning/study-risk-graph.test.mjs",
   "tests/planning/visit-policy.test.mjs",
   "tests/planning/rule-resolution.test.mjs",
+  "tests/planning/reference-grade-projection.test.mjs",
   "tests/planning/study-replay.test.mjs",
   "tests/planning/study-candidate.test.mjs",
   "tests/planning/waho-infosys-regression.test.mjs",

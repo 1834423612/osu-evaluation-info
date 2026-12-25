@@ -1,5 +1,10 @@
 import type { Pool, PoolClient } from "pg";
 import {
+  gradeOutcome,
+  letterGrades,
+  normalizeReportedGrade,
+} from "./final-grades.ts";
+import {
   referenceCareerKey,
   referenceCareers,
   type CampusWorkload,
@@ -46,30 +51,40 @@ function units(raw: string | null) {
     ? Number(raw)
     : null;
 }
+// An unrecognized minimum still requires review. Removing it would turn the
+// prerequisite into an ordinary course with no grade threshold.
+function minimumGrade(raw: unknown) {
+  const grade =
+    typeof raw === "string" ? normalizeReportedGrade(raw) : undefined;
+  return grade &&
+    letterGrades.some((g) => g === grade) &&
+    gradeOutcome(grade) === "earned"
+    ? grade
+    : "unknown";
+}
 // Never project a parser's raw metadata into a browser or treat a prose mention as an AND.
 function expression(value: unknown, depth = 0): Requisite | null {
   if (!value || typeof value !== "object" || depth > 16) return null;
   const node = value as Record<string, unknown>;
   if (typeof node.op !== "string" || !/^[a-z_]{1,50}$/.test(node.op))
     return null;
+  const grade =
+    node.grade !== undefined || node.op === "minimum_grade"
+      ? { grade: minimumGrade(node.grade) }
+      : {};
   if (node.op === "course") {
     if (typeof node.code !== "string") return null;
-    if (refCodeParts(node.code)) return { op: "course", code: node.code };
+    if (refCodeParts(node.code))
+      return { op: "course", code: node.code, ...grade };
     // ".XX" is a pattern, never an explicit course or a global alias.
     return /^[A-Z][A-Z& ]{1,11} \d{4}\.XX[A-Z]?$/.test(node.code)
-      ? { op: "pattern", code: node.code }
+      ? { op: "pattern", code: node.code, ...grade }
       : null;
   }
   if (node.arg) {
     const arg = expression(node.arg, depth + 1);
     if (!arg) return null;
-    return {
-      op: node.op,
-      arg,
-      ...(typeof node.grade === "string" && /^[A-FSU][+-]?$/.test(node.grade)
-        ? { grade: node.grade }
-        : {}),
-    };
+    return { op: node.op, arg, ...grade };
   }
   if (node.op === "all" || node.op === "any") {
     if (

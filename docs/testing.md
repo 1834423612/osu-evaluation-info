@@ -1335,6 +1335,8 @@ Run `node --test tests/planning/study-replay.test.mjs` to compare capped electiv
 
 Run `node --test tests/planning/rule-resolution.test.mjs tests/planning/visit-policy.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
 
+Run `node --test tests/planning/reference-grade-projection.test.mjs` on Node 24 to check how minimum grades survive catalog projection, scheduling and validation before saving. The test uses synthetic rows in memory, makes no network or database calls and prints results to the terminal.
+
 Run `node --test tests/planning/study-concurrency.test.mjs tests/planning/study-risk-graph.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
 
 Run `node --test tests/planning/study-history.test.mjs tests/planning/reference-history.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
