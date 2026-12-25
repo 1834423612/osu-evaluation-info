@@ -965,6 +965,7 @@ export function solveReference(
         true,
       ),
     options.deadline,
+    batch.choices,
   );
 }
 function finalizeCandidate(

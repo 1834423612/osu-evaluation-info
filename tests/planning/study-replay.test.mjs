@@ -206,3 +206,59 @@ test("R replay leaves uncertain electives and courses with missing prerequisites
     assert.ok(preview.picks.some((p) => p.code === "TEST 2100"));
   }
 });
+
+test("R replay breaks ties between unmet electives independently of placement timing", () => {
+  const unavailable = clause(course("TEST 9999"));
+  const input = fixture(
+    {
+      options: ["TEST 1001", "TEST 1002", "TEST 1003"],
+      rules: [rule("xfromcourseset", 2, "courses")],
+    },
+    {
+      terms: ["1272", "1278"],
+      options: {
+        start: "1272",
+        count: 2,
+        limit: 8,
+        sensitive: ["TEST"],
+        heavyLimit: 1,
+        degree: {
+          entry: "1272",
+          graduation: "1278",
+          admission: "pending",
+          education: "legacy",
+          complete: true,
+        },
+      },
+      "TEST 1001": {
+        terms: ["1278"],
+        rules: [clause(course("TEST 1002")), unavailable],
+      },
+      "TEST 1002": { terms: ["1278"] },
+      "TEST 1003": { terms: ["1278"], rules: [unavailable] },
+    },
+  );
+  const preview = solveReference(input);
+  assert.deepEqual(
+    preview.picks.map((c) => [c.code, c.term]),
+    [["TEST 1002", "1278"]],
+  );
+  assert.equal(preview.gaps.length, 1);
+  assert.equal(preview.gaps[0].kind, "prior");
+  assert.equal(preview.gaps[0].detail, "TEST 9999");
+  assert.equal(recheck(input, preview).state, "stable");
+  const plan = save(input, preview);
+  const reopened = solveReference({ ...input, plan });
+  assert.deepEqual(reopened.gaps, preview.gaps);
+  const updated = structuredClone({ ...input, plan });
+  updated.catalog.publication = "new-release";
+  updated.catalog.offerings.find((o) => o.code === "TEST 1003").rules = [];
+  updated.options.heavyLimit = 2;
+  const newlyAvailable = solveReference(updated);
+  assert.deepEqual(
+    newlyAvailable.picks.map((c) => c.code),
+    ["TEST 1003"],
+  );
+  assert.equal(newlyAvailable.gaps.length, 0);
+  assert.throws(() => save(updated, preview), /stale_preview/);
+});

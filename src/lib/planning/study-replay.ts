@@ -9,7 +9,9 @@ import {
 } from "./reference-optimizer.ts";
 import type { prepareStudy, StudyInput } from "./reference-profile.ts";
 import type { StudyPlan } from "./reference-solver.ts";
-import { assignmentKey, routeIdentity } from "./study-candidate.ts";
+import { createMixCost } from "./study-mix.ts";
+import { distributionGaps } from "./degree-distribution.ts";
+import { assignmentKey, rankVector, routeIdentity } from "./study-candidate.ts";
 
 type Profile = ReturnType<typeof prepareStudy>;
 type Choice = { route: Route; problem: PlacementProblem };
@@ -99,6 +101,174 @@ export function replayChoices(
   );
 }
 
+type Finalize = (candidate: Candidate) => StudyPlan;
+
+function placements(solution: Solution) {
+  const assignment: Record<string, number> = {};
+  const campuses: Record<string, Slot["campus"]> = {};
+  for (const [code, s] of Object.entries(solution.selection))
+    if (s) {
+      assignment[code] = s.at;
+      campuses[code] = s.campus;
+    }
+  return { assignment, campuses };
+}
+
+// Recompute diagnostics from the verified selection. Replay validates load
+// and hard constraints but deliberately leaves timing and mixing unscored.
+function finish(
+  candidate: Candidate,
+  verified: Exclude<ReturnType<typeof replayAssignment>, false>,
+  finalize: Finalize,
+) {
+  const timing = Object.values(verified.selection).reduce(
+    (n, s) => n + (s?.timingCost ?? 0),
+    0,
+  );
+  const mix = createMixCost(candidate.problem)?.(verified.selection) ?? 0;
+  const load = verified.score;
+  const solution = {
+    ...candidate.solution,
+    ...verified,
+    timing,
+    mixCost: mix,
+    loadCost: load,
+    score: timing + mix + load,
+  };
+  const result = finalize({ ...candidate, solution });
+  if (result.search?.objective) {
+    const objective = {
+      ...result.search.objective,
+      timing,
+      load,
+      mix,
+      omitted: verified.omitted,
+      caution: verified.caution,
+    };
+    result.search = {
+      ...result.search,
+      objective,
+      rankVector: rankVector(result, candidate.route, solution),
+    };
+  }
+  return result;
+}
+
+// A missing elective can cast a scheduling preference on an already
+// assigned course. Once saved, that course is fixed and the preference
+// disappears. Break such ties by route identity only when all placements
+// and other issues agree, including audit, checks, and workload.
+function stableAlternative(
+  profile: Profile,
+  selected: Candidate,
+  choices: Choice[],
+  plan: StudyPlan,
+  finalize: Finalize,
+  deadline: number,
+) {
+  const pools = new Map(
+    profile.projection.tree.nodes
+      .filter(
+        (n) =>
+          n.options.length > 1 &&
+          n.rules.some((r) => r.kind === "xfromcourseset"),
+      )
+      .map((n) => [n.path, n.options]),
+  );
+  const gaps = plan.gaps.filter(
+    (g) => g.kind === "prior" && pools.get(g.path)?.includes(g.title),
+  );
+  if (!gaps.length) return plan;
+  const { assignment, campuses } = placements(selected.solution);
+  const identity = routeIdentity(selected.route);
+  const alternatives = choices
+    .filter(
+      (c) =>
+        c.route.cost === selected.route.cost &&
+        c.route.amount === selected.route.amount &&
+        c.route.count === selected.route.count,
+    )
+    .map((c) => ({ ...c, id: routeIdentity(c.route) }))
+    .filter((c) => c.id < identity)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let tried = 0;
+  for (const { route, problem } of alternatives) {
+    if (performance.now() >= deadline || tried >= 3) break;
+    const gap = gaps.find(
+      (g) => !route.needs.some((n) => n.path === g.path && n.code === g.title),
+    );
+    if (!gap) continue;
+    const replacement = route.needs.find(
+      (n) =>
+        n.path === gap.path &&
+        pools.get(n.path)!.includes(n.code) &&
+        !selected.route.needs.some((v) => v.code === n.code),
+    );
+    if (
+      !replacement ||
+      routeIdentity({
+        ...route,
+        needs: route.needs.map((n) =>
+          n === replacement ? { ...n, code: gap.title } : n,
+        ),
+      }) !== identity
+    )
+      continue;
+    tried++;
+    const verified = replayAssignment(problem, assignment, campuses);
+    if (
+      !verified ||
+      verified.requiredMissing !== selected.solution.requiredMissing ||
+      verified.omitted !== selected.solution.omitted ||
+      verified.caution !== selected.solution.caution
+    )
+      continue;
+    const extra = distributionGaps(profile, route, verified.selection);
+    const result = finish(
+      {
+        problem,
+        route: { ...route, gaps: [...route.gaps, ...extra] },
+        solution: selected.solution,
+      },
+      verified,
+      finalize,
+    );
+    const next = result.gaps.find(
+      (g) =>
+        g.kind === "prior" &&
+        g.path === gap.path &&
+        g.title === replacement.code,
+    );
+    if (!next || result.blockedByExisting || performance.now() >= deadline)
+      continue;
+    const same = (a: unknown, b: unknown) =>
+      JSON.stringify(a) === JSON.stringify(b);
+    if (
+      !same(
+        plan.gaps.filter((g) => g !== gap),
+        result.gaps.filter((g) => g !== next),
+      )
+    )
+      continue;
+    if (
+      (
+        [
+          "picks",
+          "terms",
+          "budget",
+          "degree",
+          "checks",
+          "matched",
+          "matches",
+          "sequence",
+        ] as const
+      ).every((k) => same(plan[k], result[k]))
+    )
+      return result;
+  }
+  return plan;
+}
+
 // Never put these optional variables into the beam. The selected course,
 // term, campus and assignment of every original pick must survive unchanged.
 export function fillStudySlots(
@@ -107,29 +277,34 @@ export function fillStudySlots(
   selected: Candidate | undefined,
   compile: Compile,
   plan: StudyPlan,
-  finalize: (candidate: Candidate) => StudyPlan,
+  finalize: Finalize,
   deadline = Infinity,
+  choices: Choice[] = [],
 ): StudyPlan {
   if (
     !selected ||
     plan.blockedByExisting ||
-    !plan.budget?.beyondCapacity ||
-    plan.budget.paused ||
+    !input.options.degree?.complete ||
+    input.plan.semesters.some((s) => s.courses.length) ||
+    plan.budget?.paused ||
     !plan.picks.length ||
     selected.solution.unfinished ||
     performance.now() >= deadline
   )
     return plan;
+  if (!plan.budget?.beyondCapacity)
+    return stableAlternative(
+      profile,
+      selected,
+      choices,
+      plan,
+      finalize,
+      deadline,
+    );
   const extension = extend(input, profile, selected, compile, plan.picks);
   if (!extension) return plan;
   const { problem } = extension;
-  const assignment: Record<string, number> = {};
-  const campuses: Record<string, Slot["campus"]> = {};
-  for (const [code, s] of Object.entries(selected.solution.selection))
-    if (s) {
-      assignment[code] = s.at;
-      campuses[code] = s.campus;
-    }
+  const { assignment, campuses } = placements(selected.solution);
   const free = selected.solution.loads.map((t) =>
     t.blocked
       ? 0
@@ -168,10 +343,11 @@ export function fillStudySlots(
     verified.caution > selected.solution.caution
   )
     return plan;
-  const result = finalize({
-    ...extension,
-    solution: { ...selected.solution, ...verified },
-  });
+  const result = finish(
+    { ...extension, solution: selected.solution },
+    verified,
+    finalize,
+  );
   if (
     performance.now() >= deadline ||
     result.blockedByExisting ||
