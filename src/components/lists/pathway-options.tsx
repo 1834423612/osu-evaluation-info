@@ -3,14 +3,16 @@ import { useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import {
   Sheet,
-  SheetTrigger,
   SheetHeader,
   SheetContent,
   SheetDescription,
   SheetTitle,
   SheetClose,
 } from "@/components/ui/sheet";
-import { SearchField } from "@/components/ui/search-field";
+import {
+  CourseChoiceButton,
+  CourseChoiceTools,
+} from "@/components/ui/course-choices";
 import { SubjectMark } from "@/components/planning/semester-visuals";
 import { text, type Locale } from "@/lib/i18n";
 import {
@@ -193,41 +195,9 @@ export function Alternatives(props: Props) {
               <Iconify iconify="lucide:chevron-right" size={16} />
             </button>
           )}
-          {count > 6 && (
-            <SearchField
-              appearance="field"
-              className="mt-1"
-              value={query}
-              onValueChange={(s) => {
-                search(s);
-                more(20);
-              }}
-              placeholder={t("Code or course title", "搜索课号或名称")}
-              aria-label={t("Find an alternative", "搜索备选课")}
-            />
-          )}
-          {filters.length > 1 && (
-            <div
-              className="mt-1 flex flex-wrap gap-x-3"
-              role="group"
-              aria-label={t("Filter choices", "筛选方案")}
-            >
-              {filters.map(([id, name]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="min-h-9 border-b-2 border-transparent px-1 text-meta font-medium text-muted-foreground hover:text-primary aria-pressed:border-primary aria-pressed:text-primary"
-                  aria-pressed={id === mode}
-                  onClick={() => {
-                    filter(id);
-                    more(20);
-                  }}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          )}
+          <CourseChoiceTools
+            {...{ count, query, search, filters, mode, filter, more, locale }}
+          />
         </SheetHeader>
         <div className="min-h-0 space-y-2 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
           {!shown.length && (
@@ -373,40 +343,28 @@ export function Alternatives(props: Props) {
         }
       }}
     >
-      <SheetTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-1 text-meta font-semibold text-[#584193] hover:bg-violet-50"
-          aria-label={label}
-        >
-          <Iconify iconify="lucide:arrow-left-right" size={15} />
-          {direct ? (
-            <span>
-              {t("Or ", "可换 ")}
-              {direct.codes[0]}
-              {direct.minimumGrade && (
-                <span className="ml-1.5 text-slate-600">
-                  {t("Min. ", "最低 ")}
-                  {direct.minimumGrade}
-                </span>
-              )}
-            </span>
-          ) : survey ? (
-            t("Change Survey", "换 Survey")
-          ) : hasBundles || canBuild ? (
-            t("Swap or bundle", "换课 / 拼好课")
-          ) : hasOfficial ? (
-            t("Alternatives", "可替换")
-          ) : (
-            t("Swap", "备选")
-          )}{" "}
-          {!direct && count > 0 && (
-            <span className="rounded-md bg-violet-50 px-1.5 tabular-nums">
-              {count}
-            </span>
-          )}
-        </button>
-      </SheetTrigger>
+      <CourseChoiceButton label={label} count={direct ? 0 : count}>
+        {direct ? (
+          <span>
+            {t("Or ", "可换 ")}
+            {direct.codes[0]}
+            {direct.minimumGrade && (
+              <span className="ml-1.5 text-slate-600">
+                {t("Min. ", "最低 ")}
+                {direct.minimumGrade}
+              </span>
+            )}
+          </span>
+        ) : survey ? (
+          t("Change Survey", "换 Survey")
+        ) : hasBundles || canBuild ? (
+          t("Swap or bundle", "换课 / 拼好课")
+        ) : hasOfficial ? (
+          t("Alternatives", "可替换")
+        ) : (
+          t("Swap", "备选")
+        )}
+      </CourseChoiceButton>
       <SheetContent className="w-full max-w-lg gap-0 bg-white">
         {open && choices()}
       </SheetContent>
