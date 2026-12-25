@@ -3,7 +3,7 @@ import { text, type Locale } from "@/lib/i18n";
 import type { StudyAssessment, Finding } from "@/lib/planning/study-assessment";
 import { periodLabel, type StudyPlan } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
-import type { RiskTools } from "./use-study-risk";
+import { useRiskActivity, type RiskTools } from "./use-study-risk";
 import { riskOutcome } from "./study-risk-actions";
 import type { ReviewJump } from "./study-review-panel";
 
@@ -26,6 +26,7 @@ export function StudyRiskList({
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const label = (term: string) => semesterLabel(periodLabel(term), locale);
+  const { pending, failed } = useRiskActivity(tools, "summary");
   const order = { block: 0, risk: 1, review: 2, info: 3 };
   const priorities = [...model.findings].sort(
     (a, b) =>
@@ -75,9 +76,9 @@ export function StudyRiskList({
       data-risk-state={
         risks.length
           ? "ready"
-          : tools?.failed === "auto"
+          : failed === "auto"
             ? "error"
-            : tools?.pending === "auto"
+            : pending === "auto"
               ? "loading"
               : "idle"
       }
@@ -88,18 +89,18 @@ export function StudyRiskList({
           className="flex flex-wrap items-center justify-between gap-1 text-meta text-muted-foreground"
           role="status"
         >
-          {tools.pending === "auto"
+          {pending === "auto"
             ? t("Checking key courses…", "正在试算关键课程…")
-            : tools.failed === "auto"
+            : failed === "auto"
               ? t(
                   "The check failed. Your plan is unchanged.",
                   "试算失败，原方案保持不变。",
                 )
               : t("Impact not yet verified.", "尚未验证关键课影响。")}
-          {tools.pending !== "auto" && (
+          {pending !== "auto" && (
             <button
               type="button"
-              disabled={!!tools.pending}
+              disabled={!!pending}
               className="min-h-11 cursor-pointer px-2 font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() => void tools.run(undefined, true)}
             >

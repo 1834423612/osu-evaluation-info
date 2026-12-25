@@ -1,4 +1,5 @@
 // Run against the no-dump DEV sandbox. All inputs here are synthetic.
+// PLANNING_RISK_STRESS=1 exercises five warmups and thirty measured cancels.
 import assert from "node:assert/strict";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import { mkdir } from "node:fs/promises";
@@ -639,46 +640,76 @@ async function exercise(width, locale, limit) {
             { event: "excludeTerm", extend: false },
           ],
         );
-        await page.evaluate(() => (window.sandboxProbe.fault = "hold"));
-        await missed.press("Enter");
-        const cancel = picked.locator("[data-risk-cancel]");
-        await cancel.evaluate((button) => {
-          const row = button.closest("li");
-          window.cancelTime = null;
-          button.addEventListener(
-            "click",
-            () => {
-              const start = performance.now();
-              const watch = new MutationObserver(() => {
-                if (
-                  button.isConnected ||
-                  !row.querySelector("[data-risk-missed]:enabled")
-                )
-                  return;
-                watch.disconnect();
-                window.cancelTime = performance.now() - start;
-              });
-              watch.observe(row, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-              });
-            },
-            { once: true, capture: true },
+        const stress = process.env.PLANNING_RISK_STRESS === "1";
+        const samples = [];
+        for (let cycle = 0; cycle < (stress ? 35 : 1); cycle++) {
+          await page.evaluate(() => (window.sandboxProbe.fault = "hold"));
+          await missed.press("Enter");
+          const cancel = picked.locator("[data-risk-cancel]");
+          await cancel.evaluate((button) => {
+            const row = button.closest("li");
+            window.cancelTime = null;
+            button.addEventListener(
+              "click",
+              () => {
+                const start = performance.now();
+                const watch = new MutationObserver(() => {
+                  if (
+                    button.isConnected ||
+                    !row.querySelector("[data-risk-missed]:enabled")
+                  )
+                    return;
+                  watch.disconnect();
+                  window.cancelTime = performance.now() - start;
+                });
+                watch.observe(row, {
+                  childList: true,
+                  subtree: true,
+                  attributes: true,
+                });
+              },
+              { once: true, capture: true },
+            );
+          });
+          await cancel.press("Enter");
+          await missed.waitFor();
+          await page.waitForFunction(
+            () => typeof window.cancelTime === "number",
           );
-        });
-        await cancel.press("Enter");
-        await missed.waitFor();
-        await page.waitForFunction(() => typeof window.cancelTime === "number");
-        const delta = await page.evaluate(() => window.cancelTime);
-        console.log("Cancel to interactive", width, locale, delta, "ms");
-        assert.ok(delta >= 0 && delta <= 200);
-        await page.evaluate(() => window.finishProbe());
-        assert.equal(await retry.count(), 0);
-        assert.equal(
-          await result.getAttribute("data-risk-result"),
-          "excludeTerm",
-        );
+          const delta = await page.evaluate(() => window.cancelTime);
+          samples.push(delta);
+          console.log(
+            "Cancel to interactive",
+            width,
+            locale,
+            cycle + 1,
+            delta,
+            "ms",
+          );
+          assert.ok(delta >= 0 && delta <= 200);
+          await page.evaluate(() => window.finishProbe());
+          assert.equal(await retry.count(), 0);
+          assert.equal(
+            await result.getAttribute("data-risk-result"),
+            "excludeTerm",
+          );
+        }
+        if (stress) {
+          const measured = samples.slice(5).sort((a, b) => a - b);
+          assert.equal(measured.length, 30);
+          console.log(
+            "PASS timing",
+            JSON.stringify({
+              width,
+              locale,
+              warmup: samples.slice(0, 5),
+              measurements: samples.slice(5),
+              p50: measured[14],
+              p95: measured[28],
+              max: measured[29],
+            }),
+          );
+        }
         await result.evaluate((el) =>
           el.scrollIntoView({ block: "center", behavior: "instant" }),
         );

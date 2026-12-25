@@ -5,7 +5,7 @@ import { localizedTermCode, text, type Locale } from "@/lib/i18n";
 import type { Campus } from "@/lib/planning/reference-model";
 import type { StudyEvent } from "@/lib/planning/study-counterfactual";
 import type { StudyRisk } from "@/lib/planning/study-risk";
-import type { RiskTools } from "./use-study-risk";
+import { useRiskActivity, type RiskTools } from "./use-study-risk";
 
 export function riskOutcome(row: StudyRisk, locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -248,11 +248,11 @@ export function RiskActions({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const id = useId();
   const [destination, setDestination] = useState("");
-  const { pending, failed, automatic, probes, cancel, enabled } = tools;
+  const { pending, failed } = useRiskActivity(tools, { code, term });
+  const { automatic, probes, cancel, enabled } = tools;
   const match = (e: StudyEvent) => e.code === code && e.term === term;
-  const busy = !!pending && pending !== "auto" && match(pending.event);
-  const failure =
-    failed && failed !== "auto" && match(failed.event) ? failed : null;
+  const busy = !!pending && pending !== "auto";
+  const failure = failed && failed !== "auto" ? failed : null;
   const probe = probes.find((p) => match(p.request.event));
   const row =
     probe?.result ??

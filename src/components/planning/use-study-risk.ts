@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { StudyEvent } from "@/lib/planning/study-counterfactual";
 import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
 import type { StudyRisk } from "@/lib/planning/study-risk";
@@ -12,9 +19,55 @@ type State = {
   owner: StudyPlan;
   automatic: StudyRisk[];
   probes: Probe[];
+};
+type Activity = {
   pending?: Request | "auto";
   failed?: Request | "auto";
 };
+const idle: Activity = {};
+const noSubscription = () => () => {};
+function riskActivity(owner: StudyPlan, enabled: boolean) {
+  let snapshot = idle;
+  const listeners = new Set<() => void>();
+  return {
+    owner,
+    enabled,
+    read: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    publish(next: Activity) {
+      if (snapshot === next) return;
+      snapshot = next;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+// Only the affected row needs to render when a probe starts or is cancelled.
+// Automatic checks share their status with the summary and review panel.
+export function useRiskActivity(
+  tools: RiskTools | undefined,
+  scope: "automatic" | "summary" | { code: string; term: string },
+) {
+  const activity = tools?.activity;
+  return useSyncExternalStore(
+    activity?.subscribe ?? noSubscription,
+    () => {
+      const state = activity?.read() ?? idle;
+      const request = state.pending ?? state.failed;
+      if (!request) return idle;
+      if (request === "auto") return typeof scope === "string" ? state : idle;
+      if (typeof scope === "string")
+        return scope === "summary" && !tools?.automatic.length ? state : idle;
+      const { code, term } = request.event;
+      return code === scope.code && term === scope.term ? state : idle;
+    },
+    () => idle,
+  );
+}
+
 const fresh = (owner: StudyPlan): State => ({
   owner,
   automatic: [],
@@ -41,16 +94,27 @@ export function useStudyRisk(
   const available = Number.isFinite(remainingMs)
     ? Math.max(0, Math.min(1500, remainingMs))
     : 0;
-  const current = useMemo(
-    () => (enabled && state.owner === preview ? state : fresh(preview)),
-    [enabled, preview, state],
+  const activity = useMemo(
+    () => riskActivity(preview, enabled),
+    [preview, enabled],
   );
-  const cancel = useCallback((request?: Request) => {
-    if (request && inflight.current !== request) return;
-    running.current?.abort();
-    running.current = null;
-    setState((prev) => (prev.pending ? { ...prev, pending: undefined } : prev));
-  }, []);
+  const current = useMemo(
+    () =>
+      activity.enabled && state.owner === activity.owner
+        ? state
+        : fresh(activity.owner),
+    [activity, state],
+  );
+  const cancel = useCallback(
+    (request?: Request) => {
+      if (request && inflight.current !== request) return;
+      running.current?.abort();
+      running.current = null;
+      inflight.current = undefined;
+      activity.publish(idle);
+    },
+    [activity],
+  );
   const run = useCallback(
     async (request?: Request, retry = false) => {
       if (!enabled) return;
@@ -60,11 +124,9 @@ export function useStudyRisk(
       const owner = new AbortController();
       running.current = owner;
       inflight.current = request;
-      setState((prev) => ({
-        ...(prev.owner === preview && request ? prev : fresh(preview)),
-        pending: request ?? "auto",
-        failed: undefined,
-      }));
+      if (!request) setState(fresh(preview));
+      activity.publish({ pending: request ?? "auto" });
+      let outcome = idle;
       try {
         // A forced placement addresses the destination. The result and this
         // UI still belong to the selected occurrence in the source term.
@@ -93,33 +155,29 @@ export function useStudyRisk(
         )
           throw Error("invalid");
         setState((prev) => {
-          if (prev.owner !== preview) return prev;
           if (!request)
             return { ...fresh(preview), automatic: rows.slice(0, 3) };
-          const probes = prev.probes.filter(
+          const base = prev.owner === preview ? prev : fresh(preview);
+          const probes = base.probes.filter(
             (p) => p.result.course !== hit.course || p.result.term !== hit.term,
           );
           return {
-            ...prev,
-            pending: undefined,
+            ...base,
             probes: [{ request, result: hit }, ...probes].slice(0, 5),
           };
         });
       } catch {
         if (!owner.signal.aborted && running.current === owner)
-          setState((prev) =>
-            prev.owner === preview
-              ? { ...prev, pending: undefined, failed: request ?? "auto" }
-              : prev,
-          );
+          outcome = { failed: request ?? "auto" };
       } finally {
         if (running.current === owner) {
           running.current = null;
           inflight.current = undefined;
+          activity.publish(outcome);
         }
       }
     },
-    [input, preview, enabled, available],
+    [input, preview, enabled, available, activity],
   );
   useEffect(() => {
     // Defer until the initial schedule has rendered. Strict-mode cleanup can
@@ -132,8 +190,10 @@ export function useStudyRisk(
       window.clearTimeout(timer);
       running.current?.abort();
       running.current = null;
+      inflight.current = undefined;
+      activity.publish(idle);
     };
-  }, [run, enabled, available, preview]);
+  }, [activity, run, enabled, available, preview]);
   const rows = useMemo(() => {
     const manual = current.probes.map((p) => p.result);
     return [
@@ -143,5 +203,5 @@ export function useStudyRisk(
       ...manual,
     ];
   }, [current.automatic, current.probes]);
-  return { ...current, enabled, run, cancel, rows };
+  return { ...current, enabled, run, cancel, rows, activity };
 }

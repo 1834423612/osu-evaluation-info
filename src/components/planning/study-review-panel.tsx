@@ -6,7 +6,7 @@ import { text, type Locale } from "@/lib/i18n";
 import type { StudyAssessment, Finding } from "@/lib/planning/study-assessment";
 import { periodLabel, type StudyPlan } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
-import type { RiskTools } from "./use-study-risk";
+import { useRiskActivity, type RiskTools } from "./use-study-risk";
 import { eventLabel, riskOutcome } from "./study-risk-actions";
 import { StudyRiskList } from "./study-risk-list";
 
@@ -101,6 +101,7 @@ export function StudyReviewPanel({
   jump: ReviewJump;
 }) {
   const id = useId();
+  const { pending } = useRiskActivity(tools, "automatic");
   const [open, setOpen] = useState(false);
   const [critical, setCritical] = useState(false);
   const [term, setTerm] = useState("");
@@ -278,7 +279,7 @@ export function StudyReviewPanel({
             {visible.length} / {findings.length}
           </span>
         </div>
-        {tools?.pending === "auto" && (
+        {pending === "auto" && (
           <p role="status" className="m-0 py-2 text-meta text-muted-foreground">
             {t("Checking key courses…", "正在试算关键课程…")}
           </p>
