@@ -5,6 +5,7 @@ import {
   PLAN_STORAGE_KEY,
 } from "../../src/lib/planning/model.ts";
 import assert from "node:assert/strict";
+import { record } from "./reference-fixtures.mjs";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
 
@@ -314,6 +315,88 @@ try {
       await button("Balance semesters").waitFor();
       assert.equal(await page.locator("[data-resume-study]").count(), 0);
       await unchanged();
+
+      // A missing regional offering blocks the prior calculation. Inspecting
+      // its cause must never replace the recovered schedule or run a worker.
+      const input = { plan: emptyPlan() };
+      input.plan.catalogTerm = "Autumn2026";
+      input.plan.schedule.campuses = {
+        Autumn2026: "MNS",
+        Spring2027: "MNS",
+        Autumn2027: "MNS",
+        Spring2028: "MNS",
+      };
+      record(input, "MATH 1131", "completed", "Autumn2026", 5);
+      record(input, "TEST 1100", "completed", "Autumn2026", 10);
+      record(input, "CSE 2111", "in-progress", "Spring2027", 3);
+      record(input, "ECON 2001.01", "in-progress", "Spring2027", 3);
+      record(input, "TEST 1101", "in-progress", "Spring2027", 10);
+      record(input, "CSE 1223", "planned", "Autumn2027", 3);
+      record(input, "BUSOBA 2320", "planned", "Spring2028", 3);
+      const regional = planSchema.parse(input.plan);
+      await page.evaluate(
+        ([k, v]) => localStorage.setItem(k, JSON.stringify(v)),
+        [PLAN_STORAGE_KEY, regional],
+      );
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await button("Balance semesters").click();
+      await page
+        .getByPlaceholder(/Information Systems, INFOSYS/)
+        .fill("INFOSYS-BS");
+      await page.locator("#ref-program-918").click();
+      await preview.waitFor();
+      const choose = async (name, value) => {
+        await page.getByRole("combobox", { name, exact: true }).click();
+        await page.locator('[data-choice-value="' + value + '"]').click();
+      };
+      await choose("First term at Ohio State", "1268");
+      await choose("Start planning in", "1272");
+      await choose("Target graduation", "1302");
+      await choose("Starting campus", "MNS");
+      await choose("Move to Columbus", "1288");
+      await preview.click();
+      const overview = page.locator("[data-study-overview]");
+      await overview.waitFor({ timeout: 60000 });
+      const reason = page.locator("[data-study-original-conflict]");
+      assert.ok(await reason.isVisible(), await overview.innerText());
+      const total = await overview.innerText(),
+        runs = jobs.length;
+      assert.match(total, /Projected credits/);
+      assert.equal(await button("Check original plan").count(), 0);
+      await reason.locator("summary").click();
+      assert.match(await reason.innerText(), /CSE 1223/);
+      await reason.locator("summary").press("Enter");
+      assert.equal(await overview.innerText(), total);
+      assert.equal(jobs.length, runs);
+      assert.deepEqual(
+        await page.evaluate(
+          (k) => JSON.parse(localStorage.getItem(k)),
+          PLAN_STORAGE_KEY,
+        ),
+        regional,
+      );
+
+      // A real section lock cannot be moved. Do not label the resulting
+      // subtotal as a graduation forecast or advise filling a false deficit.
+      regional.schedule.sectionChoices = {
+        Autumn2027: { "CSE 1223": ["12345"] },
+      };
+      await page.evaluate(
+        ([k, v]) => localStorage.setItem(k, JSON.stringify(v)),
+        [PLAN_STORAGE_KEY, regional],
+      );
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await overview.waitFor({ timeout: 60000 });
+      assert.equal(
+        await overview.getAttribute("data-study-overview"),
+        "blocked",
+      );
+      assert.match(await overview.innerText(), /Schedule incomplete/);
+      assert.doesNotMatch(
+        await overview.innerText(),
+        /Projected credits|credits still needed/,
+      );
+      assert.equal(await reason.count(), 0);
     }
     assert.deepEqual(errors, []);
     console.log("PASS study preview recovery", width, locale);

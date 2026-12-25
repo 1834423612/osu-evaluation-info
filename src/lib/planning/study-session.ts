@@ -50,7 +50,12 @@ const inputs = z.object({
     maxHeavy: z.number().int(),
   }),
   useSequence: z.boolean().default(false),
-  mode: z.enum(["auto", "later", "original"]).nullable().default(null),
+  // An older client could expose the failed initial attempt as a result.
+  mode: z
+    .enum(["auto", "later", "original"])
+    .transform((v) => (v === "original" ? ("auto" as const) : v))
+    .nullable()
+    .default(null),
 });
 export type StudyDraft = z.infer<typeof inputs>;
 const saved = inputs.extend({

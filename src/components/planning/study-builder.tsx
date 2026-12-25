@@ -14,7 +14,7 @@ import { resolveStudyCampuses } from "@/lib/planning/study-campus-choice";
 import {
   previewStudy,
   replayDraftMove,
-  type DraftMove,
+  type StudyJob,
 } from "@/lib/planning/study-draft-move";
 import {
   rememberStudy,
@@ -24,6 +24,7 @@ import {
   markActiveStudy,
 } from "@/lib/planning/study-session";
 import { StudySettings } from "./study-settings";
+import { homeFor } from "@/lib/planning/study-campus";
 import { automaticMatches } from "@/lib/planning/study-save";
 import { StudyCourseLinks } from "./study-course-links";
 import { initialPace, parsePace } from "./study-pace";
@@ -43,7 +44,6 @@ import {
   applyReferenceSchedule,
   readyProposal,
   periodLabel,
-  type StudyPlan,
   type StudyInput,
 } from "@/lib/planning/reference-solver";
 import { runStudyWorker } from "./study-worker-client";
@@ -59,12 +59,9 @@ type Props = {
   updateGoal: (p: Plan) => void;
   save: (p: Plan, copy: boolean, title: string) => void;
 };
-type Job = {
-  move?: DraftMove;
+type Job = StudyJob & {
   restored?: boolean;
   id: string;
-  input: StudyInput;
-  preview: StudyPlan;
 };
 export function StudyBuilder({
   locale,
@@ -79,7 +76,7 @@ export function StudyBuilder({
   const [draft] = useState(() => recalledStudy(scope, plan, tree));
   const [useSequence, setUseSequence] = useState(draft?.useSequence ?? false);
   const [remember, setRemember] = useState(!!draft);
-  const [mode, setMode] = useState<"auto" | "original" | "later" | null>(
+  const [mode, setMode] = useState<"auto" | "later" | null>(
     draft?.mode ?? null,
   );
   const [runNumber, rerun] = useState(0);
@@ -136,7 +133,7 @@ export function StudyBuilder({
       form,
       pace,
       useSequence,
-      mode: mode === "original" ? "auto" : mode,
+      mode,
     });
     queueMicrotask(() => setCached(ok));
   }, [scope, plan, tree, form, pace, useSequence, mode, remember, visible]);
@@ -227,7 +224,7 @@ export function StudyBuilder({
       head.current?.scrollIntoView({ block: "start" });
     });
   }
-  function generate(next: "auto" | "original" | "later" = "auto") {
+  function generate(next: "auto" | "later" = "auto") {
     if (!request || pending || status === "saving") return;
     setRemember(true);
     scrollNext.current = true;
@@ -272,10 +269,7 @@ export function StudyBuilder({
       if (useSequence) input.sequence = await loadSequence(input, c.signal);
       if (c.signal.aborted) return;
       const run = (trial: StudyInput) => runStudyWorker(trial, c.signal);
-      const result: Omit<Job, "id"> =
-        mode === "original"
-          ? { input, preview: await run(input) }
-          : await previewStudy(input, run, plan, mode === "auto");
+      const result = await previewStudy(input, run, plan, mode);
       if (c.signal.aborted) return;
       setJob({ id, ...result, restored: !jump });
       if (jump) showPreview();
@@ -583,7 +577,7 @@ export function StudyBuilder({
         {current && preview && (
           <>
             {!move && goalControl}
-            {mode !== "auto" && (
+            {mode === "later" && move && (
               <Button
                 type="button"
                 onClick={() => generate("auto")}
@@ -601,7 +595,6 @@ export function StudyBuilder({
             {move && (
               <div
                 data-study-draft-move={move.visit ? "visit" : "later"}
-                role="status"
                 className="grid min-w-0 gap-2 rounded-xl border border-[#cadbeb] bg-[#f1f6fc] p-3 text-control text-[#253f65] sm:p-4"
               >
                 <strong className="flex flex-wrap items-center gap-x-2 gap-y-1 text-card-title font-semibold wrap-anywhere">
@@ -632,28 +625,67 @@ export function StudyBuilder({
                         "原校区缺少同季开课记录。延后这门课可为先修课腾出位置。你也可以在班次公布后核对更早的跨校或线上选择。",
                       )}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  {move.visit && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-auto min-h-11 whitespace-normal"
-                      disabled={active}
-                      onClick={() => void generate("later")}
-                    >
-                      {t("Try a later term", "改为延后修读")}
-                    </Button>
-                  )}
+                {move.visit && mode === "later" && (
+                  <p className="m-0 rounded-lg bg-white/70 px-3 py-2 font-medium">
+                    {t(
+                      "No later term worked as well with your current settings. The cross-campus suggestion is still shown.",
+                      "按当前条件，延后修读无法排出同样完整的课表。已保留跨校建议。",
+                    )}
+                  </p>
+                )}
+                {move.visit && mode !== "later" && (
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-11 whitespace-normal"
+                    className="h-auto min-h-11 w-fit whitespace-normal"
                     disabled={active}
-                    onClick={() => void generate("original")}
+                    onClick={() => generate("later")}
                   >
-                    {t("Check original plan", "按原方案重新核对")}
+                    {t("Try a later term", "改为延后修读")}
                   </Button>
-                </div>
+                )}
+                <details
+                  data-study-original-conflict=""
+                  className="border-t border-[#cadbeb]"
+                >
+                  <summary className="cursor-pointer rounded-sm py-3 font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                    {t("Why adjust this course?", "为什么要调整这门课？")}
+                  </summary>
+                  <div className="grid min-w-0 gap-1 pb-1 leading-relaxed">
+                    <strong className="font-semibold">
+                      {t("Original schedule", "原安排")} · {move.code} ·{" "}
+                      {period(move.from)} ·{" "}
+                      {localizedCampus(
+                        homeFor(current.input, move.from),
+                        locale,
+                      )}
+                    </strong>
+                    <p className="m-0">
+                      {t(
+                        "The original campus has no matching same-season offering. Without a credit estimate for this course, the planner could not schedule the remaining courses.",
+                        "原校区缺少这门课的同季开课记录。学分无法估算，系统就无法继续安排后续课程。",
+                      )}
+                    </p>
+                    {!!current.originalPrerequisites?.length && (
+                      <p className="m-0">
+                        {t(
+                          "Prerequisites to check in the original schedule",
+                          "原安排中先修条件待核对的课程",
+                        )}{" "}
+                        ·{" "}
+                        {current.originalPrerequisites.join(
+                          locale === "zh" ? "、" : ", ",
+                        )}
+                      </p>
+                    )}
+                    <p className="m-0 text-meta">
+                      {t(
+                        "Only the preview has changed. Your original plan is unchanged.",
+                        "调整只用于本次预览，原课表保持不变。",
+                      )}
+                    </p>
+                  </div>
+                </details>
               </div>
             )}
             {preview.blockedByExisting && (

@@ -16,6 +16,41 @@ export function StudyOverview({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const b = preview.budget;
   if (!b || !input.options.degree) return null;
+  if (preview.blockedByExisting) {
+    return (
+      <section
+        data-study-overview="blocked"
+        className="grid gap-2 rounded-lg border border-border bg-card p-4 text-control"
+      >
+        <h4 className="m-0 text-card-title font-semibold">
+          {t("Schedule incomplete", "排课尚未完成")}
+        </h4>
+        <p className="m-0 leading-relaxed">
+          {t(
+            "The planner stopped before adding suggestions. Check the conflicts below to finish your projection.",
+            "课程冲突使后续课程暂时无法排入。请先处理下方冲突，再查看毕业学分预测。",
+          )}
+        </p>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+          <span>
+            {t("Earned", "已获得")} <strong>{b.earned}</strong>
+          </span>
+          {b.carry > 0 && (
+            <span>
+              {t("In progress before start", "开始前在修")}{" "}
+              <strong>{b.carry}</strong>
+            </span>
+          )}
+          <span>
+            {t("Already on your plan", "已有安排")} <strong>{b.placed}</strong>
+          </span>
+          <span>
+            {t("Credit target", "学分目标")} <strong>{b.goal}</strong>
+          </span>
+        </div>
+      </section>
+    );
+  }
   const target = studyDegreeTarget(
     input.tree,
     input.options.degree,

@@ -209,6 +209,17 @@ test("a v1 blocked preview migrates only settings and cannot come back after res
   assert.equal(controls.pace.challenge, "MATH");
   assert.equal(controls.preview, undefined);
   assert.ok(rememberStudy(scope, plan, tree, controls, store));
+  const key = [...map.keys()][0];
+  const previous = JSON.parse(map.get(key)).items;
+  previous[0].mode = "original";
+  map.set(
+    key,
+    JSON.stringify({ items: previous, check: studyStamp(previous) }),
+  );
+  const reopened = recalledStudy(scope, plan, tree, store);
+  assert.equal(reopened.mode, "auto");
+  assert.equal(reopened.form.limit, "17");
+  assert.equal(reopened.pace.challenge, "MATH");
   assert.doesNotMatch(JSON.stringify([...map]), /65\.5|hidden|personal|stale/);
   for (let i = 1; i <= 6; i++)
     assert.ok(

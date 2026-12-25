@@ -235,11 +235,22 @@ for (const campus of ["MNS", "LMA", "MRN", "NWK", "WST"]) {
       assert.equal(again.blockedByExisting, undefined);
       assert.equal(again.picks.length, 0);
       assert.equal(again.budget.projected, job.preview.budget.projected);
-      const later = await previewStudy(f, solveReference, f.plan, false);
+      const later = await previewStudy(f, solveReference, f.plan, "later");
       assert.equal(later.move.to, "1288");
     },
   );
 }
+test("trying an unavailable later term keeps the legal visit and its credit estimate", async () => {
+  const f = secondYear();
+  // The only later years are still at the regional campus, which lacks this course.
+  f.options.campuses = {};
+  const normal = await previewStudy(f, solveReference);
+  assert.equal(normal.move?.visit, true);
+  const later = await previewStudy(f, solveReference, f.plan, "later");
+  assert.equal(later.move?.visit, true);
+  assert.equal(later.preview.budget.projected, normal.preview.budget.projected);
+  assert.ok(!later.preview.blockedByExisting);
+});
 test("a visit never bypasses the entry year, prior credit evidence, home majority or load limit", async () => {
   for (const change of [
     (f) => (f.options.degree.entry = "1272"),
@@ -435,7 +446,7 @@ test("a second report with a conflicting term, status or lock still blocks a dra
 test("an undated planned audit echo keeps its original data and never gets a new placement", async () => {
   const f = repeatedReports(secondYear(), true),
     undated = f.plan.semesters.at(-1);
-  const job = await previewStudy(f, solveReference, f.plan, false);
+  const job = await previewStudy(f, solveReference, f.plan, "later");
   assert.equal(job.move?.to, "1288");
   assert.deepEqual(job.input.plan.semesters.at(-1), undated);
   assert.equal(job.input.plan.schedule.placements.length, 2);
@@ -487,9 +498,15 @@ test("a seven-term degree preview recovers from 65.5 of 121 without dropping a l
   assert.equal(strict.budget.projected, 65.5);
   assert.equal(strict.picks.length, 0);
   for (const visit of [true, false]) {
-    const job = await previewStudy(f, solveReference, board, visit);
+    const job = await previewStudy(
+      f,
+      solveReference,
+      board,
+      visit ? "auto" : "later",
+    );
     const { preview } = job;
     assert.equal(job.move?.to, visit ? "1278" : "1288");
+    assert.ok(job.originalPrerequisites.includes(business));
     assert.equal(preview.budget.projected, 121);
     assert.equal(preview.budget.remaining, 0);
     assert.deepEqual(preview.gaps, []);

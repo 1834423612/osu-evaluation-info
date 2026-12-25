@@ -191,13 +191,18 @@ export function replayDraftMove(
   return { ...input, plan: next };
 }
 
-type StudyJob = { input: StudyInput; preview: StudyPlan; move?: DraftMove };
+export type StudyJob = {
+  input: StudyInput;
+  preview: StudyPlan;
+  move?: DraftMove;
+  originalPrerequisites?: string[];
+};
 
 export async function previewStudy(
   input: StudyInput,
   run: (input: StudyInput) => Promise<StudyPlan> | StudyPlan,
   original: Plan = input.plan,
-  allowVisit = true,
+  preference: "auto" | "later" = "auto",
 ): Promise<StudyJob> {
   const preview = await run(input);
   const unchanged = { input, preview };
@@ -216,8 +221,18 @@ export async function previewStudy(
   if (!from) return unchanged;
   let tried = 0;
   let best: StudyJob | undefined;
-  for (const to of periods) {
-    if (to < from || (to === from && !allowVisit)) continue;
+  const originalPrerequisites = [
+    ...new Set(
+      preview.gaps.filter((g) => g.kind === "prior").map((g) => g.title),
+    ),
+  ];
+  // Do not replace a viable schedule with the blocked baseline when the
+  // student tries a later term. A visit must still pass the same checks.
+  const candidates = periods.filter((t) => t > from);
+  if (preference === "later") candidates.push(from);
+  else candidates.unshift(from);
+  for (const to of candidates) {
+    if (to !== from && tried >= 3) continue;
     const move: DraftMove = {
       code: issue.title,
       from,
@@ -230,6 +245,7 @@ export async function previewStudy(
     } catch {
       continue;
     }
+    if (!move.visit) tried++;
     // Each trial uses the same strict solver, including every existing lock.
     const result = await run(trial);
     if (
@@ -247,10 +263,9 @@ export async function previewStudy(
           (result.budget?.remaining ?? 0) <
             (best.preview.budget?.remaining ?? 0))
       )
-        best = { input: trial, preview: result, move };
+        best = { input: trial, preview: result, move, originalPrerequisites };
       if (!result.gaps.length && !result.budget?.remaining) return best;
     }
-    if (!move.visit && ++tried >= 3) break;
   }
   return best ?? unchanged;
 }
