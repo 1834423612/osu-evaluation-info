@@ -1,0 +1,29 @@
+name: Check OSU college entry requirements
+
+on:
+  schedule:
+    - cron: "37 6 * * 1"
+      timezone: "America/New_York"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: osu-college-entry
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 24 and pinned pnpm
+        run: bash scripts/ci/setup-catalog-runtime.sh
+      - name: Install runtime dependencies
+        run: pnpm install --prod --frozen-lockfile
+      - name: Compare published requirements with the reviewed snapshot
+        run: node scripts/planning/college-entry.mjs

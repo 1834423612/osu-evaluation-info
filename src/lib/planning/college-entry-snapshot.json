@@ -1,0 +1,540 @@
+{
+  "urls": {
+    "colleges": "https://oaa.osu.edu/about-office/campuses-and-colleges",
+    "current": "https://exploration.osu.edu/student-resources/declaring-a-major-or-premajor/",
+    "transfer": "https://undergrad.osu.edu/apply/transfer/admission-criteria/enrollment-criteria",
+    "fisher": "https://fisher.osu.edu/undergraduate/admissions/current-buckeyes",
+    "external": "https://fisher.osu.edu/undergraduate/admissions/future-students",
+    "campus": "https://campuschange.osu.edu/process.html",
+    "criteria": "https://exploration.osu.edu/exploring/exploring-your-academic-options/majors-by-criteria-to-enter/"
+  },
+  "colleges": [
+    "College of Arts and Sciences",
+    "Max M. Fisher College of Business",
+    "College of Dentistry",
+    "College of Education and Human Ecology",
+    "College of Engineering",
+    "College of Food, Agricultural, and Environmental Sciences",
+    "John Glenn College of Public Affairs",
+    "Michael E. Moritz College of Law",
+    "College of Medicine",
+    "College of Nursing",
+    "College of Optometry",
+    "College of Pharmacy",
+    "College of Public Health",
+    "College of Social Work",
+    "College of Veterinary Medicine"
+  ],
+  "current": [
+    {
+      "name": "Architecture",
+      "signals": [
+        "application",
+        "advising",
+        "gpa"
+      ],
+      "fingerprint": "4e62b31277c8357e6795"
+    },
+    {
+      "name": "Arts and Sciences",
+      "signals": [
+        "session",
+        "application",
+        "advising",
+        "portfolio",
+        "audition",
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "16c93dec710b6890f894"
+    },
+    {
+      "name": "Fisher College of Business",
+      "signals": [
+        "application",
+        "gpa"
+      ],
+      "fingerprint": "af83f81a0d76b2001b7e"
+    },
+    {
+      "name": "Dental Hygiene",
+      "signals": [
+        "advising",
+        "premajor",
+        "prerequisites",
+        "gpa"
+      ],
+      "fingerprint": "111f633802457a1fa357"
+    },
+    {
+      "name": "Education and Human Ecology",
+      "signals": [
+        "advising",
+        "premajor"
+      ],
+      "fingerprint": "6f608467056b67edbbf0"
+    },
+    {
+      "name": "Engineering",
+      "signals": [
+        "advising",
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "dc9f64e6ddc560f63017"
+    },
+    {
+      "name": "Environment and Natural Resources",
+      "signals": [
+        "gpa"
+      ],
+      "fingerprint": "dc1a145d2a142771e747"
+    },
+    {
+      "name": "Food, Agricultural, and Environmental Sciences",
+      "signals": [
+        "advising",
+        "gpa"
+      ],
+      "fingerprint": "de0b502600f05b0c7a90"
+    },
+    {
+      "name": "Health and Rehabilitation Sciences",
+      "signals": [
+        "session",
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "57bc178108e2d99f9b96"
+    },
+    {
+      "name": "Nursing",
+      "signals": [
+        "application",
+        "advising",
+        "prerequisites",
+        "gpa"
+      ],
+      "fingerprint": "23c1459e09bc9de706c2"
+    },
+    {
+      "name": "Pharmacy",
+      "signals": [
+        "advising",
+        "gpa"
+      ],
+      "fingerprint": "c59473882d9d481fea4a"
+    },
+    {
+      "name": "John Glenn College of Public Affairs",
+      "signals": [
+        "advising",
+        "gpa"
+      ],
+      "fingerprint": "d037ceab7f5dc7cd3ee6"
+    },
+    {
+      "name": "Public Health",
+      "signals": [
+        "advising"
+      ],
+      "fingerprint": "936d9b69c64845a1f68e"
+    },
+    {
+      "name": "Social Work",
+      "signals": [
+        "advising",
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "6cf6512960ff1846dcd7"
+    }
+  ],
+  "transfer": [
+    {
+      "name": "Architecture, Knowlton School",
+      "signals": [
+        "portfolio",
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "92ebecaacd444ee224f0"
+    },
+    {
+      "name": "Arts and Sciences, College of",
+      "signals": [
+        "audition",
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "3196b21ad8c546144e4c"
+    },
+    {
+      "name": "Business, Fisher College of",
+      "signals": [],
+      "fingerprint": "99c541024669fc411535"
+    },
+    {
+      "name": "Chase Center for Civics, Culture and Society",
+      "signals": [],
+      "fingerprint": "0d703ea8cea98b88ce02"
+    },
+    {
+      "name": "Dental Hygiene, Division of",
+      "signals": [
+        "application",
+        "premajor",
+        "prerequisites"
+      ],
+      "fingerprint": "6de43ebe01c656bcfc77"
+    },
+    {
+      "name": "Education and Human Ecology, College of",
+      "signals": [
+        "premajor"
+      ],
+      "fingerprint": "be96fdcd6e405174938c"
+    },
+    {
+      "name": "Engineering, College of",
+      "signals": [
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "7a35fea0741d2c637019"
+    },
+    {
+      "name": "Environment and Natural Resources, School of",
+      "signals": [],
+      "fingerprint": "6867cce2c03f753f3970"
+    },
+    {
+      "name": "Food, Agricultural and Environmental Sciences, College of",
+      "signals": [
+        "premajor"
+      ],
+      "fingerprint": "c0a85a157954fd3d7203"
+    },
+    {
+      "name": "Health and Rehabilitation Sciences, School of",
+      "signals": [
+        "application",
+        "premajor",
+        "prerequisites",
+        "gpa"
+      ],
+      "fingerprint": "55a0dc74cd53aea1973d"
+    },
+    {
+      "name": "Nursing, College of",
+      "signals": [
+        "application",
+        "gpa"
+      ],
+      "fingerprint": "3c2f55e50d2319421c43"
+    },
+    {
+      "name": "Pharmacy, College of",
+      "signals": [
+        "gpa"
+      ],
+      "fingerprint": "884ecd027efbfdd59c42"
+    },
+    {
+      "name": "Public Affairs, John Glenn College of",
+      "signals": [],
+      "fingerprint": "b7833ab0efac53c30690"
+    },
+    {
+      "name": "Public Health, College of",
+      "signals": [
+        "application",
+        "premajor",
+        "prerequisites",
+        "gpa"
+      ],
+      "fingerprint": "46913ff7b4034257909b"
+    },
+    {
+      "name": "Social Work, College of",
+      "signals": [
+        "premajor",
+        "gpa"
+      ],
+      "fingerprint": "c06972766f2ee99c7de8"
+    },
+    {
+      "name": "University Exploration",
+      "signals": [
+        "application"
+      ],
+      "fingerprint": "797adf661ed2e703e15e"
+    }
+  ],
+  "fisher": {
+    "course": "BUSADM 1200",
+    "credits": 1,
+    "duration": 2,
+    "notice": 4,
+    "gpa": "3.10",
+    "hours": 26,
+    "graded": 12,
+    "windows": {
+      "autumn": [
+        5,
+        1,
+        6,
+        1
+      ],
+      "spring": [
+        8,
+        15,
+        9,
+        15
+      ],
+      "summer": [
+        1,
+        1,
+        1,
+        31
+      ]
+    },
+    "fingerprint": "5e00ba94389dcc1d3562"
+  },
+  "external": {
+    "hours": 26,
+    "gpa": "3.10",
+    "internationalMaxExclusive": 60,
+    "fingerprint": "fd06e0723c2cc6928d83"
+  },
+  "campus": {
+    "hours": 30,
+    "gpa": "2.0",
+    "fingerprint": "591a2272891ff63f0126"
+  },
+  "criteria": {
+    "groups": [
+      {
+        "type": "open",
+        "gpa": null,
+        "majorGpa": null,
+        "names": [
+          "Air Transportation premajor",
+          "Arts Management",
+          "Communication premajor",
+          "Economics",
+          "Geographic Information Science",
+          "International Studies - World Economy & Business specialization",
+          "Leadership",
+          "Mathematics",
+          "Public Management, Leadership and Policy",
+          "Public Policy Analysis",
+          "Statistics",
+          "Astronomy and Astrophysics",
+          "Anthropological Sciences",
+          "Atmospheric Sciences",
+          "Biochemistry",
+          "Biology",
+          "Chemistry",
+          "Earth Science",
+          "Evolution and Ecology",
+          "Linguistics",
+          "Microbiology",
+          "Molecular Genetics",
+          "Physics",
+          "Zoology",
+          "Medical Anthropology",
+          "Psychology",
+          "Speech and Hearing Science",
+          "African American and African Studies",
+          "American Sign Language: Applied Communication and Community Studies",
+          "Arabic",
+          "Chinese",
+          "Classics",
+          "Comparative Studies",
+          "Criminology and Criminal Justice Studies",
+          "English",
+          "Film Studies",
+          "French",
+          "German",
+          "Geography",
+          "Hebrew and Jewish Studies",
+          "History",
+          "History of Art",
+          "International Studies premajor",
+          "Islamic Studies",
+          "Italian",
+          "Japanese",
+          "Korean",
+          "Modern Greek",
+          "Philosophy",
+          "Philosophy, Politics and Economics",
+          "Political Science",
+          "Portuguese",
+          "Religious Studies",
+          "Romance Studies",
+          "Russian",
+          "Sociology",
+          "Spanish",
+          "Theatre",
+          "Women's, Gender and Sexuality Studies",
+          "World Literatures",
+          "World Politics",
+          "Art premajor",
+          "Music (Bachelor of Arts)"
+        ]
+      },
+      {
+        "type": "gpa",
+        "gpa": "2.0",
+        "majorGpa": null,
+        "names": [
+          "Agribusiness and Applied Economics",
+          "Agricultural Communication",
+          "Agricultural Systems Management",
+          "City and Regional Planning",
+          "Communication - Analysis and Engagement specialization",
+          "Community Leadership",
+          "Construction Systems Management",
+          "Consumer and Family Financial Services",
+          "Engineering Technology",
+          "Environment, Economy, Development and Sustainability",
+          "Fashion and Retail Studies",
+          "Food Business Management",
+          "Hospitality Management",
+          "Human Nutrition - Nutrition in Industry",
+          "Industrial and Systems Engineering",
+          "Natural Resource Management",
+          "Professional Golf Management",
+          "Aviation",
+          "Agricultural Engineering",
+          "Agriscience Education",
+          "Animal Sciences",
+          "Biological Engineering",
+          "Chemical Engineering",
+          "Civil Engineering",
+          "Computer & Information Sciences",
+          "Computer Science & Engineering",
+          "Ecological Engineering",
+          "Electrical and Computer Engineering",
+          "Engineering Physics",
+          "Entomology",
+          "Environmental Engineering",
+          "Environmental Policy and Decision Making",
+          "Environmental Science",
+          "Food Engineering",
+          "Food Science and Technology",
+          "Forestry, Fisheries and Wildlife",
+          "Horticulture and Crop Science",
+          "Human Nutrition - Nutrition Sciences",
+          "Materials Science and Engineering",
+          "Plant Pathology",
+          "Welding Engineering",
+          "Health Promotion, Nutrition and Exercise Science",
+          "Human Development and Family Science",
+          "Human Nutrition - Dietetics",
+          "Public Health premajor",
+          "RN-to-BSN completion program in Nursing",
+          "Social Work",
+          "Child and Youth Studies",
+          "Civics, Law and Leadership"
+        ]
+      },
+      {
+        "type": "gpa",
+        "gpa": "2.5",
+        "majorGpa": null,
+        "names": [
+          "Communication - Strategic Communication specialization",
+          "Communication - Communication Technology specialization",
+          "Pharmaceutical Sciences",
+          "Environmental Public Health",
+          "Health Sciences",
+          "Public Health Methods",
+          "Public Health Sociology",
+          "Journalism",
+          "Primary Education (K - grade 5) with Visual Impairment License",
+          "Architecture premajor",
+          "Landscape Architecture premajor"
+        ]
+      },
+      {
+        "type": "gpa",
+        "gpa": "2.5",
+        "majorGpa": "2.75",
+        "names": [
+          "Sport Industry",
+          "Exercise Science Education",
+          "Integrated Language Arts/English Education",
+          "Integrated Social Studies",
+          "Middle Childhood Education",
+          "Primary Education (K - grade 5)",
+          "Science and Mathematics Education",
+          "Special Education",
+          "Teaching English to Speakers of Other Languages"
+        ]
+      },
+      {
+        "type": "application",
+        "gpa": null,
+        "majorGpa": null,
+        "names": [
+          "Actuarial Science",
+          "Business - Accounting",
+          "Business - Aviation Management",
+          "Business - Business Management",
+          "Business - Economics",
+          "Business - Finance",
+          "Business - Human Resources",
+          "Business - Information Systems",
+          "Business - International Business",
+          "Business - Logistics Management",
+          "Business - Marketing",
+          "Business - Operations Management",
+          "Business - Real Estate",
+          "Data Analytics",
+          "Professional Pilot track of Air Transportation major",
+          "Dental Hygiene",
+          "Health Information Management & Systems",
+          "Medical Laboratory Science",
+          "Neuroscience",
+          "Nursing",
+          "Radiologic Sciences and Therapy",
+          "Respiratory Therapy",
+          "Architecture",
+          "Landscape Architecture",
+          "Music (audition + music theory placement test)"
+        ]
+      },
+      {
+        "type": "portfolio",
+        "gpa": null,
+        "majorGpa": null,
+        "names": [
+          "Art Education",
+          "Art",
+          "Moving-Image Production"
+        ]
+      },
+      {
+        "type": "audition",
+        "gpa": null,
+        "majorGpa": null,
+        "names": [
+          "Music Education",
+          "Dance",
+          "Music, Bachelor's of Science"
+        ]
+      },
+      {
+        "type": "petition",
+        "gpa": null,
+        "majorGpa": null,
+        "names": [
+          "Design"
+        ]
+      }
+    ],
+    "fingerprint": "6240eca6e8e043f54c4c"
+  }
+}
