@@ -7,9 +7,15 @@ import {
 } from "../timetable/export.ts";
 import { studyPages, type StudyDocument } from "./study-export.ts";
 
-// The same 2x landscape Letter pages are used for preview, PNG and PDF.
-export async function studyImages(plan: StudyDocument, locale: Locale) {
+// The PNG export retains its landscape Letter canvas.
+export async function studyImages(
+  plan: StudyDocument,
+  locale: Locale,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
   await document.fonts.ready;
+  signal?.throwIfAborted();
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { program, degreeTarget, terms, review } = plan;
   const ink = "#282331",

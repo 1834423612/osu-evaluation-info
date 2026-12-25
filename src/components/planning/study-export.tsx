@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image.js";
-import { useEffect, useMemo, useState } from "react";
+import { scenarioId } from "@/lib/planning/study-session";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -15,7 +16,7 @@ import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
 type Props = { input: StudyInput; preview: StudyPlan; locale: Locale };
 type Format = "pdf" | "png" | "json";
 type Version = "v1" | "v2";
-type Sheet = { plan: StudyDocument; images: string[] | null };
+type Sheet = { plan: StudyDocument; images: string[] | null; blob?: Blob };
 
 export function StudyExport({ input, preview, locale }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -47,7 +48,7 @@ export function StudyExport({ input, preview, locale }: Props) {
       >
         {open && (
           <Preview
-            key={preview.key + locale}
+            key={preview.key + ":" + scenarioId(preview) + ":" + locale + ":v2"}
             input={input}
             preview={preview}
             locale={locale}
@@ -58,12 +59,44 @@ export function StudyExport({ input, preview, locale }: Props) {
   );
 }
 
-function Preview({ input, preview, locale }: Props) {
+function Preview(props: Props) {
+  // Late risk replies belong to the next opening. Each format in this dialog
+  // describes the same immutable assignment and set of public findings.
+  const [{ input, preview, locale }] = useState(props);
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const plan = useMemo(
-    () => studyExport(input, preview, locale),
-    [input, preview, locale],
+  const plan = useMemo(() => {
+    try {
+      return studyExport(input, preview, locale);
+    } catch {
+      return null;
+    }
+  }, [input, preview, locale]);
+  if (!plan)
+    return (
+      <p role="alert" className="rounded-lg bg-muted p-4 text-control">
+        {t(
+          "This preview could not be verified. Close the dialog and recalculate before exporting.",
+          "当前预览未通过核验。请关闭窗口，重新排课后再导出。",
+        )}
+      </p>
+    );
+  return <Formats {...{ input, preview, locale, plan }} />;
+}
+function Formats({
+  input,
+  preview,
+  locale,
+  plan,
+}: Props & { plan: StudyDocument }) {
+  const downloads = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      downloads.current?.abort();
+    },
+    [],
   );
+  const t = (en: string, zh: string) => text(locale, en, zh);
+
   const [format, setFormat] = useState<Format>("json");
   const [request, setRequest] = useState<{ version: Version }>({
     version: "v2",
@@ -80,7 +113,7 @@ function Preview({ input, preview, locale }: Props) {
   const error = saves[key] === "failed";
   const [page, setPage] = useState(0);
   const [zoom, setZoom] = useState(false);
-  const [viewed, setViewed] = useState<string>();
+  const [viewed, setViewed] = useState<{ sheet: Sheet; page: number }>();
   const json = useMemo(() => {
     if (format !== "json") return null;
     try {
@@ -97,27 +130,47 @@ function Preview({ input, preview, locale }: Props) {
   const render = format === "json" ? undefined : sheets[format];
   const images = render?.plan === plan ? render.images : undefined;
   const current = Math.min(page, (images?.length ?? 1) - 1);
-  const canSave = !!json || (!!images && viewed === images[current]);
+  const canSave =
+    !!json ||
+    (!!images &&
+      viewed?.sheet === render &&
+      viewed?.page === current &&
+      (format === "png" || !!render?.blob));
   useEffect(() => {
     if (format === "json" || images !== undefined) return;
-    let active = true;
-    function finish(images: string[] | null) {
-      if (active)
-        setSheets((prev) => ({ ...prev, [format]: { plan, images } }));
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function prepare(): Promise<Sheet> {
+      if (format === "pdf") {
+        const doc = studyExportV2(input, preview, locale);
+        const [{ createStudyPdf }, { previewStudyPdf }] = await Promise.all([
+          import("@/lib/planning/study-pdf"),
+          import("@/lib/planning/study-pdf-preview"),
+        ]);
+        signal.throwIfAborted();
+        const blob = await createStudyPdf(doc, signal);
+        const images = await previewStudyPdf(blob, signal);
+        return { blob, images, plan };
+      }
+      const { studyImages } = await import("@/lib/planning/study-export-sheet");
+      signal.throwIfAborted();
+      return { plan, images: await studyImages(plan, locale, signal) };
     }
-    void import("@/lib/planning/study-export-sheet")
-      .then(({ studyImages }) => (active ? studyImages(plan, locale) : null))
-      .then(finish, () => finish(null));
-    return () => {
-      active = false;
-    };
-  }, [plan, locale, format, images]);
+    function finish(sheet: Sheet) {
+      if (!signal.aborted) setSheets((prev) => ({ ...prev, [format]: sheet }));
+    }
+    void prepare().then(finish, () => finish({ plan, images: null }));
+    return () => controller.abort();
+  }, [plan, input, preview, locale, format, images]);
 
   async function download() {
-    if (saving || !canSave) return;
+    if (saving || !canSave || downloads.current) return;
+    const task = new AbortController();
+    downloads.current = task;
     setSaves((prev) => ({ ...prev, [key]: "saving" }));
     try {
       const { saveSchedule, saveBlob } = await import("@/lib/timetable/export");
+      task.signal.throwIfAborted();
       const file =
         "WahO-Study-Plan" +
         (plan.terms.length
@@ -131,11 +184,17 @@ function Preview({ input, preview, locale }: Props) {
           new Blob([json], { type: "application/json;charset=utf-8" }),
           file + "-" + version + ".json",
         );
-      else if (format !== "json" && images)
-        await saveSchedule({ images, file }, format, current);
-      setSaves((prev) => ({ ...prev, [key]: undefined }));
+      else if (format === "pdf" && render?.blob)
+        saveBlob(render.blob, file + ".pdf");
+      else if (format === "png" && images)
+        await saveSchedule({ images, file }, "png", current);
+      if (!task.signal.aborted)
+        setSaves((prev) => ({ ...prev, [key]: undefined }));
     } catch {
-      setSaves((prev) => ({ ...prev, [key]: "failed" }));
+      if (!task.signal.aborted)
+        setSaves((prev) => ({ ...prev, [key]: "failed" }));
+    } finally {
+      if (downloads.current === task) downloads.current = null;
     }
   }
   const imageAlt = t("Study plan preview", "学业规划预览");
@@ -149,7 +208,12 @@ function Preview({ input, preview, locale }: Props) {
           value={format}
           onValueChange={(value) => {
             if (value === "pdf" || value === "png" || value === "json") {
-              setFormat(value);
+              if (value !== format) {
+                setPage(0);
+                setZoom(false);
+                setViewed(undefined);
+                setFormat(value);
+              }
             }
           }}
           className="max-sm:w-full"
@@ -158,7 +222,7 @@ function Preview({ input, preview, locale }: Props) {
             <ToggleGroupItem
               key={key}
               value={key}
-              disabled={key !== "json" && !plan.terms.length}
+              disabled={saving || (key !== "json" && !plan.terms.length)}
               className="min-h-11 max-sm:flex-1"
             >
               {key.toUpperCase()}
@@ -176,10 +240,18 @@ function Preview({ input, preview, locale }: Props) {
             }}
             className="max-sm:w-full"
           >
-            <ToggleGroupItem value="v2" className="min-h-11 max-sm:flex-1">
+            <ToggleGroupItem
+              disabled={saving}
+              value="v2"
+              className="min-h-11 max-sm:flex-1"
+            >
               {t("Detailed v2", "详细版 v2")}
             </ToggleGroupItem>
-            <ToggleGroupItem value="v1" className="min-h-11 max-sm:flex-1">
+            <ToggleGroupItem
+              disabled={saving}
+              value="v1"
+              className="min-h-11 max-sm:flex-1"
+            >
               {t("Compatible v1", "兼容版 v1")}
             </ToggleGroupItem>
           </ToggleGroup>
@@ -212,10 +284,11 @@ function Preview({ input, preview, locale }: Props) {
           className="max-h-[52dvh] min-w-0 overflow-auto overscroll-contain rounded-lg border border-border bg-white"
         >
           <Image
+            data-study-pdf-page={format === "pdf" ? current + 1 : undefined}
             unoptimized
             loading="eager"
             src={images[current]}
-            onLoad={() => setViewed(images[current])}
+            onLoad={() => render && setViewed({ sheet: render, page: current })}
             onError={() =>
               setSheets((prev) => ({
                 ...prev,
@@ -223,8 +296,8 @@ function Preview({ input, preview, locale }: Props) {
               }))
             }
             alt={imageAlt + " · " + (current + 1) + " / " + images.length}
-            width={2200}
-            height={1700}
+            width={format === "pdf" ? 1224 : 2200}
+            height={format === "pdf" ? 1584 : 1700}
             className={
               zoom
                 ? "h-auto w-[1100px] max-w-none select-auto [-webkit-touch-callout:default]"
@@ -239,16 +312,26 @@ function Preview({ input, preview, locale }: Props) {
         >
           {images === null || format === "json" ? (
             <>
-              <span>{t("Couldn’t load the preview.", "预览生成失败。")}</span>
+              <span>
+                {format === "pdf"
+                  ? t(
+                      "Couldn’t prepare the searchable PDF. Retry or choose JSON or PNG above.",
+                      "未能生成可搜索的 PDF。请重试，或在上方改选 JSON 或 PNG。",
+                    )
+                  : t("Couldn’t load the preview.", "预览生成失败。")}
+              </span>
               <Button
                 type="button"
                 variant="outline"
+                data-pdf-retry={format === "pdf" ? "" : undefined}
                 onClick={() => {
                   if (format === "json") setRequest({ version });
                   else setSheets((prev) => ({ ...prev, [format]: undefined }));
                 }}
               >
-                {t("Retry preview", "重新生成预览")}
+                {format === "pdf"
+                  ? t("Retry PDF", "重试 PDF")
+                  : t("Retry preview", "重新生成预览")}
               </Button>
             </>
           ) : (
