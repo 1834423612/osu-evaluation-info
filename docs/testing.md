@@ -1322,3 +1322,7 @@ With a local app serving a populated planning archive and published course catal
 The roster source and archive suites in `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs` run with the command above. Registrar form fixtures and in-memory PostgreSQL cover empty partitions, multiple instructors, same-day revisions, historical terms, transaction rollback and repeated writes.
 
 Set `SSLE_ROSTER_TEST_DATABASE_URL` to a disposable PostgreSQL database to exercise two real connections during first publication. This optional test creates and drops an isolated schema.
+
+## Study plan regression cases
+
+Run `node --test tests/planning/waho-infosys-regression.test.mjs tests/planning/study-sample.test.mjs` on Node 24. Six CASE tests preserve timing and prerequisite contracts. Four SNAPSHOT tests record the compatibility limits of the original search review, forecast and visit policy. The seven-term synthetic projection checks separate counts, redaction and credit totals. The solver receives only the input, including variants without future pins. These tests use no network or database and write only test output.
