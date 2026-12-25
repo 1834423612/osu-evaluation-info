@@ -267,3 +267,32 @@ test("B02 | shortlist has bounded, independently replayable and distinct placeme
       applyReferenceSchedule(f, p, () => crypto.randomUUID()),
     );
 });
+// The oracle uses raw course rows and arithmetic. It has no dependency on
+// the policy evaluator, parser or placement validator under test.
+test("B02 | every equal-coverage route is checked against independent exhaustive campus totals", () => {
+  for (const homeA of [1.5, 3, 3.5, 5])
+    for (const homeB of [2, 3, 4])
+      for (const extraCampus of [false, true]) {
+        const f = visit(2);
+        for (const row of f.catalog.offerings) {
+          const cr = row.code === local ? homeA : homeB;
+          row.credits = row.min = row.max = cr;
+          if (extraCampus && row.code === local) row.term = "1272";
+        }
+        const allowed = f.catalog.offerings.filter(
+          (o) =>
+            o.term === "1272" &&
+            o.campus === "MNS" &&
+            o.credits > 3 &&
+            o.credits + 3 <= 18,
+        );
+        const p = solveReference(f);
+        assert.equal(!p.blockedByExisting, !!allowed.length);
+        if (allowed.length) {
+          const selected = p.picks.find(
+            (q) => q.campus === "MNS" && q.term === "1282",
+          );
+          assert.ok(allowed.some((o) => o.code === selected?.code));
+        }
+      }
+});
