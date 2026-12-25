@@ -41,6 +41,12 @@ export type StudyWitness = {
   assignment: string;
   publication: string;
   policy: string;
+  refinement?: {
+    original: string;
+    retained: string[];
+    residual: string;
+    width: number;
+  }[];
 };
 export const policyVersion = "2";
 

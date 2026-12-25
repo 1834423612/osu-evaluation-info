@@ -4,7 +4,7 @@ import {
   type TermOffering,
 } from "./reference-model.ts";
 import {
-  createProblem,
+  witnessChoices,
   studyProblems,
   studySnapshot,
   type StudyInput,
@@ -20,7 +20,7 @@ import {
   policyVersion,
   routeIdentity,
 } from "./study-candidate.ts";
-import { replayChoices } from "./study-replay.ts";
+
 import { allowedCampuses, homeFor, exactHours } from "./study-campus.ts";
 export type RiskWindow = {
   course: string;
@@ -76,15 +76,11 @@ function compile(input: StudyInput, preview: StudyPlan) {
     preview.key !== studySnapshot(input)
   )
     return;
-  const { profile, choices } = studyProblems(input, { width: w.width });
-  const found = replayChoices(
-    input,
-    profile,
-    choices,
-    createProblem,
-    w.route,
-    preview.picks,
-  ).find((c) => routeIdentity(c.route) === w.route);
+  const batch = studyProblems(input, { width: w.width });
+  const { profile, choices } = batch;
+  const found = witnessChoices(input, batch, preview, w).find(
+    (c) => routeIdentity(c.route) === w.route,
+  );
   if (!found) return;
   const { domains, timing } = fullRouteDomains(found.problem);
   const constraints = new Map(

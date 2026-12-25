@@ -1,5 +1,12 @@
 import { validatesLocks } from "./study-adjustments.ts";
-import { fillStudySlots, replayChoices } from "./study-replay.ts";
+import { fillStudySlots, finishReplay, replayChoices } from "./study-replay.ts";
+import {
+  combineChoices,
+  findChoice,
+  replayPicks,
+  accountForRefinement,
+  lockedIssues,
+} from "./study-refinement.ts";
 import {
   assignmentKey,
   routeIdentity,
@@ -665,10 +672,11 @@ export function placementWidth(n: number) {
   return n <= 7 ? 4096 : n < 18 ? 128 : n < 55 ? 48 : n < 85 ? 20 : 8;
 }
 
+const defaultRouteNodes = 200000;
 function searchRoutes(
   input: StudyInput,
   {
-    nodes = 200000,
+    nodes = defaultRouteNodes,
     maxWidth = 48,
     deadline = Infinity,
     frontier,
@@ -682,7 +690,7 @@ function searchRoutes(
     perRoute > 3 ||
     !Number.isSafeInteger(nodes) ||
     nodes < 0 ||
-    nodes > 200000 ||
+    nodes > defaultRouteNodes ||
     !Number.isInteger(maxWidth) ||
     maxWidth < 1 ||
     maxWidth > 48 ||
@@ -694,6 +702,15 @@ function searchRoutes(
   let width = Math.min(12, maxWidth);
   let batch = studyProblems(input, { width }),
     selectedBatch = batch;
+  // Reserve part of the same budget, only if even all terms at their
+  // hard caps cannot reach the goal. Never trade away a user lock.
+  if (
+    input.options.degree?.complete &&
+    nodes >= 512 &&
+    !input.plan.semesters.some((s) => s.courses.length) &&
+    creditBudget(input, batch.profile, [])?.beyondCapacity
+  )
+    nodes -= Math.floor(nodes / 8);
   let selected: Ranked | undefined;
   let incumbent: StudyPlan | undefined;
   let tie = "";
@@ -954,7 +971,7 @@ export function solveReference(
     snapshot,
     true,
   );
-  return fillStudySlots(
+  const filled = fillStudySlots(
     input,
     batch.profile,
     selected,
@@ -973,7 +990,267 @@ export function solveReference(
     options.deadline,
     batch.choices,
   );
+  return refineSchedule(input, batch, filled, options);
 }
+// Save only into a new in-memory plan, never into the user's active copy.
+function projectedInput(input: StudyInput, plan: StudyPlan, profile: Prepared) {
+  let serial = 0;
+  try {
+    return {
+      ...input,
+      plan: materialize(
+        input,
+        profile,
+        plan.picks,
+        [],
+        true,
+        () => "projection-" + ++serial,
+      ),
+    };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      [
+        "invalid_placement",
+        "changed_requirement",
+        "existing_placement",
+        "confirm_conditions",
+      ].includes(error.message)
+    )
+      return;
+    throw error;
+  }
+}
+
+type Batch = ReturnType<typeof studyProblems>;
+
+// Application and risk analysis rebuild both compilations. No nested search,
+// copied slots, or trusted solver assertions are needed on the UI thread.
+export function witnessChoices(
+  input: StudyInput,
+  batch: Batch,
+  plan: StudyPlan,
+  w: StudyWitness,
+): Batch["choices"] {
+  const steps = w.refinement;
+  if (steps === undefined)
+    return replayChoices(
+      input,
+      batch.profile,
+      batch.choices,
+      createProblem,
+      w.route,
+      plan.picks,
+    );
+  if (
+    !Array.isArray(steps) ||
+    steps.length < 1 ||
+    steps.length > 2 ||
+    steps.some(
+      (r) =>
+        !r ||
+        !Array.isArray(r.retained) ||
+        !Number.isInteger(r.width) ||
+        r.width < 1 ||
+        r.width > 48,
+    ) ||
+    !plan.search ||
+    !plan.report ||
+    !input.options.degree?.complete ||
+    input.plan.semesters.some((s) => s.courses.length)
+  )
+    return [];
+  let current: Batch["choices"][number] | undefined;
+  for (const [index, step] of steps.entries()) {
+    const codes = new Set(step.retained);
+    const target = new Set(
+      steps[index + 1]?.retained ?? plan.picks.map((p) => p.code),
+    );
+    const retained = plan.picks.filter((p) => codes.has(p.code));
+    const added = plan.picks.filter(
+      (p) => target.has(p.code) && !codes.has(p.code),
+    );
+    if (
+      !retained.length ||
+      !added.length ||
+      retained.length !== step.retained.length ||
+      retained.some((p) => !target.has(p.code))
+    )
+      return [];
+    current ??= findChoice(
+      input,
+      batch,
+      createProblem,
+      step.original,
+      retained,
+    );
+    if (!current || routeIdentity(current.route) !== step.original) return [];
+    const solution = replayPicks(batch, current.problem, retained);
+    if (!solution) return [];
+    const seed = finalizeCandidate(
+      input,
+      batch,
+      { ...current, solution },
+      plan.search,
+      structuredClone(plan.report),
+      plan.key,
+      false,
+    );
+    if (
+      seed.blockedByExisting ||
+      seed.scenarioOnly ||
+      assignmentKey(seed.picks) !== assignmentKey(retained) ||
+      !seed.budget?.beyondCapacity ||
+      seed.budget.paused
+    )
+      return [];
+    const fixed = projectedInput(input, seed, batch.profile);
+    if (!fixed) return [];
+    const locked = studyProblems(fixed, { width: step.width });
+    const residual = findChoice(
+      fixed,
+      locked,
+      createProblem,
+      step.residual,
+      added,
+    );
+    if (!residual || !replayPicks(locked, residual.problem, added)) return [];
+    current = combineChoices(
+      input,
+      batch,
+      createProblem,
+      current,
+      residual,
+      retained,
+      added,
+    );
+    if (!current) return [];
+  }
+  return current ? [current] : [];
+}
+
+function refineSchedule(
+  input: StudyInput,
+  batch: Batch,
+  plan: StudyPlan,
+  options: RouteBudget,
+) {
+  const deadline = options.deadline ?? Infinity;
+  const nodes = (options.nodes ?? defaultRouteNodes) - plan.expanded;
+  const w = plan.witness;
+  if (
+    !w ||
+    nodes <= 0 ||
+    !input.options.degree?.complete ||
+    input.plan.semesters.some((s) => s.courses.length) ||
+    !plan.picks.length ||
+    (!plan.gaps.length &&
+      plan.terms.every((t) => t.load >= input.options.limit)) ||
+    !plan.budget?.beyondCapacity ||
+    plan.budget.paused ||
+    plan.blockedByExisting ||
+    plan.scenarioOnly ||
+    input.experiment ||
+    performance.now() >= deadline
+  )
+    return plan;
+
+  const fixed = projectedInput(input, plan, batch.profile);
+  if (!fixed || performance.now() >= deadline) return plan;
+  const pass = searchRoutes(fixed, { ...options, collect: undefined, nodes });
+  const remaining = finalizeCandidate(
+    fixed,
+    pass.batch,
+    pass.selected,
+    pass.search,
+    pass.report,
+    pass.snapshot,
+    false,
+  );
+  const expired = performance.now() >= deadline;
+  accountForRefinement(plan, remaining, expired);
+  if (
+    expired ||
+    remaining.blockedByExisting ||
+    remaining.scenarioOnly ||
+    !remaining.witness ||
+    !pass.selected
+  )
+    return plan;
+  if (!remaining.picks.length) {
+    if (remaining.gaps.length && plan.gaps.length)
+      plan.gaps = lockedIssues(plan.gaps, remaining.gaps);
+    return plan;
+  }
+  if ((w.refinement?.length ?? 0) >= 2) return plan;
+  const original = witnessChoices(input, batch, plan, w).find(
+    (c) => routeIdentity(c.route) === w.route,
+  );
+  const residual = findChoice(
+    fixed,
+    pass.batch,
+    createProblem,
+    remaining.witness.route,
+    remaining.picks,
+  );
+  if (!original || !residual) return plan;
+  const combined = combineChoices(
+    input,
+    batch,
+    createProblem,
+    original,
+    residual,
+    plan.picks,
+    remaining.picks,
+  );
+  if (!combined) return plan;
+  const next = finishReplay(combined, combined.solution, (candidate) =>
+    finalizeCandidate(
+      input,
+      batch,
+      candidate,
+      structuredClone(plan.search!),
+      structuredClone(plan.report!),
+      plan.key,
+      true,
+    ),
+  );
+  const retained = plan.picks.map((p) => p.code);
+  if (
+    performance.now() >= deadline ||
+    !next.witness ||
+    !next.budget ||
+    next.blockedByExisting ||
+    next.scenarioOnly ||
+    next.budget.paused ||
+    next.budget.projected <= plan.budget.projected ||
+    next.gaps.length > plan.gaps.length ||
+    assignmentKey(next.picks.filter((p) => retained.includes(p.code))) !==
+      w.assignment ||
+    plan.degree?.some(
+      (d) =>
+        !["missing", "partial", "review"].includes(d.state) &&
+        !next.degree?.some(
+          (n) =>
+            d.key === n.key &&
+            !["missing", "partial", "review"].includes(n.state),
+        ),
+    )
+  )
+    return plan;
+  next.witness.refinement = [
+    ...(w.refinement ?? []),
+    {
+      original: w.route,
+      retained,
+      residual: remaining.witness.route,
+      width: pass.search.width,
+    },
+  ];
+  if (!projectedInput(input, next, batch.profile)) return plan;
+  return refineSchedule(input, batch, next, options);
+}
+
 function finalizeCandidate(
   input: StudyInput,
   batch: ReturnType<typeof studyProblems>,
@@ -1065,6 +1342,7 @@ function finalizeCandidate(
             !!slot.minPrior &&
             (problem.prior ?? 0) +
               (problem.betweenTerms?.[slot.at] ?? 0) +
+              (problem.base[slot.at].tentativePrior ?? 0) +
               solution.loads
                 .slice(0, slot.at)
                 .reduce(
@@ -1469,8 +1747,7 @@ export function applyReferenceSchedule(
     !Array.isArray(preview.gaps) ||
     !Array.isArray(preview.matches) ||
     preview.picks.some(
-      (p) =>
-        !p || !Array.isArray(p.prerequisites) || !Array.isArray(p.review),
+      (p) => !p || !Array.isArray(p.prerequisites) || !Array.isArray(p.review),
     ) ||
     !validatesLocks(input, preview) ||
     preview.blockedByExisting ||
@@ -1503,7 +1780,7 @@ export function applyReferenceSchedule(
   if (!Number.isInteger(width) || width < 1 || width > 48)
     throw Error("invalid_placement");
   const batch = studyProblems(input, { width });
-  const { profile, choices, pinned, blockedByExisting } = batch;
+  const { profile, pinned, blockedByExisting } = batch;
   if (blockedByExisting) throw Error("invalid_placement");
   if (
     visitConflict(input, preview) ||
@@ -1536,14 +1813,7 @@ export function applyReferenceSchedule(
     w.assignment !== assignmentKey(preview.picks)
   )
     throw Error("invalid_placement");
-  const verified = replayChoices(
-    input,
-    batch.profile,
-    choices,
-    createProblem,
-    w.route,
-    preview.picks,
-  ).find(
+  const verified = witnessChoices(input, batch, preview, w).find(
     ({ problem, route }) =>
       routeIdentity(route) === w.route &&
       links.every((l) =>
@@ -1630,6 +1900,17 @@ export function applyReferenceSchedule(
       ))
   )
     throw Error("confirm_conditions");
+  return materialize(input, profile, chosen, links, drafts, makeId);
+}
+
+function materialize(
+  input: StudyInput,
+  profile: Prepared,
+  chosen: Proposal[],
+  links: ExistingMatch[],
+  drafts: boolean,
+  makeId: () => string,
+): Plan {
   // projectReference returns its input for an existing version. Never edit
   // observations or allocations on that input, even when no new class is added.
   let plan = projectReference(planSchema.parse(input.plan), input.tree);

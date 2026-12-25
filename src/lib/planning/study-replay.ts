@@ -116,7 +116,7 @@ function placements(solution: Solution) {
 
 // Recompute diagnostics from the verified selection. Replay validates load
 // and hard constraints but deliberately leaves timing and mixing unscored.
-function finish(
+export function finishReplay(
   candidate: Candidate,
   verified: Exclude<ReturnType<typeof replayAssignment>, false>,
   finalize: Finalize,
@@ -142,6 +142,9 @@ function finish(
       timing,
       load,
       mix,
+      requiredMissing: verified.requiredMissing,
+      routeCost: candidate.route.cost,
+      gaps: candidate.route.gaps.length,
       omitted: verified.omitted,
       caution: verified.caution,
     };
@@ -224,7 +227,7 @@ function stableAlternative(
     )
       continue;
     const extra = distributionGaps(profile, route, verified.selection);
-    const result = finish(
+    const result = finishReplay(
       {
         problem,
         route: { ...route, gaps: [...route.gaps, ...extra] },
@@ -343,7 +346,7 @@ export function fillStudySlots(
     verified.caution > selected.solution.caution
   )
     return plan;
-  const result = finish(
+  const result = finishReplay(
     { ...extension, solution: selected.solution },
     verified,
     finalize,

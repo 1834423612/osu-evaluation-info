@@ -202,6 +202,18 @@ const solveResult = z.object({
       policy: z.literal(policyVersion),
       route: name,
       width: count,
+      refinement: z
+        .array(
+          z.strictObject({
+            original: name,
+            retained: list.max(180),
+            residual: name,
+            width: count.min(1).max(48),
+          }),
+        )
+        .min(1)
+        .max(2)
+        .optional(),
     })
     .optional(),
 });

@@ -52,6 +52,89 @@ function limited() {
     );
   return input;
 }
+function fragmented() {
+  const input = limited();
+  input.options.degree.target = 14;
+  for (const code of ["HISTORY 3500", "HISTORY 3501", "HISTORY 3502"]) {
+    input.catalog.offerings.push(
+      ...fixture(code, {
+        terms: ["1272", "1278"],
+        [code]: { credits: 2 },
+      }).catalog.offerings,
+    );
+  }
+  return input;
+}
+
+test("R residual search packs both two-credit vacancies before a round trip", () => {
+  const input = fragmented();
+  const before = structuredClone(input);
+  const p = solveReference(input);
+  assert.equal(p.budget.projected, 10);
+  assert.equal(p.budget.remaining, 4);
+  assert.deepEqual(
+    p.terms.map((t) => t.load),
+    [5, 5],
+  );
+  assert.equal(
+    p.picks.filter((x) => x.credits === 2 && x.conditional).length,
+    2,
+  );
+  assert.equal(p.picks.filter((x) => x.code === "TEST 2100").length, 1);
+  assert.equal(recheck(input, p).state, "stable");
+  assert.deepEqual(before, input);
+  assert.equal(save(input, p, { drafts: false }).allocations.length, 1);
+  for (const nodes of [0, 10, 33, 36, 50, 300]) {
+    const q = solveReference(input, { nodes });
+    assert.ok(q.expanded <= nodes);
+    assert.equal(q.report.counters.expanded, q.expanded);
+  }
+});
+
+test("R residual witness cannot be substituted or extended beyond its compiled passes", () => {
+  const input = fragmented();
+  const p = solveReference(input);
+  assert.equal(p.witness.refinement.length, 1);
+  for (const change of [
+    (r) => (r[0].original = "different"),
+    (r) => (r[0].residual = "different"),
+    (r) => r[0].retained.pop(),
+    (r) => r[0].retained.push("TEST 9999"),
+    (r) => (r[0].width = 49),
+    (r) => r.push(r[0], r[0]),
+  ]) {
+    const tampered = structuredClone(p);
+    change(tampered.witness.refinement);
+    assert.throws(() => save(input, tampered), /invalid_placement/);
+  }
+  assert.ok(input.plan.semesters.length === 0);
+});
+
+test("R locked diagnostics preserve manual and distribution evidence while resolving the branch still open", async () => {
+  const { lockedIssues } =
+    await import("../../src/lib/planning/study-refinement.ts");
+  const manual = { path: "0.1.2", kind: "manual", title: "Advisor" };
+  const minimum = {
+    path: "0.2",
+    kind: "distribution",
+    title: "Minimum",
+    distribution: { target: 4, actual: 3 },
+  };
+  const blocked = { path: "0.1.1", kind: "prior", title: "TEST 3100" };
+  const other = { ...blocked, title: "TEST 3200" };
+  const unavailable = { path: "0.2", kind: "unavailable", title: "Minimum" };
+  const issues = lockedIssues([manual, minimum, blocked], [other, unavailable]);
+  assert.ok(issues.includes(manual));
+  assert.ok(issues.includes(minimum));
+  assert.ok(issues.includes(unavailable));
+  assert.ok(
+    issues.some(
+      (g) => g.title === other.title && g.options.includes(blocked.title),
+    ),
+  );
+  assert.equal(issues.filter((g) => g.path === "0.1.1").length, 1);
+});
+
 function save(input, preview, options = {}) {
   let id = 0;
   const applied = applyReferenceSchedule(
