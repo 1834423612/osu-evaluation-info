@@ -18,6 +18,12 @@ The preview follows the selected campus for each term at Columbus, Lima, Mansfie
 
 If an existing course blocks the search, **Schedule incomplete** shows credits on record and the target while the graduation projection is unavailable. Registered and completed courses remain in place. Saving a proposed change requires review and creates a separate plan. Check graduation eligibility separately.
 
+## Changing the preview
+
+Open **Alternatives** or **Swap or bundle** under a suggestion. The planner derives choices from the selected audit, distinct course options and the campus catalogs. For example, a six-credit group can offer several pairs of three-credit courses. **Bundles** shows a sample of combinations. Search by subject or course title, or select courses individually. A GE candidate uses catalog attributes and the applicable theme rules. A listing alone cannot establish eligibility.
+
+The term button shows earlier or cross-campus options. Choose a term to rerun the schedule with that specific course and campus. Other terms may rebalance. A dashed outline marks a moved course or another teaching campus. Confirm transport, registration and online availability when sections open. See [college requirements](college-entry.md). A failed change leaves the previous preview intact. Undo a change or clear custom choices without resetting the rest of your settings. Only explicit choices are saved on this device. A new catalog or a changed plan may invalidate them.
+
 ## Scope and limits
 
 - The route compiler retains 12 alternatives initially. If it reports truncation and the evaluated alternatives all have gaps, it retries with width 48. Pass `{maxWidth:12}` to `solveReference` to disable this retry. A single route above 180 variables is skipped while smaller routes are evaluated. A search with no complete witness reports unknown. Its diagnostic gaps are specific to that preview.

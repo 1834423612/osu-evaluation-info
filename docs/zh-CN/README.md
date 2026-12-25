@@ -12,6 +12,7 @@
 
 - [单学期组合与班次核对](planning/term-search.md)
 - [课程时机与多学期排课](planning/degree-search.md)
+- [学院录取与注册手续](planning/college-entry.md)
 - [学术来源、适用范围与恢复](planning/knowledge.md)
 - [四年方案比较和保存后复算](planning/benchmark.md)
 - [搜索控件与运维](search-operations.md)

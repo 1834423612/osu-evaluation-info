@@ -239,6 +239,10 @@ node --test \
   tests/planning/study-comparison-report.test.mjs \
   tests/planning/study-comparison.test.mjs \
   tests/planning/study-alternatives.test.mjs \
+  tests/planning/study-adjustments.test.mjs \
+  tests/planning/study-export.test.mjs \
+  tests/planning/college-entry.test.mjs \
+  tests/planning/college-entry-source.test.mjs \
   tests/planning/study-draft-move.test.mjs \
   tests/planning/study-examples.test.mjs \
   tests/planning/study-mix.test.mjs \
@@ -267,6 +271,8 @@ node tests/planning/study-width.browser.mjs
 node tests/planning/study-recovery.browser.mjs
 PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 ```
+
+The adjustment tests vary catalog membership, credit floors and regional routes. They verify the selected set after solving and on copy. The recovery browser test also checks the PDF, PNG and JSON previews before each download in an isolated browser. The college source tests use offline fixtures. The read-only weekly workflow runs `node scripts/planning/college-entry.mjs` against official OSU pages. A failed fetch or changed snapshot needs review. See [college entry](planning/college-entry.md).
 
 Unit tests cover PDF campus evidence, conflicting routes, subject suggestions and preview isolation. Browser tests use synthetic PDFs to check individual and bulk confirmations, widths from 320 to 1536 pixels, bilingual tags, course links and recovery. Recovery checks require a fresh solver run after refresh or navigation, retain preferences, reset consent and verify the original after saving a copy. Synthetic catalogs check earlier cross-campus and delayed options without changing the schedule. The cross-campus regression checks that opening the original conflict explanation keeps the same solver result and that a locked section cannot produce a misleading graduation projection. Campus import uses loopback `PLANNING_TEST_BASE_URL` and writes captures to `PLANNING_SCREENSHOT_DIR` or the temporary directory.
 

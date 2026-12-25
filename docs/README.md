@@ -12,6 +12,7 @@ Run commands from the repository root. English is the default; the Chinese tree 
 
 - [Next-term combinations and section checks](planning/term-search.md)
 - [Course timing and multi-term search](planning/degree-search.md)
+- [College admission and registration steps](planning/college-entry.md)
 - [Academic sources, scope and recovery](planning/knowledge.md)
 - [Four-year comparison and save/reopen checks](planning/benchmark.md)
 - [Search controls and operations](search-operations.md)

@@ -239,6 +239,10 @@ node --test \
   tests/planning/study-comparison-report.test.mjs \
   tests/planning/study-comparison.test.mjs \
   tests/planning/study-alternatives.test.mjs \
+  tests/planning/study-adjustments.test.mjs \
+  tests/planning/study-export.test.mjs \
+  tests/planning/college-entry.test.mjs \
+  tests/planning/college-entry-source.test.mjs \
   tests/planning/study-draft-move.test.mjs \
   tests/planning/study-examples.test.mjs \
   tests/planning/study-mix.test.mjs \
@@ -267,6 +271,8 @@ node tests/planning/study-width.browser.mjs
 node tests/planning/study-recovery.browser.mjs
 PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 ```
+
+自选调整测试会改变目录中的候选课、最低学分和分校路线，再核对排课及另存结果。预览恢复浏览器测试还会在隔离浏览器中确认 PDF、PNG 和 JSON 先预览再下载。学院来源测试使用离线样例。每周只读工作流运行 `node scripts/planning/college-entry.mjs` 对比 OSU 官网，抓取失败或快照变化时需核对。详见[学院录取与注册手续](planning/college-entry.md)。
 
 单测覆盖 PDF 校区来源、学期冲突选择、学科检索和预览隔离。浏览器用合成 PDF 验证手动及批量确认，检查 320 至 1536 像素布局、中英文学科标签、已有课关联和刷新恢复。刷新或切换后验证按当前资料重新排课、偏好保留、最终确认重置、另存后原方案不变。用合成目录检查更早的跨校学期和延后方案，确保提示不改写课表。跨校回归会展开及收起原安排说明，验证不触发重算，再检查锁定班次时不显示错误的毕业学分预测。校区导入使用回环地址 `PLANNING_TEST_BASE_URL`，截图目录可用 `PLANNING_SCREENSHOT_DIR` 指定，默认写入临时目录。
 

@@ -1,0 +1,35 @@
+# Major admission and registration
+
+[简体中文](../zh-CN/planning/college-entry.md) · [Planner](guide.md) · [Reference data](reference.md)
+
+Reviewed 2026-12-25. The planner uses the public college, major, degree and planned campuses to show reminders. A preview cannot establish personal admission, workshop attendance or removal of a registration hold. Changing campuses, changing majors and transferring from another institution have different procedures. The [campus checklist](https://campuschange.osu.edu/process.html) also covers online Columbus classes.
+
+## What the importer extracts
+
+Run `node scripts/planning/college-entry.mjs` for a read-only comparison with the [OSU college directory](https://oaa.osu.edu/about-office/campuses-and-colleges), [current-student declarations](https://exploration.osu.edu/student-resources/declaring-a-major-or-premajor/), [external transfer criteria](https://undergrad.osu.edu/apply/transfer/admission-criteria/enrollment-criteria), [major entry categories](https://exploration.osu.edu/exploring/exploring-your-academic-options/majors-by-criteria-to-enter/), the campus checklist and both Fisher pages below. The importer requests public pages without sending student data. It extracts campus change, current-student and external transfer thresholds separately.
+
+The importer discovers schools from section headings and extracts topics to check. It groups and deduplicates major listings by GPA, application, audition, portfolio or petition. This snapshot includes 15 colleges, 14 internal declaration sections, 16 transfer sections and 164 major or track names. Only a unique normalized title match selects a category. School-wide keywords may concern a different program. Fisher’s course code, credits, workshop duration, email timing, GPA, total and graded hours and application windows come directly from its page. The parser also verifies the first-term alternatives and lock condition.
+
+When the comparison detects a change, review the source and bilingual explanations. Run `node scripts/planning/college-entry.mjs --write` to update the snapshot and inspect its diff. A failed fetch, a lost directory section or an unrecognized Fisher lock condition prevents replacement. The UI uses the published snapshot. The table below and department-specific details are separately reviewed explanations. Refreshing the sources does not rewrite those translations. Confirm cohort, track, capacity and policy changes with the relevant program.
+
+## Checks by college
+
+These are selected checkpoints. JD, OD and DVM have professional application routes. The table cannot place undergraduate courses. See also the [Chase Center curriculum](https://chasecenter.osu.edu/academics/our-major-and-minor).
+
+| College | Check before applying |
+| --- | --- |
+| Arts and Sciences | [Psychology](https://psychology.osu.edu/undergraduate/academic-advising/declare-major) requires a Carmen module, a perfect quiz score, a survey and an appointment. [Communication and journalism](https://comm.osu.edu/undergraduate/pre-major/declaring) require the module and a later major application. |
+| Fisher Business | [Current Buckeyes](https://fisher.osu.edu/undergraduate/admissions/current-buckeyes) changing to business must enroll in BUSADM 1200 or complete the two-hour, in-person workshop in their first Fisher term. Without the course, registration stays locked until attendance. [External transfers](https://fisher.osu.edu/undergraduate/admissions/future-students) have separate direct-entry criteria. |
+| Dentistry | [Dental Hygiene](https://undergrad.osu.edu/majors-and-academics/majors/detail/44) has a separate professional application and at least 20 hours of observation. |
+| Education and Human Ecology | [Meet an EHE advisor first](https://ehe.osu.edu/current-ehe-undergraduate-students/advising-basics/declaring-major-minor). Programs differ on automatic progression and competitive applications. |
+| Engineering | [Limited-capacity majors](https://advising.engineering.osu.edu/enroll-engineering-program) require both the campus request and Request to Enroll for regional applicants. Check [Knowlton’s separate studio route](https://knowlton.osu.edu/campus-change). [CSE](https://cse.osu.edu/undergraduate/admission-major) and Engineering describe different pathways. Verify applicability before changing. |
+| Food, Agricultural, and Environmental Sciences | [Professional Golf Management](https://undergrad.osu.edu/majors-and-academics/majors/detail/136) requires introductory coursework and handicap evidence. Confirm the correct unit for SENR or ATI transitions. |
+| John Glenn Public Affairs | [Both Glenn majors](https://glenn.osu.edu/campus-change) require a move to Columbus to finish. |
+| Moritz Law | [JD](https://gpadmissions.osu.edu/programs/program.aspx?prog=0241) uses professional admissions. [Pre-law](https://undergrad.osu.edu/majors-and-academics/majors/detail/132) allows different undergraduate majors. |
+| Medicine | [Biomedical Science](https://medicine.osu.edu/education/undergraduate/biomedical-science/admissions/faqs) accepts entering first-year students only. [HRS](https://hrs.osu.edu/future-students/how-to-apply/undergraduate-students) has secondary applications unless directly admitted. |
+| Nursing | [Pre-Nursing](https://nursing.osu.edu/academics/undergraduate/pre-nursing) has a spring priority date. [Second-year BSN](https://nursing.osu.edu/degrees-programs/second-year-enrollment) admission requires an application. |
+| Optometry | [Pre-Optometry](https://undergrad.osu.edu/majors-and-academics/majors/detail/134) allows several undergraduate majors. Verify prerequisites before applying for the OD. |
+| Pharmacy | [BSPS](https://pharmacy.osu.edu/education/undergraduate-programs/bachelor-science-pharmaceutical-sciences-bsps/admissions-1) lists a 2.5 cumulative GPA for internal changes and transfers. |
+| Public Health | Compare the [handbook](https://cph.osu.edu/students/undergraduate/student-handbook/admissions) and [major change instructions](https://cph.osu.edu/future-students/undergraduate-admissions). Ask CPH about pre-major versus full admission when guidance differs. |
+| Social Work | [Online BSSW](https://online.osu.edu/bachelors-degree/bs-social-work/) requires university admission before a transfer student can file the declaration. |
+| Veterinary Medicine | [DVM prerequisites](https://vet.osu.edu/education/programs/dvm/admissions/prerequisites?page=0) must be complete by the end of the summer before autumn entry. |
