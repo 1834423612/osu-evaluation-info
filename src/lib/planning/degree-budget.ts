@@ -57,6 +57,26 @@ function baseline(input: StudyInput, p: Profile) {
 }
 
 export const isBreadth = (path: string) => path.startsWith("degree/elective/");
+export const breadthLimit = { courses: 20, amount: units(54) } as const;
+
+function reservedBreadth(input: StudyInput, profile: Profile) {
+  const codes = new Set(
+    input.plan.semesters.flatMap((s) =>
+      s.courses
+        .filter(
+          (c) =>
+            c.status === "planned" && c.studySuggestion?.kind === "elective",
+        )
+        .map((c) => c.subject + " " + c.number),
+    ),
+  );
+  const held = profile.reservations.filter((r) => codes.has(r.code));
+  return {
+    courses: held.length,
+    amount: held.reduce((sum, r) => sum + units(r.hours), 0),
+  };
+}
+
 const upper = (code: string) =>
   / [345]\d{3}/.test(code) && code !== "GENED 4001";
 function pauseBreadth(
@@ -261,6 +281,7 @@ export function withBreadth(
 ): Route[] {
   if (!input.options.degree?.complete || !p.breadth.size) return routes;
   const { goal, earn, carry, placed, room } = baseline(input, p);
+  const already = reservedBreadth(input, p);
   const available = [...p.breadth].filter(
     ([code]) => p.reachable.get(code)?.length,
   );
@@ -327,9 +348,14 @@ export function withBreadth(
       counts.set(subject(code), (counts.get(subject(code)) ?? 0) + 1);
     const extra: Route["needs"] = [];
     // Do not use an empty or unrelated major to fabricate an entire degree.
-    const cap = units(54);
+    const cap = breadthLimit.amount - already.amount;
     let supplied = 0;
-    while (need > 0 && space > 0 && supplied < cap && extra.length < 20) {
+    while (
+      need > 0 &&
+      space > 0 &&
+      supplied < cap &&
+      extra.length + already.courses < breadthLimit.courses
+    ) {
       let best = "",
         value = Infinity;
       for (const [code, { rank, hours, department }] of available) {

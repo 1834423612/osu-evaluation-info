@@ -135,6 +135,63 @@ test("R locked diagnostics preserve manual and distribution evidence while resol
   assert.equal(issues.filter((g) => g.path === "0.1.1").length, 1);
 });
 
+test("R successive projections cannot renew the total breadth allowance", () => {
+  for (const credits of [2, 3]) {
+    const f = limited();
+    const terms = ["1272", "1278", "1282", "1288", "1292", "1298"];
+    f.options.count = terms.length;
+    f.options.limit = 15;
+    f.options.degree.target = 120;
+    f.options.degree.graduation = terms.at(-1);
+    f.catalog.terms = terms;
+    for (let c = 0; c < 40; c++) {
+      const code = ["MUSIC", "ENR", "HISTORY"][c % 3] + " " + (3100 + c);
+      f.catalog.offerings.push(
+        ...fixture(code, { terms, [code]: { credits } }).catalog.offerings,
+      );
+    }
+    const p = solveReference(f);
+    const elective = p.picks.filter((c) =>
+      c.path.startsWith("degree/elective/"),
+    );
+    assert.ok(elective.length >= 15);
+    assert.ok(elective.length <= 20, String(elective.length));
+    assert.ok(p.budget.breadth <= 54, String(p.budget.breadth));
+    const reopened = solveReference({ ...f, plan: save(f, p) });
+    assert.ok(p.budget.breadth + reopened.budget.breadth <= 54);
+    assert.ok(
+      elective.length +
+        reopened.picks.filter((c) => c.path.startsWith("degree/elective/"))
+          .length <=
+        20,
+    );
+  }
+});
+
+test("R expiry during a residual pass returns the validated first assignment and discloses time", (t) => {
+  const f = fragmented();
+  let now = 0,
+    calls = 0,
+    cutoff;
+  t.mock.method(performance, "now", () => {
+    if (new Error().stack.includes("at refineSchedule ") && ++calls >= cutoff)
+      now = 1000;
+    return now;
+  });
+  for (cutoff of [2, 4]) {
+    now = 0;
+    calls = 0;
+    const p = solveReference(f, { deadline: 100 });
+    assert.ok(calls >= cutoff);
+    assert.ok(p.limited);
+    assert.ok(p.report.limitedBy.includes("time"));
+    assert.ok(p.report.reasons.some((r) => r.code === "time"));
+    assert.ok(!p.report.optimal);
+    assert.ok(p.budget.projected <= 10);
+    assert.doesNotThrow(() => save(f, p));
+  }
+});
+
 function save(input, preview, options = {}) {
   let id = 0;
   const applied = applyReferenceSchedule(

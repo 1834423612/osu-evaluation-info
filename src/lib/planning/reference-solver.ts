@@ -6,6 +6,7 @@ import {
   replayPicks,
   accountForRefinement,
   lockedIssues,
+  timedOutRefinement,
 } from "./study-refinement.ts";
 import {
   assignmentKey,
@@ -1151,12 +1152,14 @@ function refineSchedule(
     plan.blockedByExisting ||
     plan.scenarioOnly ||
     input.experiment ||
-    performance.now() >= deadline
+    (w.refinement?.length ?? 0) >= 2
   )
     return plan;
 
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
   const fixed = projectedInput(input, plan, batch.profile);
-  if (!fixed || performance.now() >= deadline) return plan;
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  if (!fixed) return plan;
   const pass = searchRoutes(fixed, { ...options, collect: undefined, nodes });
   const remaining = finalizeCandidate(
     fixed,
@@ -1167,10 +1170,9 @@ function refineSchedule(
     pass.snapshot,
     false,
   );
-  const expired = performance.now() >= deadline;
-  accountForRefinement(plan, remaining, expired);
+  accountForRefinement(plan, remaining);
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
   if (
-    expired ||
     remaining.blockedByExisting ||
     remaining.scenarioOnly ||
     !remaining.witness ||
@@ -1182,7 +1184,6 @@ function refineSchedule(
       plan.gaps = lockedIssues(plan.gaps, remaining.gaps);
     return plan;
   }
-  if ((w.refinement?.length ?? 0) >= 2) return plan;
   const original = witnessChoices(input, batch, plan, w).find(
     (c) => routeIdentity(c.route) === w.route,
   );
@@ -1203,6 +1204,7 @@ function refineSchedule(
     plan.picks,
     remaining.picks,
   );
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
   if (!combined) return plan;
   const next = finishReplay(combined, combined.solution, (candidate) =>
     finalizeCandidate(
@@ -1216,8 +1218,8 @@ function refineSchedule(
     ),
   );
   const retained = plan.picks.map((p) => p.code);
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
   if (
-    performance.now() >= deadline ||
     !next.witness ||
     !next.budget ||
     next.blockedByExisting ||
@@ -1247,7 +1249,9 @@ function refineSchedule(
       width: pass.search.width,
     },
   ];
-  if (!projectedInput(input, next, batch.profile)) return plan;
+  const projected = projectedInput(input, next, batch.profile);
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  if (!projected) return plan;
   return refineSchedule(input, batch, next, options);
 }
 

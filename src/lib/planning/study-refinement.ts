@@ -11,7 +11,7 @@ import {
 import { routeIdentity } from "./study-candidate.ts";
 import { replayChoices } from "./study-replay.ts";
 import { distributionGaps } from "./degree-distribution.ts";
-import { isBreadth } from "./degree-budget.ts";
+import { breadthLimit, isBreadth } from "./degree-budget.ts";
 
 type Batch = ReturnType<typeof studyProblems>;
 type Choice = Batch["choices"][number];
@@ -94,6 +94,17 @@ export function combineChoices(
   const problem = compile(input, batch.profile, route);
   const solution = replayPicks(batch, problem, [...retained, ...added]);
   if (!solution) return;
+  // Each recompilation sees a smaller plan. Verify the cumulative allowance
+  // from actual assigned slots, including conditional and estimated hours.
+  const breadth = needs.filter(
+    (n) => isBreadth(n.path) && solution.selection[n.code],
+  );
+  if (
+    breadth.length > breadthLimit.courses ||
+    breadth.reduce((sum, n) => sum + solution.selection[n.code]!.amount, 0) >
+      breadthLimit.amount
+  )
+    return;
   const extra = distributionGaps(batch.profile, route, solution.selection);
   return {
     route: { ...route, gaps: [...route.gaps, ...extra] },
@@ -147,11 +158,17 @@ export function lockedIssues(
   return pending;
 }
 
-export function accountForRefinement(
-  plan: StudyPlan,
-  residual: StudyPlan,
-  expired: boolean,
-) {
+export function timedOutRefinement(plan: StudyPlan) {
+  const report = plan.report!;
+  plan.limited = true;
+  report.optimal = false;
+  if (!report.limitedBy.includes("time")) report.limitedBy.push("time");
+  if (!report.reasons.some((r) => r.code === "time"))
+    report.reasons.push({ code: "time", scope: "route", evidenceRefs: [] });
+  return plan;
+}
+
+export function accountForRefinement(plan: StudyPlan, residual: StudyPlan) {
   const report = plan.report!,
     next = residual.report!;
   for (const key of ["expanded", "rejected", "pruned"] as const)
@@ -161,10 +178,7 @@ export function accountForRefinement(
     next.counters.peakFrontier,
   );
   plan.expanded = report.counters.expanded;
-  for (const limit of [
-    ...next.limitedBy,
-    ...(expired ? ["time" as const] : []),
-  ]) {
+  for (const limit of next.limitedBy) {
     if (!report.limitedBy.includes(limit)) report.limitedBy.push(limit);
     if (!report.reasons.some((r) => r.code === limit))
       report.reasons.push({ code: limit, scope: "route", evidenceRefs: [] });
