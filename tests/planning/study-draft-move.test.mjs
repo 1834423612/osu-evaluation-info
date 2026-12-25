@@ -14,6 +14,7 @@ import {
   courseCampus,
   semesterCampus,
 } from "../../src/lib/planning/schedule.ts";
+import { setSemesterCampuses } from "../../src/lib/planning/schedule.ts";
 import { studyRouteConflicts } from "../../src/lib/planning/study-settings.ts";
 import { campusFeasibility } from "../../src/lib/planning/campus-feasibility.ts";
 import { planShareSnapshot } from "../../src/lib/planning/share-snapshot.ts";
@@ -311,6 +312,71 @@ test("imported non-null draft hours survive a visit without becoming catalog evi
   assert.equal(c.draftCampus.campus, "COL");
 });
 
+function repeatedReports(f, undated = false) {
+  const semester = f.plan.semesters[0];
+  const c = semester.courses[0];
+  c.credits = 3;
+  const sources = ["student-plan", "standard-audit", "expanded-audit"];
+  for (const [i, source] of sources.entries()) {
+    const id = "import-" + i;
+    f.plan.documents.push({
+      id,
+      source,
+      pdfOrigin: "export",
+      auditMode: "planned",
+      catalogTerm: null,
+    });
+    if (!i) semester.documentId = id;
+    else {
+      record(f, intro, "planned", undated && i === 2 ? null : "Autumn2027", 3);
+      f.plan.semesters.at(-1).documentId = id;
+    }
+  }
+  return f;
+}
+test("a second report with a conflicting term, status or lock still blocks a draft change", () => {
+  for (const mutate of [
+    (c, s) => (s.term = "Spring2028"),
+    (c) => (c.status = "completed"),
+    (c) => (c.status = "in-progress"),
+    (c) => (c.repeated = true),
+    (c) => (c.userStatus = "registered"),
+    (c) => (c.section = "0010"),
+    (c) => (c.credits = 4),
+    (c) => (c.bdpGrade = "A"),
+    (c) => (c.personalResult = { term: "Autumn2027", hours: 3, grade: "A" }),
+    (c, s, p) =>
+      p.allocations.push({
+        courseId: c.id,
+        requirementId: "locked",
+        confirmed: true,
+      }),
+    (c, s, p) =>
+      (p.schedule.groups = [{ kind: "alternatives", courseIds: [c.id] }]),
+  ]) {
+    const f = repeatedReports(secondYear());
+    const semester = f.plan.semesters.at(-1);
+    mutate(semester.courses[0], semester, f.plan);
+    for (const move of [{ to: "1278", visit: true }, { to: "1288" }])
+      assert.throws(
+        () => replayDraftMove(f, { code: intro, from: "1278", ...move }),
+        /changed/,
+        String(mutate),
+      );
+  }
+});
+test("an undated planned audit echo keeps its original data and never gets a new placement", async () => {
+  const f = repeatedReports(secondYear(), true),
+    undated = f.plan.semesters.at(-1);
+  const job = await previewStudy(f, solveReference, f.plan, false);
+  assert.equal(job.move?.to, "1288");
+  assert.deepEqual(job.input.plan.semesters.at(-1), undated);
+  assert.equal(job.input.plan.schedule.placements.length, 2);
+  assert.equal(
+    job.preview.reservations.filter((r) => r.code === intro).length,
+    1,
+  );
+});
 // Artificial course pool and prior credit split, independent of any student
 // record. The narrow spring leaves no room for the four-hour prerequisite.
 test("a seven-term degree preview recovers from 65.5 of 121 without dropping a lock", async () => {
@@ -343,12 +409,18 @@ test("a seven-term degree preview recovers from 65.5 of 121 without dropping a l
   for (const o of f.catalogs[0].offerings)
     if (o.code === more.at(-1))
       Object.assign(o, { min: 0.5, max: 0.5, credits: 0.5 });
-  const original = structuredClone(f.plan);
+  repeatedReports(f);
+  const board = setSemesterCampuses(f.plan, {
+    Autumn2027: "COL",
+    Spring2028: "COL",
+  });
+  const original = structuredClone(board);
+  f.plan = setSemesterCampuses(board, { Autumn2027: "MNS", Spring2028: "MNS" });
   const strict = solveReference(f);
   assert.equal(strict.budget.projected, 65.5);
   assert.equal(strict.picks.length, 0);
   for (const visit of [true, false]) {
-    const job = await previewStudy(f, solveReference, f.plan, visit);
+    const job = await previewStudy(f, solveReference, board, visit);
     const { preview } = job;
     assert.equal(job.move?.to, visit ? "1278" : "1288");
     assert.equal(preview.budget.projected, 121);
@@ -360,7 +432,22 @@ test("a seven-term degree preview recovers from 65.5 of 121 without dropping a l
       acknowledge: true,
       drafts: true,
     });
-    assert.deepEqual(f.plan, original);
+    assert.deepEqual(board, original);
+    assert.deepEqual(replayDraftMove(f, job.move, board).plan, job.input.plan);
+    const copies = saved.semesters
+      .flatMap((s) => s.courses)
+      .filter((c) => c.subject === "CSE" && c.number === "1223");
+    assert.equal(copies.length, 3);
+    assert.ok(copies.every((c) => c.credits === 3));
+    assert.ok(
+      copies.every((c) =>
+        visit
+          ? c.draftCampus?.campus === "COL"
+          : saved.schedule.placements.some(
+              (r) => r.courseId === c.id && r.term === "Autumn2028",
+            ),
+      ),
+    );
     const again = solveReference({ ...f, plan: saved });
     assert.equal(again.budget.projected, 121);
     assert.equal(again.picks.length, 0);

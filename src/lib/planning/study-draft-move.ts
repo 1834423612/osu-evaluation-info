@@ -1,6 +1,6 @@
 import { academicRows, pinnedCampuses } from "./academic-evidence.ts";
 import { periodLabel, planningHorizon } from "./degree-policy.ts";
-import { planSchema, type Plan } from "./model.ts";
+import { planSchema, type Plan, type PlanCourse } from "./model.ts";
 import type { StudyInput, StudyPlan } from "./reference-solver.ts";
 import { placeCourse, setSemesterCampus } from "./schedule.ts";
 import { campusIndex, draftReservation } from "./study-campus.ts";
@@ -11,6 +11,74 @@ export type DraftMove = {
   to: string;
   visit?: true;
 };
+
+// A student plan and multiple audits can describe the same future seat.
+// Match the source records before a route change can clear placement proof.
+// Undated audit echoes do not acquire a placement. Every dated copy moves
+// together so the solver still sees exactly one seat on replay.
+function draftCopies(plan: Plan, course: PlanCourse, term: string) {
+  const ids = new Set<string>();
+  const audits = new Set(
+    plan.documents.filter((d) => d.source.endsWith("-audit")).map((d) => d.id),
+  );
+  const placements = new Map(
+    plan.schedule.placements.map((p) => [p.courseId, p.term]),
+  );
+  const locked = new Set(
+    plan.allocations.filter((a) => a.confirmed).map((a) => a.courseId),
+  );
+  for (const group of plan.schedule.groups ?? [])
+    for (const id of group.courseIds) locked.add(id);
+  let campus: Plan["semesters"][number]["campus"];
+  let hours = course.credits;
+  for (const semester of plan.semesters) {
+    for (const c of semester.courses) {
+      if (
+        c.subject !== course.subject ||
+        c.number !== course.number ||
+        c.kind !== "course" ||
+        c.evidenceRole === "option"
+      )
+        continue;
+      if (
+        !c.id ||
+        locked.has(c.id) ||
+        c.status !== "planned" ||
+        c.evidenceRole !== "observation" ||
+        c.userStatus ||
+        c.section ||
+        c.session !== course.session ||
+        c.personalResult ||
+        c.bdpGrade ||
+        c.repeated ||
+        c.catalogPlacement ||
+        c.draftCampus ||
+        c.studySuggestion ||
+        c.pathwayEstimate ||
+        semester.creditOrigin === "exam" ||
+        semester.creditOrigin === "transfer" ||
+        semester.campusConflict ||
+        (campus && semester.campus && campus !== semester.campus) ||
+        (hours !== null && c.credits !== null && hours !== c.credits)
+      )
+        throw Error("changed");
+      hours ??= c.credits;
+      campus ??= semester.campus;
+      const printed = semester.term ?? c.term;
+      const scheduled = placements.has(c.id) ? placements.get(c.id) : printed;
+      if (
+        !printed &&
+        !placements.has(c.id) &&
+        audits.has(c.documentId ?? semester.documentId ?? "")
+      )
+        continue;
+      if (scheduled?.replaceAll(" ", "") !== term) throw Error("changed");
+      ids.add(c.id);
+    }
+  }
+  if (!course.id || !ids.has(course.id)) throw Error("changed");
+  return ids;
+}
 
 // Only a new scenario may use this placement. Rebuild from the original rows
 // on restore and save. Never accept a modified board from a cached preview.
@@ -38,40 +106,9 @@ export function replayDraftMove(
     (r) =>
       r.term === before && r.course.subject + " " + r.course.number === code,
   );
-  const course = row?.course;
-  const id = course?.id;
+  if (!row || row.protectedRecord || !row.course.id) throw Error("changed");
+  const ids = draftCopies(original, row.course, before);
   if (
-    !row ||
-    !course ||
-    !id ||
-    row.protectedRecord ||
-    course.status !== "planned" ||
-    course.evidenceRole !== "observation" ||
-    course.kind !== "course" ||
-    course.userStatus ||
-    course.section ||
-    course.personalResult ||
-    course.bdpGrade ||
-    course.repeated ||
-    course.catalogPlacement ||
-    course.draftCampus ||
-    course.studySuggestion ||
-    course.pathwayEstimate ||
-    original.semesters.some((s) =>
-      s.courses.some(
-        (c) =>
-          c.subject === course.subject &&
-          c.number === course.number &&
-          c.evidenceRole !== "option" &&
-          c.kind === "course" &&
-          (c.id !== id ||
-            c.catalogPlacement ||
-            c.draftCampus ||
-            c.studySuggestion),
-      ),
-    ) ||
-    original.allocations.some((a) => a.courseId === id && a.confirmed) ||
-    original.schedule.groups?.some((g) => g.courseIds.includes(id)) ||
     [before, after].some(
       (t) => original.schedule.sectionChoices?.[t]?.[code]?.length,
     )
@@ -96,27 +133,25 @@ export function replayDraftMove(
     const offer = draftReservation(input, index, code, to, "COL", draft);
     if (!offer || offer.path || !offer.hours) throw Error("changed");
     const next = planSchema.parse(setSemesterCampus(plan, before, campus));
-    const record = next.semesters
-      .flatMap((s) => s.courses)
-      .find((c) => c.id === id);
-    if (!record) throw Error("changed");
-    record.draftCampus = draft;
-    // An imported estimate belongs to its source. Do not overwrite it
-    // or attach a suggestion marker reserved for drafts with null hours.
-    if (record.credits === null)
-      record.studySuggestion = {
-        kind: "season",
-        term: before,
-        observedTerm: offer.observedTerm,
-      };
+    for (const semester of next.semesters)
+      for (const record of semester.courses) {
+        if (!record.id || !ids.has(record.id)) continue;
+        record.draftCampus = draft;
+        // Imported estimates remain attached to each original report.
+        if (record.credits === null)
+          record.studySuggestion = {
+            kind: "season",
+            term: before,
+            observedTerm: offer.observedTerm,
+          };
+      }
     next.reviewed = false;
     return { ...input, plan: next };
   }
   if (!draftReservation(input, index, code, to, campus)) throw Error("changed");
-  return {
-    ...input,
-    plan: placeCourse(setSemesterCampus(plan, after, campus), id, after),
-  };
+  let next = setSemesterCampus(plan, after, campus);
+  for (const id of ids) next = placeCourse(next, id, after);
+  return { ...input, plan: next };
 }
 
 type StudyJob = { input: StudyInput; preview: StudyPlan; move?: DraftMove };
