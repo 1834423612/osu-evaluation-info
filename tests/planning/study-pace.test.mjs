@@ -242,6 +242,15 @@ test("study preferences show bilingual shortcuts and removable choices with an a
       interests: "PSYCH",
     });
     assert.equal(find(tree, "role", "combobox").length, 2);
+    for (const role of ["challenge", "interests"]) {
+      const [browse] = find(tree, "data-study-browse", role);
+      assert.ok(browse);
+      assert.equal(browse.attribs["aria-haspopup"], "dialog");
+      assert.match(
+        words(browse),
+        locale === "en" ? /Browse all \d+/ : /全部 \d+ 个学科/,
+      );
+    }
     assert.equal(find(tree, "data-study-chip", "MATH").length, 1);
     assert.equal(find(tree, "data-study-chip", "CSE 1223").length, 1);
     assert.equal(find(tree, "data-study-chip", "PSYCH").length, 1);

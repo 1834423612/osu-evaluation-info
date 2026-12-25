@@ -75,11 +75,23 @@ export function preferenceOptions(
   subjectsOnly: boolean,
 ) {
   const query = fold(raw);
-  if (!query || query.length > 128) return [];
+  if (query.length > 128) return [];
+  // A degree tree can reference codes outside the current catalog snapshot.
+  // Include those codes without inventing a title or an offering.
+  const extra = new Set<string>();
+  for (const value of courses) {
+    const code = course.exec(value)?.[1];
+    if (code && !byCode.has(code)) extra.add(code);
+  }
+  if (!query) return [...byCode.keys(), ...extra].sort();
   const number = query.match(/\d[\d.]*[A-Z]?$/)?.[0] ?? "";
   if (number && subjectsOnly) return [];
   const department = query.slice(0, query.length - number.length).trim();
-  const matches = subjects
+  const candidates = [
+    ...subjects,
+    ...[...extra].map((code) => ({ code, terms: [code] })),
+  ];
+  const matches = candidates
     .map(({ code, terms }) => {
       const rank =
         code === department
@@ -96,21 +108,25 @@ export function preferenceOptions(
     .filter((s) => s.rank < 4)
     .sort((a, b) => a.rank - b.rank || a.code.localeCompare(b.code))
     .map((s) => s.code);
-  const results = number ? [] : matches;
-  if (!subjectsOnly) {
-    const relevant = number ? new Set(matches) : new Set(matches.slice(0, 1));
-    const options = courses.filter((code) => {
+  if (subjectsOnly) return matches;
+  if (number) {
+    const relevant = new Set(matches);
+    return courses.filter((code) => {
       const [subject, id] = code.split(" ");
-      return (
-        (!department || relevant.has(subject) || subject === department) &&
-        id.startsWith(number)
-      );
+      return (!department || relevant.has(subject)) && id?.startsWith(number);
     });
-    if (number || byCode.has(department))
-      results.splice(number ? 0 : 1, 0, ...options);
-    else results.push(...options);
   }
-  return results.slice(0, 12);
+  // Keep broad name searches focused on subjects. An exact department or
+  // a course number also surfaces the major's complete matching course list.
+  const exact =
+    byCode.has(department) || extra.has(department)
+      ? department
+      : byName.get(department);
+  if (exact && matches[0] === exact) {
+    const direct = courses.filter((code) => code.startsWith(exact + " "));
+    return [exact, ...direct, ...matches.slice(1)];
+  }
+  return matches;
 }
 
 // Some catalog titles contain commas. Keep an exact title together before

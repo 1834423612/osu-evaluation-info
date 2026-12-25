@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/search-field";
+import { StudySubjectBrowser } from "./study-subject-browser";
 import { text, type Locale } from "@/lib/i18n";
 import {
   paceCodes,
@@ -69,17 +70,14 @@ export function StudySubjectPicker({
   const shortcuts = suggestedSubjects(courses, subjectsOnly)
     .filter((code) => !selected.includes(code) && !blocked.has(code))
     .slice(0, 4);
-  const options =
-    editing && !atLimit && Array.isArray(prefix)
-      ? (term.trim()
-          ? preferenceOptions(term, courses, subjectsOnly)
-          : active >= 0
-            ? shortcuts
-            : []
+  function lookup() {
+    return !atLimit && Array.isArray(prefix)
+      ? preferenceOptions(term, courses, subjectsOnly).filter(
+          (code) => !blocked.has(code) && !previous.includes(code),
         )
-          .filter((code) => !blocked.has(code) && !previous.includes(code))
-          .slice(0, 8)
       : [];
+  }
+  const options = editing && (term || active >= 0) ? lookup() : [];
   const open = options.length > 0;
   const listId = id + "-list";
   const current = options[active];
@@ -101,6 +99,14 @@ export function StudySubjectPicker({
   function choose(code: string) {
     commit([...previous, code]);
     input.current?.focus({ preventScroll: true });
+  }
+  const browseSelection = Array.isArray(parsed) ? parsed : selected;
+  function toggle(code: string) {
+    const next = browseSelection.includes(code)
+      ? browseSelection.filter((item) => item !== code)
+      : [...browseSelection, code];
+    if (Array.isArray(parsed)) commit(next);
+    else edit(next, query);
   }
   const help = overlap
     ? t(
@@ -126,18 +132,42 @@ export function StudySubjectPicker({
               )
           : subjectsOnly
             ? t(
-                "Search by subject name or code to guide electives.",
-                "按学科名称或代码搜索，优先推荐相关选修课。",
+                "Search by name or code to prioritize related electives.",
+                "输入学科名称或代码，优先推荐相关选修课。",
               )
             : t(
                 "Search by subject or course number to spread out harder classes.",
                 "可搜学科、代码或课号，尽量错开这些课。",
               );
   return (
-    <div className="grid min-w-0 gap-1.5">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
+    <div className="grid min-w-0 gap-2 rounded-lg border border-border bg-card px-3 pt-1 pb-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1">
+        <label
+          htmlFor={id}
+          className="flex min-h-11 min-w-0 items-center gap-2 font-semibold"
+        >
+          <Iconify
+            iconify={subjectsOnly ? "lucide:compass" : "lucide:layers"}
+            size={18}
+            className={
+              subjectsOnly
+                ? "shrink-0 text-teal-700"
+                : "shrink-0 text-amber-800"
+            }
+          />
+          {label}
+        </label>
+        <StudySubjectBrowser
+          id={id}
+          locale={locale}
+          label={label}
+          subjectsOnly={subjectsOnly}
+          courses={courses}
+          selection={browseSelection}
+          blocked={blocked}
+          toggle={toggle}
+        />
+      </div>
       <span
         id={id + "-hint"}
         aria-live="polite"
@@ -160,8 +190,8 @@ export function StudySubjectPicker({
               variant="secondary"
               className={
                 subjectsOnly
-                  ? "h-auto min-h-8 max-w-full bg-teal-50 py-1 text-teal-900 hover:bg-teal-100"
-                  : "h-auto min-h-8 max-w-full bg-orange-50 py-1 text-orange-950 hover:bg-orange-100"
+                  ? "h-auto min-h-11 max-w-full border border-teal-200 bg-teal-50 py-1 text-teal-950 hover:bg-teal-100"
+                  : "h-auto min-h-11 max-w-full border border-amber-200 bg-amber-50 py-1 text-amber-950 hover:bg-amber-100"
               }
               aria-label={
                 t("Remove ", "移除 ") + code + " · " + subjectLabel(code)
@@ -174,9 +204,11 @@ export function StudySubjectPicker({
                 input.current?.focus({ preventScroll: true });
               }}
             >
-              <span className="min-w-0 truncate">{subjectLabel(code)}</span>
+              <span className="font-semibold">{code}</span>
               {subjectLabel(code) !== code && (
-                <span className="text-meta opacity-80">{code}</span>
+                <span className="min-w-0 truncate text-meta">
+                  {subjectLabel(code)}
+                </span>
               )}
               <Iconify iconify="lucide:x" size={14} />
             </Button>
@@ -221,7 +253,7 @@ export function StudySubjectPicker({
             if (event.key === "ArrowUp" || event.key === "ArrowDown") {
               event.preventDefault();
               setEditing(true);
-              const count = open ? options.length : shortcuts.length;
+              const count = open ? options.length : lookup().length;
               if (count)
                 setActive(
                   event.key === "ArrowUp"
@@ -244,7 +276,7 @@ export function StudySubjectPicker({
             role="listbox"
             id={listId}
             aria-label={label}
-            className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-lg border border-border bg-card p-1 shadow-md"
+            className="absolute inset-x-0 top-full z-30 mt-1 max-h-[min(40dvh,18rem)] divide-y divide-border overflow-y-auto overscroll-contain rounded-lg border border-border bg-card shadow-popover"
           >
             {options.map((code, i) => (
               <li
@@ -253,11 +285,11 @@ export function StudySubjectPicker({
                 role="option"
                 aria-selected={i === active}
                 ref={i === active ? highlighted : undefined}
-                className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 rounded-md px-2 py-1 text-control hover:bg-muted aria-selected:bg-accent"
+                className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 px-3 py-2 text-control hover:bg-muted aria-selected:bg-accent"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(code)}
               >
-                <strong className="font-medium tabular-nums">{code}</strong>
+                <strong className="font-semibold tabular-nums">{code}</strong>
                 <span className="min-w-0 flex-auto text-meta wrap-anywhere text-muted-foreground">
                   {subjectName(code.split(" ")[0], locale)}
                 </span>
@@ -278,7 +310,7 @@ export function StudySubjectPicker({
               aria-label={
                 t("Add ", "添加 ") + subjectLabel(code) + " · " + code
               }
-              className="h-auto min-h-8 max-w-full gap-1 py-1 text-meta font-normal"
+              className="h-auto min-h-11 max-w-full gap-1 py-1 text-meta font-normal"
               onClick={() =>
                 Array.isArray(parsed)
                   ? commit([...parsed, code])

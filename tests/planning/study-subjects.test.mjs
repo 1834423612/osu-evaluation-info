@@ -15,6 +15,54 @@ const courses = studyCourses({
     { options: ["CSE 1223", "ACCTMIS 2200", "MATH 1151", "CSE 2123"] },
   ],
 });
+test("browsing includes every local subject, even when a major adds an older code", () => {
+  const catalog = subjects.subjects.map((s) => s.code).sort();
+  assert.ok(catalog.length > 200);
+  assert.deepEqual(preferenceOptions("", [], true), catalog);
+  for (const subjectsOnly of [true, false]) {
+    assert.deepEqual(
+      preferenceOptions(
+        " ",
+        [...courses, "PAST 1000", "PAST 1010"],
+        subjectsOnly,
+      ),
+      [...catalog, "PAST"].sort(),
+    );
+    assert.equal(
+      preferenceOptions("past", ["PAST 1000"], subjectsOnly)[0],
+      "PAST",
+    );
+    const results = preferenceOptions("a", courses, subjectsOnly);
+    const titles = subjects.subjects.filter((s) =>
+      s.title.toLowerCase().includes("a"),
+    );
+    assert.ok(titles.length > 12);
+    for (const { code } of titles) assert.ok(results.includes(code), code);
+  }
+  assert.deepEqual(
+    preferenceOptions("PAST 10", ["PAST 1000", "PAST 1010"], false),
+    ["PAST 1000", "PAST 1010"],
+  );
+});
+
+test("long course suggestions have no fixed cutoff and keep the exact subject first", () => {
+  const all = Array.from({ length: 45 }, (_, i) => "CSE " + (1000 + i));
+  const match = preferenceOptions("cse", all, false);
+  assert.equal(match[0], "CSE");
+  assert.deepEqual(
+    match.filter((s) => s.includes(" ")),
+    all,
+  );
+  assert.deepEqual(preferenceOptions("cse1", all, false), all);
+  assert.ok(
+    !preferenceOptions("c", all, false).some((code) => code.includes(" ")),
+  );
+  assert.ok(!preferenceOptions("cse", all, true).includes("CSE 1000"));
+  assert.deepEqual(
+    preferenceOptions("computer science", all, false).slice(0, 2),
+    ["CSE", "CSE 1000"],
+  );
+});
 test("catalog subjects are discoverable by English, Chinese and code without remote reads", () => {
   for (const { code, title } of subjects.subjects) {
     assert.equal(subjectName(code, "en"), title);
