@@ -91,7 +91,12 @@ async function snapshot(
   );
   await db.query(
     source +
-      "INSERT INTO osu_catalog.section_snapshot_rows(term_code,class_number,course_id,offering_number,campus_code,subject,catalog_number,data,fetched_at,last_seen_run) SELECT $2,row_number() OVER()::text,course,offering,campus,'TEST',number,jsonb_build_object('enrollmentStatus',s.state,'student','PRIVATE_HISTORY_SENTINEL'),$4,$3 FROM items CROSS JOIN LATERAL jsonb_array_elements_text(status) s(state)",
+      `INSERT INTO osu_catalog.section_snapshot_rows(term_code,class_number,course_id,offering_number,campus_code,subject,catalog_number,data,fetched_at,last_seen_run)
+       SELECT $2,row_number() OVER()::text,course,offering,campus,'TEST',number,
+         jsonb_build_object('student','PRIVATE_HISTORY_SENTINEL') ||
+         CASE WHEN jsonb_typeof(s.state)='object' THEN s.state
+              ELSE jsonb_build_object('enrollmentStatus',s.state) END,$4,$3
+       FROM items CROSS JOIN LATERAL jsonb_array_elements(status) s(state)`,
     args,
   );
   await db.query(
@@ -171,6 +176,11 @@ test(
       [17, "1116", "Open"],
       [18, "1117", "Open"],
       [19, "1118", "Open"],
+      [20, "1120", "Open"],
+      [21, "1121", "Open"],
+      [22, "1122", "Closed"],
+      [23, "1123", "Open"],
+      [24, "1124", "Open"],
     ];
     await snapshot(db, 1, "1248", "2024-09-01T00:00:00Z", base);
     await snapshot(db, 2, "1248", "2024-09-02T00:00:00Z", [
@@ -185,6 +195,12 @@ test(
     prior[16][0] = 1717;
     prior[17][3] = { description: "" };
     prior[18][3] = { min: "1", max: "1" };
+    // Timetable snapshots store section activity separately from live seats.
+    prior[19][2] = { status: "Active" };
+    prior[20][2] = { classStatus: "Active" };
+    prior[21][2] = { status: "Cancelled", enrollmentStatus: "Closed" };
+    prior[22][2] = { status: "Inactive", enrollmentStatus: "Open" };
+    prior[23][2] = { status: "Active", classStatus: "Cancelled" };
     await snapshot(db, 3, "1248", "2024-09-02T00:00:00Z", prior);
     await snapshot(db, 4, "1252", "2025-01-10T00:00:00Z", base, {
       complete: false,
@@ -268,6 +284,13 @@ test(
     assert.equal(state(1717), "ambiguous");
     assert.equal(state(18), "ambiguous");
     assert.equal(state(19), "ambiguous");
+    assert.deepEqual([20, 21, 22, 23, 24].map(state), [
+      "offered",
+      "offered",
+      "absent",
+      "unknown",
+      "absent",
+    ]);
     const northern = await reader.history("MNS", "UGRD", 0);
     const grad = await reader.history("COL", "GRAD", 0);
     assert.equal(northern.version, first.version);

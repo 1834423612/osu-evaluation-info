@@ -31,7 +31,7 @@ type RecordRow = Parameters<typeof projectOfferings>[0][number] & {
 };
 type Snapshot = Omit<HistoryPage, "page" | "nextPage">;
 const limit = historyPageSize * historyPageLimit;
-const algorithm = "history-1";
+const algorithm = "history-2";
 
 // The head can span two academic years. Work backwards in calendar years
 // from its last term instead of compressing gaps in the publication list.
@@ -82,7 +82,8 @@ ORDER BY requested.term`;
 
 // Both views include hot rows and dated archive blocks. Membership counts
 // are checked for entire runs before narrowing to a public campus/career.
-// The only section data projected here are counts by enrollment state.
+// Timetable activity survives removal of live seat data. Cancellation and
+// inactive states take precedence over positive signals from either format.
 const coursesSql =
   "/* history-courses */ " +
   String.raw`
@@ -105,8 +106,12 @@ WITH chosen AS MATERIALIZED (
    CASE
      WHEN coalesce(s.data->>'academicCareer',$3)<>$3 THEN 'unknown'
      WHEN lower(trim(s.data->>'classStatus')) IN ('cancelled','canceled','c')
+       OR lower(trim(s.data->>'status')) IN ('cancelled','canceled','c')
        OR lower(trim(s.data->>'enrollmentStatus')) IN ('cancelled','canceled') THEN 'cancelled'
-     WHEN lower(trim(s.data->>'classStatus')) IN ('inactive','i') THEN 'unknown'
+     WHEN lower(trim(s.data->>'classStatus')) IN ('inactive','i')
+       OR lower(trim(s.data->>'status')) IN ('inactive','i') THEN 'unknown'
+     WHEN lower(trim(s.data->>'classStatus')) IN ('active','a')
+       OR lower(trim(s.data->>'status')) IN ('active','a') THEN 'offered'
      WHEN lower(trim(s.data->>'enrollmentStatus')) IN
        ('open','closed','full','waitlist','waitlisted','wait list','wait list only') THEN 'offered'
      ELSE 'unknown'
