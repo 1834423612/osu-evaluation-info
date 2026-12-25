@@ -41,28 +41,16 @@ const sources: Record<DegreeRow["source"][number], Label> = {
   survey: ["Survey match", "入学课匹配"],
   student: ["Your entry", "自行填写"],
 };
-const states: Record<DegreeState, [Label, string, string]> = {
-  completed: [["Completed", "已完成"], "lucide:circle-check", "text-success"],
-  "in-progress": [["In progress", "在修"], "lucide:clock3", "text-foreground"],
-  registered: [
-    ["Registered", "已注册"],
-    "lucide:calendar-clock",
-    "text-foreground",
-  ],
-  planned: [["Planned", "已安排"], "lucide:calendar-days", "text-foreground"],
-  suggested: [
-    ["Forecast", "仅预测"],
-    "lucide:trending-up",
-    "text-muted-foreground",
-  ],
-  partial: [["Partial", "部分满足"], "lucide:circle-minus", "text-warning"],
-  missing: [["Missing", "缺少课程"], "lucide:circle", "text-warning"],
-  review: [["Verify", "待核实"], "lucide:circle-help", "text-warning"],
-  exempt: [
-    ["Exempt", "已选豁免"],
-    "lucide:circle-slash",
-    "text-muted-foreground",
-  ],
+const states: Record<DegreeState, [Label, string]> = {
+  completed: [["Completed", "已完成"], "lucide:circle-check"],
+  "in-progress": [["In progress", "在修"], "lucide:clock3"],
+  registered: [["Registered", "已注册"], "lucide:calendar-clock"],
+  planned: [["Planned", "已安排"], "lucide:calendar-days"],
+  suggested: [["Forecast", "仅预测"], "lucide:trending-up"],
+  partial: [["Partial", "部分满足"], "lucide:circle-minus"],
+  missing: [["Missing", "缺少课程"], "lucide:circle"],
+  review: [["Verify", "待核实"], "lucide:circle-help"],
+  exempt: [["Exempt", "已选豁免"], "lucide:circle-slash"],
 };
 
 const sections = {
@@ -178,9 +166,26 @@ function guidance(row: DegreeRow, locale: Locale) {
   return null;
 }
 
+// Keep suggested courses, enrollment and completed work separate. A claimed
+// exemption or a conditional match still needs a check in the degree audit.
+function progress(row: DegreeRow) {
+  if (complete(row)) return "done";
+  if (row.state === "registered" || row.state === "in-progress")
+    return "taking";
+  if (row.state === "planned" || row.state === "suggested") return "planned";
+  return "check";
+}
+
+const tones = {
+  done: { bar: "bg-success", label: "bg-success-soft text-success" },
+  taking: { bar: "bg-[#44779a]", label: "bg-[#e9f2fa] text-[#245777]" },
+  planned: { bar: "bg-[#8d7bab]", label: "bg-[#f0ecfa] text-[#604883]" },
+  check: { bar: "bg-[#cf963f]", label: "bg-warning-soft text-warning" },
+};
+
 function RequirementItem({ row, locale }: { row: DegreeRow; locale: Locale }) {
   const translate = (pair: Label) => text(locale, ...pair);
-  const [state, icon, tone] =
+  const [state, icon] =
     states[row.state === "completed" && row.conditional ? "review" : row.state];
   const area = areas[row.key];
   // An empty choice may carry a placeholder theme even before a student picks one.
@@ -188,32 +193,49 @@ function RequirementItem({ row, locale }: { row: DegreeRow; locale: Locale }) {
     ((row.key === "choice" && row.codes.length > 0) || row.key === "BA") &&
     areas[row.tag];
   const note = guidance(row, locale);
+  const phase = progress(row);
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 py-2 @min-[560px]/checklist:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_7rem]">
-      <span className="font-medium wrap-anywhere">
+    <li
+      data-degree-state={phase}
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 py-3 wrap-anywhere @min-[640px]/checklist:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_8rem]"
+    >
+      <div className="min-w-0 font-medium">
         {area ? translate(area) : row.key}
-        {detail && " · " + translate(detail)}
-      </span>
+        {detail && (
+          <span className="block text-meta text-muted-foreground">
+            {translate(detail)}
+          </span>
+        )}
+      </div>
       <span
         className={
-          "col-start-2 row-start-1 inline-flex items-center gap-1 justify-self-end text-meta whitespace-nowrap @min-[560px]/checklist:col-start-3 " +
-          tone
+          "col-start-2 row-start-1 inline-flex min-h-6 items-center gap-1 self-start justify-self-end rounded-md px-2 py-0.5 text-meta font-medium whitespace-nowrap @min-[640px]/checklist:col-start-3 " +
+          tones[phase].label
         }
       >
         <Iconify iconify={icon} size={15} />
         {translate(state)}
       </span>
       {(row.codes.length > 0 || note) && (
-        <div className="col-span-2 min-w-0 space-y-1 text-meta wrap-anywhere text-muted-foreground @min-[560px]/checklist:col-span-1 @min-[560px]/checklist:col-start-2 @min-[560px]/checklist:row-start-1">
+        <div className="col-span-2 grid min-w-0 gap-1 text-meta text-muted-foreground @min-[640px]/checklist:col-span-1 @min-[640px]/checklist:col-start-2 @min-[640px]/checklist:row-start-1">
           {row.codes.map((code, i) => (
             <div key={code}>
-              <span className="font-medium text-foreground tabular-nums">
+              <span className="font-semibold text-foreground tabular-nums">
                 {code}
               </span>
               {row.source[i] && " · " + translate(sources[row.source[i]])}
             </div>
           ))}
-          {note && <div>{note}</div>}
+          {note && (
+            <p
+              className={
+                "m-0 max-w-prose leading-relaxed " +
+                (phase === "check" ? "text-warning" : "")
+              }
+            >
+              {note}
+            </p>
+          )}
         </div>
       )}
     </li>
@@ -247,56 +269,116 @@ export function DegreeChecklist({
 }) {
   if (!rows.length) return null;
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const done = rows.filter(complete).length;
+  const breakdown = (["done", "taking", "planned", "check"] as const).map(
+    (phase) => {
+      const count = rows.filter((row) => progress(row) === phase).length;
+      const label = {
+        done: t(count + " completed", count + " 项已完成"),
+        taking: t(
+          count + " registered or in progress",
+          count + " 项已注册或在修",
+        ),
+        planned: t(count + " planned or forecast", count + " 项计划或预测"),
+        check: t(count + " to check", count + " 项需处理"),
+      }[phase];
+      return { count, label, bar: tones[phase].bar };
+    },
+  );
+  const groups = Object.entries(sections).flatMap(([key, heading]) => {
+    const items = rows.filter((row) => group(row.key) === key);
+    if (!items.length) return [];
+    const priority = items.filter((row) => progress(row) === "check");
+    return [{ key, heading, items, priority }];
+  });
+  const firstCheck = groups.find((g) => g.priority.length);
   return (
     <section
       className="@container/checklist min-w-0 text-control"
       data-degree-checklist
     >
-      <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="m-0 text-card-title font-semibold">
+      <header className="grid gap-3 pb-4">
+        <h3 className="m-0 text-section-title font-semibold">
           {t("Degree checklist", "毕业要求清单")}
         </h3>
-        <span className="text-meta text-muted-foreground tabular-nums">
-          {t(`${done} completed`, `${done} 项已完成`)}
-        </span>
+        <div
+          className="flex h-2 overflow-hidden rounded-full bg-muted"
+          aria-hidden="true"
+        >
+          {breakdown.map(
+            ({ count, bar }) =>
+              count > 0 && (
+                <span
+                  key={bar}
+                  className={bar}
+                  style={{ width: (100 * count) / rows.length + "%" }}
+                />
+              ),
+          )}
+        </div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-meta font-medium tabular-nums @min-[640px]/checklist:flex @min-[640px]/checklist:flex-wrap @min-[640px]/checklist:gap-x-5">
+          {breakdown.map(({ label, bar }) => (
+            <span key={bar} className="inline-flex items-baseline gap-1.5">
+              <span
+                className={"size-2 shrink-0 rounded-sm " + bar}
+                aria-hidden="true"
+              />
+              {label}
+            </span>
+          ))}
+        </div>
+        <p className="m-0 max-w-prose text-meta text-muted-foreground">
+          {t(
+            "Forecasts carry no earned credit. Confirm each requirement in your degree audit.",
+            "预测课程不计入已修学分。各项毕业要求请以学位审核为准。",
+          )}
+        </p>
       </header>
-      <p className="mt-0 mb-3 text-meta text-muted-foreground">
-        {t(
-          "Forecasts show possible courses and carry no earned credit. Confirm requirements in your degree audit.",
-          "预测仅列出备选课程，不计入已修学分。毕业要求以学位审核为准。",
-        )}
-      </p>
-      {Object.entries(sections).map(([key, heading]) => {
-        const items = rows.filter((r) => group(r.key) === key);
-        if (!items.length) return null;
+      {groups.map(({ key, heading, items, priority }) => {
         const count = items.filter(complete).length;
         const note = sectionNote(key, items, locale);
+        const checked = items.filter((row) => progress(row) !== "check");
         return (
           <details
             key={key}
+            data-degree-group={key}
             className="group/check border-t border-border"
-            open={count !== items.length}
+            open={firstCheck ? key === firstCheck.key : count < items.length}
           >
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm font-semibold hover:text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-sm py-2 font-semibold hover:text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
               <Iconify
                 iconify="lucide:chevron-down"
-                size={15}
-                className="shrink-0 -rotate-90 group-open/check:rotate-0"
+                size={16}
+                className="shrink-0 -rotate-90 text-muted-foreground group-open/check:rotate-0"
               />
-              {t(...heading)}
-              <span className="ms-auto shrink-0 text-meta font-normal text-muted-foreground tabular-nums">
-                <span className="sr-only">{t("Completed", "已完成")}</span>{" "}
-                {count} / {items.length}
+              <span className="grid min-w-0 flex-1 items-baseline gap-x-3 gap-y-0.5 wrap-anywhere @min-[540px]/checklist:flex">
+                {t(...heading)}
+                {priority.length > 0 && (
+                  <span className="text-meta font-medium text-warning tabular-nums">
+                    {t(
+                      priority.length + " to check",
+                      priority.length + " 项需处理",
+                    )}
+                  </span>
+                )}
+              </span>
+              <span
+                className={
+                  "shrink-0 text-meta font-medium tabular-nums " +
+                  (count === items.length
+                    ? "text-success"
+                    : "text-muted-foreground")
+                }
+              >
+                {t("Completed", "已完成")} {count} / {items.length}
               </span>
             </summary>
             {note && (
-              <p className="mt-0 mb-2 text-meta text-muted-foreground">
+              <p className="m-0 rounded-md bg-muted/60 px-3 py-2 text-meta text-muted-foreground">
                 {note}
               </p>
             )}
             <ul className="m-0 list-none divide-y divide-border/65 p-0">
-              {items.map((row) => (
+              {[...priority, ...checked].map((row) => (
                 <RequirementItem key={row.key} row={row} locale={locale} />
               ))}
             </ul>

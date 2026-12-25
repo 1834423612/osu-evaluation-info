@@ -1,0 +1,295 @@
+"use client";
+import type { ReactNode } from "react";
+import { Iconify } from "@/components/ui/icons";
+import { localizedCampus, text, type Locale } from "@/lib/i18n";
+import type { Campus, TermOffering } from "@/lib/planning/reference-model";
+import type { Proposal } from "@/lib/planning/reference-solver";
+import { periodLabel } from "@/lib/planning/degree-policy";
+import { semesterLabel } from "@/lib/planning/workspace";
+import type { StudyAlternative } from "@/lib/planning/study-alternatives";
+import { StudyCourseOptions } from "./study-course-options";
+import { PlanningEvidence } from "./planning-evidence";
+import { SubjectMark } from "./semester-visuals";
+
+function Detail({
+  icon,
+  title,
+  children,
+}: {
+  icon: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="grid min-w-0 gap-2 border-t border-border py-4">
+      <h4 className="flex items-center gap-2 font-semibold text-foreground">
+        <Iconify iconify={icon} size={17} className="shrink-0 text-[#28615b]" />
+        {title}
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+export function StudyCourseRow({
+  locale,
+  code,
+  scheduled,
+  at,
+  home,
+  title,
+  hours,
+  observed,
+  proposal,
+  course,
+  status,
+  reason,
+  detail,
+  load,
+  options,
+}: {
+  locale: Locale;
+  code: string;
+  scheduled: string;
+  at: Campus;
+  home: Campus;
+  title?: string;
+  hours?: number | null;
+  observed?: string;
+  proposal?: Proposal;
+  course?: TermOffering;
+  status?: string;
+  reason?: string;
+  detail?: string;
+  load?: string;
+  options: StudyAlternative[];
+}) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const term = (code: string) => semesterLabel(periodLabel(code), locale);
+  const p = proposal;
+  const forecast = !!observed && observed !== scheduled;
+  const away = home !== at;
+  const basis = localizedCampus(at, locale) + " (" + at + ")";
+  const hoursLabel =
+    hours == null
+      ? t("Check hours", "学分待核")
+      : (forecast ? t("Est. ", "约 ") : "") +
+        Number(hours.toFixed(3)) +
+        t(hours === 1 ? " credit" : " credits", " 学分");
+  const state =
+    status ??
+    (forecast
+      ? t("Forecast", "预测开课")
+      : p?.conditional
+        ? t("Eligibility check", "需核对资格")
+        : t("Published", "已有开课依据"));
+  const notes = [...new Set(p?.review ?? [])];
+  const rules = [
+    ...new Set(
+      course?.rules.map((r) => r.text).filter((s) => s && !notes.includes(s)) ??
+        [],
+    ),
+  ];
+  const issue =
+    p?.conditional ||
+    notes.length > 0 ||
+    p?.minimumPrior !== undefined ||
+    away ||
+    p?.heavy;
+  return (
+    <PlanningEvidence
+      title={code + " · " + t("Course conditions", "课程条件")}
+      description={[term(scheduled), basis, title].filter(Boolean).join(" · ")}
+      trigger={
+        <button
+          type="button"
+          data-course-evidence={p ? "suggested" : "existing"}
+          className={
+            "group/row grid min-h-14 min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-xl border px-2.5 py-2.5 text-left text-control transition-colors focus-visible:outline-2 focus-visible:outline-ring " +
+            (p
+              ? "border-border bg-card hover:border-[#b8a997] hover:bg-[#faf7f1]"
+              : "border-[#cee2d9] bg-[#eff7f3] hover:border-[#74a995] hover:bg-[#e3f1e9]")
+          }
+        >
+          <SubjectMark subject={code.split(" ")[0]} size={32} />
+          <span className="grid min-w-0 gap-1 wrap-anywhere">
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <strong className="font-semibold text-foreground">{code}</strong>
+              <span
+                className={
+                  "text-meta font-medium " +
+                  (p
+                    ? forecast || p.conditional
+                      ? "text-[#88500c]"
+                      : "text-[#36577a]"
+                    : "text-[#17604f]")
+                }
+              >
+                {state}
+              </span>
+              {p?.heavy && (
+                <span className="text-meta text-[#88500c]">
+                  {t("Demanding", "吃力")}
+                </span>
+              )}
+            </span>
+            {title && title !== code && (
+              <span className="line-clamp-2 text-meta leading-snug text-muted-foreground">
+                {title}
+              </span>
+            )}
+            {away && (
+              <span className="flex items-center gap-1 text-meta font-semibold text-[#264f84]">
+                <Iconify iconify="lucide:map-pin" size={14} />
+                {t("Cross-campus · ", "跨校修读 · ")}
+                {basis}
+              </span>
+            )}
+            {options.some(
+              (o) => o.kind === "earlier" || o.kind === "other-campus",
+            ) && (
+              <span className="text-meta font-semibold text-[#264f84]">
+                {t(
+                  "See other term or campus options",
+                  "可查看更早学期或跨校选择",
+                )}
+              </span>
+            )}
+          </span>
+          <span className="flex max-w-24 flex-wrap items-center justify-end gap-1 text-right text-meta font-medium text-foreground tabular-nums">
+            {hoursLabel}
+            <Iconify
+              iconify="lucide:chevron-right"
+              size={14}
+              className="shrink-0 text-muted-foreground"
+            />
+          </span>
+        </button>
+      }
+    >
+      <article
+        data-condition-content=""
+        className="grid min-w-0 text-control leading-relaxed wrap-anywhere"
+      >
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <SubjectMark subject={code.split(" ")[0]} size={42} />
+          <div className="grid min-w-0 flex-1 gap-0.5">
+            <strong className="text-card-title">
+              {state} · {hoursLabel}
+            </strong>
+            <span className="text-meta text-muted-foreground">
+              {term(scheduled)} · {away && t("Cross-campus · ", "跨校修读 · ")}
+              {basis}
+            </span>
+          </div>
+        </div>
+        {issue && (
+          <section className="mb-4 grid gap-2 rounded-xl bg-[#fff3dd] p-3 text-[#70400a]">
+            <h4 className="flex items-center gap-2 font-semibold">
+              <Iconify iconify="lucide:clipboard-list" size={17} />
+              {t("Before enrolling", "选课前先核对")}
+            </h4>
+            {away && (
+              <p className="m-0">
+                {t(
+                  "Check campus permission, travel and whether there is an online section.",
+                  "跨校修读需核对选课许可、通勤安排及是否有线上班。",
+                )}
+              </p>
+            )}
+            {p?.minimumPrior !== undefined && (
+              <p className="m-0">
+                {t(
+                  "Complete at least " +
+                    p.minimumPrior +
+                    " credits before this term.",
+                  "本学期前需修满 " + p.minimumPrior + " 学分。",
+                )}
+              </p>
+            )}
+            {p?.conditional && (
+              <p className="m-0">
+                {p.code === "EXP 1100.01"
+                  ? t(
+                      "The Exploration survey requires permission. Check that your college accepts it.",
+                      "Exploration 新生课需许可，请确认学院接受该替代课程。",
+                    )
+                  : t(
+                      "This draft assumes earlier courses are passed. Check eligibility before registering.",
+                      "暂按先前课程均顺利修完安排。注册前请核对修读资格。",
+                    )}
+              </p>
+            )}
+            {load && <p className="m-0">{load}</p>}
+            {notes.map((s) => (
+              <p key={s} className="m-0">
+                {s}
+              </p>
+            ))}
+          </section>
+        )}
+        <StudyCourseOptions locale={locale} items={options} compact />
+        {!!(reason || detail || p?.introductory) && (
+          <Detail
+            icon="lucide:flag"
+            title={t("Why this course", "为什么排这门课")}
+          >
+            {reason && <p className="m-0">{reason}</p>}
+            {p?.introductory && (
+              <p className="m-0">
+                {t(
+                  "Introductory seminar, scheduled early.",
+                  "导论课程优先安排在前期。",
+                )}
+              </p>
+            )}
+            {detail && (
+              <span className="text-meta text-muted-foreground">{detail}</span>
+            )}
+          </Detail>
+        )}
+        {!!p?.prerequisites.length && (
+          <Detail
+            icon="lucide:list-tree"
+            title={t("Related courses", "相关课程")}
+          >
+            <div className="flex flex-wrap gap-2">
+              {p.prerequisites.map((c) => (
+                <span
+                  key={c}
+                  className="rounded-md bg-[#eaf1fa] px-2 py-1 font-medium text-[#294c78]"
+                >
+                  {c}
+                </span>
+              ))}
+            </div>
+          </Detail>
+        )}
+        <Detail icon="lucide:book-open" title={t("Catalog basis", "目录依据")}>
+          <strong className="font-medium">
+            {observed
+              ? term(observed) + " · " + basis
+              : t("No matching catalog evidence.", "没有匹配的开课记录。")}
+          </strong>
+          {forecast && (
+            <p className="m-0 text-meta leading-relaxed text-[#77501a]">
+              {t(
+                "This is a same-season estimate. Sections and seats are unconfirmed.",
+                "按同季历史开课记录预测，实际班次和余位尚未确认。",
+              )}
+            </p>
+          )}
+          {!!rules.length && (
+            <ul className="m-0 grid list-none gap-2 p-0">
+              {rules.map((s) => (
+                <li key={s} className="rounded-lg bg-muted p-3">
+                  {s}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Detail>
+      </article>
+    </PlanningEvidence>
+  );
+}

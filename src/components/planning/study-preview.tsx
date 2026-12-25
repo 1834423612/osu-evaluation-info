@@ -1,7 +1,10 @@
 "use client";
 import { useId, useMemo } from "react";
 import { PlanningEvidence } from "./planning-evidence";
-import { SeasonMark, SubjectMark } from "./semester-visuals";
+import { StudyCourseRow } from "./study-course-row";
+import { StudyCourseOptions } from "./study-course-options";
+import { studyAlternatives } from "@/lib/planning/study-alternatives";
+import { SeasonMark } from "./semester-visuals";
 import { StudyImpact } from "./study-impact";
 import { StudyTiming } from "./study-timing";
 import { publicUrl } from "@/lib/planning/curriculum";
@@ -192,6 +195,12 @@ export function StudyPreview({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const term = (code: string) => semesterLabel(periodLabel(code), locale);
   const { tree, catalog, options } = input;
+  const alternatives = useMemo(
+    () => studyAlternatives(input, preview),
+    [input, preview],
+  );
+  const choices = (code: string, term: string) =>
+    alternatives.filter((o) => o.code === code && o.scheduledTerm === term);
   const id = useId();
   const jump = (section: string) => {
     const el = document.getElementById(id + section);
@@ -305,11 +314,14 @@ export function StudyPreview({
           </a>
         )}
       </div>
+      <StudyOverview input={input} preview={preview} locale={locale} />
+      <StudyCourseOptions items={alternatives.slice(0, 3)} locale={locale} />
       {checkMove && (
         <div
           data-transfer-note=""
-          className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md border-s-2 border-amber-600 bg-amber-50 px-3 py-2 text-control leading-relaxed text-amber-950"
+          className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-[#ead6ac] bg-[#fff7e8] px-3 py-2 text-control leading-relaxed text-[#734309]"
         >
+          <Iconify iconify="lucide:route" size={20} className="shrink-0" />
           <div className="min-w-0 flex-1 basis-56">
             <strong>
               {t("Before the move", "转校前")} · {beforeMove} / 30{" "}
@@ -356,19 +368,25 @@ export function StudyPreview({
           </button>
         </div>
       )}
-      <StudyOverview input={input} preview={preview} locale={locale} />
       <div className="grid gap-2 text-control" role="status">
         <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
-          <span>
-            <strong className="text-[#195c4c]">{count}</strong>{" "}
-            {t("ready to add", "门可直接加入")}
-          </span>
-          <span>
-            <strong>{preview.picks.length - count}</strong>{" "}
-            {options.degree || options.campusPlan
-              ? t("draft only", "门仅可另存为待核草稿")
-              : t("forecast only", "门仅作预测参考")}
-          </span>
+          {count > 0 && (
+            <span>
+              <strong className="text-[#195c4c]">{count}</strong>{" "}
+              {t("ready to add", "门可直接加入")}
+            </span>
+          )}
+          {preview.picks.length > count && (
+            <span>
+              <strong>{preview.picks.length - count}</strong>{" "}
+              {options.degree || options.campusPlan
+                ? t(
+                    "tentative courses in the new plan",
+                    "门在新方案中预排，选课前再核对",
+                  )
+                : t("forecast only", "门仅作预测参考")}
+            </span>
+          )}
           <span>
             <strong>{preview.matched.length}</strong>{" "}
             {t("already on record", "门在方案中")}
@@ -492,24 +510,6 @@ export function StudyPreview({
         key={preview.key}
         {...{ input, preview, locale, jump, active, onUncap }}
       />
-      {audit && (
-        <div
-          id={id + "campus"}
-          tabIndex={-1}
-          className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <CampusReview input={input} review={audit} locale={locale} />
-        </div>
-      )}
-      {!!preview.degree?.length && (
-        <div
-          id={id + "degree"}
-          tabIndex={-1}
-          className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] rounded-lg border border-border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring @min-[600px]/ref:p-4"
-        >
-          <DegreeChecklist rows={preview.degree} locale={locale} />
-        </div>
-      )}
       <Issues
         items={preview.gaps}
         locale={locale}
@@ -756,49 +756,83 @@ export function StudyPreview({
                     </p>
                   )}
                   {!!fixed.length && (
-                    <div className="grid min-w-0 gap-1 rounded-md bg-[var(--subtle-surface)] px-2 py-1.5 text-meta">
-                      <span className="font-medium">
+                    <div className="grid min-w-0 gap-2">
+                      <h5 className="mt-1 flex flex-wrap items-center gap-1.5 text-meta font-semibold text-[#17604f]">
+                        <Iconify iconify="lucide:calendar-days" size={16} />
                         {t("Already scheduled", "已有安排")} ·{" "}
                         {row.locked > 0
                           ? creditLabel(row.locked)
                           : t("Check hours", "核对学分")}
-                      </span>
-                      <ul className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-muted-foreground">
+                      </h5>
+                      <div className="grid min-w-0 gap-2 @min-[760px]/term:grid-cols-2">
                         {fixed.map(({ course, term: placed, semester }, i) => {
-                          const location = academicCampus(
+                          const at = academicCampus(
                             input.plan,
                             course,
                             placed,
                             semester,
                           );
+                          const code =
+                            course.subject && course.number
+                              ? course.subject + " " + course.number
+                              : (course.title ??
+                                t("Existing course", "已有课程"));
+                          const reserved = preview.reservations?.find(
+                            (r) =>
+                              r.code === code &&
+                              r.term === row.term &&
+                              r.campus === at,
+                          );
+                          const offering = courses.get(
+                            [code, reserved?.observedTerm ?? row.term, at].join(
+                              "|",
+                            ),
+                          );
+                          const status =
+                            course.userStatus === "registered"
+                              ? t("Registered", "已注册")
+                              : course.status === "completed"
+                                ? t("Completed", "已修")
+                                : course.status === "in-progress"
+                                  ? t("In progress", "在修")
+                                  : t("Planned", "已计划");
+                          const hours =
+                            course.status === "planned"
+                              ? (reserved?.hours ??
+                                (offering?.verifiedRules &&
+                                offering.status === "fixed"
+                                  ? offering.credits
+                                  : null))
+                              : course.credits;
                           return (
-                            <li key={i} className="wrap-anywhere">
-                              {course.subject && course.number
-                                ? course.subject + " " + course.number
-                                : course.title}
-                              {location !== home && (
-                                <span className="font-medium text-primary">
-                                  {t(" · Cross-campus · ", " · 跨校修读 · ") +
-                                    localizedCampus(location, locale) +
-                                    " (" +
-                                    location +
-                                    ")"}
-                                </span>
-                              )}
-                              {course.userStatus === "registered"
-                                ? t(" · Registered", " · 已注册")
-                                : course.status === "completed"
-                                  ? t(" · Completed", " · 已修")
-                                  : course.status === "in-progress"
-                                    ? t(" · In progress", " · 在修")
-                                    : t(" · Draft", " · 计划")}
-                            </li>
+                            <StudyCourseRow
+                              key={course.id ?? i}
+                              locale={locale}
+                              code={code}
+                              scheduled={row.term}
+                              at={at}
+                              home={home}
+                              title={offering?.title ?? course.title}
+                              hours={hours}
+                              observed={
+                                reserved?.observedTerm ?? offering?.term
+                              }
+                              course={offering}
+                              status={status}
+                              options={choices(code, row.term)}
+                            />
                           );
                         })}
-                      </ul>
+                      </div>
                     </div>
                   )}
-                  <div className="grid min-w-0 items-start gap-x-4 @min-[760px]/term:grid-cols-2">
+                  {!!items.length && (
+                    <h5 className="mt-1 flex items-center gap-1.5 text-meta font-semibold text-[#36577a]">
+                      <Iconify iconify="lucide:list-plus" size={16} />
+                      {t("Suggested", "本次建议")} · {items.length}
+                    </h5>
+                  )}
+                  <div className="grid min-w-0 items-start gap-2 @min-[760px]/term:grid-cols-2">
                     {items.map((p) => {
                       const at = p.campus ?? home;
                       const course = courses.get(
@@ -811,161 +845,46 @@ export function StudyPreview({
                         !p.path.startsWith("degree/prepare/") &&
                         affinity.topic(course?.title ?? "");
                       return (
-                        <PlanningEvidence
+                        <StudyCourseRow
                           key={p.code}
-                          title={
-                            p.code + " · " + t("Course conditions", "课程条件")
-                          }
-                          description={[
-                            term(row.term),
-                            localizedCampus(at, locale),
-                            course?.title,
+                          locale={locale}
+                          code={p.code}
+                          scheduled={row.term}
+                          at={at}
+                          home={home}
+                          course={course}
+                          proposal={p}
+                          title={course?.title}
+                          hours={p.credits ?? p.estimatedHours}
+                          observed={p.observedTerm}
+                          options={choices(p.code, row.term)}
+                          reason={[
+                            node?.parent
+                              ? nodes.get(node.parent)?.title
+                              : undefined,
+                            reason(p.path),
                           ]
-                            .filter(Boolean)
+                            .filter(
+                              (label, i, parts) =>
+                                label && (!i || !parts[0]?.includes(label)),
+                            )
                             .join(" · ")}
-                          trigger={
-                            <button
-                              type="button"
-                              data-course-evidence
-                              className="grid min-h-12 min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 rounded-lg border-b border-slate-100 px-1 py-2.5 text-left text-control hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-primary"
-                            >
-                              <SubjectMark
-                                subject={p.code.split(" ")[0]}
-                                size={32}
-                              />
-                              <span className="min-w-0">
-                                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 leading-snug">
-                                  <strong className="font-semibold wrap-anywhere text-slate-900">
-                                    {p.code}
-                                  </strong>
-                                  {at !== home && (
-                                    <span className="text-meta font-medium text-primary">
-                                      {t("Cross-campus · ", "跨校修读 · ")}
-                                      {localizedCampus(at, locale)} ({at})
-                                    </span>
-                                  )}
-                                  {p.heavy && (
-                                    <span className="text-meta text-amber-800">
-                                      {t("Demanding", "吃力")}
-                                    </span>
-                                  )}
-                                  {(p.review.length > 0 || p.conditional) && (
-                                    <span className="text-meta text-muted-foreground">
-                                      {t("Review", "待核")}
-                                    </span>
-                                  )}
-                                </span>
-                                {course?.title && (
-                                  <span className="mt-0.5 block text-meta leading-snug wrap-anywhere text-slate-600">
-                                    {course.title}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="flex items-center gap-1 text-meta font-medium text-slate-700 tabular-nums">
-                                {p.credits === null
-                                  ? t("Est. ", "约 ") +
-                                    creditLabel(p.estimatedHours ?? 0)
-                                  : creditLabel(p.credits)}
-
-                                <Iconify
-                                  iconify="lucide:chevron-right"
-                                  size={14}
-                                  aria-hidden
-                                />
-                              </span>
-                            </button>
+                          detail={
+                            subjectMatch
+                              ? t("One of your interests", "符合你选的兴趣") +
+                                " · " +
+                                p.code.split(" ")[0]
+                              : topic
+                                ? t(
+                                    "Topic related to your major",
+                                    "专业相关主题",
+                                  ) +
+                                  " · " +
+                                  t(topic[2], topic[3])
+                                : undefined
                           }
-                        >
-                          <div className="grid min-w-0 gap-3 text-control leading-relaxed wrap-anywhere">
-                            {p.review.map((note, index) => (
-                              <p
-                                key={index}
-                                className="rounded-lg bg-amber-50 p-2 text-amber-900"
-                              >
-                                {note}
-                              </p>
-                            ))}
-                            {!!p.demands?.length && (
-                              <strong className="font-medium text-amber-800">
-                                {p.demands.map((d) => demands[d]).join(" · ")}
-                              </strong>
-                            )}
-                            {p.code === "EXP 1100.01" && p.conditional && (
-                              <span>
-                                {t(
-                                  "Exploration survey needs permission. Confirm that your advisor accepts this option before replacing your college survey.",
-                                  "Exploration 新生课需许可。请先向顾问确认能否满足学院的新生课要求。",
-                                )}
-                              </span>
-                            )}
-                            {p.conditional && (
-                              <span>
-                                {t(
-                                  "Keep as a draft until eligibility and prerequisites are confirmed.",
-                                  "待适用条件和先修要求确认后再正式安排，当前仅可保留为草稿。",
-                                )}
-                              </span>
-                            )}
-                            {p.minimumPrior !== undefined && (
-                              <span>
-                                {t(
-                                  "Needs " +
-                                    p.minimumPrior +
-                                    " credits beforehand. Later terms assume earlier courses are passed.",
-                                  "修读前需满 " +
-                                    p.minimumPrior +
-                                    " 学分。后续学期按此前安排均顺利修完估算。",
-                                )}
-                              </span>
-                            )}
-                            {p.introductory && (
-                              <span>
-                                {t(
-                                  "Prioritized early as an introductory seminar.",
-                                  "导论课程优先安排在前期。",
-                                )}
-                              </span>
-                            )}
-                            <span>
-                              {node?.parent
-                                ? nodes.get(node.parent)?.title + " · "
-                                : ""}
-                              {reason(p.path)}
-                            </span>
-                            {subjectMatch ? (
-                              <span className="text-primary">
-                                {t("One of your interests", "符合你选的兴趣")} ·{" "}
-                                {p.code.split(" ")[0]}
-                              </span>
-                            ) : topic ? (
-                              <span>
-                                {t(
-                                  "Topic related to your major",
-                                  "与专业相关的主题",
-                                )}{" "}
-                                · {t(topic[2], topic[3])}
-                              </span>
-                            ) : null}
-                            {p.prerequisites.length > 0 && (
-                              <span>
-                                {t("Relevant courses", "相关课程")} ·{" "}
-                                {p.prerequisites.join(", ")}
-                              </span>
-                            )}
-                            <span>
-                              {t("Catalog basis", "目录依据")} ·{" "}
-                              {term(p.observedTerm)} ·{" "}
-                              {localizedCampus(at, locale)}
-                            </span>
-                            {course?.rules
-                              .filter((rule) => !p.review.includes(rule.text))
-                              .map((r, i) => (
-                                <span key={i} className="text-muted-foreground">
-                                  {r.text}
-                                </span>
-                              ))}
-                          </div>
-                        </PlanningEvidence>
+                          load={p.demands?.map((d) => demands[d]).join(" · ")}
+                        />
                       );
                     })}
                   </div>
@@ -982,21 +901,49 @@ export function StudyPreview({
           </div>
         </div>
       )}
+      {audit && (
+        <div
+          id={id + "campus"}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <CampusReview input={input} review={audit} locale={locale} />
+        </div>
+      )}
+      {!!preview.degree?.length && (
+        <div
+          id={id + "degree"}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] rounded-lg border border-border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring @min-[600px]/ref:p-4"
+        >
+          <DegreeChecklist rows={preview.degree} locale={locale} />
+        </div>
+      )}
       {!!preview.matched.length && (
         <PlanningEvidence
-          title={t("Matches in this plan", "当前方案匹配项")}
-          description={t("Suggested courses", "建议课程")}
+          title={t("Courses already considered", "排课时已考虑的课程")}
+          description={t(
+            "Already on your record or in your plan",
+            "来自已修、在修和已有安排",
+          )}
           summary={preview.matched.length}
         >
-          <p className="text-meta wrap-anywhere text-muted-foreground">
-            {preview.matched.map((n) => n.code).join(", ")}
-          </p>
-          <p className="text-meta text-muted-foreground">
+          <p className="mt-0 text-control leading-relaxed">
             {t(
-              "A match is only a suggested use of a course. Only confirmed links count toward plan progress.",
-              "匹配仅表示可能适用。方案进度只计入已确认的关联。",
+              "These courses were considered when making suggestions. The save step lets you choose which requirements to count them toward.",
+              "排课时已考虑这些课程。保存时可选择将它们计入哪些专业要求，无需重复添加。",
             )}
           </p>
+          <div className="flex flex-wrap gap-2">
+            {preview.matched.map((n) => (
+              <span
+                key={n.path + n.code}
+                className="rounded-md bg-[#e8f3ee] px-2 py-1 text-control font-medium text-[#17604f]"
+              >
+                {n.code}
+              </span>
+            ))}
+          </div>
         </PlanningEvidence>
       )}
       <p className="m-0 text-meta leading-relaxed text-muted-foreground">
