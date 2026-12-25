@@ -6,8 +6,8 @@ import {
 } from "../../src/lib/planning/model.ts";
 import assert from "node:assert/strict";
 import { record } from "./reference-fixtures.mjs";
-import { mkdir, readFile } from "node:fs/promises";
-import { parseStudyExport } from "../../src/lib/planning/study-export-schema.ts";
+import { mkdir } from "node:fs/promises";
+import { exerciseStudyExport } from "./study-pdf.browser.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
 
 const base = localOrigin(process.env.BASE_URL ?? "http://127.0.0.1:3000");
@@ -193,115 +193,16 @@ try {
       await page.locator("[data-study-timing]").innerText(),
       /20\d\d/,
     );
-    const downloads = [];
-    page.on("download", (file) => downloads.push(file));
-    const leaks = [];
-    const track = (request) => {
-      if (
-        /stored-id|stored%2did/i.test(
-          request.url() + " " + (request.postData() ?? ""),
-        )
-      )
-        leaks.push(request.method());
-    };
-    page.on("request", track);
-    // Fail only the planner's first sheet. Neither JSON version depends on
-    // canvas, and the PDF must remain usable after a PNG failure.
-    await page.evaluate(() => {
-      const original = HTMLCanvasElement.prototype.toDataURL;
-      window.exportSheets = 0;
-      HTMLCanvasElement.prototype.toDataURL = function (...args) {
-        if (
-          this.width === 2200 &&
-          this.height === 1700 &&
-          ++window.exportSheets === 1
-        )
-          throw Error("private-render-error");
-        return original.apply(this, args);
-      };
+    await page.locator('[data-risk-state="ready"]').waitFor();
+    await exerciseStudyExport({
+      page,
+      base,
+      locale,
+      width,
+      output,
+      t,
+      release02: true,
     });
-    await page.locator("[data-study-export]").click();
-    const exportModal = page.getByRole("dialog", {
-      name: t("Export preview", "导出预览"),
-    });
-    const detailed = t("Detailed v2", "详细版 v2");
-    const compatible = t("Compatible v1", "兼容版 v1");
-    const visibleJson = () => exportModal.locator("pre").textContent();
-    const download = async (format, count) => {
-      const save = exportModal.getByRole("button", {
-        name: t("Download ", "下载 ") + format,
-      });
-      await save.waitFor();
-      assert.equal(downloads.length, count);
-      const [file] = await Promise.all([
-        page.waitForEvent("download"),
-        save.click(),
-      ]);
-      assert.ok(file.suggestedFilename().endsWith("." + format.toLowerCase()));
-      assert.equal(await file.failure(), null);
-      return file;
-    };
-    const checkJson = async (version, count) => {
-      const visible = await visibleJson();
-      const doc = parseStudyExport(JSON.parse(visible));
-      assert.equal(doc.schema, "waho.study-plan." + version);
-      assert.ok(doc.terms.length > 0);
-      assert.doesNotMatch(visible, /stored-id|private-render-error/);
-      const file = await download("JSON", count);
-      assert.equal(
-        file.suggestedFilename(),
-        "WahO-Study-Plan-" +
-          doc.terms[0].term +
-          "-" +
-          doc.terms.at(-1).term +
-          "-" +
-          version +
-          ".json",
-      );
-      const bytes = await readFile(await file.path());
-      assert.deepEqual(bytes, Buffer.from(visible));
-      assert.deepEqual(
-        parseStudyExport(JSON.parse(bytes.toString("utf8"))),
-        doc,
-      );
-      return doc;
-    };
-    await exportModal.getByText(detailed, { exact: true }).waitFor();
-    const v2 = await checkJson("v2", 0);
-    await exportModal.getByText(compatible, { exact: true }).click();
-    const v1 = await checkJson("v1", 1);
-    assert.deepEqual(
-      v1.terms.map((t) =>
-        t.courses.map((c) => [c.code, c.campus, c.credits, c.estimatedHours]),
-      ),
-      v2.terms.map((t) =>
-        t.courses.map((c) => [c.code, c.campus, c.credits, c.estimatedHours]),
-      ),
-    );
-    assert.equal(await page.evaluate(() => window.exportSheets), 0);
-    await exportModal.getByText(detailed, { exact: true }).click();
-    await exportModal.getByText("PNG", { exact: true }).click();
-    const retry = exportModal.getByRole("button", {
-      name: t("Retry preview", "重新生成预览"),
-    });
-    await retry.waitFor();
-    assert.ok(
-      await exportModal
-        .getByRole("button", { name: t("Download PNG", "下载 PNG") })
-        .isDisabled(),
-    );
-    await exportModal.getByText("JSON", { exact: true }).click();
-    assert.deepEqual(await checkJson("v2", 2), v2);
-    for (const format of ["PDF", "PNG"]) {
-      await exportModal.getByText(format, { exact: true }).click();
-      if (format === "PNG") await retry.click();
-      await exportModal.locator("img").first().waitFor();
-      await download(format, format === "PDF" ? 3 : 4);
-    }
-    page.off("request", track);
-    assert.deepEqual(leaks, []);
-    await page.keyboard.press("Escape");
-    await exportModal.waitFor({ state: "hidden" });
     await unchanged();
     const timing = page.getByRole("button", { name: /Course timing|课程时机/ });
     await timing.focus();
@@ -417,7 +318,48 @@ try {
         4,
         "Editing the preference recalculates automatically",
       );
-      await button("Reset settings").click();
+      // A sibling tab can hold the settings envelope Web Lock. A reset
+      // must stay visibly pending until that real lock has been released.
+      const settingsKey = await page.evaluate(async () => {
+        const key = Object.keys(localStorage).find((k) =>
+          k.startsWith("course-atlas:study-settings:v2:"),
+        );
+        if (!key) return null;
+        await new Promise((resolve) => {
+          void navigator.locks.request(
+            key,
+            () =>
+              new Promise((release) => {
+                window.releaseStudyReset = release;
+                resolve();
+              }),
+          );
+        });
+        return key;
+      });
+      assert.ok(settingsKey);
+      const resetting = page.locator("[data-study-resetting]");
+      try {
+        await button("Reset settings").click();
+        await resetting.waitFor();
+        assert.ok(await button("Reset settings").isDisabled());
+        assert.ok(await preview.isDisabled());
+        assert.ok(
+          await page.evaluate(
+            (key) => localStorage.getItem(key) !== null,
+            settingsKey,
+          ),
+        );
+        if (output)
+          await page.screenshot({
+            path: output + "/reset-pending.png",
+            animations: "disabled",
+          });
+      } finally {
+        await page.evaluate(() => window.releaseStudyReset());
+      }
+      await resetting.waitFor({ state: "detached" });
+      await jumps.waitFor({ state: "detached" });
       assert.equal(
         await page.evaluate(() =>
           Object.keys(localStorage).some((k) =>
@@ -426,7 +368,6 @@ try {
         ),
         false,
       );
-      await jumps.waitFor({ state: "detached" });
       await views.getByRole("button", { name: "Plans", exact: true }).click();
       await button("Balance semesters").waitFor();
       assert.equal(await page.locator("[data-resume-study]").count(), 0);

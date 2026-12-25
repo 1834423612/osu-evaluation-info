@@ -199,9 +199,11 @@ export function StudyBuilder({
     return markActiveStudy(scope, tree);
   }, [scope, tree, visible, cached, remember]);
   const period = (v: string) => semesterLabel(periodLabel(v), locale);
-  const active = status !== "idle";
+  const [resetting, setResetting] = useState(false);
+  const active = resetting || status !== "idle";
   const [background, setBackground] = useState(false);
-  const inputsBusy = status === "saving" || (active && !background);
+  const inputsBusy =
+    resetting || status === "saving" || (active && !background);
   const preview = current?.preview;
   const readyPicks = preview && !preview.blockedByExisting ? preview.picks : [];
   const exact = readyPicks.filter(readyProposal).length;
@@ -290,7 +292,7 @@ export function StudyBuilder({
     });
   }
   function generate(next: "auto" | "later" = "auto") {
-    if (!request || pending || status === "saving") return;
+    if (resetting || !request || pending || status === "saving") return;
     if (next !== mode && edits.some((e) => e.kind === "draft"))
       setEdits(edits.filter((e) => e.kind !== "draft"));
     setRemember(true);
@@ -886,7 +888,9 @@ export function StudyBuilder({
               variant="ghost"
               className="min-h-10 px-1"
               onClick={async () => {
+                setResetting(true);
                 const result = await session.forget();
+                setResetting(false);
                 if (result !== "saved") {
                   if (result === "conflict") setConflict(true);
                   else setCached(false);
@@ -978,7 +982,12 @@ export function StudyBuilder({
           </div>
           {!current && goalControl && <div className="mt-3">{goalControl}</div>}
         </fieldset>
-        {active && (
+        {resetting && (
+          <span role="status" data-study-resetting="" className="text-meta">
+            {t("Resetting settings…", "正在清空排课设置…")}
+          </span>
+        )}
+        {active && !resetting && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-meta">
             <span role="status">{busyLabel}</span>
             <Button type="button" variant="link" onClick={cancel}>
