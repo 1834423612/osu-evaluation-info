@@ -146,7 +146,7 @@ export function projectOfferings(
 }
 
 // One cheap header read invalidates the per-process cache immediately after a publication.
-async function latest(client: Pick<PoolClient, "query">) {
+export async function latest(client: Pick<PoolClient, "query">) {
   const pub = await client.query<{
     run_id: string;
     published_at: Date;

@@ -8,11 +8,18 @@ import {
   type Campus,
   type CampusWorkload,
   type CatalogRule,
+  type HistoryPage,
+  type HistoryRow,
+  type ReferenceCareer,
+  type StudyHistory,
   type ProgramCatalog,
   type RefTree,
   type Requisite,
   type TermOffering,
 } from "./reference-model.ts";
+import { planningHorizon } from "./degree-policy.ts";
+import { validHistoryPage } from "./reference-http.ts";
+import type { StudyInput } from "./reference-profile.ts";
 
 function requireCatalog(valid: unknown): asserts valid {
   if (!valid) throw Error("catalog");
@@ -290,6 +297,144 @@ export async function loadStudyCatalog(
     stop.abort();
     signal.throwIfAborted();
     throw Error("catalog");
+  }
+}
+
+const historyDrift = Symbol("history version changed");
+async function historyBatch(
+  headers: ProgramCatalog[],
+  career: ReferenceCareer,
+  signal: AbortSignal,
+  transport: typeof fetch,
+): Promise<StudyHistory> {
+  const stop = new AbortController();
+  const request = AbortSignal.any([signal, stop.signal]);
+  let version = "";
+  let sourceTerms = "";
+  const latest = Math.max(...headers[0].terms.map(Number));
+  try {
+    const pages = await batches(
+      headers,
+      async ({ campus, publication, publishedAt, offerings }) => {
+        const codes = new Set(
+          offerings.filter((o) => o.campus === campus).map((o) => o.code),
+        );
+        const records: HistoryPage[] = [];
+        const seen = new Set<string>();
+        let prior: HistoryRow | undefined;
+        let coverage = "";
+        let page: number | null = 0;
+        while (page !== null) {
+          const data: HistoryPage = await read<HistoryPage>(
+            { view: "history", campus, career, page },
+            request,
+            transport,
+          );
+          if (
+            data.publication !== publication ||
+            data.asOf !== publishedAt ||
+            (version && data.version !== version)
+          )
+            throw historyDrift;
+          requireCatalog(
+            validHistoryPage(data, campus, career, page, seen, prior) &&
+              data.terms.every(
+                ({ term }) =>
+                  Number(term) > latest - 30 && Number(term) <= latest,
+              ),
+          );
+          // All campuses share a run vector. Completeness may vary by campus
+          // and career, but must not vary between pages of the same scope.
+          const vector = JSON.stringify(
+            data.terms.map((t) => [t.term, t.publishedAt]),
+          );
+          const complete = JSON.stringify(data.terms.map((t) => t.complete));
+          if (
+            (sourceTerms && sourceTerms !== vector) ||
+            (coverage && coverage !== complete)
+          )
+            throw historyDrift;
+          version = data.version;
+          sourceTerms = vector;
+          coverage = complete;
+          // Validate and advance using the full public page, even when none
+          // of its rows are relevant. Keep coverage gaps but spare the Worker
+          // unrelated course identities. No course code enters the request.
+          records.push({
+            ...data,
+            entries: data.entries.filter((e) => codes.has(e.code)),
+          });
+          prior = data.entries.at(-1);
+          page = data.nextPage;
+        }
+        return records;
+      },
+    );
+    request.throwIfAborted();
+    return { state: "ready", version, pages: pages.flat() };
+  } catch (error) {
+    // Discard sibling requests before a version retry starts.
+    stop.abort();
+    throw error;
+  }
+}
+
+/** Optional evidence for unpublished terms. This channel never modifies a
+ * published term, shares the student's plan, or resumes an incomplete batch. */
+export async function loadStudyHistory(
+  input: StudyInput,
+  signal: AbortSignal,
+  transport: typeof fetch = fetch,
+): Promise<StudyHistory | undefined> {
+  signal.throwIfAborted();
+  const { options, catalog, tree } = input;
+  if (!options.forecast) return;
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), 8000);
+  try {
+    const end = planningHorizon(
+      options.start,
+      options.count,
+      options.summer,
+    ).at(-1)!;
+    const terms = [...catalog.terms].sort();
+    if (terms.length && end <= terms.at(-1)!) return;
+    const headers = [catalog, ...(input.catalogs ?? [])];
+    const career = referenceCareerKey(tree.program);
+    requireCatalog(
+      career &&
+        tree.edition === referenceEdition &&
+        terms.length &&
+        terms.every((t) => /^1\d{2}[248]$/.test(t)) &&
+        new Set(terms).size === terms.length &&
+        new Set(headers.map((h) => h.campus)).size === headers.length &&
+        headers.every(
+          (h) =>
+            referenceCampuses.includes(h.campus) &&
+            h.status === "published" &&
+            h.edition === tree.edition &&
+            h.programId === tree.program.id &&
+            h.versionId === tree.version.id &&
+            h.publication &&
+            h.publication === catalog.publication &&
+            timestamp(h.publishedAt) &&
+            h.publishedAt === catalog.publishedAt &&
+            [...h.terms].sort().join() === terms.join(),
+        ),
+    );
+    const request = AbortSignal.any([signal, timeout.signal]);
+    try {
+      return await historyBatch(headers, career, request, transport);
+    } catch (error) {
+      if (error !== historyDrift) throw error;
+      request.throwIfAborted();
+      return await historyBatch(headers, career, request, transport);
+    }
+  } catch {
+    signal.throwIfAborted();
+    return { state: "unavailable", version: "", pages: [] };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

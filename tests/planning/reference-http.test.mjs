@@ -6,6 +6,110 @@ const get = (query, reader) =>
     new Request("https://example.test/api/planning/reference?" + query),
     () => reader,
   );
+test("history accepts only bounded public dimensions and rejects extra or duplicate keys before opening the pool", async () => {
+  const query = "view=history&campus=COL&career=UGRD&page=0";
+  let opened = 0;
+  for (const bad of [
+    ...[
+      "program=44",
+      "version=1",
+      "term=1278",
+      "code=CSE",
+      "grade=A",
+      "forecast=1",
+      "page=0",
+      "campus=COL",
+      "view=history",
+      "asOf=2026",
+      "years=40",
+    ].map((s) => query + "&" + s),
+    ...["-1", "+1", "00", "1.5", "%201", "128", "9999999999", ""].map(
+      (s) => query.slice(0, -1) + s,
+    ),
+    query.replace("&page=0", ""),
+    query.replace("COL", "col"),
+    query.replace("UGRD", "constructor"),
+    query.replace("UGRD", "ALL"),
+  ]) {
+    const response = await readReference(
+      new Request("https://example.test/?" + bad),
+      () => {
+        opened++;
+        throw Error("opened");
+      },
+    );
+    assert.equal(response.status, 400, bad);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+  assert.equal(opened, 0);
+  for (const page of [0, 127]) {
+    const args = [];
+    const response = await get(query.slice(0, -1) + page, {
+      history: async (...scope) => {
+        args.push(scope);
+        return {
+          campus: "COL",
+          career: "UGRD",
+          publication: "run-1",
+          asOf: "2026-09-20T00:00:00Z",
+          version: "a".repeat(64),
+          page,
+          nextPage: null,
+          terms: [
+            {
+              term: "1268",
+              complete: true,
+              publishedAt: "2026-09-01T00:00:00Z",
+            },
+          ],
+          entries: [
+            {
+              term: "1268",
+              code: "CSE 2221",
+              courseId: "1",
+              offering: "1",
+              title: "Software",
+              state: "offered",
+              credits: 3,
+            },
+          ],
+        };
+      },
+    });
+    assert.equal(response.status, 200);
+    assert.deepEqual(args, [["COL", "UGRD", page]]);
+    assert.equal((await response.json()).page, page);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+});
+test("history never echoes private error details or fields added by a reader", async () => {
+  for (const history of [
+    async () => {
+      throw Error("private database host");
+    },
+    async () => ({
+      campus: "COL",
+      career: "UGRD",
+      publication: "run",
+      asOf: "2026-09-20T00:00:00Z",
+      version: "a".repeat(64),
+      page: 0,
+      nextPage: null,
+      terms: [
+        { term: "1268", complete: true, publishedAt: "2026-09-01T00:00:00Z" },
+      ],
+      entries: [],
+      private: "private account",
+    }),
+  ]) {
+    const response = await get("view=history&campus=COL&career=UGRD&page=0", {
+      history,
+    });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await response.json(), { error: "reference_unavailable" });
+  }
+});
 test("the public reference API validates view, context and cardinality before touching the pool", async () => {
   let calls = 0;
   const reader = new Proxy(

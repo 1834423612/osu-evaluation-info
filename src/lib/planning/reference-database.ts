@@ -1,3 +1,4 @@
+import { historyReader } from "./reference-history.ts";
 import type { Pool } from "pg";
 import type { ReferenceCareer } from "./reference-model.ts";
 import {
@@ -90,7 +91,15 @@ export function referenceReader(db: Pool) {
       60_000,
     );
   };
-  return { index, tree, examples, sample, offerings, workload };
+  return {
+    index,
+    tree,
+    examples,
+    sample,
+    offerings,
+    workload,
+    history: historyReader(db),
+  };
 }
 
 async function loadIndex(db: Pool): Promise<ReferenceIndex> {
