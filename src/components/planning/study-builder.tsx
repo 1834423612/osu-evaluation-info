@@ -63,6 +63,13 @@ import {
   type StudyPortfolio,
 } from "@/lib/planning/study-portfolio";
 import { diffPlans, type StudyDiff } from "@/lib/planning/study-diff";
+import { StudySections } from "./study-sections";
+import { studySectionServices } from "./study-section-services";
+import {
+  recheckStudySections,
+  sectionPortfolio,
+  type StudySectionCheck,
+} from "@/lib/planning/study-section-bridge";
 import { StudyPreview } from "./study-preview";
 import { recordedHours } from "@/lib/planning/reference-profile";
 
@@ -76,6 +83,7 @@ type Props = {
   save: (p: Plan, copy: boolean, title: string) => void;
 };
 type Job = StudyJob & {
+  sections?: StudySectionCheck;
   portfolio?: StudyPortfolio;
   changed?: StudyDiff;
   unavailable?: boolean;
@@ -143,6 +151,7 @@ export function StudyBuilder({
   const [separate, setCopy] = useState(true);
   const [cached, setCached] = useState<boolean | null>(null);
   const [selectedLinks, setSelectedLinks] = useState<string[] | null>(null);
+  const [checkingSections, setCheckingSections] = useState(false);
   const [acknowledge, setAcknowledge] = useState(false);
   const boardStamp = useMemo(() => studyPlanStamp(plan), [plan]);
   const id = JSON.stringify([
@@ -226,6 +235,7 @@ export function StudyBuilder({
     [current],
   );
   const canSave =
+    !checkingSections &&
     !conflict &&
     !current?.unapplied &&
     (applyMode === "ready" || applyMode === "acknowledge") &&
@@ -437,7 +447,7 @@ export function StudyBuilder({
   const canUndo = !conflict && previous?.job.id === id;
   function undo() {
     if (!previous || !canUndo || active || session.changed()) return;
-    setJob(previous.job);
+    setJob({ ...previous.job, sections: undefined });
     setEdits(previous.edits);
     setOptionId(previous.optionId);
     setHistory(history.slice(0, -1));
@@ -461,7 +471,13 @@ export function StudyBuilder({
         optionId,
       );
       if (!c.signal.aborted)
-        setJob({ ...current, portfolio, unavailable: false, riskRemaining: 0 });
+        setJob({
+          ...current,
+          sections: undefined,
+          portfolio,
+          unavailable: false,
+          riskRemaining: 0,
+        });
     } catch {
       if (!c.signal.aborted) setJob({ ...current, unavailable: true });
     } finally {
@@ -476,6 +492,7 @@ export function StudyBuilder({
       setOptionId(id);
       setJob({
         ...current,
+        sections: undefined,
         unapplied:
           !!current.unapplied &&
           !!edits.length &&
@@ -517,7 +534,7 @@ export function StudyBuilder({
         tree,
         plan: effectivePlan,
         options: current.uncap
-          ? { ...request.options, heavyLimit: 20 }
+          ? { ...request.options, heavyLimit: current.input.options.heavyLimit }
           : request.options,
         ...fresh,
       };
@@ -703,7 +720,8 @@ export function StudyBuilder({
       active ||
       !current ||
       next.blockedByExisting ||
-      input.options.heavyLimit !== 20
+      (input.options.heavyLimit !== 20 &&
+        input.options.heavyLimit !== current.input.options.heavyLimit + 1)
     )
       return;
     rememberCurrent();
@@ -712,6 +730,7 @@ export function StudyBuilder({
       input,
       preview: next,
       uncap: true,
+      sections: undefined,
       portfolio: undefined,
       changed: diffPlans(current.preview, next, current.input, input),
       riskRemaining: 0,
@@ -757,6 +776,18 @@ export function StudyBuilder({
       const checked = replayDraftMove(refreshed, move, plan);
       if (useSequence)
         checked.sequence = await loadSequence(checked, evidenceSignal);
+      if (current.sections?.status === "confirmed") {
+        try {
+          await recheckStudySections(
+            checked,
+            current.preview,
+            current.sections,
+            studySectionServices(evidenceSignal),
+          );
+        } catch {
+          throw Error("changed_sections");
+        }
+      }
       evidenceSignal.throwIfAborted();
       if (c.signal.aborted) return;
       if (session.changed()) {
@@ -778,6 +809,10 @@ export function StudyBuilder({
       );
     } catch (e) {
       if (!c.signal.aborted) {
+        if (e instanceof Error && e.message === "changed_sections")
+          setJob((old) =>
+            old === current ? { ...current, sections: undefined } : old,
+          );
         setFailure(e instanceof Error ? e.message : "stale_preview");
         setAcknowledge(false);
         showPreview();
@@ -1028,25 +1063,30 @@ export function StudyBuilder({
             role="alert"
             className="m-0 rounded-md border-l-2 border-amber-600 bg-card p-3 text-control"
           >
-            {failure === "changed"
+            {failure === "changed_sections"
               ? t(
-                  "Catalog or settings changed. Generate a fresh preview.",
-                  "目录或条件已更新，请重新生成预览。",
+                  "The section check changed or expired and has been cleared. Check again or save a course-only draft. No changes were saved.",
+                  "班次或席位已变化，或核验已过期。旧结果已清除。请重新核验，也可只保存课程草案。尚未写入。",
                 )
-              : failure === "catalog" && !current
+              : failure === "changed"
                 ? t(
-                    "No verified catalog publication is available. Retry later or inspect the rules.",
-                    "当前没有可核验的完整目录批次。请稍后重试，或先查阅规则。",
+                    "Catalog or settings changed. Generate a fresh preview.",
+                    "目录或条件已更新，请重新生成预览。",
                   )
-                : status === "idle" && current
+                : failure === "catalog" && !current
                   ? t(
-                      "The plan, catalog or available space changed. Check the current plan and run again.",
-                      "方案、目录或可用空间已改变。请检查方案并重新计算。",
+                      "No verified catalog publication is available. Retry later or inspect the rules.",
+                      "当前没有可核验的完整目录批次。请稍后重试，或先查阅规则。",
                     )
-                  : t(
-                      "Unable to finish the local search. Reduce the horizon or retry.",
-                      "本地计算未能完成。请缩短规划期限或重试。",
-                    )}
+                  : status === "idle" && current
+                    ? t(
+                        "The plan, catalog or available space changed. Check the current plan and run again.",
+                        "方案、目录或可用空间已改变。请检查方案并重新计算。",
+                      )
+                    : t(
+                        "Unable to finish the local search. Reduce the horizon or retry.",
+                        "本地计算未能完成。请缩短规划期限或重试。",
+                      )}
           </p>
         )}
         {runnable && job && !current && (
@@ -1185,8 +1225,12 @@ export function StudyBuilder({
                 className="rounded-lg border border-amber-600 p-3 text-meta"
               >
                 {t(
-                  "What-if preview without the difficult-course cap. Your defaults are unchanged.",
-                  "假设方案已放开高难度门数限制。默认偏好保持原样。",
+                  current.input.options.heavyLimit === 20
+                    ? "What-if preview without the difficult-course cap. Your defaults are unchanged."
+                    : `What-if preview with up to ${current.input.options.heavyLimit} demanding courses. Your defaults are unchanged.`,
+                  current.input.options.heavyLimit === 20
+                    ? "假设方案已放开高难度门数限制。默认偏好保持原样。"
+                    : `本次试算允许最多 ${current.input.options.heavyLimit} 门高负荷课程，默认偏好保持原样。`,
                 )}
               </p>
             )}
@@ -1215,7 +1259,10 @@ export function StudyBuilder({
             <StudyPreview
               comparison={{
                 readOnly: conflict || (active && status !== "comparing"),
-                portfolio: current.portfolio,
+                portfolio: sectionPortfolio(
+                  current.portfolio,
+                  current.sections,
+                ),
                 activeId: scenarioId(current.preview),
                 changed: current.changed,
                 loading: status === "comparing",
@@ -1280,6 +1327,24 @@ export function StudyBuilder({
               preview={preview}
               active={active}
               onUncap={switchPreview}
+            />
+            <StudySections
+              key={id + ":" + scenarioId(current.preview)}
+              locale={locale}
+              input={current.input}
+              preview={current.preview}
+              active={active || conflict}
+              portfolio={current.portfolio}
+              value={current.sections}
+              onBusy={setCheckingSections}
+              onChange={(sections) => {
+                setJob((old) =>
+                  old?.preview === current.preview ? { ...old, sections } : old,
+                );
+                setAcknowledge(false);
+                setFailure("");
+              }}
+              select={select}
             />
             {(n > 0 || tentative > 0 || matches.length > 0) && (
               <div

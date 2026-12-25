@@ -149,7 +149,14 @@ function Metrics({ option, locale }: { option: Option; locale: Locale }) {
     [t("Cross-campus", "跨校课程"), visits],
     [t("Last windows", "最后窗口"), lastWindows],
     [t("Peak credits", "峰值学分"), Number(peak.toFixed(3))],
-    [t("Days on campus", "到校日"), workdays],
+    [
+      workdays !== null && option.metrics.workTerm
+        ? localizedTermCode(option.metrics.workTerm, locale) +
+          " · " +
+          t("Peak campus days per week", "每周最多到校日")
+        : t("Days on campus", "到校日"),
+      workdays,
+    ],
     [t("Open checks", "待核项目"), unknown],
   ] as const;
   return (

@@ -16,6 +16,7 @@ import {
   type StudyPlan,
 } from "@/lib/planning/reference-solver";
 import { runStudyWorker } from "./study-worker-client";
+import { challengeChange } from "@/lib/planning/study-preferences";
 
 type Props = {
   input: StudyInput;
@@ -25,17 +26,66 @@ type Props = {
   active: boolean;
   onUncap: (next: StudyPlan, input: StudyInput) => void;
 };
-export function StudyImpact({
+export function StudyImpact(props: Props) {
+  const { input, preview, locale } = props;
+  const cap = input.options.heavyLimit;
+  const fixed = preview.terms.filter((term) => (term.fixedHeavy ?? 0) > cap);
+  if (fixed.length)
+    return (
+      <section
+        className="grid gap-1 text-meta text-destructive"
+        role="status"
+        data-study-fixed-overload=""
+      >
+        {fixed.map((row) => (
+          <p key={row.term}>
+            {semesterLabel(periodLabel(row.term), locale)} ·{" "}
+            {text(
+              locale,
+              row.fixedHeavy +
+                " existing challenging courses exceed your limit of " +
+                cap +
+                ". Review locked courses or change your limit.",
+              "固定的吃力课有 " +
+                row.fixedHeavy +
+                " 门，已超过 " +
+                cap +
+                " 门上限。请核对固定课程或调整上限。",
+            )}
+          </p>
+        ))}
+      </section>
+    );
+  const key = JSON.stringify(
+    preview.picks.map((p) => [p.code, p.term, p.campus]),
+  );
+  return (
+    <div key={key} className="grid gap-2">
+      {cap < 19 && <Comparison {...props} step />}
+      <Comparison {...props} />
+    </div>
+  );
+}
+function Comparison({
   input,
   preview,
   locale,
   jump,
   active,
   onUncap,
-}: Props) {
+  step = false,
+}: Props & { step?: boolean }) {
   const id = useId();
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const request = useMemo(() => comparisonRequest(input), [input]);
+  const cap = input.options.heavyLimit;
+  const request = useMemo(() => {
+    const original = comparisonRequest(input);
+    if (!original || !step) return original;
+    return {
+      ...original,
+      input: { ...input, options: { ...input.options, heavyLimit: cap + 1 } },
+    };
+  }, [input, cap, step]);
   const [other, setOther] = useState<StudyPlan | null>(null);
   const [state, setState] = useState<"closed" | "pending" | "open" | "failed">(
     "closed",
@@ -56,12 +106,19 @@ export function StudyImpact({
   if (!request || preview.blockedByExisting || !preview.terms.length)
     return null;
   const hard = request.mode === "uncapped";
-  const name = hard
-    ? t("Without cap", "取消上限")
-    : t("Typical pace", "常规安排");
-  const title = hard
-    ? t("Compare without the cap", "不设门数上限会怎样？")
-    : t("Compare a typical pace", "对比常规安排");
+  const name = step
+    ? t("Limit " + (cap + 1), "上限 " + (cap + 1) + " 门")
+    : hard
+      ? t("Without cap", "取消上限")
+      : t("Typical pace", "常规安排");
+  const title = step
+    ? t(
+        "Compare a limit of " + cap + " with " + (cap + 1),
+        "试算吃力课上限从 " + cap + " 门改为 " + (cap + 1) + " 门",
+      )
+    : hard
+      ? t("Compare without the cap", "不设门数上限会怎样？")
+      : t("Compare a typical pace", "对比常规安排");
   const term = (code: string) => semesterLabel(periodLabel(code), locale);
   const when = (p?: Proposal, showCampus?: boolean) =>
     p
@@ -120,7 +177,8 @@ export function StudyImpact({
   return (
     <section
       className="min-w-0 rounded-lg border border-[#cadaec] bg-[#f5f9fe] px-3 text-control text-[#244464]"
-      data-study-comparison=""
+      data-study-comparison={step ? undefined : ""}
+      data-study-cap-step={step ? "" : undefined}
     >
       <button
         type="button"
@@ -219,8 +277,51 @@ export function StudyImpact({
                 {t(
                   "Gaps exclude manual checks and field placements. This comparison does not change your plan.",
                   "缺口不含人工核对项和实习安排。对比不会修改课表。",
+                )}{" "}
+                {t(
+                  "Term estimates count each course once. Subjects and titles are low-confidence clues. Actual weeks require section dates.",
+                  "每门课每学期仅计一次。科目和标题只提供低置信提示，实际重叠周数需核对班次日期。",
                 )}
               </p>
+              {challengeChange(preview, other).map((row) => (
+                <p
+                  key={row.term}
+                  className="m-0 text-meta"
+                  data-study-challenge-change=""
+                >
+                  <strong>{term(row.term)}</strong>
+                  {" · "}
+                  {t("Challenging courses", "吃力课")}{" "}
+                  {info.a.terms.find((t) => t.term === row.term)?.count ??
+                    row.before}{" "}
+                  →{" "}
+                  {info.b.terms.find((t) => t.term === row.term)?.count ??
+                    row.after}
+                  {!!row.removed.length && (
+                    <>
+                      {" "}
+                      · {t("Moved out", "移出")} {row.removed.join(", ")}
+                    </>
+                  )}
+                  {!!row.added.length && (
+                    <>
+                      {" "}
+                      · {t("Moved in", "移入")} {row.added.join(", ")}
+                    </>
+                  )}
+                  {row.lost.map((item) => (
+                    <span key={item.code} className="block">
+                      {item.code} ·{" "}
+                      {t(
+                        "Fewer candidate terms for later courses",
+                        "后续课程的候选学期减少",
+                      )}{" "}
+                      {item.before} → {item.after} ·{" "}
+                      {t("Check prerequisites", "需核对先修关系")}
+                    </span>
+                  ))}
+                </p>
+              ))}
               {!!(info.a.stacked || info.b.stacked) && (
                 <div className="grid gap-2 @min-[580px]/ref:grid-cols-2">
                   {[info.a, info.b].map((summary, i) => (
@@ -324,7 +425,15 @@ export function StudyImpact({
                     className="h-auto min-h-11 bg-card whitespace-normal"
                     onClick={() => onUncap(other, request.input)}
                   >
-                    {t("Use preview without the cap", "取消门数上限，切换预览")}
+                    {step
+                      ? t(
+                          "Use a limit of " + (cap + 1),
+                          "采用 " + (cap + 1) + " 门上限并切换预览",
+                        )
+                      : t(
+                          "Use preview without the cap",
+                          "取消门数上限，切换预览",
+                        )}
                   </Button>
                   <span className="text-meta">
                     {t("Review before saving.", "切换后请重新确认再保存。")}

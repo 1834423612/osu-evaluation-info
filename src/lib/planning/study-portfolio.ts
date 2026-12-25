@@ -19,6 +19,7 @@ type Metrics = {
   peak: number;
   unknown: number;
   workdays: number | null;
+  workTerm?: string;
   missing?: number;
   approvals?: number;
   deviation?: number;
@@ -45,6 +46,7 @@ export type StudyPortfolio = {
 };
 
 export function dominates(a: Metrics, b: Metrics) {
+  if (a.workTerm !== b.workTerm) return false;
   let better = false;
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<
     keyof Metrics

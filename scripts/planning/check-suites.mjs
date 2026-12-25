@@ -7,6 +7,16 @@ import { existsSync } from "node:fs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const suites = [
+  "tests/planning/study-adjustments.test.mjs",
+  "tests/planning/study-recovery.test.mjs",
+  "tests/planning/study-catalog.test.mjs",
+  "tests/planning/reference-http.test.mjs",
+  "tests/planning/study-draft-move.test.mjs",
+  "tests/planning/study-export.test.mjs",
+  "tests/planning/study-section-bridge.test.mjs",
+  "tests/planning/study-workdays.test.mjs",
+  "tests/planning/study-witness.test.mjs",
+  "tests/planning/study-rating.test.mjs",
   "tests/planning/study-source-url.test.mjs",
   "tests/planning/study-export-privacy.test.mjs",
   "tests/planning/study-pdf.test.mjs",

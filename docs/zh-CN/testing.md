@@ -1340,3 +1340,7 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 在 Node 24 上运行 `node --test tests/planning/study-source-url.test.mjs tests/planning/study-pdf-preview.test.mjs tests/planning/study-export-privacy.test.mjs tests/planning/study-pdf.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
 
 使用 Node 24 和 Chromium，在独立 DEV 沙盒运行 `node tests/planning/study-pdf.browser.mjs`。将 BASE_URL 和 PLANNING_TEST_BASE_URL 设为该服务的本机回环地址，将 PLANNING_TEST_OUTPUT 设为新建的仓库外目录。另用独立的 release02 开发数据库运行 `node tests/planning/study-recovery.browser.mjs`。两组仅使用临时浏览器存储和本地下载，无生产写入。上方离线测试使用本地字体和 PDF.js 检查严格结构、允许的链接、最少数据、正文、排版和取消预览。
+
+在 Node 24 上运行 `node --test tests/planning/study-section-bridge.test.mjs tests/planning/study-workdays.test.mjs tests/planning/study-witness.test.mjs tests/planning/study-rating.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+使用上述隔离合成环境及 Playwright 运行 `node tests/planning/study-sections.browser.mjs`，验证班次身份、竞态、工作日和恢复。独立 release02 沙箱另设 `PLANNING_SECTIONS_REFERENCE=release02`。应用使用一次性本机数据库，测试提供合成会议和余位。截图及结果写到 `PLANNING_TEST_OUTPUT`。
