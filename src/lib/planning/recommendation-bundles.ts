@@ -210,6 +210,7 @@ export function searchTermBundles(input: {
   quantitative: Set<string>;
   exclusive: Set<string | undefined>[];
   unresolved: boolean;
+  confirmedEligibility?: boolean;
 }) {
   const { candidates, demands, reference, existing, quantitative, exclusive } =
     input;
@@ -356,10 +357,85 @@ export function searchTermBundles(input: {
   }
   const ranked = [...valid.values()].sort(compare);
   const bundles = ranked.map((state) => ({
+    confirmed: reference
+      ? reference.evaluate(state.items.map((c) => c.key)) === "eligible"
+      : !!input.confirmedEligibility &&
+        state.items.every((c) => c.eligibility === "eligible"),
+    progress: state.progress.gain,
+    scarcity: state.progress.scarce,
+    support: state.support,
+    score: state.score,
     items: [...state.items].sort((a, b) => rank.get(a.key)! - rank.get(b.key)!),
     credits: state.amount / scale,
     quantitative: state.quant,
     allocation: state.progress.allocation,
   }));
   return { bundles, limited, counters, draftLimitReached };
+}
+
+type Bundle = ReturnType<typeof searchTermBundles>["bundles"][number];
+/** Compare real, already retained routes. Do not offer an untested single
+ * course swap when changing one option also forces a different prerequisite. */
+export function explainTermChoice(selected: Bundle, alternatives: Bundle[]) {
+  const codes = new Set(selected.items.map((c) => c.key));
+  for (const other of alternatives) {
+    if (other.items.length !== codes.size) continue;
+    const diff = other.items.filter((c) => !codes.has(c.key));
+    if (diff.length !== 1) continue;
+    const alternate = diff[0];
+    const current = selected.items.find(
+      (c) => !other.items.some((o) => o.key === c.key),
+    );
+    if (
+      !current ||
+      !current.ruleIds.some((id) => alternate.ruleIds.includes(id))
+    )
+      continue;
+    const changes = ["progress", "scarcity", "support"] as const;
+    const main = changes.find((k) => selected[k] !== other[k]);
+    const factors: {
+      name:
+        | (typeof changes)[number]
+        | "credits"
+        | keyof NonNullable<PlanningCandidate["breakdown"]>["factors"];
+      delta: number;
+    }[] = [];
+    if (main)
+      factors.push({
+        name: main,
+        delta:
+          (selected[main] - other[main]) / (main === "progress" ? scale : 1),
+      });
+    else if (selected.score !== other.score) {
+      const before = current.breakdown?.factors,
+        after = alternate.breakdown?.factors;
+      const assigned = (b: Bundle, course: string) =>
+        b.allocation.some((a) => a.key === course);
+      if (!assigned(selected, current.key) || !assigned(other, alternate.key)) {
+        factors.push({
+          name: "requirement",
+          delta: selected.score - other.score,
+        });
+      } else if (before && after) {
+        for (const name of Object.keys(before) as (keyof typeof before)[]) {
+          const delta = before[name] - after[name];
+          if (delta) factors.push({ name, delta });
+        }
+      }
+    } else if (selected.credits !== other.credits)
+      factors.push({
+        name: "credits",
+        delta: selected.credits - other.credits,
+      });
+    return {
+      current: current.key,
+      alternate: alternate.key,
+      other: other.items.map((c) => c.key),
+      factors: factors
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+        .slice(0, 3),
+      creditChange: other.credits - selected.credits,
+      quantitativeChange: other.quantitative - selected.quantitative,
+    };
+  }
 }
