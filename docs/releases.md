@@ -92,6 +92,12 @@ Review college entry steps and the official sources. Preview a PDF of the full p
 
 OSU requirements checked December 25, 2026. Existing backups and published data remain compatible. No database migration is required for these planner controls. See [academic evidence](planning/knowledge.md) for optional source refresh and publication steps.
 
+### Changes since v2.13.0
+
+- **[Section checks and academic sources · 18 commits including PR #17](https://github.com/1834423612/osu-evaluation-info/compare/v2.13.0...2f6887fa6ffb98ca4a53922ac595ec54fa6dd676)**. Next-term planning allocates courses to compatible requirements, keeps alternate sections available and checks seats only on feasible timetables. Simulation results are rechecked before changing a timetable. The degree solver can try other routes and compare the effect of delaying a course. Catalog lookups retain the campus and publication. Optional evidence links weekly workload to a specific syllabus revision. The importer limits requests, preserves successful downloads and keeps reviewed releases separate. Planning analytics use a public-field allowlist. Tests cover all six campuses and repeatable solver comparisons.
+- **[Recovering degree schedules · 11 commits](https://github.com/1834423612/osu-evaluation-info/compare/2f6887fa6ffb98ca4a53922ac595ec54fa6dd676...73cf6465856701bc6e092973cf5054df0482e980)**. Browse the full bilingual subject list and compare teaching campuses. An unsupported future draft can be tried at Columbus or in a later term. Matching BDP records stay together, and inspecting a conflict keeps the working preview in place. Returning to a plan triggers a new calculation from saved settings.
+- **[Interactive course choices and exports · 9 commits](https://github.com/1834423612/osu-evaluation-info/compare/73cf6465856701bc6e092973cf5054df0482e980...v2.14.0)**. Search and combine courses, try campus changes, review registration steps and export a checked preview. The admission-source monitor flags changes for review.
+
 [v2.13.0 → v2.14.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.13.0...v2.14.0)
 
 ## v2.13.0 — Campus choices and resumable degree planning
