@@ -419,3 +419,17 @@ for (const campus of campuses) {
     },
   );
 }
+test("A05 | a Columbus restriction before the move must not block ordinary local plans", () => {
+  for (const campus of referenceCampuses) {
+    const f = route(campus, { local: true }),
+      base = solveReference(f);
+    f.options.visitMode = "no_col";
+    const p = solveReference(f);
+    assert.deepEqual(p.picks, base.picks);
+    assert.throws(() => save(f, base), /stale_preview/);
+    assert.deepEqual(
+      save(f, p).schedule.campuses,
+      save(f, solveReference(f)).schedule.campuses,
+    );
+  }
+});

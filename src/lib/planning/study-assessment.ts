@@ -284,9 +284,11 @@ export function assessStudy(
       r.result === "infeasible" ||
       (!witness && !p.picks.length && !p.matches.length)
         ? "blocked"
-        : certainty === "verified_in_scope" && coverage === "covered"
-          ? "ready"
-          : "acknowledge",
+        : p.scenarioOnly
+          ? "scenario_only"
+          : certainty === "verified_in_scope" && coverage === "covered"
+            ? "ready"
+            : "acknowledge",
     targetTerm: input.options.degree?.graduation ?? rows.at(-1)?.term ?? null,
     witnessEndTerm:
       witness && !unresolved

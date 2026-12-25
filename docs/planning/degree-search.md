@@ -57,3 +57,9 @@ The solver compares complete placements after checking the term's campus totals,
 Before a change is saved, the planner rebuilds the selected route at its recorded width, reconstructs the assignment and checks hours, degree rows, prerequisites and teaching campuses again. A changed witness calls for recalculation. The internal witness stays out of the public download.
 
 The maximum applies starting with the first term you select. Set a lower figure under **Workload preference** to favor lighter terms while keeping your original maximum. A label on each affected term shows the excess over that preference. Clear the optional field to remove it. A locked overload still needs a change to the plan or to the hard maximum.
+
+### Enrollment and degree rules
+
+Use the term's teaching campus for credit totals, even for a fully online course. Regional visitors can compare additional Columbus courses and tied workloads only within their selected terms. An approval-dependent comparison cannot be applied. The single-course and second-year defaults are conservative product limits. Never derive approval from a billing split. Only dated prior work can establish the planning threshold. Missing high-school dates, grades or registration evidence require review. [Campus change](https://campuschange.osu.edu/process.html) and [Fisher admission](https://fisher.osu.edu/undergraduate/admissions/current-buckeyes) use different evidence.
+
+An effective specialization is independent of college admission. Registration evidence is scoped to the selected offering. The audit uses the degree version at entry. Explicit applicable corrections can retire older evidence. Conflicting paths stay visible for advising. Edits and saves re-run term checks against the current inputs.

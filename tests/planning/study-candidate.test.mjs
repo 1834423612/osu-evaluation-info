@@ -296,3 +296,35 @@ test("B02 | every equal-coverage route is checked against independent exhaustive
         }
       }
 });
+test("B03 | explicit equal split may be compared but cannot be applied even after tampering", async () => {
+  const f = visit();
+  f.options.visitMode = "compare";
+  f.options.adjustments.push({
+    kind: "place",
+    code: local,
+    term: "1282",
+    campus: "MNS",
+    from: "1278",
+  });
+  for (const r of f.catalog.offerings) r.credits = r.min = r.max = 3;
+  const p = solveReference(f);
+  assert.equal(p.scenarioOnly, true);
+  const { assessStudy } =
+    await import("../../src/lib/planning/study-assessment.ts");
+  assert.equal(assessStudy(f, p).apply, "scenario_only");
+  assert.equal(p.picks.filter((r) => r.term === "1282").length, 2);
+  delete p.scenarioOnly;
+  assert.throws(
+    () =>
+      applyReferenceSchedule(f, p, () => "id", {
+        acknowledge: true,
+        drafts: true,
+      }),
+    /invalid_placement/,
+  );
+  f.options.visitMode = "strict";
+  assert.throws(
+    () => applyReferenceSchedule(f, p, () => "id"),
+    /stale_preview/,
+  );
+});

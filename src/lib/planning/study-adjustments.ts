@@ -1,3 +1,4 @@
+import { visitReview } from "./campus-feasibility.ts";
 import type { StudyInput, StudyPlan, Proposal } from "./reference-solver.ts";
 import type { Campus } from "./reference-model.ts";
 import { minimums } from "./reference-plan.ts";
@@ -10,6 +11,20 @@ import {
   specialExperience,
 } from "./degree-fit.ts";
 
+export class StudyConflict extends Error {
+  readonly reasons: string[];
+  readonly conflicts: { term: string; courses: string[] }[];
+  constructor(input: StudyInput, p: StudyPlan, edits: StudyEdit[]) {
+    super("study_conflict");
+    const d = visitReview(input, p);
+    this.reasons = d?.reasons ?? [...new Set(p.gaps.map((g) => g.kind))];
+    this.conflicts = d
+      ? [{ term: d.term, courses: d.courses }]
+      : edits.flatMap((e) =>
+          e.kind === "pool" ? [] : [{ term: e.term, courses: [e.code] }],
+        );
+  }
+}
 export type StudyEdit =
   | { kind: "pool"; path: string; codes: string[] }
   | { kind: "place"; code: string; term: string; campus: Campus; from: string }
@@ -313,11 +328,11 @@ export async function adjustStudy(
         ) ||
         (preview.budget?.remaining ?? 0) > (before.budget?.remaining ?? 0)))
   )
-    throw Error("study_conflict");
+    throw new StudyConflict(job.input, preview, edits);
   for (const e of edits) {
     if (e.kind === "draft") {
       if (job.move?.code !== e.code || job.move.to !== e.term)
-        throw Error("study_conflict");
+        throw new StudyConflict(job.input, preview, edits);
     } else if (e.kind === "place") {
       if (
         !preview.picks.some(
@@ -325,7 +340,7 @@ export async function adjustStudy(
             p.code === e.code && p.term === e.term && p.campus === e.campus,
         )
       )
-        throw Error("study_conflict");
+        throw new StudyConflict(job.input, preview, edits);
     } else {
       const picks = preview.picks.filter((p) => within(p.path, e.path));
       if (
@@ -335,7 +350,7 @@ export async function adjustStudy(
         !e.codes.every((code) => picks.some((p) => p.code === code)) ||
         preview.gaps.some((g) => within(g.path, e.path))
       )
-        throw Error("study_conflict");
+        throw new StudyConflict(job.input, preview, edits);
     }
   }
   return job;

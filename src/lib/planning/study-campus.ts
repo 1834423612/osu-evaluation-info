@@ -114,6 +114,7 @@ export function campusIndex(input: StudyInput) {
   ) =>
     allowed(term).includes(campus) ||
     (campus === "COL" &&
+      options.visitMode !== "no_col" &&
       tree.program.career === "UGRD" &&
       visitingDraft(draft, home(term), term, options.degree?.entry));
   function observed(term: string) {
@@ -149,6 +150,7 @@ export function campusIndex(input: StudyInput) {
       !pin ||
       pin.term !== term ||
       pin.campus !== "COL" ||
+      options.visitMode === "no_col" ||
       origin === "COL" ||
       term <= latest ||
       !options.forecast ||

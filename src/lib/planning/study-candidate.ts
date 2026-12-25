@@ -42,7 +42,7 @@ export type StudyWitness = {
   publication: string;
   policy: string;
 };
-export const policyVersion = "1";
+export const policyVersion = "2";
 
 // Keep the established placement objective as the last comparison for
 // otherwise equivalent routes. Do not add unnecessary classes solely to shrink a shortfall.

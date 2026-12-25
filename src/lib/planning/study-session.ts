@@ -22,6 +22,9 @@ const formFields: z.ZodType<StudyForm> = z.object({
   regionalFrom: z.union([period, z.literal("")]),
   campusApproved: z.boolean(),
   admission: z.string(),
+  entryPath: z.enum(["current_osu", "external_transfer", "unknown"]).optional(),
+  specialization: period.or(z.enum(["pending", "admitted"])).optional(),
+  visitMode: z.enum(["strict", "compare", "no_col", "no_travel"]).optional(),
   education: z.enum(["auto", "new", "legacy"]),
   tracks: z.record(z.string(), z.string()),
   language: z.string(),
@@ -245,6 +248,9 @@ export function recalledStudy(
       honors: false,
     };
     delete form.campusChoices;
+    delete form.entryPath;
+    delete form.specialization;
+    if (form.visitMode === "compare") delete form.visitMode;
     if (form.incompleteCredits)
       form.incompleteCredits = form.incompleteCredits.filter(
         (field) => field !== "earned",

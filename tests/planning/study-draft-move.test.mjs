@@ -546,3 +546,28 @@ test("a seven-term degree preview recovers from 65.5 of 121 without dropping a l
     assert.equal(again.picks.length, 0);
   }
 });
+test("A05 | no teaching campus and unknown travel keep the original draft until explicit unlock", async () => {
+  for (const visitMode of ["no_col", "no_travel"]) {
+    const f = secondYear(),
+      before = structuredClone(f.plan);
+    f.options.visitMode = visitMode;
+    const p = await previewStudy(f, solveReference);
+    assert.equal(p.move, undefined);
+    assert.equal(p.preview.blockedByExisting, true);
+    assert.deepEqual(f.plan, before);
+    assert.throws(
+      () =>
+        replayDraftMove(f, {
+          from: "1278",
+          to: "1278",
+          visit: true,
+          code: intro,
+        }),
+      /changed/,
+    );
+    const later = await previewStudy(f, solveReference, f.plan, "later");
+    assert.ok(later.move.to > "1278");
+    assert.ok(!later.move.visit);
+    assert.deepEqual(f.plan, before);
+  }
+});

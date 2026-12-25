@@ -26,6 +26,7 @@ import {
 } from "@/lib/planning/study-session";
 import { StudySettings } from "./study-settings";
 import {
+  StudyConflict,
   adjustStudy,
   updateEdits,
   type StudyEdit,
@@ -421,6 +422,35 @@ export function StudyBuilder({
       }
       return null;
     } catch (e) {
+      if (e instanceof StudyConflict && e.conflicts.length) {
+        const rows = e.conflicts
+          .map((c) => period(c.term) + " · " + c.courses.join(", "))
+          .join(" / ");
+        const why = e.reasons.includes("multiple_visits")
+          ? t(
+              "Multiple visits require approval. Use comparison mode to explore them.",
+              "同学期多门跨校课需要审批，可切换至比较模式试算。",
+            )
+          : e.reasons.includes("equal_load")
+            ? t(
+                "The campuses have equal hours. Check registration and billing separately.",
+                "两校学分相等，请分别确认注册和计费。",
+              )
+            : e.reasons.includes("prior_short")
+              ? t(
+                  "The threshold has not been reached before this term.",
+                  "该学期开始前还未达到学分门槛。",
+                )
+              : t(
+                  "Replan after checking placement, prerequisites and credit limits.",
+                  "请核对校区、先修和学分上限后重新规划。",
+                );
+        return [
+          rows,
+          why,
+          t("The preview is unchanged.", "已保留原预览。"),
+        ].join(" ");
+      }
       return e instanceof Error && e.message === "study_conflict"
         ? t(
             "This change would leave a requirement or term unresolved. Check prerequisites, campus and available credits. Your preview is unchanged.",

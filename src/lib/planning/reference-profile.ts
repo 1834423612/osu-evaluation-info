@@ -79,9 +79,17 @@ import {
 import type { Estimate, StudyIssue } from "./reference-needs.ts";
 import { effectiveGrade } from "./final-grades.ts";
 import { resultPlan } from "./course-results.ts";
+import { applicableRules, rulePredicate } from "./rule-resolution.ts";
 import { gradeIssue } from "./reference-grades.ts";
 
 export type StudyOptions = {
+  entryAsOf?: string;
+  entryEvidence?: import("./entry-applicability.ts").EntryEvidence;
+  entryPath?: "current_osu" | "external_transfer" | "unknown";
+  visitMode?: "strict" | "compare" | "no_col" | "no_travel";
+  specialization?: string;
+  ruleEvidence?: import("./rule-resolution.ts").RuleEvidence[];
+  milestones?: import("./study-eligibility.ts").Milestone[];
   preferredLimit?: number;
   adjustments?: import("./study-adjustments.ts").StudyEdit[];
   start: string;
@@ -580,6 +588,22 @@ export function prepareStudy(input: StudyInput) {
   // or Honors setting. Keep its workload, but never infer eligibility.
   function eligibleInTerm(code: string, row: TermOffering, term: string) {
     if (!options.honors && /\dH$/.test(code)) return false;
+    // Program-only catalog restrictions concern the declared specialization.
+    // Admission to a college alone never authenticates that declaration.
+    const major = options.specialization;
+    if (
+      major &&
+      major !== "admitted" &&
+      row.rules.some(
+        (r) =>
+          r.kind === "restriction" &&
+          /open only to majors in|enrollment in the .+ (?:specialization|major)/i.test(
+            r.text,
+          ),
+      ) &&
+      (major === "pending" ? row.term === term : term < major)
+    )
+      return false;
     const admission = options.degree?.admission;
     return (
       !admission ||
@@ -1061,12 +1085,36 @@ export function prepareStudy(input: StudyInput) {
     ...Array.from(offerings.keys()).filter((code) => candidates.has(code)),
     ...Object.keys(fixed),
   ]);
-  function constraints(code: string, row: TermOffering) {
+  function constraints(code: string, row: TermOffering, term: string) {
     const beforeCreditOf: string[] = [];
     const depends: Predicate[] = [],
       excludes: string[] = [],
       review: string[] = [];
     let minimumPrior = 0;
+    if (options.ruleEvidence?.length) {
+      const rules = applicableRules(
+        {
+          question: "registration",
+          term,
+          code,
+          campus: row.campus,
+          career: tree.program.career,
+        },
+        options.ruleEvidence,
+      );
+      // Only uncontested predicates may prune. Re-evaluate competing paths on a complete assignment.
+      if (
+        rules.length &&
+        new Set(rules.map((r) => JSON.stringify(r.condition))).size === 1
+      ) {
+        const r = rules[0];
+        if (r.condition && rules.every((x) => x.parseStatus === "structured"))
+          depends.push(
+            rulePredicate(r.condition, term, options.milestones ?? []),
+          );
+        else review.push("rule_unknown");
+      }
+    }
     let alternate: Predicate | null = null;
     for (const rule of row.rules) {
       if (options.degree && sequenceException(code, rule, program.code)) {
@@ -1238,10 +1286,11 @@ export function prepareStudy(input: StudyInput) {
     code: string,
     row: TermOffering,
     group: ReturnType<typeof fieldReserve>,
+    term: string,
   ) {
-    const req = constraints(code, group?.seminar ?? row);
+    const req = constraints(code, group?.seminar ?? row, term);
     if (group) {
-      const other = constraints(group.placement.code, group.placement);
+      const other = constraints(group.placement.code, group.placement, term);
       req.depends.push(...other.depends);
       req.excludes.push(...other.excludes);
       req.review.push(...other.review);
@@ -1271,6 +1320,7 @@ export function prepareStudy(input: StudyInput) {
         savedFields.get(at)?.reserve.seminar === code
           ? savedFields.get(at)
           : undefined,
+        periods[at],
       ),
     },
   }));
@@ -1359,7 +1409,7 @@ export function prepareStudy(input: StudyInput) {
             ? fieldReserve(projection.tree, index, row, existing)
             : undefined;
         const { depends, excludes, review, minPrior, beforeCreditOf } =
-          pairedConstraints(code, row, group);
+          pairedConstraints(code, row, group, term);
         if (
           beforeCreditOf?.some((c) => existing.has(c) && (fixed[c] ?? -1) <= at)
         )

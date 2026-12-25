@@ -28,6 +28,127 @@ import {
 const now = new Date(2026, 11, 15);
 const start = () => initialStudy(emptyPlan(), now);
 const pace = { sensitive: [], heavyLimit: 20, interests: [], pace: {} };
+test("A05–08 | admissions, specialization and regional comparison are independent and scoped", () => {
+  const form = {
+    ...start(),
+    campus: "MNS",
+    entry: "1268",
+    move: "1288",
+    entryPath: "current_osu",
+    admission: "1278",
+    specialization: "1288",
+    visitMode: "compare",
+  };
+  const t = tree();
+  const opts = (change = {}) =>
+    studyRequest(t, { ...form, ...change }, pace, 0, now)?.options;
+  assert.equal(
+    opts({ specialization: undefined, admission: "admitted" }).specialization,
+    "pending",
+  );
+  const unconfirmed = studyRequest(t, start(), pace, 0, now).options;
+  assert.equal(unconfirmed.specialization, "pending");
+  assert.equal(unconfirmed.entryPath, undefined);
+  assert.equal(unconfirmed.visitMode, undefined);
+  for (const visitMode of ["compare", "strict", "no_col", "no_travel"]) {
+    const result = opts({ visitMode });
+    assert.equal(result.visitMode, visitMode);
+    assert.equal(result.degree.campusApproved, false);
+    assert.equal(result.entryAsOf, now.toISOString());
+    assert.equal(result.entryPath, "current_osu");
+    assert.equal(result.degree.admission, "1278");
+    assert.equal(result.specialization, "1288");
+  }
+  for (const specialization of ["pending", "1282", "1292", "admitted"]) {
+    const result = opts({ specialization, entryPath: "external_transfer" });
+    assert.equal(result.entryPath, "external_transfer");
+    assert.equal(result.degree.admission, "1278");
+    assert.equal(result.specialization, specialization);
+  }
+  for (const patch of [
+    { visitMode: "approved" },
+    { entryPath: "transfer" },
+    { specialization: "1284" },
+    { specialization: "unsure" },
+  ])
+    assert.equal(opts(patch), undefined);
+  for (const patch of [
+    { campus: "COL", move: "" },
+    { move: "" },
+    { move: form.start },
+  ])
+    assert.equal(opts(patch).visitMode, undefined);
+  const later = updateDates(form, { start: "1288" });
+  assert.notEqual(later.visitMode, "compare");
+  const earlier = updateDates(form, { graduation: "1282" });
+  assert.equal(earlier.specialization, "pending");
+  assert.equal(earlier.admission, "1278");
+  const board = projectReference(emptyPlan(), t);
+  const saved = editedStudyGoal(board, t, opts(), "MNS");
+  const restored = initialStudy(
+    planSchema.parse(JSON.parse(serializePlan(saved))),
+    now,
+    t,
+  );
+  for (const name of ["admission", "entryPath", "specialization", "visitMode"])
+    assert.equal(restored[name], form[name], name);
+  assert.equal(restored.campusApproved, false);
+});
+test("An explicit ban on Columbus offerings reports a locked visit before the move", () => {
+  const f = fixture("TEST 1111");
+  record(f, "TEST 1111", "planned", "Autumn2027", 3, {
+    draftCampus: { term: "Autumn2027", campus: "COL", homeCampus: "LMA" },
+  });
+  f.plan.schedule.campuses = { Autumn2027: "LMA" };
+  const route = { ...start(), entry: "1268", campus: "LMA", move: "1288" };
+  const before = structuredClone(f.plan);
+  assert.deepEqual(studyRouteConflicts(f.plan, route), []);
+  assert.deepEqual(
+    studyRouteConflicts(f.plan, { ...route, visitMode: "no_col" }),
+    [{ term: "1278", expected: "LMA", board: "COL", course: "TEST 1111" }],
+  );
+  assert.deepEqual(f.plan, before);
+});
+test("Changing the transcript never transfers identity, approvals, or comparison consent", () => {
+  const data = new Map();
+  const store = {
+    getItem: (k) => data.get(k),
+    setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k),
+  };
+  const plan = emptyPlan(),
+    t = tree(),
+    scope = "course-atlas:study-preview:v1:identity";
+  const form = {
+    ...start(),
+    campus: "MNS",
+    move: "1288",
+    visitMode: "compare",
+    campusApproved: true,
+    entryPath: "current_osu",
+    admission: "admitted",
+    specialization: "1282",
+  };
+  const draft = {
+    form,
+    pace: { pace: {}, challenge: "", interests: "", maxHeavy: 20 },
+    mode: "auto",
+  };
+  assert.ok(rememberStudy(scope, plan, t, draft, store));
+  assert.deepEqual(recalledStudy(scope, plan, t, store).form, form);
+  const next = recalledStudy(
+    scope,
+    { ...plan, documents: [{ source: "audit", id: "changed" }] },
+    t,
+    store,
+  ).form;
+  assert.equal(next.admission, "pending");
+  assert.equal(next.campusApproved, false);
+  assert.notEqual(next.visitMode, "compare");
+  assert.notEqual(next.entryPath, "current_osu");
+  assert.notEqual(next.specialization, "1282");
+  assert.equal(next.move, "1288");
+});
 test("A10 | a workload preference survives reopening and never raises a hard cap", () => {
   const form = { ...start(), limit: "18", preferredLimit: "15" };
   const get = (change) => studyRequest(tree(), { ...form, ...change }, pace, 0);

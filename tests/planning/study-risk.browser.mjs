@@ -83,7 +83,7 @@ async function exercise(width, locale, limit) {
       [locale, !!limit],
     );
     let offline = width === 390 && !limit;
-    await context.route("**/*", (route) => {
+    await context.route("**/*", async (route) => {
       const req = route.request(),
         url = new URL(req.url()),
         path = url.pathname;
@@ -107,6 +107,16 @@ async function exercise(width, locale, limit) {
       if (path === "/api/planning/reference") {
         if (offline && url.searchParams.get("view") === "catalog")
           return route.fulfill({ status: 503, json: {} });
+        // Assign a college to the synthetic major only. The actual public catalog,
+        // eligibility pipeline, worker and UI are otherwise unchanged.
+        if (url.searchParams.get("view") === "tree") {
+          const response = await route.fetch();
+          const json = await response.json();
+          const program = (json.tree ?? json).program;
+          assert.equal(program?.code, scenario.code);
+          program.college = "Business";
+          return route.fulfill({ response, json });
+        }
         return route.continue();
       }
       if (path.startsWith("/api/"))
@@ -126,6 +136,44 @@ async function exercise(width, locale, limit) {
     const preview = button(t("Preview schedule", "生成排课预览"));
     await preview.waitFor();
     const custom = !limit && (width === 390 || width === 1440);
+    const external = width === 768 || width === 1024;
+    const campusTest = !limit && (external || width === 320 || width === 360);
+    const choice = (name) => page.getByRole("combobox", { name, exact: true });
+    const choose = async (name, value) => {
+      await choice(name).press("Enter");
+      await page.locator('[data-choice-value="' + value + '"]').click();
+    };
+    const entry = t("Application path", "申请身份");
+    const effective = t("Specialization takes effect", "专业方向生效时间");
+    const across = t("Columbus courses before the move", "转校前的主校课程");
+    if (custom || campusTest) {
+      assert.equal(await choice(entry).count(), 1, "No entry path selector");
+      assert.equal(await choice(across).count(), 0);
+      await choose(entry, external ? "external_transfer" : "current_osu");
+      await choose(effective, "1288");
+      if (campusTest) {
+        await choose(t("Starting campus", "开始排课时的校区"), "MNS");
+        assert.equal(await choice(across).count(), 0);
+        await choose(t("Move to Columbus", "从何时转到主校"), "1288");
+        await choose(across, "no_col");
+        await page.locator('[data-visit-mode="no_col"]').waitFor();
+        await choose(across, "no_travel");
+        await page.locator('[data-visit-mode="no_travel"]').waitFor();
+        await choose(across, "compare");
+        assert.match(
+          await page.locator('[data-visit-mode="compare"]').innerText(),
+          /approval|批准/,
+        );
+        assert.equal(
+          await page
+            .getByRole("checkbox", {
+              name: /My campus change has been approved|我已获准转到主校/,
+            })
+            .isChecked(),
+          false,
+        );
+      }
+    }
     const soft = page.getByRole("spinbutton", {
       name: t("Preferred credits per term", "每学期希望不超过"),
       exact: true,
@@ -190,6 +238,58 @@ async function exercise(width, locale, limit) {
         });
     };
     await shot(limit ?? "assessment");
+    if (!limit) {
+      const guidance = page.locator("[data-entry-guidance]");
+      const now = guidance.locator(
+        '[data-entry-group="relevantNow"] [data-entry-id]',
+      );
+      await now.first().waitFor();
+      if (custom || campusTest) {
+        assert.equal(
+          await now.first().getAttribute("data-entry-id"),
+          external ? "fisher-transfer" : "fisher-current",
+        );
+        await shot("entry", guidance);
+        if (campusTest) {
+          await choice(across).evaluate((e) =>
+            e.scrollIntoView({ block: "center", behavior: "instant" }),
+          );
+          if (out)
+            await page.screenshot({
+              path: out + "/" + locale + width + "-campus-settings.png",
+              animations: "disabled",
+            });
+          if (!external) {
+            const campus = guidance.getByRole("button", {
+              name: /Review campus and registration rules|查看校区与注册限制/,
+            });
+            await campus.press("Enter");
+            await page.waitForFunction(() =>
+              document.activeElement?.id.endsWith("campus"),
+            );
+            await shot("campus", page.locator("[data-campus-transfer]"));
+          }
+          await page.locator("[data-study-saved]").waitFor();
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page
+            .locator("[data-study-restored]")
+            .waitFor({ timeout: 60000 });
+          await page.locator('[data-visit-mode="compare"]').waitFor();
+          assert.match(await choice(effective).innerText(), /2028/);
+          await root.waitFor();
+          assert.equal(
+            await now.first().getAttribute("data-entry-id"),
+            external ? "fisher-transfer" : "fisher-current",
+          );
+        }
+      } else {
+        for (const id of ["entry-current_osu", "entry-external_transfer"])
+          assert.equal(
+            await guidance.locator('[data-entry-id="' + id + '"]').count(),
+            1,
+          );
+      }
+    }
     if (custom) {
       const excess = page.locator("[data-study-above-preference]").first();
       await excess.waitFor();
@@ -201,6 +301,8 @@ async function exercise(width, locale, limit) {
       await excess.waitFor();
       await page.locator("[data-study-preference] summary").press("Enter");
       assert.equal(await soft.inputValue(), "10");
+      assert.match(await choice(entry).innerText(), /Current|在校/);
+      assert.match(await choice(effective).innerText(), /2028/);
       if (out) {
         await soft.evaluate((e) =>
           e.scrollIntoView({ block: "center", behavior: "instant" }),

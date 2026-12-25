@@ -26,6 +26,8 @@ import {
   staleDraftScope,
 } from "./schedule.ts";
 import { semesterCatalogCode } from "./simulation.ts";
+import { evaluateCampusTerm, type VisitRow } from "./visit-policy.ts";
+import { homeFor } from "./study-campus.ts";
 import { campusIndex, exactHours } from "./study-campus.ts";
 
 type Index = ReturnType<typeof campusIndex>;
@@ -152,8 +154,12 @@ function studentEvidence(
     rows = academicRows(plan, conflicts, "workload");
   const attempts = postedAttempts(plan);
   const existingProofs = placedCatalogEvidence(plan);
-  const completed: { term: string; campus: Campus | null; units: number }[] =
-    [];
+  const completed: {
+    code: string;
+    term: string;
+    campus: Campus | null;
+    units: number;
+  }[] = [];
   const progress: Progress = new Map(),
     selected: CampusSelection[] = [];
   const end = periods.at(-1)!;
@@ -265,7 +271,7 @@ function studentEvidence(
             ? null
             : (attempt?.campus ??
               academicCampus(plan, course, label, semester));
-        completed.push({ term, campus, units: units(supported ?? 0) });
+        completed.push({ code, term, campus, units: units(supported ?? 0) });
       }
       if (semester.creditOrigin === "exam") exam += units(credits ?? 0);
       else if (semester.creditOrigin === "transfer")
@@ -466,6 +472,7 @@ function studentEvidence(
   const survey = universitySurvey(plan);
   return {
     selected,
+    dated: [...hours.values()],
     completed,
     progress,
     survey,
@@ -485,60 +492,102 @@ function studentEvidence(
   };
 }
 
-// A conservative planning check only. GPA, eligibility and enrollment
-// permission still require advising. Ignore undated prior-credit totals.
-export function visitConflict(
-  input: StudyInput,
-  preview: Pick<StudyPlan, "picks" | "reservations">,
-) {
-  const visits = input.plan.semesters.some((s) =>
-    s.courses.some(
-      (c) => c.status === "planned" && c.draftCampus?.campus === "COL",
-    ),
-  );
-  if (
-    !visits &&
-    !preview.picks.some(
-      (p) =>
-        p.campus === "COL" &&
-        input.options.adjustments?.some(
-          (e) => e.kind === "place" && e.code === p.code,
-        ),
-    )
-  )
-    return null;
-  const { start, count, summer } = input.options;
-  const periods = planningHorizon(start, count, summer);
+type CampusPreview = Pick<StudyPlan, "picks" | "reservations">;
+export function campusDecisions(input: StudyInput, preview: CampusPreview) {
+  const o = input.options;
+  const periods = planningHorizon(o.start, o.count, o.summer);
   const index = campusIndex(input);
-  const { transition, selected, completed } = studentEvidence(
+  const { transition, selected, completed, dated } = studentEvidence(
     input,
     preview,
     index,
     periods,
   );
-  for (const term of periods) {
-    const home = index.home(term);
-    if (home === "COL") continue;
-    const rows = selected.filter((s) => s.term === term);
-    const away = rows.filter((s) => s.campus === "COL");
-    if (!away.length) continue;
-    if (
-      !transition.applyTerm ||
-      transition.applyTerm >= term ||
-      away.length !== 1 ||
-      rows.some((s) => s.state !== "forecast" && s.state !== "published")
+  return periods.map((term) => {
+    const prior = dated.filter((d) => d.term < term);
+    const rows: VisitRow[] = selected
+      .filter((r) => r.term === term)
+      .map((r) => ({
+        campus: r.campus,
+        code: r.code,
+        hours: r.evidence[0]?.hours ?? null,
+        state:
+          r.state === "published" || r.state === "forecast"
+            ? r.state
+            : "review",
+      }));
+    for (const r of completed)
+      if (r.term === term)
+        rows.push({
+          campus: r.campus,
+          code: r.code,
+          hours: r.units / scale,
+          state: "posted",
+        });
+    for (const r of preview.reservations ?? [])
+      if (r.term === term && !rows.some((s) => s.code === r.code))
+        rows.push({
+          campus: r.campus,
+          code: r.code,
+          hours: r.hours,
+          state: "forecast",
+        });
+    const amount = (earned: boolean) =>
+      prior
+        .filter((d) => d.earned === earned)
+        .reduce((n, d) => n + d.amount, 0) / scale;
+    return evaluateCampusTerm(
+      {
+        term,
+        homeCampus: index.home(term),
+        entry: (o.degree ?? o.campusPlan)?.entry,
+        career: input.tree.program.career,
+        mode: o.visitMode,
+        priorEarned:
+          !prior.length &&
+          (transition.uncertain || transition.exam || transition.transfer)
+            ? null
+            : amount(true),
+        priorConditional: amount(false),
+        applyTerm: transition.applyTerm,
+        gpa: o.entryEvidence?.osuGpa,
+      },
+      rows,
+    );
+  });
+}
+export function visitReview(input: StudyInput, preview: CampusPreview) {
+  // Do not trust adjustments. Unpinned picks and imported drafts must also pass.
+  if (
+    input.catalog.campus === "COL" &&
+    !Object.values(input.options.campuses ?? {}).some((c) => c !== "COL")
+  )
+    return;
+  if (
+    ![...preview.picks, ...(preview.reservations ?? [])].some(
+      (p) => p.campus === "COL" && homeFor(input, p.term) !== "COL",
+    ) &&
+    !input.plan.semesters.some((s) =>
+      s.courses.some(
+        (c) =>
+          c.draftCampus?.campus === "COL" ||
+          c.catalogPlacement?.campus === "COL" ||
+          s.campus === "COL",
+      ),
     )
-      return away[0];
-    const posted = completed.filter((c) => c.term === term);
-    if (posted.some((c) => c.campus !== home)) return away[0];
-    const local =
-      rows
-        .filter((s) => s.campus === home)
-        .reduce((sum, s) => sum + units(s.evidence[0].hours), 0) +
-      posted.reduce((sum, c) => sum + c.units, 0);
-    if (units(away[0].evidence[0].hours) >= local) return away[0];
-  }
-  return null;
+  )
+    return;
+  const visits = campusDecisions(input, preview).filter(
+    (d) => d.homeCampus !== "COL" && d.visitCount > 0,
+  );
+  return (
+    visits.find((d) => d.decision === "block") ??
+    visits.find((d) => d.decision === "review")
+  );
+}
+export function visitConflict(input: StudyInput, preview: CampusPreview) {
+  const d = visitReview(input, preview);
+  return d ? { code: d.courses[0], ...d } : null;
 }
 
 // Split only mandatory conjunctions. Keep a k-of-n decision and all its

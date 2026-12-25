@@ -36,7 +36,8 @@ import { planSchema, type Plan } from "./model.ts";
 import { addPlanningCourse, boardCourses } from "./workspace.ts";
 import { courseCampus } from "./schedule.ts";
 import { homeFor, type ForecastReservation } from "./study-campus.ts";
-import { visitConflict } from "./campus-feasibility.ts";
+import { resolveRules } from "./rule-resolution.ts";
+import { visitConflict, visitReview } from "./campus-feasibility.ts";
 import {
   refCodeParts,
   assignmentCareer,
@@ -106,6 +107,7 @@ export type ExistingMatch = {
   linked: boolean;
 };
 export type StudyPlan = {
+  scenarioOnly?: true;
   witness?: StudyWitness;
   sequence?: SequenceReview;
   report?: SearchReport;
@@ -1105,7 +1107,66 @@ function finalizeCandidate(
       review: reviewMessages(picked, solution.selection, problem),
     });
   }
+  let evidenceBlocked = false;
+  const rules = input.options.ruleEvidence;
   const uncertain = tentativeCodes(profile, problem, solution.selection);
+  if (rules?.length) {
+    const facts = [
+      ...(input.options.milestones ?? []),
+      ...picks.map((p) => ({
+        id: p.code,
+        state: "projected" as const,
+        effectiveTerm: p.term,
+        sourceKind: "plan",
+        verifiedAsOf: null,
+      })),
+    ];
+    for (const p of [
+      ...picks,
+      ...profile.locked.map(({ code, slot }) => ({
+        code,
+        campus: slot.campus,
+        term: profile.periods[slot.at],
+        review: [] as string[],
+      })),
+    ]) {
+      const query = {
+        term: p.term,
+        code: p.code,
+        campus: p.campus ?? input.catalog.campus,
+        career: input.tree.program.career,
+      };
+      for (const question of ["registration", "degree"] as const) {
+        if (
+          !rules.some(
+            (r) =>
+              r.code === p.code &&
+              (r.sourceKind === "audit") === (question === "degree") &&
+              !["self", "sample"].includes(r.sourceKind),
+          )
+        )
+          continue;
+        const result = resolveRules(
+          {
+            ...query,
+            question,
+            version: input.tree.version.label,
+            entry: input.options.degree?.entry,
+          },
+          rules,
+          facts,
+        );
+        if (result.state === "satisfied") continue;
+        const detail =
+          result.reason ??
+          (result.state === "conditional" ? "rule_conditional" : "rule_unmet");
+        if (!p.review.includes(detail)) p.review.push(detail);
+        uncertain.add(p.code);
+        if (result.state === "unsatisfied") evidenceBlocked = true;
+        checks.push({ path: "", kind: "condition", title: p.code, detail });
+      }
+    }
+  }
   for (const p of picks)
     if (uncertain.has(p.code) && p.credits !== null) p.conditional = true;
   picks.sort(
@@ -1146,10 +1207,12 @@ function finalizeCandidate(
     locked: profile.base[i].amount / scale,
   }));
   const budget = creditBudget(input, profile, picks, route);
-  const conflict = visitConflict(input, {
+  const visit = visitReview(input, {
     picks,
     reservations: profile.reservations,
   });
+  const conflict =
+    visit?.decision === "block" ? { code: visit.courses[0] } : null;
   if (conflict)
     gaps.push({
       kind: "campus",
@@ -1184,7 +1247,10 @@ function finalizeCandidate(
       policy: policyVersion,
     },
     ...(sequence && { sequence }),
-    ...((solution.conflicts || conflict) && { blockedByExisting: true }),
+    ...(visit?.decision === "review" && { scenarioOnly: true }),
+    ...((solution.conflicts || conflict || evidenceBlocked) && {
+      blockedByExisting: true,
+    }),
     priorCredits: profile.priorCredits,
     picks,
     terms,
@@ -1362,6 +1428,7 @@ export function applyReferenceSchedule(
     throw Error("stale_preview");
   const report = searchReportSchema.safeParse(preview.report);
   if (
+    preview.scenarioOnly ||
     preview.blockedByExisting ||
     !report.success ||
     !["feasible", "unknown"].includes(report.data.result) ||
@@ -1395,6 +1462,7 @@ export function applyReferenceSchedule(
   const { profile, choices, pinned, blockedByExisting } = batch;
   if (blockedByExisting) throw Error("invalid_placement");
   if (
+    visitConflict(input, preview) ||
     visitConflict(input, { picks: chosen, reservations: profile.reservations })
   )
     throw Error("invalid_placement");
@@ -1485,6 +1553,7 @@ export function applyReferenceSchedule(
     false,
   );
   if (
+    rebuilt.scenarioOnly ||
     rebuilt.blockedByExisting ||
     assignmentKey(rebuilt.picks) !== w.assignment ||
     JSON.stringify(rebuilt.budget) !== JSON.stringify(preview.budget) ||

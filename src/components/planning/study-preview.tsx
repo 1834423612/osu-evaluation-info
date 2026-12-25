@@ -34,6 +34,38 @@ import {
 } from "@/lib/planning/reference-solver";
 
 import { fieldHandbook } from "@/lib/planning/degree-practicum";
+function reviewText(value: string, locale: Locale) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  switch (value) {
+    case "rule_unknown":
+      return t("Insufficient evidence", "证据不足");
+    case "rule_conflict":
+      return t(
+        "Applicable prerequisite sources conflict. Check with your advisor.",
+        "适用的先修资料相互冲突，请与顾问确认。",
+      );
+    case "rule_unmet":
+      return t("The current requirements are not met.", "当前不符合条件。");
+    case "rule_conditional":
+      return t(
+        "Eligibility depends on passing the related courses.",
+        "通过相关课程后才可能满足。",
+      );
+    case "columbus-visit":
+      return t(
+        "Review all cross-campus courses for this term, including credits and permission. Try another term if needed.",
+        "请在校区检查中一并核对本学期的跨校课程、学分和许可。必要时可换个学期。",
+      );
+    case "catalog-match":
+      return t(
+        "Suggested from the published catalog",
+        "从已发布目录中推测的选项",
+      );
+    default:
+      return value;
+  }
+}
+
 function issueText(issue: StudyIssue, locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   if (issue.distribution) {
@@ -142,21 +174,7 @@ function Issues({
                 {i.distribution.codes.join(", ")}
               </span>
             )}
-            {i.detail &&
-              " · " +
-                (i.detail === "columbus-visit"
-                  ? text(
-                      locale,
-                      "Check 30 eligible credits before this term and keep Columbus below half the term load, or move this draft to a later term.",
-                      "请核对此前能否累计 30 个符合条件的学分，且主校学分少于本学期的一半。也可以延后这门草稿课。",
-                    )
-                  : i.detail === "catalog-match"
-                    ? text(
-                        locale,
-                        "Suggested from the published catalog",
-                        "从已发布目录中推测的选项",
-                      )
-                    : i.detail)}
+            {i.detail && " · " + reviewText(i.detail, locale)}
           </span>
         </li>
       ))}
@@ -389,7 +407,10 @@ export function StudyPreview({
       />
       {controls}
       <StudyExport {...{ input, preview, locale }} />
-      <CollegeEntry {...{ input, preview, locale }} />
+      <CollegeEntry
+        {...{ input, preview, locale }}
+        onCampus={showCampuses ? () => jump("campus") : undefined}
+      />
       {checkMove && (
         <div
           data-transfer-note=""
@@ -606,7 +627,7 @@ export function StudyPreview({
                 <strong className="font-semibold">{p.code}</strong>
                 {p.review.map((s, i) => (
                   <span className="text-meta text-muted-foreground" key={i}>
-                    {s}
+                    {reviewText(s, locale)}
                   </span>
                 ))}
               </li>
@@ -959,7 +980,12 @@ export function StudyPreview({
                           at={at}
                           home={home}
                           course={course}
-                          proposal={p}
+                          proposal={{
+                            ...p,
+                            review: p.review.map((note) =>
+                              reviewText(note, locale),
+                            ),
+                          }}
                           title={course?.title}
                           hours={p.credits ?? p.estimatedHours}
                           observed={p.observedTerm}
@@ -1023,7 +1049,12 @@ export function StudyPreview({
           tabIndex={-1}
           className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <CampusReview input={input} review={audit} locale={locale} />
+          <CampusReview
+            input={input}
+            preview={preview}
+            review={audit}
+            locale={locale}
+          />
         </div>
       )}
       {!!preview.degree?.length && (

@@ -148,6 +148,8 @@ const linkedFields = [
   "regional",
   "regionalFrom",
   "admission",
+  "specialization",
+  "visitMode",
   "earned",
   "target",
   "civicExempt",
@@ -225,9 +227,14 @@ export function StudySettings({
       ? t("Regional courses from ", "允许跨校修课的起始学期已改为 ") +
         label(v.regionalFrom)
       : "",
-    admission: t(
-      "Major admission reset to unsure.",
-      "专业录取学期已改为还不确定。",
+    admission: t("Admission date reset to unsure.", "录取学期已改为还不确定。"),
+    specialization: t(
+      "Check when the specialization takes effect.",
+      "请重新核对专业方向生效时间。",
+    ),
+    visitMode: t(
+      "Check your pre-move campus choices again.",
+      "请重新核对转校前的跨校偏好。",
     ),
     earned: t(
       "Entered credits cleared. Your plan shows " + recorded + " earned.",
@@ -272,6 +279,25 @@ export function StudySettings({
         !c.term &&
         !s.term,
     );
+  const visitMode = v.visitMode ?? "strict";
+  const visitHelp = {
+    strict: t(
+      "The planner checks one course at a time from year two. Confirm enrollment with your advisor.",
+      "从大二起，每学期按最多一门跨校课试排。注册资格仍需向顾问确认。",
+    ),
+    compare: t(
+      "Compare selected courses together. Multiple visits need approval and stay in the preview.",
+      "合并比较你选定的跨校课。同学期多门需要批准，只能预览。",
+    ),
+    no_col: t(
+      "Excludes courses offered by Columbus, including online sections.",
+      "排除主校开设的所有课程，包括网课。",
+    ),
+    no_travel: t(
+      "Exclude travel to Columbus. Online sections still need permission. Check any missing locations.",
+      "排除需要去主校上课的班次。网课仍需许可，地点不明须核实。",
+    ),
+  };
   const language = policy.newGE && policy.language;
   const creditErrors = invalidCreditFields(v, recorded).filter(
     (field) =>
@@ -596,6 +622,41 @@ export function StudySettings({
                 onChange={(campusApproved) => update({ campusApproved })}
               />
             )}
+          {program.career === "UGRD" &&
+            v.campus !== "COL" &&
+            v.move > v.start && (
+              <div className="grid min-w-0 gap-1.5">
+                <Choose
+                  label={t(
+                    "Columbus courses before the move",
+                    "转校前的主校课程",
+                  )}
+                  value={visitMode}
+                  options={[
+                    ["strict", t("One course at most", "每学期最多一门")],
+                    [
+                      "compare",
+                      t(
+                        "Compare courses needing approval",
+                        "比较需批准的跨校安排",
+                      ),
+                    ],
+                    ["no_col", t("No Columbus courses", "不选主校开设的课")],
+                    [
+                      "no_travel",
+                      t("No travel to Columbus", "不到主校现场上课"),
+                    ],
+                  ]}
+                  disabled={active}
+                  onChange={(value) =>
+                    update({ visitMode: value as StudyForm["visitMode"] })
+                  }
+                />
+                <p data-visit-mode={visitMode} role="status" className={note}>
+                  {visitHelp[visitMode]}
+                </p>
+              </div>
+            )}
           {dates.col.length > 0 && (
             <details className="rounded-md bg-[var(--subtle-surface)] px-3 text-control">
               <summary className="min-h-11 cursor-pointer py-2.5 font-medium">
@@ -660,7 +721,26 @@ export function StudySettings({
           <div className="grid min-w-0 content-start gap-3 border-t border-border py-3 @min-[1060px]/ref:border-s @min-[1060px]/ref:border-t-0 @min-[1060px]/ref:ps-5">
             <div className={grid}>
               <Choose
-                label={t("Admission to this major", "何时正式进入该专业")}
+                label={t("Application path", "申请身份")}
+                value={v.entryPath ?? "unknown"}
+                options={[
+                  [
+                    "unknown",
+                    t("Compare both paths", "还不确定，对比两种身份"),
+                  ],
+                  ["current_osu", t("Current OSU student", "OSU 在校生")],
+                  [
+                    "external_transfer",
+                    t("Transferring from another school", "从其他学校转入"),
+                  ],
+                ]}
+                disabled={active}
+                onChange={(value) =>
+                  update({ entryPath: value as StudyForm["entryPath"] })
+                }
+              />
+              <Choose
+                label={t("College admission", "学院录取时间")}
                 value={v.admission}
                 options={[
                   ["pending", t("Not sure yet", "还不确定")],
@@ -669,6 +749,17 @@ export function StudySettings({
                 ]}
                 disabled={active}
                 onChange={(admission) => update({ admission })}
+              />
+              <Choose
+                label={t("Specialization takes effect", "专业方向生效时间")}
+                value={v.specialization ?? "pending"}
+                options={[
+                  ["pending", t("Not yet confirmed", "尚未确认")],
+                  ["admitted", t("Already effective", "已经生效")],
+                  ...terms(dates.periods),
+                ]}
+                disabled={active}
+                onChange={(specialization) => update({ specialization })}
               />
               {tracks.map((tr, i) => (
                 <Choose

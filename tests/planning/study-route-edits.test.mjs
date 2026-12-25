@@ -204,8 +204,7 @@ const { StudyPreview } = await import(
   new URL("src/components/planning/study-preview.tsx", projectBase)
 ).finally(() => hooks.deregister());
 const words = (n) => DomUtils.textContent(n).replace(/\s+/g, " ").trim();
-function rendered(f, locale = "en") {
-  const p = solveReference(f);
+function rendered(f, locale = "en", p = solveReference(f)) {
   const doc = parseDocument(
     renderToStaticMarkup(
       createElement(StudyPreview, {
@@ -423,4 +422,94 @@ for (const change of ["maintain", "remove", "delay"]) {
       }
     },
   );
+}
+
+for (const locale of ["zh", "en"]) {
+  test("Translated review notices " + locale, () => {
+    const f = input();
+    const preview = solveReference(f);
+    for (const detail of [
+      "rule_unknown",
+      "rule_unmet",
+      "rule_conditional",
+      "rule_conflict",
+    ]) {
+      preview.picks[0].review.push(detail);
+      preview.checks.push({ kind: "condition", path: "", title: a, detail });
+      preview.gaps.push({ kind: "condition", path: "", title: a, detail });
+    }
+    const { content } = rendered(f, locale, preview);
+    assert.doesNotMatch(content, /rule_(unknown|unmet|conditional|conflict)/);
+    assert.match(content, /相互冲突|conflict/i);
+  });
+  for (const [count, home] of [
+    [1, 3],
+    [2, 9],
+  ])
+    test(
+      "Campus panel " + locale + " " + home + " + " + (count === 2 ? 5 : 3),
+      () => {
+        const f = input([a, b].slice(0, count), { visitMode: "compare" });
+        f.catalog.offerings.push({
+          ...f.catalog.offerings[0],
+          term: "1268",
+          code: "TEST 2221",
+          courseId: "TEST 2221",
+          credits: home,
+          min: home,
+          max: home,
+        });
+        for (const line of f.catalogs[0].offerings)
+          if (line.code === b)
+            Object.assign(line, { credits: 2, min: 2, max: 2 });
+        f.plan.schedule.campuses = { Autumn2026: "MNS" };
+        record(f, "TEST 0001", "completed", "Spring2026", 30);
+        Object.assign(f.plan.semesters.at(-1), {
+          campus: "MNS",
+          creditOrigin: "institutional",
+        });
+        record(f, "TEST 2221", "planned", "Autumn2026", home);
+        for (const code of [a, b].slice(0, count))
+          record(f, code, "planned", "Autumn2026", code === b ? 2 : 3, {
+            draftCampus: {
+              term: "Autumn2026",
+              campus: "COL",
+              homeCampus: "MNS",
+            },
+          });
+        const { doc } = rendered(f, locale);
+        const el = DomUtils.findOne(
+          (x) => x.attribs?.["data-campus-visit"] === "1268",
+          doc.children,
+          true,
+        );
+        assert.ok(el, "missing cross-campus review");
+        const actual = words(el);
+
+        assert.equal(el.attribs["data-visit-decision"], "review");
+        assert.ok(
+          actual.includes(home + (locale === "en" ? " credits" : " 学分")),
+        );
+        assert.ok(
+          actual.includes(
+            (count === 2 ? 5 : 3) + (locale === "en" ? " credits" : " 学分"),
+          ),
+        );
+        if (count === 2)
+          assert.doesNotMatch(actual, /收费|计费|学费|billing|fees/i);
+        assert.ok(actual.includes(a));
+        if (count === 2) assert.ok(actual.includes(b));
+        assert.match(actual, /许可|approval|permission|批准/i);
+        if (count === 1) assert.match(actual, /收费|计费|学费|billing|fees/i);
+        f.options.entryEvidence = { osuGpa: 1.99 };
+        const low = rendered(f, locale).doc;
+        const message = DomUtils.findOne(
+          (x) => x.attribs?.["data-visit-reason"] === "gpa_short",
+          low.children,
+          true,
+        );
+        assert.ok(message);
+        assert.match(words(message), /特别许可|special permission/i);
+      },
+    );
 }
