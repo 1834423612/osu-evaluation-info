@@ -461,6 +461,18 @@ export function StudyPreview({
           )}
         </p>
       )}
+      {input.offeringHistory?.state === "unavailable" && (
+        <p
+          data-seasonal-outage=""
+          role="status"
+          className="rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed text-warning"
+        >
+          {t(
+            "Past grades, enrollment and schedules are temporarily unavailable. Standard planning still works. Run the preview again to retry.",
+            "历年成绩、注册和排课记录暂不可用，已按原有规则排课。重新生成预览可重试。",
+          )}
+        </p>
+      )}
       {input.history?.state === "unavailable" && (
         <div
           data-study-history-outage=""
@@ -474,8 +486,8 @@ export function StudyPreview({
           />
           <span>
             {t(
-              "Historical records are temporarily unavailable. Forecasts use only the latest matching season. Run the preview again to check for updates.",
-              "历史资料暂不可用。当前仅按最近同季记录预测，稍后可重新生成预览。",
+              "Catalog archives are temporarily unavailable. The latest matching catalog season still supplies the forecast. Run the preview again to check for updates.",
+              "历史目录暂不可用，仍可按最近同季目录预测。稍后可重新生成预览。",
             )}
           </span>
         </div>
@@ -1102,6 +1114,7 @@ export function StudyPreview({
                                 reserved?.observedTerm ?? offering?.term
                               }
                               history={reserved?.history}
+                              offeringHistory={reserved?.offeringHistory}
                               source={historySource(at)}
                               course={offering}
                               status={status}

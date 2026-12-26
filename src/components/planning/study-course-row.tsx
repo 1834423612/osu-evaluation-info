@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { localizedCampus, text, type Locale } from "@/lib/i18n";
 import { HistoryRecord, HistorySummary } from "./study-course-history";
+import { SeasonalEvidence } from "./seasonal-evidence";
+import { HistorySources } from "@/components/catalog/history-sources";
 import type {
   Campus,
   HistoryPage,
@@ -53,6 +55,7 @@ export function StudyCourseRow({
   proposal,
   locks,
   history = proposal?.history,
+  offeringHistory = proposal?.offeringHistory,
   source,
   course,
   status,
@@ -77,6 +80,7 @@ export function StudyCourseRow({
   proposal?: Proposal;
   locks?: ("term" | "place" | "campus" | "pool")[];
   history?: Proposal["history"];
+  offeringHistory?: Proposal["offeringHistory"];
   source?: HistoryPage;
   course?: TermOffering;
   status?: string;
@@ -107,7 +111,7 @@ export function StudyCourseRow({
       ? t("Forecast", "预测开课")
       : p?.conditional
         ? t("Eligibility check", "需核对资格")
-        : t("Published", "已有开课依据"));
+        : t("Published", "官方已发布"));
   const notes = [...new Set(p?.review ?? [])];
   const rules = [
     ...new Set(
@@ -211,6 +215,17 @@ export function StudyCourseRow({
                 </span>
               )}
               {history && <HistorySummary evidence={history} locale={locale} />}
+              {offeringHistory && (
+                <span
+                  data-seasonal-choice=""
+                  className="text-meta text-foreground"
+                >
+                  {offeringHistory.alternative
+                    ? t("Changed by same-season records", "同季记录影响了选择")
+                    : t("Same-season records", "历年同季记录")}{" "}
+                  · {offeringHistory.season} {offeringHistory.years.join(", ")}
+                </span>
+              )}
               {away && (
                 <span className="flex items-center gap-1 text-meta font-semibold text-[#264f84]">
                   <Iconify iconify="lucide:map-pin" size={14} />
@@ -331,6 +346,13 @@ export function StudyCourseRow({
               </div>
             </Detail>
           )}
+          {offeringHistory && (
+            <SeasonalEvidence
+              evidence={offeringHistory}
+              campus={at}
+              locale={locale}
+            />
+          )}
           {history && (
             <Detail
               icon="lucide:history"
@@ -404,6 +426,18 @@ export function StudyCourseRow({
           </Detail>
         </article>
       </PlanningEvidence>
+      {offeringHistory && (
+        <div className="min-w-0 px-2 py-1">
+          <HistorySources
+            compact
+            sources={[
+              ...offeringHistory.sources,
+              ...(offeringHistory.alternative?.sources ?? []),
+            ]}
+            locale={locale}
+          />
+        </div>
+      )}
       {(options.length > 0 || pool) && (
         <div className="flex flex-wrap items-center justify-between gap-x-2 px-1.5">
           {pool && <StudyChoices {...{ locale, pool, code, adjust, busy }} />}

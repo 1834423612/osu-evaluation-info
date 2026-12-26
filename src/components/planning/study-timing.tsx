@@ -15,6 +15,7 @@ import { SeasonMark } from "./semester-visuals";
 import { PlanningEvidence } from "./planning-evidence";
 import type { RiskTools } from "./use-study-risk";
 import { HistorySummary } from "./study-course-history";
+import { SeasonalEvidence } from "./seasonal-evidence";
 import { RiskActions } from "./study-risk-actions";
 import { runTimingWorker } from "./study-worker-client";
 
@@ -246,16 +247,24 @@ function TimingRows({
   // when empty groups are omitted and unplaced courses appear at the end.
   const groups = [...preview.terms.map((r) => r.term), undefined];
   const seasons = new Map(
-    [...preview.picks, ...(preview.reservations ?? [])].map((p) => [
-      p.code,
-      p.history,
-    ]),
+    [...preview.picks, ...(preview.reservations ?? [])].map((p) => [p.code, p]),
   );
   function seasonalEvidence(code: string) {
-    const evidence = seasons.get(code);
-    return evidence ? (
-      <HistorySummary evidence={evidence} locale={locale} />
-    ) : null;
+    const choice = seasons.get(code);
+    return (
+      <>
+        {choice?.history && (
+          <HistorySummary evidence={choice.history} locale={locale} />
+        )}
+        {choice?.offeringHistory && (
+          <SeasonalEvidence
+            evidence={choice.offeringHistory}
+            campus={choice.campus ?? input.catalog.campus}
+            locale={locale}
+          />
+        )}
+      </>
+    );
   }
   return (
     <div className="grid gap-2" ref={list}>

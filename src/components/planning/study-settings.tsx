@@ -508,7 +508,30 @@ export function StudySettings({
             value={v.forecast}
             onChange={(forecast) => update({ forecast })}
           />
+          {v.forecast && studyFeatures.historyEvidence && (
+            <Check
+              label={t("Use same-season history", "参考历年同季记录")}
+              value={v.offeringHistory ?? false}
+              onChange={(offeringHistory) => update({ offeringHistory })}
+            />
+          )}
         </div>
+        {v.forecast && v.offeringHistory && studyFeatures.historyEvidence && (
+          <p className={note}>
+            {t(
+              "Compare eligible choices using recent records for this campus and season. Published sections take priority.",
+              "按同校区、同季节的近期记录比较合格选项。已发布学期以正式课表为准。",
+            )}{" "}
+            <a
+              href="/methodology#offering-history"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {t("How records are used", "历史记录的使用方式")}
+            </a>
+          </p>
+        )}
         {changes.length === 1 && changes[0] === "graduation" ? (
           <p role="status" className={note}>
             {t(
