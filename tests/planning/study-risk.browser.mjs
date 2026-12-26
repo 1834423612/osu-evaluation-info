@@ -1,6 +1,7 @@
 // Run against the no-dump DEV sandbox. All inputs here are synthetic.
 // PLANNING_RISK_STRESS=1 exercises five warmups and thirty measured cancels.
 import assert from "node:assert/strict";
+import { studyTab, readStudyTerms, findStudyItem } from "./study-pages.mjs";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
@@ -118,12 +119,20 @@ async function exercise(width, locale, limit) {
       ([lang, bounded]) => {
         localStorage.setItem("course-atlas:locale:v1", lang);
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
-        const checks = { auto: [], manual: [], fault: null };
+        const checks = { auto: [], manual: [], solves: 0, fault: null };
         window.sandboxProbe = checks;
         const send = Worker.prototype.postMessage;
         Worker.prototype.postMessage = function (message, ...rest) {
           const input = message.input ?? message;
           const { type, jobId, key, publication } = message;
+          if (
+            (type === undefined || type === "solve") &&
+            input.tree?.version?.treeId &&
+            input.plan &&
+            input.options &&
+            !message.timing
+          )
+            checks.solves++;
           const reply = (outcome) =>
             this.dispatchEvent(
               new MessageEvent("message", {
@@ -324,21 +333,37 @@ async function exercise(width, locale, limit) {
     }
     const root = page.locator("[data-study-overview]");
     const assessment = page.locator("[data-study-assessment]");
-    await (limit ? assessment : root)
-      .waitFor({ timeout: 60000 })
-      .catch(async (error) => {
-        console.error(
-          "Preview failure",
-          errors,
-          await page.getByRole("alert").allTextContents(),
-        );
-        throw error;
-      });
+    const restored = async () => {
+      await page
+        .locator("[data-study-restored][data-study-reused]")
+        .waitFor({ timeout: 60000 });
+      assert.equal(
+        await page.evaluate(() => window.sandboxProbe.solves),
+        0,
+        "Reopening verified results should not re-run the solver",
+      );
+    };
+    await studyTab(page, "terms").catch(async (error) => {
+      console.error(
+        "Preview failure",
+        errors,
+        await page.getByRole("alert").allTextContents(),
+      );
+      throw error;
+    });
     if (limit) assert.equal(await root.count(), Number(hasBudget));
+    else {
+      await root.waitFor();
+      assert(
+        (await page.evaluate(() => window.sandboxProbe.solves)) > 0,
+        "The observer must count the original solve",
+      );
+    }
+    await studyTab(page, "checks");
     assert.equal(
       await assessment.count(),
       1,
-      "Missing scoped assessment above the schedule",
+      "Missing scoped assessment in Checks",
     );
     const shot = async (label, el = assessment) => {
       await el.evaluate((e) =>
@@ -392,6 +417,7 @@ async function exercise(width, locale, limit) {
         const first = page
           .locator("[data-study-course] [data-study-history]")
           .first();
+        await findStudyItem(page, first);
         assert.match(await first.innerText(), /2.*3|3.*2/);
         const row = first.locator("xpath=ancestor::button[1]");
         await row.press("Enter");
@@ -434,6 +460,7 @@ async function exercise(width, locale, limit) {
       );
     }
     if (!limit) {
+      await studyTab(page, "checks");
       const guidance = page.locator("[data-entry-guidance]");
       const now = guidance.locator(
         '[data-entry-group="relevantNow"] [data-entry-id]',
@@ -466,12 +493,12 @@ async function exercise(width, locale, limit) {
           }
           await page.locator("[data-study-saved]").waitFor();
           await page.reload({ waitUntil: "domcontentloaded" });
-          await page
-            .locator("[data-study-restored]")
-            .waitFor({ timeout: 60000 });
+          await restored();
           await page.locator('[data-visit-mode="compare"]').waitFor();
           assert.match(await choice(effective).innerText(), /2028/);
+          await studyTab(page, "terms");
           await root.waitFor();
+          await studyTab(page, "checks");
           assert.equal(
             await now.first().getAttribute("data-entry-id"),
             external ? "fisher-transfer" : "fisher-current",
@@ -487,12 +514,14 @@ async function exercise(width, locale, limit) {
     }
     if (custom) {
       const excess = page.locator("[data-study-above-preference]").first();
+      await findStudyItem(page, excess);
       await excess.waitFor();
       await shot("preferred", excess.locator("xpath=ancestor::section[1]"));
       assert.match(await excess.innerText(), /over preference|超过偏好/);
       await page.locator("[data-study-saved]").waitFor();
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.locator("[data-study-restored]").waitFor({ timeout: 60000 });
+      await restored();
+      await findStudyItem(page, excess);
       await excess.waitFor();
       await page.locator("[data-study-preference] summary").press("Enter");
       assert.equal(await soft.inputValue(), "10");
@@ -517,6 +546,7 @@ async function exercise(width, locale, limit) {
         "18",
       );
     }
+    await studyTab(page, "checks");
     if (limit) {
       const key =
         limit === "time"
@@ -565,6 +595,7 @@ async function exercise(width, locale, limit) {
         code,
       );
       await page.keyboard.press("Escape");
+      await center.locator("[data-review-course]:focus").waitFor();
       assert.ok(await course.evaluate((e) => document.activeElement === e));
       await trigger.press("Space");
       assert.equal(await trigger.getAttribute("aria-expanded"), "false");
@@ -813,6 +844,7 @@ async function exercise(width, locale, limit) {
             '[data-study-course="' + requested + '"] [data-course-evidence]',
           )
           .first();
+        await findStudyItem(page, target);
         await target.press("Enter");
         await sheet.locator("[data-course-risk]").waitFor();
         assert.equal(
@@ -839,6 +871,7 @@ async function exercise(width, locale, limit) {
           true,
         );
       }
+      await studyTab(page, "terms");
       const ledger = page.locator("[data-credit-ledger]");
       await ledger.press("Enter");
       const dialog = page.getByRole("dialog");
@@ -851,7 +884,10 @@ async function exercise(width, locale, limit) {
       );
     }
     if (custom) {
-      const board = page.locator("[data-study-comparison]");
+      await studyTab(page, "compare");
+      const board = page
+        .locator("[data-study-comparison]")
+        .filter({ has: page.locator("[data-compare-start]") });
       assert.equal(
         await board.count(),
         1,
@@ -861,15 +897,24 @@ async function exercise(width, locale, limit) {
         (key) => localStorage.getItem(key),
         PLAN_STORAGE_KEY,
       );
-      const courseList = () =>
-        page
-          .locator("[data-study-course]")
-          .evaluateAll((rows) =>
-            rows.map((r) => [
-              r.closest("section")?.id.slice(-4),
-              r.dataset.studyCourse,
-            ]),
-          );
+      const courseList = async () => {
+        const previous = await page
+          .locator('[data-study-tab][aria-selected="true"]')
+          .getAttribute("data-study-tab");
+        const pages = await readStudyTerms(page, (semester) =>
+          semester
+            .locator("[data-study-course]")
+            .evaluateAll((rows) =>
+              rows.map((r) => [
+                r.closest("section")?.id.slice(-4),
+                r.dataset.studyCourse,
+              ]),
+            ),
+        );
+        await studyTab(page, previous);
+        assert(pages.flat().length);
+        return pages.flat();
+      };
       const primary = await courseList();
       await page.evaluate(() => (window.sandboxProbe.fault = "compare"));
       await board.locator("[data-compare-start]").press("Enter");
@@ -918,11 +963,13 @@ async function exercise(width, locale, limit) {
       const lockedTag = page.locator(
         '[data-study-course="' + first + '"] [data-study-locked="term"]',
       );
+      await findStudyItem(page, lockedTag);
       assert.match(await lockedTag.innerText(), /Term locked|学期已锁/);
       const electives = page
         .locator("[data-study-course]")
         .getByRole("button", { name: /Alternatives for |的备选课/ })
         .first();
+      await findStudyItem(page, electives);
       await electives.press("Enter");
       const picker = page.getByRole("dialog");
       await picker
@@ -948,6 +995,7 @@ async function exercise(width, locale, limit) {
       await context.grantPermissions(["clipboard-read", "clipboard-write"], {
         origin: base,
       });
+      await studyTab(page, "checks");
       const advisor = page.locator("[data-study-explanation]");
       const toggle = advisor.locator("summary").first();
       await toggle.press("Enter");
@@ -972,6 +1020,9 @@ async function exercise(width, locale, limit) {
       await context.clearPermissions();
       console.log("PASS advisor copy after language switch", width, locale);
       await button(t("切换到英文", "Switch to Chinese")).press("Enter");
+      await studyTab(page, "compare");
+      await board.locator("[data-lock-toggle]").press("Enter");
+      await lock.waitFor();
       await board.locator("[data-comparison-undo]").press("Enter");
       await lock.waitFor({ state: "detached", timeout: 45000 });
       assert.deepEqual(await courseList(), chosen);
@@ -986,7 +1037,8 @@ async function exercise(width, locale, limit) {
       );
       await page.locator("[data-study-saved]").waitFor();
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.locator("[data-study-restored]").waitFor({ timeout: 60000 });
+      await restored();
+      await studyTab(page, "compare");
       await active.waitFor({ timeout: 60000 });
       assert.equal(await active.getAttribute("data-study-option"), scenario);
       assert.deepEqual(await courseList(), chosen);
@@ -1037,6 +1089,7 @@ async function exercise(width, locale, limit) {
       await peer.close();
       await conflict.getByRole("button").press("Enter");
       await conflict.waitFor({ state: "hidden" });
+      await studyTab(page, "terms");
       await root.waitFor({ timeout: 60000 });
       await page.locator("[data-study-preference] summary").press("Enter");
       assert.equal(await soft.inputValue(), "11");

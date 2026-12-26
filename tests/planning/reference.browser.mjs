@@ -328,6 +328,14 @@ try {
     }
     await run.click();
     if (!pool) {
+      const checks = programs.locator('[data-study-tab="checks"]');
+      await checks
+        .or(
+          programs.getByText(/No verified catalog publication|当前没有可核验/),
+        )
+        .first()
+        .waitFor({ timeout: 60000 });
+      if (await checks.isVisible()) await checks.click();
       await programs
         .getByText(
           /ready to add|门可直接加入|tentative courses|门在新方案中预排|No verified catalog publication|当前没有可核验/,
@@ -348,6 +356,7 @@ try {
         assert.doesNotMatch(await programs.innerText(), /\b1 credits\b/);
       await jumps.getByRole("button").last().focus();
       await page.keyboard.press("Enter");
+      await programs.locator("[data-term-index]:focus").waitFor();
       assert.equal(
         await page.evaluate(() => document.activeElement.tagName),
         "SECTION",
@@ -376,6 +385,7 @@ try {
         behavior = "normal";
         await run.click();
         await jumps.waitFor({ timeout: 50000 });
+        await review.click();
         await ack.check();
       }
       const proposed = Number((await save.innerText()).match(/\d+/)[0]);
@@ -533,6 +543,7 @@ try {
       await programs.locator("#ref-program-918").click();
       await balance.click();
       await run.click();
+      await programs.locator('[data-study-tab="save"]').click();
       const matches = programs.locator("[data-match-options]");
       await matches.locator("summary").click();
       const match = matches.getByRole("checkbox", { name: /CSE 1223/ });

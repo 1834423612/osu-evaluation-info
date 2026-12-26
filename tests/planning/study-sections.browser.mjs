@@ -208,6 +208,9 @@ async function exercise(width, locale, mode) {
     await page.locator("#ref-program-" + program.program).click();
     await button(t("Preview schedule", "生成排课预览")).click();
     await page.locator("[data-study-export]").waitFor({ timeout: 60000 });
+    const tab = (name) =>
+      page.locator('[data-study-tab="' + name + '"]').click();
+    await tab("sections");
     const pane = page.locator("[data-study-sections]");
     assert.equal(await pane.count(), 1, "No opt-in for published sections");
     const shot = async (label) => {
@@ -367,6 +370,7 @@ async function exercise(width, locale, mode) {
         const ack = page.getByRole("checkbox", {
           name: /I reviewed the conditions|我已查看限制/,
         });
+        await tab("save");
         await ack.check();
         const save = page.getByRole("button", {
           name: /Create plan with|新建方案并加入/,
@@ -388,6 +392,7 @@ async function exercise(width, locale, mode) {
             animations: "disabled",
           });
         console.log("PASS stale verification cleared without save");
+        await tab("sections");
       }
       await pane.locator('[data-work-kind="sync"]').press("Space");
       assert.equal(await result.count(), 0);
@@ -406,6 +411,7 @@ async function exercise(width, locale, mode) {
       ),
     );
     if (mode === "ok") {
+      await tab("save");
       await page
         .getByRole("checkbox", {
           name: /I reviewed the conditions|我已查看限制/,

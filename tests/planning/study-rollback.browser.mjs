@@ -76,6 +76,7 @@ try {
       0,
     );
     assert.deepEqual(reads, []);
+    await page.locator('[data-study-tab="save"]').click();
     const blocked = page.locator("[data-study-save-paused]");
     await blocked.waitFor();
     assert(await blocked.getByRole("button").isDisabled());

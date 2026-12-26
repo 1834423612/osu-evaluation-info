@@ -1,5 +1,6 @@
 // Run against the local release02 dev catalog. Use anonymous browser storage only.
 import assert from "node:assert/strict";
+import { studyTab, readStudyTerms, findStudyItem } from "./study-pages.mjs";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
 import {
@@ -153,6 +154,7 @@ async function run(browser, width, locale, withSelection) {
     await jumps.waitFor({ timeout: 60000 });
     assert.equal(await jumps.getByRole("button").count(), 7);
     assertCatalogSince(index);
+    await studyTab(page, "campus");
     await review.waitFor();
   }
   async function assertRoute() {
@@ -233,12 +235,11 @@ async function run(browser, width, locale, withSelection) {
     await generate();
 
     // Staying in Mansfield uses Columbus only to explain missing options.
-    assert.equal(
-      await page
-        .getByRole("heading", { level: 4, name: new RegExp(home) })
-        .count(),
-      7,
+    const campuses = await readStudyTerms(page, (term) =>
+      term.getByRole("heading", { level: 4, name: new RegExp(home) }).count(),
     );
+    assert.deepEqual(campuses, Array(7).fill(1));
+    await studyTab(page, "campus");
     await review
       .getByRole("heading", {
         name:
@@ -274,6 +275,7 @@ async function run(browser, width, locale, withSelection) {
       assert.ok(details.includes(main + " · " + spring));
       await capture("selected", existing);
     }
+    await studyTab(page, "save");
     await include.waitFor();
     await ack.check();
     assert.ok(await save.isEnabled());
@@ -303,6 +305,7 @@ async function run(browser, width, locale, withSelection) {
     await limits.getByRole("radio", { name: "1", exact: true }).click();
     await generate();
     const courseEvidence = page.locator("[data-course-evidence]").first();
+    await findStudyItem(page, courseEvidence);
     assert.ok((await courseEvidence.count()) > 0);
     await courseEvidence.press("Enter");
     const evidencePanel = page.getByRole("dialog", {
@@ -319,8 +322,10 @@ async function run(browser, width, locale, withSelection) {
     assert.ok(
       await courseEvidence.evaluate((el) => document.activeElement === el),
     );
+    await studyTab(page, "save");
     assert.equal(await ack.isChecked(), false);
     assert.ok(await include.isVisible());
+    await studyTab(page, "campus");
     await review
       .getByRole("heading", {
         name: main + " · " + t("Degree listed", "列有该学位"),
@@ -343,6 +348,7 @@ async function run(browser, width, locale, withSelection) {
     assert.match(routeText, /AP.*College Credit Plus/);
     assert.match(routeText, /exam credits excluded 6|已排除考试学分 6/);
     assert.match(routeText, /transfer credits to verify 3|转入学分待核 3/);
+    await studyTab(page, "checks");
     const notice = page.locator("[data-transfer-note]");
     const transfer = await notice.innerText();
     const amount = Number(transfer.match(/([\d.]+) \/ 30/)?.[1]);
@@ -350,10 +356,15 @@ async function run(browser, width, locale, withSelection) {
     assert.match(transfer, /stay in draft|暂存为草稿/);
     assert.ok(routeText.includes("= " + amount + " / 30"));
     const check = button(t("Check eligibility", "查看转校条件"));
+    const campusTarget = await check.getAttribute("aria-controls");
     await check.press("Enter");
+    await page.waitForFunction(
+      (id) => document.activeElement?.id === id,
+      campusTarget,
+    );
     assert.equal(
       await page.evaluate(() => document.activeElement.id),
-      await check.getAttribute("aria-controls"),
+      campusTarget,
     );
     await capture(
       "move",
@@ -361,8 +372,10 @@ async function run(browser, width, locale, withSelection) {
     );
 
     // Comparing locally must neither refetch catalogs nor authorize saving a different preview.
+    await studyTab(page, "save");
     await include.waitFor();
     await ack.check();
+    await studyTab(page, "checks");
     const before = reads.length;
     await button(t("Compare without the cap", "不设门数上限会怎样？")).click();
     const comparison = page.locator("[data-study-comparison]");
@@ -387,6 +400,7 @@ async function run(browser, width, locale, withSelection) {
       t("Use preview without the cap", "取消门数上限，切换预览"),
     ).click();
     await button(t("Compare a typical pace", "对比常规安排")).waitFor();
+    await studyTab(page, "save");
     assert.equal(
       await limits
         .getByRole("radio", { name: t("No cap", "不限") })

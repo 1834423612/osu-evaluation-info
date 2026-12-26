@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { runHistoryScreens } from "./session.browser.mjs";
+import { studyTab } from "../planning/study-pages.mjs";
 
 await runHistoryScreens(
   "review",
@@ -24,24 +25,29 @@ await runHistoryScreens(
     };
     const navigate = async (name, panel, screenshot) => {
       const entry = page
-        .getByRole("navigation", {
-          name: t("Preview sections", "预览内容"),
+        .getByRole("tablist", {
+          name: t("Schedule views", "排课结果视图"),
           exact: true,
         })
-        .getByRole("button", { name, exact: true });
+        .getByRole("tab", { name, exact: true });
       const target = await entry.getAttribute("aria-controls");
       assert(target, "Preview navigation must identify its destination");
       await entry.press("Enter");
-      // Use the planner's real scroll position. Scrolling the inner panel by
-      // hand bypasses the sticky toolbar offset on its focusable wrapper.
+      await panel.waitFor();
+      // In a tablist, arrow-key focus stays on the active tab. The associated
+      // panel and its first heading should be visible without manual scroll.
       assert(
         await panel.evaluate((el, id) => {
           const destination = document.getElementById(id);
+          const trigger = document.activeElement;
           return (
-            document.activeElement === destination && destination?.contains(el)
+            trigger?.getAttribute("aria-controls") === id &&
+            trigger.getAttribute("aria-selected") === "true" &&
+            destination?.getAttribute("aria-labelledby") === trigger.id &&
+            destination?.contains(el)
           );
         }, target),
-        screenshot + " must receive focus at its linked destination",
+        screenshot + " must retain focus on its linked tab",
       );
       const heading = panel.getByRole("heading").first();
       assert(
@@ -76,6 +82,7 @@ await runHistoryScreens(
       .check();
     await choose(t("Starting campus", "开始排课时的校区"), "MNS");
     await button(t("Preview schedule", "生成排课预览")).click();
+    await studyTab(page, "checks");
     const panel = page.locator("[data-study-assessment]");
     await panel
       .locator('[data-risk-state="ready"]')
@@ -172,6 +179,7 @@ await runHistoryScreens(
       await jump.getAttribute("data-review-course"),
     );
     await page.keyboard.press("Escape");
+    await panel.locator("[data-review-course]:focus").waitFor();
     assert(await jump.evaluate((el) => document.activeElement === el));
     await toggle.press("Space");
     const advisor = page.locator("[data-study-explanation]");
@@ -184,9 +192,9 @@ await runHistoryScreens(
       name: t("Campus review", "校区可行性检查"),
       exact: true,
     });
-    await navigate(t("Campus review", "校区检查"), campus, "campus");
+    await navigate(t("Campus", "校区"), campus, "campus");
     const degree = page.locator("[data-degree-checklist]");
-    const degreeName = t("Degree checklist", "毕业要求清单");
+    const degreeName = t("Degree", "毕业要求");
     await navigate(degreeName, degree, "degree");
     const completed = degree.getByRole("progressbar");
     assert.equal(
@@ -203,6 +211,7 @@ await runHistoryScreens(
     assert.equal(await group.evaluate((el) => el.open), !wasOpen);
     await group.locator("summary").press("Enter");
     await page.emulateMedia({ colorScheme: "dark" });
+    await studyTab(page, "checks");
     await show(panel, "summary-dark");
     if (width < 600) {
       await page.setViewportSize({ width: 320, height: 700 });

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import { runHistoryScreens } from "./session.browser.mjs";
+import {
+  studyTab,
+  readStudyTerms,
+  findStudyItem,
+} from "../planning/study-pages.mjs";
 
 await runHistoryScreens(
   "planning",
@@ -60,7 +65,7 @@ await runHistoryScreens(
       .locator("[data-study-course]")
       .filter({ has: page.locator("[data-seasonal-choice]") })
       .first();
-    await suggested.waitFor({ timeout: 45000 });
+    await findStudyItem(page, suggested);
     const overview = page.locator("[data-study-overview]");
     await overview.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await capture("credits");
@@ -73,31 +78,39 @@ await runHistoryScreens(
     const focused = async (control) =>
       assert(await control.evaluate((el) => el === document.activeElement));
     await terms.nth(1).press("Enter");
+    await page.locator('[data-term-index="1"]:focus').waitFor();
     await semester(1).waitFor({ timeout: 4000 });
     await focused(semester(1));
     await capture("term");
     const move = (index, action) =>
       semester(index).locator('[data-term-jump="' + action + '"]');
     assert(await move(0, "previous").isDisabled());
-    assert(await move((await terms.count()) - 1, "next").isDisabled());
     await move(1, "previous").press("Space");
+    await page.locator('[data-term-index="0"]:focus').waitFor();
     await focused(semester(0));
     await move(0, "next").press("Enter");
+    await page.locator('[data-term-index="1"]:focus').waitFor();
     await focused(semester(1));
     await move(1, "load").press("Enter");
     await focused(terms.nth(1));
-    assert.equal(
-      await page.locator("[data-term-index]").count(),
-      await terms.count(),
-    );
-    assert.equal(
-      await page.locator("[data-study-course] [data-history-sources]").count(),
-      0,
-    );
-    assert.equal(
-      await page.locator('[data-study-course] a[href*="grades.llc"]').count(),
-      0,
-    );
+    const pages = await readStudyTerms(page, async (semester) => {
+      assert.equal(
+        await semester
+          .locator("[data-study-course] [data-history-sources]")
+          .count(),
+        0,
+      );
+      assert.equal(
+        await semester
+          .locator('[data-study-course] a[href*="grades.llc"]')
+          .count(),
+        0,
+      );
+      return semester.getAttribute("id");
+    });
+    assert.equal(new Set(pages).size, await terms.count());
+    assert(await move(pages.length - 1, "next").isDisabled());
+    await findStudyItem(page, suggested);
     assert(
       await suggested
         .locator("[data-course-title]")
@@ -147,6 +160,7 @@ await runHistoryScreens(
     await page.emulateMedia({ colorScheme: "light" });
     await page.keyboard.press("Escape");
     await why.waitFor({ state: "hidden" });
+    await studyTab(page, "checks");
     const timing = page
       .getByRole("button", { name: /Course timing|课程时机/ })
       .first();
@@ -187,7 +201,7 @@ await runHistoryScreens(
       reads.length > before,
       "Adjusted preview must refresh public evidence",
     );
-    await suggested.waitFor({ timeout: 60000 });
+    await findStudyItem(page, suggested);
     await maxLoad.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await capture("adjusted");
     const count = reads.length;
@@ -195,16 +209,19 @@ await runHistoryScreens(
     await page.reload({ waitUntil: "domcontentloaded" });
     await Promise.all([
       reopenedRead,
-      page.locator("[data-study-restored]").waitFor({ timeout: 60000 }),
+      page
+        .locator("[data-study-restored][data-study-reused]")
+        .waitFor({ timeout: 60000 }),
     ]);
     assert.equal(await history.isChecked(), true);
     assert.equal(await maxLoad.inputValue(), "14");
     assert(reads.length > count, "Reopening must fetch fresh evidence");
-    await suggested.waitFor();
+    await findStudyItem(page, suggested);
     await page
       .locator("[data-study-restored]")
       .evaluate((el) => el.scrollIntoView({ block: "center" }));
     await capture("restored");
+    await studyTab(page, "save");
     const ack = page.getByRole("checkbox", { name: /I reviewed|我已查看限制/ });
     assert.equal(await ack.isChecked(), false);
     await ack.check();
@@ -236,6 +253,22 @@ await runHistoryScreens(
     ]);
     assert.equal(await history.isChecked(), true);
     assert.equal(await maxLoad.inputValue(), "14");
+    // The saved copy can have no new suggestions or links to apply.
+    if (await page.locator('[data-study-tab="save"]').count()) {
+      await studyTab(page, "save");
+      assert.equal(await ack.isChecked(), false);
+    } else {
+      assert.equal(await button(t("Review and add", "复核后加入")).count(), 0);
+      assert.equal(await page.locator("[data-study-save-summary]").count(), 0);
+      assert.equal(await ack.count(), 0);
+      assert.equal(
+        await page
+          .locator('[data-study-tab="terms"]')
+          .getAttribute("aria-selected"),
+        "true",
+      );
+      await page.locator("[data-term-index]:visible").first().waitFor();
+    }
     assert.equal(
       await page
         .getByRole("checkbox", {

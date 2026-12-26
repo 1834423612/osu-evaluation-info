@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { runHistoryScreens } from "./session.browser.mjs";
+import { studyTab, readStudyTerms } from "../planning/study-pages.mjs";
 
 // The isolated synthetic reference provides DEV-INFO. The ordinary catalog,
 // reference calls and solver remain real. Only the history read is faulted.
@@ -26,30 +27,32 @@ await runHistoryScreens("fallback", async ({ page, origin, t, capture }) => {
   });
   await history.check();
   await preview.click();
+  await studyTab(page, "checks");
   const status = page.locator('[data-seasonal-outage][role="status"]');
   await status.waitFor({ timeout: 60000 });
-  const choices = page.locator("[data-study-course]");
-  await choices.first().waitFor();
-  const codes = () =>
-    choices.evaluateAll((els) =>
-      els.map((el) => el.getAttribute("data-study-course")),
-    );
+  const codes = async () =>
+    readStudyTerms(page, async (semester) => {
+      assert.equal(await semester.locator("[data-seasonal-choice]").count(), 0);
+      return semester
+        .locator("[data-study-course]")
+        .evaluateAll((els) => els.map((el) => el.dataset.studyCourse));
+    });
   const fallback = await codes();
+  assert(fallback.flat().length);
   assert(
     requests.some(
       (q) =>
         q.campus === "COL" && !q.detail && q.codes.includes("ACCTMIS 2200"),
     ),
   );
-  assert.equal(await page.locator("[data-seasonal-choice]").count(), 0);
+  await studyTab(page, "checks");
   await status.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await capture("unavailable");
   const count = requests.length;
   await history.uncheck();
   await status.waitFor({ state: "detached", timeout: 60000 });
-  await choices.first().waitFor();
-  assert.equal(requests.length, count);
   assert.deepEqual(await codes(), fallback);
+  assert.equal(requests.length, count);
   await page.unroute(route, unavailable);
   const available = page.waitForResponse(
     (r) => new URL(r.url()).pathname === "/api/catalog/history" && r.ok(),
@@ -57,7 +60,11 @@ await runHistoryScreens("fallback", async ({ page, origin, t, capture }) => {
   );
   await history.check();
   await available;
-  await choices.first().waitFor();
+  const restored = await readStudyTerms(page, (semester) =>
+    semester.locator("[data-study-course]").count(),
+  );
+  assert(restored.some((count) => count > 0));
+  await studyTab(page, "checks");
   assert.equal(await status.count(), 0);
   await capture("retry");
 });

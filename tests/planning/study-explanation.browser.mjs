@@ -89,6 +89,7 @@ try {
         .fill(scenario.code);
       await page.locator("#ref-program-" + scenario.program).click();
       await button(t("Preview schedule", "生成排课预览")).click();
+      await page.locator('[data-study-tab="checks"]').click({ timeout: 60000 });
       const panel = page.locator("[data-study-explanation]");
       await panel.waitFor({ timeout: 60000 });
       // Automatic probes append scenario questions after the base schedule.
