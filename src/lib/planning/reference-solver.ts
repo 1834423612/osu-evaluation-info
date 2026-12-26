@@ -1,6 +1,7 @@
 import { validatesLocks } from "./study-adjustments.ts";
 import {
   seasonPolicy,
+  seasonThrough,
   seasonalSwap,
   type SeasonSupport,
 } from "./study-season-history.ts";
@@ -21,7 +22,12 @@ import {
   policyVersion,
   type StudyWitness,
 } from "./study-candidate.ts";
-import { studyStamp, studyPlanStamp } from "./study-session.ts";
+import { applicationWindow } from "./entry-applicability.ts";
+import {
+  studyStamp,
+  studyPlanStamp,
+  studyChoicesStamp,
+} from "./study-session.ts";
 import { searchReportSchema, type SearchReport } from "./solver-status.ts";
 import {
   reviewSequence,
@@ -173,6 +179,17 @@ export type StudyPlan = {
   matched: { path: string; code: string }[];
 };
 
+// Keep the real instant on the request. These are the two temporal rules
+// that can change a result, even if the catalog itself has not changed.
+export function studyOptionIdentity(input: StudyInput) {
+  const { entryAsOf, ...options } = input.options;
+  return studyChoicesStamp([
+    options,
+    applicationWindow(options.degree?.admission, entryAsOf),
+    seasonThrough(input),
+  ]);
+}
+
 // UI staleness guard only. This is not an authorization token. The application
 // step also validates every selected term against freshly prepared constraints.
 export function studySnapshot(input: StudyInput) {
@@ -184,7 +201,7 @@ export function studySnapshot(input: StudyInput) {
     input.tree.omitted,
     input.catalog,
     input.catalogs,
-    input.options,
+    studyOptionIdentity(input),
     policyVersion,
     input.experiment,
     input.history,

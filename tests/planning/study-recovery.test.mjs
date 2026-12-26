@@ -129,6 +129,64 @@ test("editing a board evicts that preview before reopening it, without deleting 
   assert.deepEqual([...records.keys()], ["unrelated"]);
 });
 
+test("moving wall time and reconstructed inputs keep the result until the actual rule or season changes", async () => {
+  const { resultKey } =
+    await import("../../src/lib/planning/study-result-cache.ts");
+  const { studySnapshot } =
+    await import("../../src/lib/planning/reference-solver.ts");
+  const { applicationWindow } =
+    await import("../../src/lib/planning/entry-applicability.ts");
+  const input = fixture("TEST 1101");
+  input.catalog.terms = ["1268", "1272", "1274", "1278"];
+  input.options.degree = { admission: "1278" };
+  const at = (entryAsOf) => ({
+    ...input,
+    options: { ...input.options, entryAsOf },
+  });
+  const now = at("2026-12-15T16:00:00.001Z");
+  const { options, ...rest } = now;
+  for (const key of [(i) => resultKey(i, []), studySnapshot]) {
+    assert.equal(
+      key(now),
+      key({ options, ...rest }),
+      "editing constructs options before the catalog",
+    );
+    const withEdits = (adjustments) => ({
+      ...now,
+      options: { ...now.options, adjustments },
+    });
+    const a = {
+      kind: "place",
+      code: "TEST 1101",
+      from: "1278",
+      campus: "COL",
+      term: "1272",
+    };
+    const b = { kind: "term", code: "TEST 2200", term: "1278" };
+    assert.equal(
+      key(withEdits([a, b])),
+      key(withEdits([Object.fromEntries(Object.entries(a).reverse()), b])),
+    );
+    assert.notEqual(key(withEdits([a, b])), key(withEdits([b, a])));
+    assert.equal(
+      key(now),
+      key(at("2026-12-15T19:02:45.222Z")),
+      "an advancing clock does not change the schedule",
+    );
+    assert.notEqual(
+      key(at("2027-04-30T23:59:59.999Z")),
+      key(at("2027-05-01T00:00:00.000Z")),
+      "summer history cutoff",
+    );
+    const day = applicationWindow("1278", now.options.entryAsOf).start;
+    assert.notEqual(
+      key(at(day + "T03:59:59Z")),
+      key(at(day + "T05:00:00Z")),
+      "New York application date",
+    );
+  }
+});
+
 test("the tab cache restores a solved preview only for identical inputs and never stores the plan, approvals or section choices", async () => {
   const { resultCache, resultKey } =
     await import("../../src/lib/planning/study-result-cache.ts");
@@ -202,6 +260,21 @@ test("the tab cache restores a solved preview only for identical inputs and neve
   save();
   cache.drop();
   assert.equal(records.size, 0);
+  // Preserve the chosen preview even if additional comparisons exceed
+  // this tab's quota. A new result for a different key cannot survive.
+  const limited = resultCache(scope, input.tree, "current", {
+    ...store,
+    setItem(slot, value) {
+      if (value.length > raw.length)
+        throw new DOMException("Quota", "QuotaExceededError");
+      store.setItem(slot, value);
+    },
+  });
+  limited.write(key(), { preview, portfolio: { options: [{ preview }] } });
+  assert.deepEqual(limited.read(key(), input)?.preview, preview);
+  assert.equal(limited.read(key(), input)?.portfolio, undefined);
+  limited.write(key(), { preview: { ...preview, picks: ["x".repeat(1000)] } });
+  assert.equal(limited.read(key(), input), null);
   const broken = resultCache(scope, input.tree, "current", {
     getItem() {
       throw Error();

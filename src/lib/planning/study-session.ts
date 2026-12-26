@@ -151,6 +151,21 @@ export function studyStamp(value: unknown) {
   }
   return [a, b, data.length].join("-");
 }
+// Persisted forms and adjustments are reconstructed by their schemas. Only
+// object key order can change without changing a choice. Keep array order.
+export function studyChoicesStamp(value: unknown) {
+  return studyStamp(
+    JSON.stringify(value, (_, item) =>
+      item && typeof item === "object" && !Array.isArray(item)
+        ? Object.fromEntries(
+            Object.keys(item)
+              .sort()
+              .map((key) => [key, item[key]]),
+          )
+        : item,
+    ),
+  );
+}
 /** Course assignment only: presentation order and label changes do not
  * distinguish scenarios. Recompute from the preview on each comparison. */
 export function scenarioId(preview: StudyPlan) {
@@ -289,6 +304,13 @@ function storeItems(scope: string, items: Saved[], store?: Store) {
   (store ?? sessionStorage).removeItem(scope);
   return true;
 }
+function sameVersion(row: Saved, tree: RefTree) {
+  return (
+    row.id === tree.program.id &&
+    row.version === tree.version.id &&
+    row.code === tree.program.code
+  );
+}
 function withDraft(
   items: Saved[],
   plan: Plan,
@@ -308,7 +330,10 @@ function withDraft(
   });
   if (old && studyStamp(old) !== studyStamp(item))
     item.revision = (old.revision ?? 0) + 1;
-  return [item, ...items.filter((row) => row.tree !== key)];
+  return [
+    item,
+    ...items.filter((row) => row.tree !== key && !sameVersion(row, tree)),
+  ];
 }
 export function rememberStudy(
   scope: string,
@@ -361,7 +386,9 @@ export function recalledStudy(
   store?: Store,
 ): StudyDraft | null {
   try {
-    const item = entries(scope, store).find((x) => x.tree === treeKey(tree));
+    const item = entries(scope, store).find(
+      (x) => x.tree === treeKey(tree) && sameVersion(x, tree),
+    );
     return restore(item, plan);
   } catch {
     return null;
@@ -416,7 +443,8 @@ export function openStudySession(
   const key = storageKey(scope);
   const program = treeKey(tree);
   const selected = (items: Saved[]) =>
-    items.find((row) => row.tree === program);
+    items.find((row) => row.tree === program && sameVersion(row, tree)) ??
+    items.find((row) => sameVersion(row, tree));
   const stamp = (items: Saved[]) => studyStamp(selected(items) ?? null);
   let baseline: string | undefined;
   let source = studySource(plan);
@@ -427,7 +455,18 @@ export function openStudySession(
       const items = entries(scope, store);
       baseline = stamp(items);
       source = studySource(next);
-      return restore(selected(items), next);
+      const previous = selected(items);
+      const restored = restore(previous, next);
+      if (!restored || previous?.tree === program) return restored;
+      // A new tree fingerprint invalidates branch paths and schedule edits,
+      // but keeps the student's settings for this degree and audit version.
+      return {
+        ...restored,
+        form: { ...restored.form, tracks: {} },
+        adjustments: undefined,
+        optionId: undefined,
+        mode: restored.mode ? ("auto" as const) : null,
+      };
     } catch {
       baseline = undefined;
       return null;
@@ -458,7 +497,7 @@ export function openStudySession(
         return "conflict";
       const latest = next
         ? withDraft(items, next.plan, tree, next.draft)
-        : items.filter((row) => row.tree !== program);
+        : items.filter((row) => !sameVersion(row, tree));
       if (!storeItems(scope, latest, store)) return "unavailable";
       const expected = stamp(latest);
       if (stamp(entries(scope, store)) !== expected) return "conflict";
@@ -499,7 +538,7 @@ export function forgetStudy(
   try {
     return storeItems(
       scope,
-      tree ? entries(scope, store).filter((x) => x.tree !== treeKey(tree)) : [],
+      tree ? entries(scope, store).filter((x) => !sameVersion(x, tree)) : [],
       store,
     );
   } catch {

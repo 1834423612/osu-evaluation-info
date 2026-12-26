@@ -1,5 +1,14 @@
-import { resultSlot, studyPlanStamp, studyStamp } from "./study-session.ts";
-import { studySnapshot, type StudyInput } from "./reference-solver.ts";
+import {
+  resultSlot,
+  studyChoicesStamp,
+  studyPlanStamp,
+  studyStamp,
+} from "./study-session.ts";
+import {
+  studyOptionIdentity,
+  studySnapshot,
+  type StudyInput,
+} from "./reference-solver.ts";
 import { replayDraftMove, type StudyJob } from "./study-draft-move.ts";
 import type { StudyPortfolio } from "./study-portfolio.ts";
 
@@ -9,21 +18,20 @@ type StoragePort = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 // Always check fresh evidence. Only a digest of the working board and
 // settings may leave this function. The source document stays on the board.
 export function resultKey(input: StudyInput, settings: unknown) {
+  // Bump for incompatible solver changes. UI-only deploys need not evict a
+  // valid schedule. read() also verifies the current solver policy snapshot.
   return studyStamp([
-    "study-result-v1",
-    process.env.NEXT_PUBLIC_BUILD_SHA,
-    { ...input, plan: studyPlanStamp(input.plan) },
-    // The settings schema reconstructs object properties in declaration
-    // order. Preserve array order but ignore that serialization detail.
-    JSON.stringify(settings, (_, value) =>
-      value && typeof value === "object" && !Array.isArray(value)
-        ? Object.fromEntries(
-            Object.keys(value)
-              .sort()
-              .map((k) => [k, value[k]]),
-          )
-        : value,
-    ),
+    "study-result-v2",
+    input.tree,
+    studyPlanStamp(input.plan),
+    studyOptionIdentity(input),
+    input.catalog,
+    input.catalogs,
+    input.history,
+    input.offeringHistory,
+    input.sequence,
+    input.experiment,
+    studyChoicesStamp(settings),
   ]);
 }
 
@@ -48,15 +56,27 @@ export function resultCache(
   return {
     drop,
     write(key: string, job: Result) {
-      try {
-        const { preview, move, originalPrerequisites, portfolio } = job;
-        const result = { key, preview, move, originalPrerequisites, portfolio };
-        const raw = JSON.stringify({ result, stamp: studyStamp(result) });
-        if (raw.length > limit) return drop();
-        port().setItem(slot, raw);
-      } catch {
-        drop();
-      }
+      const { preview, move, originalPrerequisites, portfolio } = job;
+      // The comparison panel can hold several more schedules. Keep the
+      // chosen schedule when the complete set won't fit this tab's quota.
+      const persist = (choices?: StudyPortfolio) => {
+        try {
+          const result = {
+            key,
+            preview,
+            move,
+            originalPrerequisites,
+            portfolio: choices,
+          };
+          const raw = JSON.stringify({ result, stamp: studyStamp(result) });
+          if (raw.length > limit) return false;
+          port().setItem(slot, raw);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      if (!persist(portfolio) && (!portfolio || !persist())) drop();
     },
     read(key: string, base: StudyInput, original = base.plan): Result | null {
       try {
