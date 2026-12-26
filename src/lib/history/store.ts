@@ -9,6 +9,12 @@ import { isDevSandbox } from "../development/sandbox";
 import { debugFlag } from "../debug/flags";
 import { withSavedMutation } from "../saved/mutations";
 import {
+  HISTORY_PICKS_KEY,
+  readHistoryPicks,
+  writeHistoryPick,
+  type HistoryPick,
+} from "./selection";
+import {
   HISTORY_ENABLED_KEY,
   HISTORY_EVENT,
   HISTORY_KEY,
@@ -68,6 +74,7 @@ export function historyEnabled() {
 }
 function writeHistory(items: HistoryEntry[]) {
   try {
+    if (!items.length) historyStorage().removeItem(HISTORY_PICKS_KEY);
     historyStorage().setItem(HISTORY_KEY, JSON.stringify(items));
     window.dispatchEvent(new Event(HISTORY_EVENT));
     return true;
@@ -87,9 +94,36 @@ export async function editHistory(
 export function setHistoryEnabled(enabled: boolean) {
   try {
     historyStorage().setItem(HISTORY_ENABLED_KEY, String(enabled));
-    if (!enabled) rememberSearchId(null);
+    if (!enabled) {
+      rememberSearchId(null);
+      historyStorage().removeItem(HISTORY_PICKS_KEY);
+    }
     window.dispatchEvent(new Event(HISTORY_EVENT));
   } catch {}
+}
+export function savedHistoryPicks(scope: string): HistoryPick[] {
+  if (!historyEnabled() || debugFlag("skipAnalytics")) return [];
+  try {
+    return readHistoryPicks(historyStorage().getItem(HISTORY_PICKS_KEY))
+      .filter((entry) => entry.scope === scope)
+      .map((entry) => entry.pick);
+  } catch {
+    return [];
+  }
+}
+export function saveHistoryPick(scope: string, pick: HistoryPick) {
+  if (!historyEnabled() || debugFlag("skipAnalytics")) return;
+  try {
+    const storage = historyStorage();
+    const raw = writeHistoryPick(
+      storage.getItem(HISTORY_PICKS_KEY),
+      scope,
+      pick,
+    );
+    if (raw) storage.setItem(HISTORY_PICKS_KEY, raw);
+  } catch {
+    // The current selection can still be kept in the URL and local state.
+  }
 }
 export function recordHistory(item: Omit<HistoryEntry, "at">) {
   if (!historyEnabled() || debugFlag("skipAnalytics")) return;

@@ -1,5 +1,7 @@
 import { safeSearchTerm } from "../analytics/privacy.ts";
 import { normalizeCourseSearch } from "../analytics.ts";
+import { COURSE_DETAIL_VIEW_PARAMS } from "../preferences/course-views.ts";
+import { HISTORY_DETAIL_PARAMS } from "../history/selection.ts";
 import type { CatalogResponse } from "./types";
 
 const CONTROLS = new Set([
@@ -14,6 +16,8 @@ const CONTROLS = new Set([
   "detailTab",
   "ratingSource",
   "ratingInstructor",
+  ...COURSE_DETAIL_VIEW_PARAMS,
+  ...HISTORY_DETAIL_PARAMS,
   "focusSection",
   "relatedFrom",
   "via",

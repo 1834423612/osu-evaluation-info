@@ -65,3 +65,50 @@ test("course sharing preserves its exact identity, term, campus and selected det
     null,
   );
 });
+test("share only validated controls from the active course tab", () => {
+  const c = snapshot.items[0].payload;
+  const share = (tab, query) =>
+    new URL(
+      courseShareHref(c, "course=" + c.id + "&detailTab=" + tab + "&" + query),
+      "https://site.test",
+    ).searchParams;
+  const history = share(
+    "history",
+    "historyCampus=MNS&historyTerm=1268&historyView=bars&historyGlossary=open&historyYear=2026&historySeason=AU&historyStrict=1&sectionFilters=open",
+  );
+  assert.equal(history.get("term"), c.termCode);
+  assert.equal(history.get("campus"), c.campusCode.toLowerCase());
+  for (const [field, value] of Object.entries({
+    Campus: "MNS",
+    Term: "1268",
+    View: "bars",
+    Glossary: "open",
+    Year: "2026",
+    Season: "AU",
+    Strict: "1",
+  }))
+    assert.equal(history.get("history" + field), value);
+  assert(!history.has("sectionFilters"));
+  const unsafe = share(
+    "history",
+    "historyCampus=private&historyTerm=1268&historyTerm=1258&historyView=secret&historyGlossary=yes&historyYear=private&historyStrict=false&historySeason=fall",
+  );
+  assert(![...unsafe.keys()].some((key) => key.startsWith("history")));
+  const sections = share(
+    "sections",
+    "historyView=bars&sectionFilters=open&syllabusLayout=reading",
+  );
+  assert.equal(sections.get("sectionFilters"), "open");
+  assert(!sections.has("historyView"));
+  assert(!sections.has("syllabusLayout"));
+  assert(!share("ratings", "courseSurvey=private").has("courseSurvey"));
+  assert.equal(
+    share("syllabus", "syllabusLayout=reading").get("syllabusLayout"),
+    "reading",
+  );
+  assert(
+    !pageShareHref("/?detailTab=history&historyTerm=1268").includes(
+      "historyTerm",
+    ),
+  );
+});

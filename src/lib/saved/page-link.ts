@@ -1,5 +1,10 @@
 import { FILTER_KEYS } from "../catalog/filter-keys.ts";
 import { safeSearchTerm } from "../analytics/privacy.ts";
+import { historyPickParams, readHistoryPick } from "../history/selection.ts";
+import {
+  DETAIL_VIEWS_BY_TAB,
+  parseCourseView,
+} from "../preferences/course-views.ts";
 import type { CatalogCourse } from "../catalog/types.ts";
 const allowed = new Set([
   ...FILTER_KEYS,
@@ -24,6 +29,24 @@ const allowed = new Set([
   "sort",
   "career",
 ]);
+function copyDetailViews(source: URLSearchParams, target: URLSearchParams) {
+  if (!source.get("course") || source.getAll("detailTab").length !== 1) return;
+  const tab = parseCourseView("detailTab", source.get("detailTab"));
+  if (!tab) return;
+  if (tab === "history")
+    for (const [key, value] of historyPickParams(readHistoryPick(source)))
+      target.set(key, value);
+  const controls =
+    tab === "history"
+      ? (["historyView", "historyGlossary"] as const)
+      : DETAIL_VIEWS_BY_TAB[tab];
+  for (const key of controls) {
+    const values = source.getAll(key);
+    const value =
+      values.length === 1 ? parseCourseView(key, values[0]) : undefined;
+    if (value) target.set(key, value);
+  }
+}
 export function pageShareHref(value: string) {
   if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\"))
     throw new Error("Unsupported link");
@@ -50,6 +73,7 @@ export function pageShareHref(value: string) {
       params.set(key, v);
     }
   }
+  copyDetailViews(url.searchParams, params);
   const query = params.toString();
   return (
     url.pathname +
@@ -67,7 +91,8 @@ export function courseShareHref(course: CatalogCourse, current = "") {
       term: course.termCode,
       campus: course.campusCode.toLowerCase(),
     });
-  if (source.get("course") === course.id)
+  if (source.get("course") === course.id) {
+    copyDetailViews(source, params);
     for (const key of [
       "detailTab",
       "focusSection",
@@ -77,5 +102,6 @@ export function courseShareHref(course: CatalogCourse, current = "") {
       const value = source.get(key);
       if (value) params.set(key, value);
     }
+  }
   return pageShareHref("/?" + params);
 }
