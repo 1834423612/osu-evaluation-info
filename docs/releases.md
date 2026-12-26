@@ -85,6 +85,18 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.16.0) | 2026-12-25 | `v2.16.0` | Course history and semester planning |
 | [v2.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.17.0) | 2026-12-26 | `v2.17.0` | Grade comparisons and stable schedule settings |
 | [v2.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.18.0) | 2026-12-26 | `v2.18.0` | Plan transfers, smart scheduling and bilingual exports |
+| [v2.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.19.0) | 2026-12-26 | `v2.19.0` | Plan recovery, schedule navigation and course exports |
+
+## v2.19.0 — Plan recovery, schedule navigation and course exports
+
+- Delete or transfer plans with timed Undo and a trash folder on this device. Keep the source by default or confirm exactly what to remove after a transfer.
+- Switch between plan tools and a pinned schedule header. Navigate pairs of terms, review the schedule at the bottom and see progress while it saves. Mobile sheets follow a drag between compact and full height.
+- Keep program choices and scheduling settings per plan. Browse the directory with recorded programs first. Edit subjects and reopen the settings without losing the selected route.
+- Choose the saved schedule or current recommendations. Preview PDF by default. Exports include campus and title when known, a site address and a local timestamp in the filename.
+
+No database migration is required. Trash is stored in this browser for up to seven days and eight entries, subject to storage limits. Restore needed items before rolling back to v2.18.0. Saved plans remain readable there.
+
+[v2.18.0 → v2.19.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.18.0...v2.19.0)
 
 ## v2.18.0 — Plan transfers, smart scheduling and bilingual exports
 
