@@ -83,6 +83,23 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.14.0) | 2026-12-25 | `v2.14.0` | Course choices and cross-campus degree plans |
 | [v2.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.15.0) | 2026-12-25 | `v2.15.0` | Compare degree plans and check enrollment conditions |
 | [v2.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.16.0) | 2026-12-25 | `v2.16.0` | Course history and semester planning |
+| [v2.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.17.0) | 2026-12-26 | `v2.17.0` | Grade comparisons and stable schedule settings |
+
+## v2.17.0 — Grade comparisons and stable schedule settings
+
+The term grid distinguishes archived schedules, catalog entries and published grades. Archive times use Eastern time. Compare the latest published distribution with earlier terms for the same course and campus. Give recent records more weight or count each reported A–E grade equally. Other marks have their own explanations. Switch between lists and bars without reloading the search. Clearer colors and labels distinguish RMP, SEI and SSLE scores and trends.
+
+Schedule settings stay above the preview. Automatic recalculation keeps the field you are editing in place. Choose **View results** to jump to term loads. The planner checks missing credits against matching fixed-credit catalog entries and restores copied settings when reopening and exporting. With same-season history enabled, two consecutive matching seasons can support a labeled forecast when the catalog lacks that entire season.
+
+The browser remembers history selections, section and evaluation views, syllabus and course list preferences, and the planning export format. Changing the history grid leaves the search term alone.
+
+Verified shared offerings appear by campus, course code and term. Cross-term summaries exclude courses with multiple offering identities. Administrators can compare conflicting sources side by side and reverse individual or batch decisions. Course cards now recheck approved records in one batch, even when both course numbers appear in a search. On December 26, 2026, reviewers restored 34 classes to public history after checking original records. The records covered 31 trailing-zero differences, two course renumberings and one subject code change. Each decision covers one class, campus and term. It grants no degree credit and supplies no planning evidence.
+
+### Deployment and rollback
+
+Back up the identity schema and preview `pnpm user-data:migrate --production`. Check the target and pending changes before running `pnpm user-data:migrate --production --apply` to create `osu_identity.course_conflict_review` and its index. Without the table, the queue is read-only and disputed classes remain hidden. Keep the log if reverting the application. See [review and source records](catalog/history.md).
+
+[v2.16.0 → v2.17.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.16.0...v2.17.0)
 
 ## v2.16.0 — Course history and semester planning
 
