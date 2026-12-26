@@ -169,13 +169,14 @@ export function StudyBuilder({
   const controller = useRef<AbortController | null>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const settings = useRef<HTMLFormElement>(null);
-  const [resultsFirst, setResultsFirst] = useState(
-    () =>
-      !!draft?.mode && readStudyView("studyPane", "schedule") === "schedule",
+  // The last pane highlights the shortcut. Moving the form below a newly
+  // computed schedule would displace the field the student is editing.
+  const [pane, setPane] = useState(() =>
+    readStudyView("studyPane", draft?.mode ? "schedule" : "settings"),
   );
   function editSettings() {
     rememberStudyView("studyPane", "settings");
-    setResultsFirst(false);
+    setPane("settings");
     requestAnimationFrame(() => {
       settings.current?.focus({ preventScroll: true });
       settings.current?.scrollIntoView({ block: "start" });
@@ -330,7 +331,7 @@ export function StudyBuilder({
   }
   function showPreview() {
     rememberStudyView("studyPane", "schedule");
-    setResultsFirst(true);
+    setPane("schedule");
     requestAnimationFrame(() => {
       if (!head.current?.getClientRects().length) return;
       head.current.focus({ preventScroll: true });
@@ -897,7 +898,6 @@ export function StudyBuilder({
         : t("Balancing terms on this device…", "正在本机计算学期负荷…");
   const editor = (
     <form
-      key="settings"
       ref={settings}
       tabIndex={-1}
       aria-label={t("Schedule settings", "排课设置")}
@@ -908,12 +908,24 @@ export function StudyBuilder({
       }}
       className="min-w-0 scroll-mt-[4.75rem] rounded-xl border border-border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring @min-[540px]/ref:p-4 @min-[1060px]/ref:p-5"
     >
-      {current && (
-        <h3 className="mb-2 flex items-center gap-2 text-card-title font-semibold">
+      <div className="mb-2 flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+        <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
           <Iconify iconify="lucide:sliders-horizontal" size={18} />
           {t("Schedule settings", "排课设置")}
         </h3>
-      )}
+        {mode && (
+          <Button
+            type="button"
+            variant={pane === "schedule" ? "secondary" : "ghost"}
+            className="min-h-11 gap-1.5 text-[#165c59] dark:text-foreground"
+            onClick={showPreview}
+            disabled={!current}
+          >
+            {t("View results", "查看结果")}
+            <Iconify iconify="lucide:arrow-down" size={16} />
+          </Button>
+        )}
+      </div>
       {conflict && (
         <div
           role="alert"
@@ -953,8 +965,13 @@ export function StudyBuilder({
           </Button>
         </div>
       )}
-      {remember && cached !== null && (
-        <div className="-mt-1 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+      {!remember || cached === null ? (
+        <div className="-mt-1 mb-2 flex min-h-11 items-center gap-1.5 text-meta text-muted-foreground">
+          <Iconify iconify="lucide:hard-drive" size={16} />
+          {t("Changes save on this device", "更改将保存在此设备")}
+        </div>
+      ) : (
+        <div className="-mt-1 mb-2 grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 text-meta">
           <span
             role="status"
             className={
@@ -976,22 +993,9 @@ export function StudyBuilder({
                   "设备存储不可用，刷新后可能丢失设置。",
                 )
               : current?.restored
-                ? t(
-                    "Settings restored · results recalculated",
-                    "已恢复设置并重新排课",
-                  )
-                : t("Settings saved on this device", "排课设置已保存在此设备")}
+                ? t("Preview recalculated", "已恢复设置并重新排课")
+                : t("Saved on this device", "设置已保存在此设备")}
           </span>
-          {current && (
-            <Button
-              type="button"
-              variant="link"
-              className="min-h-11 px-1 text-[#165c59]"
-              onClick={showPreview}
-            >
-              {t("View results", "查看结果")}
-            </Button>
-          )}
           <Button
             type="button"
             disabled={active}
@@ -1145,7 +1149,6 @@ export function StudyBuilder({
   );
   const results = (
     <section
-      key="schedule"
       data-study-result=""
       className="grid min-w-0 scroll-mt-[4.75rem] gap-3 empty:hidden"
       aria-busy={active}
@@ -1732,7 +1735,8 @@ export function StudyBuilder({
       data-telemetry-private=""
       className="rr-block grid min-w-0 items-start gap-5"
     >
-      {resultsFirst && !conflict ? [results, editor] : [editor, results]}
+      {editor}
+      {results}
     </div>
   );
 }

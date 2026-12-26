@@ -20,7 +20,27 @@ await runHistoryScreens(
     const preview = button(t("Preview schedule", "生成排课预览"));
     await preview.waitFor();
     assert.equal(new URL(page.url()).searchParams.get("planView"), "map");
+    const settings = page.locator("[data-plan-settings]");
+    const maxLoad = settings.getByRole("spinbutton", {
+      name: /Credits per term, max|每学期学分上限/,
+    });
+    const position = () =>
+      maxLoad.evaluate((input) => ({
+        editor: input.form.getBoundingClientRect().top + scrollY,
+        input: input.getBoundingClientRect().top,
+        scroll: scrollY,
+        focused: document.activeElement === input,
+      }));
+    await page.evaluate(() => document.fonts.ready);
+    const initial = await position();
     await choose(t("Starting campus", "开始排课时的校区"), "MNS");
+    await page.locator("[data-study-saved]").waitFor();
+    const saved = await position();
+    assert.ok(
+      Math.abs(initial.input + initial.scroll - saved.input - saved.scroll) <=
+        1,
+      "the save status does not displace the first setting",
+    );
     await preview.click();
     const overview = page.locator("[data-study-overview]");
     await overview.waitFor({ timeout: 60000 });
@@ -48,7 +68,9 @@ await runHistoryScreens(
         p.credits < p.first && p.first < p.height,
         "show the first term immediately",
       );
-      assert.ok(p.first < p.check && p.load < p.settings);
+      assert.ok(p.first < p.check);
+      assert.ok(p.settings < p.download, "settings stay ahead of the schedule");
+      assert.ok(p.load >= 0, "term load is visible after explicit navigation");
     };
     await capture("first");
     await check();
@@ -82,16 +104,63 @@ await runHistoryScreens(
     await overview.waitFor({ timeout: 60000 });
     await page.locator("[data-study-saved]").waitFor();
     assert.equal(params().get("studyPane"), "schedule");
-    await page.reload({ waitUntil: "domcontentloaded" });
+    // Stop the catalog response so the editor can receive focus while the
+    // automatic preview is pending. Don't scroll to the result to mask jumps.
+    const catalog = /\/api\/planning\/reference\?view=catalog&/;
+    const gate = Promise.withResolvers();
+    const hold = async (route) => {
+      await gate.promise;
+      await route.fallback();
+    };
+    await page.route(catalog, hold);
+    let loading;
+    try {
+      await Promise.all([
+        page.waitForRequest(catalog),
+        page.reload({ waitUntil: "domcontentloaded" }),
+      ]);
+      await page
+        .locator('[data-study-result][aria-busy="true"]')
+        .waitFor({ state: "attached" });
+      await page.locator("[data-study-saved]").waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await maxLoad.focus();
+      loading = await position();
+      assert.ok(loading.focused);
+      await capture("restoring");
+    } finally {
+      gate.resolve();
+    }
     await page.locator("[data-study-restored]").waitFor({ timeout: 60000 });
     await overview.waitFor({ timeout: 60000 });
-    await page
-      .locator("[data-edit-schedule]")
-      .evaluate((el) =>
-        el
-          .closest("[data-study-result]")
-          .scrollIntoView({ block: "start", behavior: "instant" }),
-      );
+    await page.unroute(catalog, hold);
+    const restored = await position();
+    console.log("auto restore", { loading, restored });
+    await capture("after-auto");
+    assert.ok(
+      Math.abs(loading.editor - restored.editor) <= 1,
+      "automatic results must not displace settings",
+    );
+    assert.ok(
+      Math.abs(loading.input - restored.input) <= 1,
+      "the field being edited stays in place",
+    );
+    assert.equal(restored.scroll, loading.scroll);
+    assert.ok(restored.focused);
+    const previousLimit = await maxLoad.inputValue();
+    await maxLoad.fill(previousLimit === "14" ? "15" : "14");
+    await overview.waitFor({ state: "hidden" });
+    const editing = await position();
+    await overview.waitFor({ timeout: 60000 });
+    const updated = await position();
+    assert.ok(updated.focused);
+    assert.equal(updated.scroll, editing.scroll);
+    assert.ok(
+      Math.abs(updated.input - editing.input) <= 1,
+      "recalculation preserves the active input",
+    );
+    await button(t("View results", "查看结果")).press("Enter");
+    await page.locator("[data-study-result] h3:focus").waitFor();
     await check();
     await capture("restored");
     const verifyFormat = async () => {
@@ -113,6 +182,25 @@ await runHistoryScreens(
       history.replaceState(history.state, "", url);
     });
     await verifyFormat();
+    await button(t("Requirements", "专业要求")).click();
+    await settings.waitFor({ state: "hidden" });
+    await button(t("Balance semesters", "多学期排课")).click();
+    await settings.waitFor();
+    const returning = await position();
+    await overview.waitFor({ timeout: 60000 });
+    const returned = await position();
+    assert.equal(
+      returned.scroll,
+      returning.scroll,
+      "tab reentry keeps the viewport in place",
+    );
+    assert.ok(
+      Math.abs(returned.editor - returning.editor) <= 1,
+      "returning to the planner keeps the settings above the preview",
+    );
+    const layout = await positions();
+    assert.ok(layout.settings < layout.download);
+    await capture("returned");
     const views = page.getByRole("navigation", {
       name: t("Planning views", "规划视图"),
     });
