@@ -4,9 +4,9 @@ import {
   referenceCareers,
 } from "../planning/reference-model.ts";
 const term = z.string().regex(/^1\d{2}[248]$/);
-const code = z
-  .string()
-  .regex(/^[A-Z][A-Z0-9-]{0,19} \d{3,5}(?:\.\d{1,3})?[A-Z]{0,2}$/);
+export const historyCodePattern =
+  /^[A-Z][A-Z0-9-]{0,19} \d{3,5}(?:\.\d{1,3})?[A-Z]{0,2}$/;
+const code = z.string().regex(historyCodePattern);
 const id = z.string().regex(/^\d{1,15}$/);
 export const historyQuery = z
   .strictObject({

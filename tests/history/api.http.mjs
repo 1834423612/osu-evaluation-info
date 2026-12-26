@@ -205,3 +205,57 @@ test("a partially reported class count is not a precise total", async () => {
   assert.equal(fall.schedulePositive, 6);
   assert.equal(fall.scheduleEnrolled, null);
 });
+test("course and byte limits are inclusive and never cache failures", async () => {
+  const codes = Array.from({ length: 200 }, (_, i) => "NOEXIST " + (3000 + i));
+  const result = await read({ campus: "COL", codes, latestBefore: "1272" });
+  assert.deepEqual(
+    result.courses.map((row) => row.code),
+    codes,
+  );
+  for (const body of [
+    { ...query, codes: [...codes, "NOEXIST 4200"], detail: false },
+    { ...query, codes: ["TEST 7000.1000"] },
+  ]) {
+    const res = await call(body);
+    assert.equal(res.status, 400);
+    assert.match(res.headers.get("Cache-Control"), /no-store/);
+  }
+  const exact = JSON.stringify(query).padEnd(48 * 1024);
+  for (const [body, status] of [
+    [exact, 200],
+    [exact + " ", 413],
+  ]) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    assert.equal(r.status, status);
+    assert.match(r.headers.get("Cache-Control"), /no-store/);
+    await r.arrayBuffer();
+  }
+  const stale = await call({
+    ...query,
+    publication: "00000000-0000-4000-8000-000000000000",
+  });
+  assert.equal(stale.status, 503);
+  assert.deepEqual(await stale.json(), { error: "history_unavailable" });
+  assert.match(stale.headers.get("Cache-Control"), /no-store/);
+  const variants = ["TEST 7000.1", "TEST 7000.10"];
+  const details = await Promise.all(
+    variants.map((item) => read({ ...query, codes: [item, item] })),
+  );
+  assert.deepEqual(
+    details.map((x) => x.courses[0].code),
+    variants,
+  );
+  const both = await read({
+    campus: "MNS",
+    codes: [...variants, variants[0]],
+    latestBefore: "1272",
+  });
+  assert.deepEqual(
+    both.courses.map((x) => x.code),
+    variants,
+  );
+});

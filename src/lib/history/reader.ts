@@ -68,20 +68,28 @@ function displayStock(
   approvals: Awaited<ReturnType<typeof approvedHistorySections>>,
 ) {
   if (!approvals.length) return rows;
-  const approved = new Set(approvals.map((a) => a.key));
+  const requested = new Set(codes);
+  const approved = new Set<string>();
+  const sources = new Map<string, Stock>();
+  const targets = new Map<string, Stock>();
+  for (const row of rows) {
+    if (row.kind !== "evaluation") continue;
+    targets.set(row.term + "/" + row.code, row);
+    for (const key of row.evaluation_keys ?? [])
+      sources.set(key + "/" + row.code, row);
+  }
   for (const { evaluation, code, key, term } of approvals) {
+    if (approved.has(key)) continue;
+    approved.add(key);
     if (evaluation === code) continue;
-    const previous = rows.find(
-      (r) => r.code === evaluation && r.evaluation_keys?.includes(key),
-    );
+    const previous = sources.get(key + "/" + evaluation);
     if (previous) previous.n--;
-    if (!codes.includes(code)) continue;
-    const target = rows.find(
-      (r) => r.kind === "evaluation" && r.code === code && r.term === term,
-    );
+    if (!requested.has(code)) continue;
+    const id = term + "/" + code;
+    const target = targets.get(id);
     if (target) target.n++;
-    else
-      rows.push({
+    else {
+      const created: Stock = {
         kind: "evaluation",
         term,
         code,
@@ -92,7 +100,10 @@ function displayStock(
         career: null,
         course_career: null,
         cancelled: false,
-      });
+      };
+      targets.set(id, created);
+      rows.push(created);
+    }
   }
   return rows.filter(
     (r) =>
@@ -228,6 +239,32 @@ function stockOnly(
       }
     : entry;
 }
+// Copy each mutable child once. Only the finished result can be shared
+// with the caller, never an object retained by the pool's projection.
+function copyObservation(e: HistoryObservation): HistoryObservation {
+  const sources = e.sources.map((source) => ({ ...source }));
+  if ("locators" in e) {
+    const detail = e as HistoryDetail;
+    const copy: HistoryDetail = {
+      ...detail,
+      sources,
+      locators: [...detail.locators],
+      marks: detail.marks && { ...detail.marks },
+    };
+    return copy;
+  }
+  return { ...e, sources };
+}
+
+function copySummary(g: GradeSummary): GradeSummary {
+  return {
+    ...g,
+    bands: { ...g.bands },
+    sources: [...g.sources],
+    otherLabels: [...g.otherLabels],
+  };
+}
+
 function forCourse(
   q: HistoryQuery,
   code: string,
@@ -290,7 +327,7 @@ function forCourse(
   const terms = new Map(
     entries
       .filter((e) => !identity || !disputed.has(e.term))
-      .map((e) => [e.term, { ...e, sources: [...e.sources] }]),
+      .map((e) => [e.term, copyObservation(e)]),
   );
   for (const row of stock) {
     if (row.kind === "conflict" || disputed.has(row.term)) continue;
@@ -330,7 +367,8 @@ function forCourse(
         terms.get(g.term)?.evidence !== "cancelled" &&
         !catalog.some((row) => row.term === g.term && row.cancelled_grade),
     )
-    .sort((a, b) => b.term.localeCompare(a.term));
+    .sort((a, b) => b.term.localeCompare(a.term))
+    .map(copySummary);
   return {
     code,
     identity: matched ? "matched" : "unknown",
@@ -365,11 +403,19 @@ function forCourse(
 // cache lookup. No user values are interpolated into the startup statements.
 async function beginHistoryRead(client: PoolClient, schema: string) {
   const metadata = (evaluationHead: string) => `SELECT revision,
+   current_user AS cache_role,
+   NOT EXISTS (
+     SELECT FROM (VALUES ('section'),('source'),('enrollment'),('title')) AS r(name)
+     LEFT JOIN pg_catalog.pg_class c ON c.oid=('${schema}.'||r.name)::regclass
+     WHERE c.relkind IS DISTINCT FROM 'r'
+       OR has_table_privilege(c.oid,'SELECT') IS NOT TRUE
+       OR row_security_active(c.oid) IS NOT FALSE
+   ) AS cache_ok,
    has_table_privilege(to_regclass('osu_catalog.course_snapshots')::oid,'SELECT') AS verify_courses,
    EXISTS(SELECT FROM ${schema}.source,${schema}.enrollment,${schema}.title WHERE false) acl,
    (SELECT max(published_at) FROM ${schema}.batch WHERE rolled_back_at IS NULL) last,
    (SELECT row_to_json(e) FROM ${evaluationHead} e) evaluations,
-   (SELECT string_agg(run_id::text,',' ORDER BY term_code) FROM osu_catalog.term_archives) catalog
+   (SELECT string_agg(term_code||':'||run_id::text,',' ORDER BY term_code) FROM osu_catalog.term_archives) catalog
    FROM ${schema}.publication WHERE schema_version=1`;
   try {
     const results = await client.query(`
@@ -419,10 +465,11 @@ export async function readOfferingHistory(
   query: HistoryQuery,
   signal?: AbortSignal,
 ): Promise<OfferingHistory> {
+  signal?.throwIfAborted();
   const codes = [...new Set(query.codes)];
   const schema = domainSchema("history_section");
   const args = [
-    codes,
+    codes.toSorted(),
     query.campus,
     Number(query.from ?? 1002),
     // Apply the exclusive card cutoff to the live identity and conflict
@@ -433,11 +480,22 @@ export async function readOfferingHistory(
     ),
   ];
   const client = await pool.connect();
+  let inTransaction = false;
+  let discard = false;
   try {
     signal?.throwIfAborted();
-    const head = await beginHistoryRead(client, schema);
+    inTransaction = true;
+    // A column-only grant may suffice for this exact query. Let PostgreSQL
+    // decide on the real SELECT, without reusing or seeding shared results.
+    const { cache_role, cache_ok, ...head } = await beginHistoryRead(
+      client,
+      schema,
+    );
+    const reusable = cache_ok === true && typeof cache_role === "string";
+    signal?.throwIfAborted();
     if (query.publication) {
       const expected = await latest(client);
+      signal?.throwIfAborted();
       if (!expected?.complete || expected.run_id !== query.publication)
         throw Error("history_stale");
     }
@@ -449,6 +507,8 @@ export async function readOfferingHistory(
     // present-day publication/activation flags. Never infer historical dates.
     if (query.asOf && Date.parse(query.asOf) < Date.now()) {
       await client.query("COMMIT");
+      inTransaction = false;
+      signal?.throwIfAborted();
       return {
         version,
         campus: query.campus,
@@ -466,9 +526,13 @@ export async function readOfferingHistory(
         !!query.latestBefore,
         reviewDisplay(query) && head.verify_courses === true,
         reviewDisplay(query),
+        // Indexed class probes win for small requests. Large batches
+        // instead share one filtered evaluation input across both joins.
+        codes.length > 8,
       ),
       args,
     );
+    signal?.throwIfAborted();
     const held = rows
       .flatMap((row) => (row.disputed_key ? [row.disputed_key] : []))
       .sort();
@@ -479,10 +543,12 @@ export async function readOfferingHistory(
       for (const k of row.evaluation_keys ?? []) candidates.add(k);
     const approved =
       candidates.size && reviewDisplay(query)
-        ? await approvedHistorySections(client, [...candidates])
+        ? await approvedHistorySections(client, [...candidates], signal)
         : [];
+    signal?.throwIfAborted();
     const stock = displayStock(rows, codes, approved);
     const key = JSON.stringify([
+      cache_role,
       approved,
       version,
       args,
@@ -495,9 +561,7 @@ export async function readOfferingHistory(
       !!query.identities,
       held,
     ]);
-    const recent =
-      cache.get(pool) ?? new Map<string, { data: Projection; size: number }>();
-    const hit = recent.get(key)?.data;
+    const hit = reusable ? cache.get(pool)?.get(key)?.data : undefined;
     const data: Projection = hit ?? new Map();
     if (!hit) {
       const { rows } = await client.query<Fact>(
@@ -515,6 +579,7 @@ export async function readOfferingHistory(
           ...(approved.length ? [JSON.stringify(approved)] : []),
         ],
       );
+      signal?.throwIfAborted();
       for (const row of rows) {
         if (!data.has(row.code)) data.set(row.code, { entries: [] });
         const group = data.get(row.code)!;
@@ -538,23 +603,33 @@ export async function readOfferingHistory(
     }
     signal?.throwIfAborted();
     await client.query("COMMIT");
+    inTransaction = false;
     signal?.throwIfAborted();
-    const size = Array.from(data.values()).reduce(
-      (n, group) => n + group.entries.length,
-      0,
-    );
-    if (!hit && size <= maxObservations) {
-      let retained = Array.from(recent.values()).reduce(
-        (n, item) => n + item.size,
-        0,
-      );
-      while (recent.size >= 32 || retained + size > maxObservations) {
-        const first = recent.keys().next().value!;
-        retained -= recent.get(first)!.size;
-        recent.delete(first);
+    if (reusable && !hit) {
+      // Other requests can finish while we await facts or COMMIT. Merge into
+      // the latest pool map, never a detached map from before those awaits.
+      const recent =
+        cache.get(pool) ??
+        new Map<string, { data: Projection; size: number }>();
+      let size = 0;
+      for (const group of data.values()) size += group.entries.length;
+      if (size <= maxObservations && !recent.has(key)) {
+        let retained = 0;
+        for (const item of recent.values()) retained += item.size;
+        while (recent.size >= 32 || retained + size > maxObservations) {
+          const first = recent.keys().next().value!;
+          retained -= recent.get(first)!.size;
+          recent.delete(first);
+        }
+        recent.set(key, { data, size });
+        cache.set(pool, recent);
       }
-      recent.set(key, { data, size });
-      cache.set(pool, recent);
+    }
+    const byCode = new Map<string, Stock[]>();
+    for (const row of stock) {
+      const group = byCode.get(row.code);
+      if (group) group.push(row);
+      else byCode.set(row.code, [row]);
     }
     return {
       version,
@@ -564,15 +639,19 @@ export async function readOfferingHistory(
           query,
           code,
           data.get(code)?.entries ?? [],
-          stock.filter((r) => r.code === code),
+          byCode.get(code) ?? [],
           data.get(code)?.summaries,
         ),
       ),
     };
   } catch (err) {
-    await client.query("ROLLBACK").catch(() => {});
+    if (inTransaction)
+      await client.query("ROLLBACK").catch(() => {
+        discard = true;
+      });
+    signal?.throwIfAborted();
     throw err;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }

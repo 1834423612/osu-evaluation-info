@@ -41,8 +41,9 @@ export function stockSql(
   card = false,
   verify = false,
   viewer = false,
+  batch = false,
 ) {
-  // Correlate both lookups with the physical snapshot keys. Joining the
+  // Correlate archive lookups with the physical snapshot keys. Joining the
   // expanded UNION before filtering can scan every old publication.
   return (
     requested +
@@ -53,14 +54,34 @@ export function stockSql(
  SELECT x.strm,x.class_number,x.subject,x.catalog,x.campus,x.disputed
  ${card ? ", x.grade_doc IS NOT NULL AND x.original_strm IS NULL graded" : ""}
  FROM wanted w JOIN ${schema}.section x ON ${match}
- ), live AS MATERIALIZED (
+ )
+ ${
+   batch
+     ? `, evaluations AS MATERIALIZED (
+   SELECT e.strm,e.class_number,e.campus,e.subject,e.catalog
+   FROM ${schema}.active_evaluations e
+   WHERE e.strm BETWEEN $3 AND $4 AND (
+     (e.strm,e.class_number) IN (SELECT strm,class_number FROM keys)
+     OR (e.campus=$2 AND (e.subject,e.catalog) IN (SELECT subject,catalog FROM wanted))
+   ) IS TRUE
+ )`
+     : ""
+ }
+ , live AS MATERIALIZED (
  SELECT c.strm,c.class_number,c.campus,c.subject,c.catalog,c.course_id,c.offering,c.career,true in_catalog
  FROM keys k
  JOIN heads a ON a.term_code=k.strm::text
  CROSS JOIN LATERAL (SELECT * FROM ${schema}.published_sections s
  WHERE s.term_code=a.term_code AND s.last_seen_run=a.run_id AND s.class_number=k.class_number OFFSET 0) c
- UNION ALL SELECT strm,class_number,campus,subject,catalog,NULL,NULL,NULL,false FROM ${schema}.active_evaluations
- WHERE strm BETWEEN $3 AND $4 AND ((strm,class_number) IN (SELECT strm,class_number FROM keys)) IS TRUE
+ UNION ALL SELECT e.strm,e.class_number,e.campus,e.subject,e.catalog,NULL,NULL,NULL,false
+ ${
+   batch
+     ? `FROM evaluations e`
+     : `FROM keys k CROSS JOIN LATERAL (
+   SELECT strm,class_number,campus,subject,catalog FROM ${schema}.active_evaluations ev
+   WHERE ev.strm=k.strm AND ev.class_number=k.class_number OFFSET 0
+ ) e`
+ }
  ),catalog AS MATERIALIZED (
  SELECT c.subject||' '||c.catalog code,strm::text term,'catalog' kind,
  course_id,offering,career,bool_and(all_cancelled) cancelled,
@@ -89,7 +110,7 @@ export function stockSql(
       AND e.catalog LIKE '%.%' AND rtrim(x.catalog,'0')=rtrim(e.catalog,'0'))))`
      : "NULL::text[]"
  }
- ${card ? ",false" : ""},NULL FROM wanted w JOIN ${schema}.active_evaluations e
+ ${card ? ",false" : ""},NULL FROM wanted w JOIN ${batch ? "evaluations" : schema + ".active_evaluations"} e
  ON e.subject=w.subject AND e.catalog=w.catalog
  ${viewer ? `LEFT JOIN ${schema}.section x ON x.strm=e.strm AND x.class_number=e.class_number AND x.campus=e.campus` : ""}
  WHERE e.campus=$2 AND e.strm BETWEEN $3 AND $4
@@ -99,11 +120,13 @@ export function stockSql(
  -- Apply the same course, offering and career comparison as reuse.sql.
  SELECT k.subject||' '||k.catalog,k.strm::text,'conflict',NULL,NULL,NULL,false,0,
  k.strm::text||'/'||k.class_number,NULL::text[] ${card ? ",false" : ""},NULL
- FROM keys k LEFT JOIN live l USING(strm,class_number)
- GROUP BY k.strm,k.class_number,k.campus,k.subject,k.catalog,k.disputed
- HAVING k.disputed OR bool_or(l.class_number IS NOT NULL AND
-   (l.campus,l.subject,l.catalog) IS DISTINCT FROM (k.campus,k.subject,k.catalog))
- OR count(DISTINCT (l.course_id,l.offering,l.career)) FILTER (WHERE l.in_catalog)>1`
+ FROM keys k WHERE k.disputed OR (k.strm,k.class_number) IN (
+   SELECT l.strm,l.class_number FROM live l JOIN keys origin USING(strm,class_number)
+   GROUP BY l.strm,l.class_number
+   HAVING bool_or((l.campus,l.subject,l.catalog) IS DISTINCT FROM
+                  (origin.campus,origin.subject,origin.catalog))
+     OR count(DISTINCT (l.course_id,l.offering,l.career)) FILTER (WHERE l.in_catalog)>1
+ )`
   );
 }
 export function factsSql(
@@ -112,26 +135,39 @@ export function factsSql(
   card = false,
   reviewed = false,
 ) {
+  // Aggregate inside each requested course. This bounds the number of
+  // rows sorted together and keeps unused import metadata out of the sort.
+  const columns = `x.strm,x.grade_doc,x.schedule_doc,x.enrolled,x.original_strm
+   ${detail ? ",x.capacity,x.locator" : ""}
+   ${detail || card ? ",x.grade_total,x.counts" : ""}`;
   return (
     requested +
+    (reviewed
+      ? `, released AS MATERIALIZED (
+      SELECT a.code,split_part(a.key,'/',1)::int strm,split_part(a.key,'/',2) class_number
+      FROM jsonb_to_recordset($8::jsonb) AS a(key text,code text)
+    )`
+      : "") +
     `,
- hits AS MATERIALIZED (
- SELECT h.*,h.subject display_subject,h.catalog display_catalog FROM wanted w CROSS JOIN LATERAL (
- SELECT x.* FROM ${schema}.section x WHERE ${match}
+ groups AS (
+ SELECT $2::text campus,w.subject,w.catalog,g.*
+ FROM wanted w CROSS JOIN LATERAL (
+ WITH hits AS NOT MATERIALIZED (
+ SELECT ${columns} FROM ${schema}.section x WHERE ${match}
  AND NOT x.disputed AND NOT ((x.strm::text||'/'||x.class_number)=ANY($7::text[]))
- AND (NOT $5::boolean OR x.original_strm IS NULL OR x.schedule_doc IS NOT NULL) OFFSET 0) h
+ AND (NOT $5::boolean OR x.original_strm IS NULL OR x.schedule_doc IS NOT NULL)
  ${
    reviewed
      ? `UNION ALL
  -- Held keys are excluded above even when both spellings were requested.
- SELECT x.*,w.subject,w.catalog FROM jsonb_to_recordset($8::jsonb) AS a(key text,code text)
- JOIN wanted w ON a.code=w.subject||' '||w.catalog
- JOIN ${schema}.section x ON x.strm=split_part(a.key,'/',1)::int AND x.class_number=split_part(a.key,'/',2)
- WHERE x.campus=$2 AND x.strm BETWEEN $3 AND $4 AND x.original_strm IS NULL`
+ SELECT ${columns} FROM released a
+ JOIN ${schema}.section x ON x.strm=a.strm AND x.class_number=a.class_number
+ WHERE a.code=w.subject||' '||w.catalog AND x.campus=$2
+ AND x.strm BETWEEN $3 AND $4 AND x.original_strm IS NULL`
      : ""
  }
- ), groups AS (
- SELECT campus,display_subject AS subject,display_catalog AS catalog,strm,count(*)::int sections,count(schedule_doc)::int listed,
+ )
+ SELECT strm,count(*)::int sections,count(schedule_doc)::int listed,
  count(*) FILTER(WHERE enrolled>0)::int pos,count(*) FILTER(WHERE enrolled=0)::int zeros,
  count(grade_doc) FILTER(WHERE NOT $5 OR original_strm IS NULL)::int graded,
  bool_or(original_strm IS NOT NULL AND NOT $5) inferred,
@@ -152,7 +188,8 @@ export function factsSql(
      : ""
  }
  FROM hits h LEFT JOIN ${schema}.source d ON h.grade_doc=d.doc AND (NOT $5 OR h.original_strm IS NULL)
- LEFT JOIN ${schema}.source s ON h.schedule_doc=s.doc GROUP BY 1,2,3,4
+ LEFT JOIN ${schema}.source s ON h.schedule_doc=s.doc GROUP BY h.strm
+ ) g
  ), eari AS (
  SELECT e.*,d.url FROM wanted w CROSS JOIN LATERAL (
  SELECT x.* FROM ${schema}.enrollment x WHERE ${match} OFFSET 0) e

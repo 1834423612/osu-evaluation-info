@@ -27,8 +27,16 @@ export function reviewSql(
   ), held AS MATERIALIZED (
     SELECT strm,class_number FROM keys WHERE disputed
     UNION
-    SELECT k.strm,k.class_number FROM keys k JOIN ${schema}.active_evaluations e USING(strm,class_number)
-      WHERE (k.campus,k.subject,k.catalog) IS DISTINCT FROM (e.campus,e.subject,e.catalog)
+    SELECT k.strm,k.class_number FROM keys k
+      ${
+        targeted
+          ? `CROSS JOIN LATERAL (
+        SELECT strm,class_number,campus,subject,catalog FROM ${schema}.active_evaluations ev
+        WHERE ev.strm=k.strm AND ev.class_number=k.class_number OFFSET 0
+      ) e`
+          : `JOIN ${schema}.active_evaluations e USING(strm,class_number)`
+      }
+      WHERE NOT k.disputed AND (k.campus,k.subject,k.catalog) IS DISTINCT FROM (e.campus,e.subject,e.catalog)
     UNION
     SELECT k.strm,k.class_number FROM keys k JOIN catalog l USING(strm,class_number)
       WHERE (k.campus,k.subject,k.catalog) IS DISTINCT FROM (l.campus,l.subject,l.catalog)

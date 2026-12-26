@@ -1,3 +1,4 @@
+import { channel } from "node:diagnostics_channel";
 import type { Pool, PoolClient } from "pg";
 import { domainSchema, userDataTable } from "../user-data/namespace.ts";
 import { UserDataError } from "../user-data/http.ts";
@@ -10,6 +11,7 @@ import {
 } from "./review.ts";
 import { reviewSql } from "./review-query.ts";
 
+const degraded = channel("waho.history.review.degraded");
 const table = () => userDataTable("course_conflict_review");
 
 async function installed(client: PoolClient) {
@@ -145,6 +147,7 @@ export function applyHistoryReview(pool: Pool, actor: string, batch: Batch) {
 export async function approvedHistorySections(
   client: PoolClient,
   keys: string[],
+  signal?: AbortSignal,
 ) {
   // beginHistoryRead sets the savepoint. Read only the latest event for
   // each requested class, then recheck evidence for active releases only.
@@ -179,13 +182,15 @@ export async function approvedHistorySections(
       })
       .sort((a, b) => a.key.localeCompare(b.key));
   } catch (error) {
-    if (
-      !["42501", "42P01", "3F000", "55P03", "57014"].includes(
-        (error as { code: string }).code,
-      )
-    )
+    // An explicitly cancelled request must not masquerade as a successful
+    // held-only response. Other failures roll back the entire transaction.
+    signal?.throwIfAborted();
+    const code = (error as { code?: string }).code;
+    if (!code || !["42501", "42P01", "3F000", "55P03", "57014"].includes(code))
       throw error;
     await client.query("ROLLBACK TO SAVEPOINT history_decisions");
+    // Keep user identifiers, SQL parameters and review evidence private.
+    degraded.publish({ code });
     return [];
   }
 }

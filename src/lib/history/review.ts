@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { attestedChange } from "./course-changes.ts";
+import { historyCodePattern } from "./query.ts";
 import { safeHistoryUrl } from "./source-link.ts";
 import { UserDataError } from "../user-data/http.ts";
 import type { HistoryQuery } from "./offerings.ts";
@@ -95,6 +96,10 @@ export function reviewCase(row: Evidence, last?: ReviewEvent) {
     mismatch[0].kind === "evaluation" &&
     mismatch[0].campus === campus &&
     mismatch[0].subject === subject &&
+    // Never release a spelling that cannot be requested through the public
+    // history endpoint. Preserve both source strings in the review queue.
+    historyCodePattern.test(subject + " " + catalog) &&
+    historyCodePattern.test(subject + " " + mismatch[0].catalog) &&
     padded(catalog, mismatch[0].catalog);
   const safe =
     !!source &&
