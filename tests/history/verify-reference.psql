@@ -1,0 +1,74 @@
+\set ON_ERROR_STOP on
+\timing on
+set search_path to pg_catalog,waho_history_v2;
+create temp table checks(name text primary key, observed jsonb not null, expected jsonb not null, passed boolean generated always as (observed=expected) stored);
+create temp table rawc as select campus,subject,catalog,strm,term,evidence,grade_sections,grade_total,listed_sections,schedule_positive,overlap,eari_sections,eari_enrolled from course_term limit 0;
+\copy rawc from 'audit/course_term.csv' csv header
+create temp table ct as select * from course_term;
+-- Absence of the corresponding source is a structural blank in the audit export.
+create temp table expectedc as select campus,subject,catalog,strm,term,evidence,
+nullif(grade_sections,0) as grade_sections,grade_total,nullif(listed_sections,0) as listed_sections,
+case when listed_sections>0 then schedule_positive end as schedule_positive,
+case when listed_sections>0 then overlap end as overlap,eari_sections,eari_enrolled from ct;
+create temp table rawg(campus text,subject text,catalog text,strm smallint,grade_doc bigint,basis text,covered_sections bigint,reported_total bigint,letters_ae bigint,"A" bigint,"A-" bigint,"B+" bigint,"B" bigint,"B-" bigint,"C+" bigint,"C" bigint,"C-" bigint,"D+" bigint,"D" bigint,"E" bigint,"No Grade" bigint,"EN" bigint,"I" bigint,"IX" bigint,"NEN" bigint,"NP" bigint,"P" bigint,"PA" bigint,"S" bigint,"U" bigint,"UEN" bigint,"W" bigint);
+\copy rawg from 'audit/grade_summary.csv' csv header
+create temp table rebuiltg as
+select campus,subject,catalog,strm,grade_doc,kind as basis,count(*) as covered_sections,sum(grade_total) as reported_total,
+sum((select sum(n) from unnest(d.labels,s.counts) as l(label,n) where label in ('A','A-','B+','B','B-','C+','C','C-','D+','D','E')))::bigint as letters_ae,
+sum(s.counts[array_position(d.labels,'A')]) as "A",
+sum(s.counts[array_position(d.labels,'A-')]) as "A-",
+sum(s.counts[array_position(d.labels,'B+')]) as "B+",
+sum(s.counts[array_position(d.labels,'B')]) as "B",
+sum(s.counts[array_position(d.labels,'B-')]) as "B-",
+sum(s.counts[array_position(d.labels,'C+')]) as "C+",
+sum(s.counts[array_position(d.labels,'C')]) as "C",
+sum(s.counts[array_position(d.labels,'C-')]) as "C-",
+sum(s.counts[array_position(d.labels,'D+')]) as "D+",
+sum(s.counts[array_position(d.labels,'D')]) as "D",
+sum(s.counts[array_position(d.labels,'E')]) as "E",
+sum(s.counts[array_position(d.labels,'No Grade')]) as "No Grade",
+sum(s.counts[array_position(d.labels,'EN')]) as "EN",
+sum(s.counts[array_position(d.labels,'I')]) as "I",
+sum(s.counts[array_position(d.labels,'IX')]) as "IX",
+sum(s.counts[array_position(d.labels,'NEN')]) as "NEN",
+sum(s.counts[array_position(d.labels,'NP')]) as "NP",
+sum(s.counts[array_position(d.labels,'P')]) as "P",
+sum(s.counts[array_position(d.labels,'PA')]) as "PA",
+sum(s.counts[array_position(d.labels,'S')]) as "S",
+sum(s.counts[array_position(d.labels,'U')]) as "U",
+sum(s.counts[array_position(d.labels,'UEN')]) as "UEN",
+sum(s.counts[array_position(d.labels,'W')]) as "W"
+from section s join source d on d.doc=s.grade_doc group by 1,2,3,4,5,6;
+insert into checks select 'grade templates',jsonb_agg(n order by n),'[11,21,23]' from (select distinct cardinality(labels) n from source where labels is not null) a;
+insert into checks select 'labels unique and known',to_jsonb(count(*)),'0' from source where cardinality(labels)<>(select count(distinct x) from unnest(labels) x where x in ('A','A-','B+','B','B-','C+','C','C-','D+','D','E','No Grade','EN','I','IX','NEN','NP','P','PA','S','U','UEN','W'));
+insert into checks select 'raw grade values',to_jsonb(count(*)),'0' from section s join source d on d.doc=s.grade_doc where cardinality(s.counts)<>cardinality(d.labels) or s.grade_total is distinct from (select sum(n) from unnest(s.counts) n);
+insert into checks select 'source docs',jsonb_build_array(count(*),count(filename)),'[8510,11]' from source;
+insert into checks select 'section union, raw grade, collapsed rows, grade, schedule, overlap',jsonb_build_array(count(*),sum(cardinality(source_lines)),sum(cardinality(source_lines)-1),count(grade_doc),count(schedule_doc),count(grade_doc) filter(where schedule_doc is not null)),'[110208,101070,917,100153,16415,6360]' from section;
+insert into checks select 'registration',jsonb_build_array(count(*),count(distinct subject),count(*) filter(where campus<>'COL' or enrollment<=0 or strm>1268)),'[182852,271,0]' from enrollment;
+insert into checks select 'key scope',jsonb_build_array(count(*),min(strm),max(strm),count(distinct strm)),'[198913,1124,1268,44]' from ct;
+insert into checks select 'campus',jsonb_object_agg(campus,n),'{"COL":182908,"LMA":5862,"MNS":2692,"MRN":3014,"NWK":3505,"WST":932}' from (select campus,count(*) n from ct group by campus) a;
+insert into checks select 'evidence',jsonb_object_agg(evidence,n),'{"grade_and_enrolled":51936,"grade_observed":6286,"enrolled":138323,"schedule_only":2078,"listed_zero":290}' from (select evidence,count(*) n from ct group by evidence) a;
+insert into checks select 'grades',jsonb_build_array(count(*),count(distinct strm),min(strm),max(strm),sum(reported_total),sum(letters_ae),count(*) filter(where letters_ae is null)),'[58222,22,1194,1264,3678701,3638762,424]' from rebuiltg;
+insert into checks select 'rawc duplicates',to_jsonb(count(*)-count(distinct (campus,subject,catalog,strm))),'0' from rawc;
+insert into checks select 'rawc minus expectedc including NULL',to_jsonb(count(*)),'0' from (table rawc except all table expectedc) x;
+insert into checks select 'expectedc duplicates',to_jsonb(count(*)-count(distinct (campus,subject,catalog,strm))),'0' from expectedc;
+insert into checks select 'expectedc minus rawc including NULL',to_jsonb(count(*)),'0' from (table expectedc except all table rawc) x;
+insert into checks select 'rawg duplicates',to_jsonb(count(*)-count(distinct (campus,subject,catalog,strm))),'0' from rawg;
+insert into checks select 'rawg minus rebuiltg including NULL',to_jsonb(count(*)),'0' from (table rawg except all table rebuiltg) x;
+insert into checks select 'rebuiltg duplicates',to_jsonb(count(*)-count(distinct (campus,subject,catalog,strm))),'0' from rebuiltg;
+insert into checks select 'rebuiltg minus rawg including NULL',to_jsonb(count(*)),'0' from (table rebuiltg except all table rawg) x;
+insert into checks select 'SP and SU 2026 collapsed',jsonb_build_array(sum(cardinality(source_lines)-1) filter(where strm=1262),sum(cardinality(source_lines)-1) filter(where strm=1264)),'[732,185]' from section;
+insert into checks select 'SP2020 correction, unchanged AU2020, mismatches',jsonb_build_array(count(original_strm),count(*) filter(where strm=1208 and original_strm is null),count(*) filter(where original_strm is not null and (sha256<>'75354908c45acf583b0d8fc00bfe638efa224c2ac1c706b102f368c484759ee0' or filename<>'osu-c995479e-2025-03-01-6.xlsx' or original_strm<>1208 or strm<>1202))),'[6333,6693,0]' from section join source on grade_doc=doc;
+insert into checks select 'matches, equal, unequal, COL grade only',jsonb_build_array(count(eari_enrolled),count(*) filter(where eari_enrolled=grade_total),count(*) filter(where eari_enrolled<>grade_total),count(*) filter(where eari_enrolled is null)),'[48963,17851,31112,56]' from ct where campus='COL' and grade_sections>0;
+insert into checks select 'WST independent',to_jsonb(count(*)),'0' from ct where campus='WST' and evidence<>'grade_observed';
+insert into checks select 'COL 2200 SU2025',jsonb_build_array(grade_total,eari_enrolled),'[33,39]' from ct where campus='COL' and subject='ACCTMIS' and catalog='2200' and strm=1254;
+insert into checks select 'COL 2200 SU2026',jsonb_build_array(grade_total,eari_enrolled,grade_sections,eari_sections),'[59,59,1,2]' from ct where campus='COL' and subject='ACCTMIS' and catalog='2200' and strm=1264;
+insert into checks select 'MNS 2200 autumn',jsonb_build_array(count(*),array_agg(strm order by strm) filter(where grade_sections>0),array_agg(strm order by strm) filter(where evidence='schedule_only')),'[8,[1198,1208,1218,1238,1248],[1228,1258,1268]]' from ct where campus='MNS' and subject='ACCTMIS' and catalog='2200' and strm%10=8 and strm between 1198 and 1268;
+select campus,subject,catalog,strm,term,evidence,grade_sections,grade_total,listed_sections,eari_sections,eari_enrolled from ct where subject='ACCTMIS' and catalog='2200' and ((campus='MNS' and strm%10=8) or (campus='COL' and strm in (1254,1264))) order by campus,strm;
+select count(*) raw_slots,count(*) filter(where n is null) blank,count(*) filter(where n=0) explicit_zero, count(*) filter(where n>0) positive from section cross join lateral unnest(counts) as n;
+select count(*) strict_grade_sections,sum(grade_total) strict_total,count(distinct (campus,subject,catalog,strm)) strict_groups from section where grade_doc is not null and original_strm is null;
+select filename,labels,count(*) as sections,sum(cardinality(source_lines)) as source_rows,sum(grade_total) as reported from source join section on grade_doc=doc group by filename,labels order by filename;
+insert into checks select 'SP2027 prior only',jsonb_build_array(count(*),count(*) filter(where e.strm<>1262 or basis<>'prior_15_day')),'[5738,0]' from enrollment e join source d using(doc) where d.url like '%strm=1272';
+select name,observed,passed from checks order by name;
+select count(*) filter(where passed) passed,count(*) filter(where not passed) failed from checks;
+do $$ begin if (select count(*) from checks where passed)<>26 or exists(select from checks where not passed) then raise exception 'Independent check failure'; end if; end $$;
