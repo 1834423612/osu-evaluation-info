@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { Switch } from "@/components/ui/switch";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { termOrder } from "@/lib/planning/schedule";
@@ -1352,11 +1353,21 @@ export function NextTerm({
                     )}{" "}
                     · {code} · OSU Blue {metric.instrument} ·{" "}
                     {importedAt.slice(0, 10)}
-                    <span className="block">
-                      {section} · {metric.score}/5 · n={metric.responses} ·{" "}
-                      {evaluationTerm(metric.lastTerm)}
+                    <span
+                      style={ratingPaint(metric.instrument)}
+                      className="block"
+                    >
+                      {section} ·{" "}
+                      <strong className="text-[var(--rating-ink)]">
+                        {metric.score}/5
+                      </strong>{" "}
+                      · n={metric.responses} · {evaluationTerm(metric.lastTerm)}
                       {" / "}
-                      {previous} · {alternative.score}/5 · n=
+                      {previous} ·{" "}
+                      <strong className="text-[var(--rating-ink)]">
+                        {alternative.score}/5
+                      </strong>{" "}
+                      · n=
                       {alternative.responses} ·{" "}
                       {evaluationTerm(alternative.lastTerm)}
                     </span>
@@ -1657,7 +1668,16 @@ export function NextTerm({
                       )}
                     </li>
                   )}
-                  <li>
+                  <li
+                    style={
+                      c.rating ? ratingPaint(c.rating.instrument) : undefined
+                    }
+                    className={
+                      c.rating
+                        ? "border-l-2 border-[var(--rating-fill)] pl-2"
+                        : undefined
+                    }
+                  >
                     {c.rating
                       ? t("Course history", "课程历史评价") +
                         " · OSU Blue " +

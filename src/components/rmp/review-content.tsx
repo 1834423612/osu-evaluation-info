@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { Community } from "@/components/community/community";
 import { cn } from "@/lib/utils";
 import { Iconify } from "@/components/ui/icons";
@@ -50,7 +51,8 @@ export function RmpReviewContent({
         ).map(([label, value, inverse]) =>
           typeof value === "number" ? (
             <span
-              className="inline-flex items-baseline gap-1 text-muted-foreground data-[tone=caution]:[&_b]:text-accent-foreground data-[tone=positive]:[&_b]:text-[#156051]"
+              style={ratingPaint(inverse ? "difficulty" : "RMP")}
+              className="inline-flex items-baseline gap-1 rounded-md bg-[var(--rating-soft)] px-1.5 text-[var(--rating-ink)]"
               key={label}
               data-tone={
                 inverse
@@ -67,7 +69,7 @@ export function RmpReviewContent({
               }
             >
               {label}{" "}
-              <b className="font-semibold text-foreground tabular-nums">
+              <b className="font-semibold text-[var(--rating-ink)] tabular-nums">
                 {value.toFixed(1)}
               </b>
               <small className="-ml-1 text-meta text-muted-foreground">
@@ -77,9 +79,12 @@ export function RmpReviewContent({
           ) : null,
         )}
         {typeof review.wouldTakeAgain === "boolean" ? (
-          <span className="inline-flex items-baseline gap-1 text-muted-foreground">
+          <span
+            style={ratingPaint("again")}
+            className="inline-flex items-baseline gap-1 text-[var(--rating-ink)]"
+          >
             {text(locale, "Would take again", "愿意再选")}{" "}
-            <b className="font-semibold text-foreground tabular-nums">
+            <b className="font-semibold text-current tabular-nums">
               {yesNo(review.wouldTakeAgain)}
             </b>
           </span>

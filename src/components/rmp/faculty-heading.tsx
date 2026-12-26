@@ -1,3 +1,4 @@
+import { reviewBand } from "@/lib/evaluations/rating-palette";
 import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { CampusLabel } from "@/components/ui/campus-label";
@@ -130,7 +131,8 @@ export function FacultyHeading({
                           iconify="lucide:star"
                           size={12}
                           fill="currentColor"
-                          className="text-[#ffda91]"
+                          className="[&_path]:fill-current"
+                          style={{ color: reviewBand(score) }}
                         />
                         <span className="sr-only">
                           {text(locale, " out of five, ", " 分，")}
@@ -141,8 +143,10 @@ export function FacultyHeading({
                         className="h-1.5 overflow-hidden rounded-full bg-white/15"
                       >
                         <span
-                          className="block h-full rounded-full bg-[#ffda91]"
+                          data-rating-fill={score}
+                          className="block h-full rounded-full"
                           style={{
+                            backgroundColor: reviewBand(score),
                             width: (count / distribution.total) * 100 + "%",
                           }}
                         />

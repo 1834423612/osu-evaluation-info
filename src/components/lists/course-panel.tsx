@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { useRef } from "react";
 import Link from "next/link";
 import { Community } from "@/components/community/community";
@@ -107,7 +108,8 @@ export function CoursePanel({
               <Iconify
                 iconify="lucide:star"
                 size={17}
-                className="text-[#ac670d] [&_path]:fill-[#eda12b]"
+                style={ratingPaint("star")}
+                className="text-[var(--rating-line)] [&_path]:fill-[var(--rating-fill)]"
               />
               {item.score}/5
             </span>

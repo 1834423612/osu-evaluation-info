@@ -1,3 +1,7 @@
+import {
+  officialRatingPaint,
+  ratingPaint,
+} from "@/lib/evaluations/rating-palette";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -251,13 +255,17 @@ function Result({
                 m.responseCount +
                 t(" responses", " 份回答")
               }
-              className="rounded bg-sky-50 px-1 whitespace-nowrap text-sky-900"
+              style={officialRatingPaint(m.instrument)}
+              className="rounded bg-[var(--rating-soft)] px-1 whitespace-nowrap text-[var(--rating-ink)]"
             >
               {m.instrument} {m.score.toFixed(1)}/5
             </span>
           ))}
         {hit.difficulty != null && (
-          <span>
+          <span
+            style={ratingPaint("difficulty")}
+            className="rounded bg-[var(--rating-soft)] px-1 text-[var(--rating-ink)]"
+          >
             {t("RMP difficulty", "RMP 难度")} {hit.difficulty.toFixed(1)}/5
           </span>
         )}

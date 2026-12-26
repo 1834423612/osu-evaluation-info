@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { Community } from "@/components/community/community";
 import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -73,7 +74,15 @@ export function CourseReviewEntry({
               ],
             ] as const
           ).map(([label, value, icon, kind]) => (
-            <span className="we-review-score" data-kind={kind} key={kind}>
+            <span
+              style={ratingPaint(
+                kind === "quality" ? "RMP" : "difficulty",
+                typeof value === "number" && Number.isFinite(value),
+              )}
+              className="we-review-score"
+              data-kind={kind}
+              key={kind}
+            >
               <Iconify iconify={icon} size={13} aria-hidden="true" />
               <span>{label}</span>
               <strong>{number(value)}</strong>
@@ -96,7 +105,14 @@ export function CourseReviewEntry({
         ).map(([label, value]) => (
           <span key={label}>
             {label}
-            <strong>{number(value)}</strong>
+            <strong
+              style={ratingPaint(
+                "RMP",
+                typeof value === "number" && Number.isFinite(value),
+              )}
+            >
+              {number(value)}
+            </strong>
             {typeof value === "number" && Number.isFinite(value) && (
               <small>/ 5</small>
             )}
@@ -105,6 +121,10 @@ export function CourseReviewEntry({
         <span>
           {t("愿意再选", "Would take again")}
           <strong
+            style={ratingPaint(
+              review.wouldTakeAgain ? "again" : "caution",
+              typeof review.wouldTakeAgain === "boolean",
+            )}
             data-answer={
               typeof review.wouldTakeAgain !== "boolean"
                 ? "unknown"

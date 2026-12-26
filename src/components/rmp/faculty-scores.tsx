@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { text, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { RmpProfile } from "@/lib/rmp/library-types";
@@ -6,10 +7,14 @@ import { Stat } from "@/components/ui/workspace-panel";
 
 export function QualityStars({ value }: { value: number }) {
   return (
-    <span aria-hidden="true" className="flex gap-0.5 text-[#de900f]">
+    <span
+      aria-hidden="true"
+      style={ratingPaint("star")}
+      className="flex gap-0.5 text-[var(--rating-fill)]"
+    >
       {Array.from({ length: 5 }, (_, i) => (
         <span
-          className="relative size-3.5 bg-[#e9e2d7] [clip-path:polygon(50%_0%,65%_32%,100%_38%,75%_63%,81%_100%,50%_82%,19%_100%,25%_63%,0%_38%,35%_32%)]"
+          className="relative size-3.5 bg-slate-200 [clip-path:polygon(50%_0%,65%_32%,100%_38%,75%_63%,81%_100%,50%_82%,19%_100%,25%_63%,0%_38%,35%_32%)]"
           key={i}
         >
           <span
@@ -62,7 +67,20 @@ export function FacultyScores({
             <QualityStars value={profile.quality!} />
           ),
         )}
-        value={quality}
+        value={
+          <span
+            style={heading ? undefined : ratingPaint("RMP", quality !== "—")}
+            className={
+              heading
+                ? quality === "—"
+                  ? "text-[#d0ece2]"
+                  : "text-[#d8c6ff]"
+                : "text-[var(--rating-ink)]"
+            }
+          >
+            {quality}
+          </span>
+        }
         unit={quality === "—" ? undefined : "/5"}
       />
       <Stat
@@ -70,16 +88,17 @@ export function FacultyScores({
           text(locale, "Difficulty", "难度"),
           !heading && difficulty !== "—" && (
             <span
+              style={ratingPaint("difficulty")}
               aria-hidden="true"
               className="flex h-3.5 w-18 items-center gap-0.5"
             >
               {Array.from({ length: 5 }, (_, i) => (
                 <span
                   key={i}
-                  className="h-1.5 flex-1 overflow-hidden rounded-[2px] bg-[#e9e2d7]"
+                  className="h-1.5 flex-1 overflow-hidden rounded-[2px] bg-[var(--rating-soft)]"
                 >
                   <span
-                    className="block h-full bg-[#8761ae]"
+                    className="block h-full bg-[var(--rating-fill)]"
                     style={{
                       width:
                         Math.min(
@@ -93,7 +112,24 @@ export function FacultyScores({
             </span>
           ),
         )}
-        value={difficulty}
+        value={
+          <span
+            style={
+              heading
+                ? undefined
+                : ratingPaint("difficulty", difficulty !== "—")
+            }
+            className={
+              heading
+                ? difficulty === "—"
+                  ? "text-[#d0ece2]"
+                  : "text-[#ffc173]"
+                : "text-[var(--rating-ink)]"
+            }
+          >
+            {difficulty}
+          </span>
+        }
         unit={difficulty === "—" ? undefined : "/5"}
       />
       <Stat
@@ -106,17 +142,34 @@ export function FacultyScores({
             </>
           ),
           !heading && again !== "—" && (
-            <span aria-hidden="true" className="flex h-3.5 w-18 items-center">
-              <span className="h-1.5 w-full overflow-hidden rounded-full bg-[#e9e2d7]">
+            <span
+              style={ratingPaint("again")}
+              aria-hidden="true"
+              className="flex h-3.5 w-18 items-center"
+            >
+              <span className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--rating-soft)]">
                 <span
-                  className="block h-full rounded-full bg-[#207a6d]"
+                  className="block h-full rounded-full bg-[var(--rating-fill)]"
                   style={{ width: again }}
                 />
               </span>
             </span>
           ),
         )}
-        value={again}
+        value={
+          <span
+            style={heading ? undefined : ratingPaint("again", again !== "—")}
+            className={
+              heading
+                ? again === "—"
+                  ? "text-[#d0ece2]"
+                  : "text-[#77efff]"
+                : "text-[var(--rating-ink)]"
+            }
+          >
+            {again}
+          </span>
+        }
       />
     </dl>
   );

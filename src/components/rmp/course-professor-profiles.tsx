@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import Link from "next/link";
 import { InstructorListBack } from "./instructor-list-back";
@@ -241,19 +242,26 @@ export function CourseProfessorProfiles({
                     label={text(locale, "Quality", "教学")}
                     value={profile.quality}
                     count={null}
-                    tone="blue"
+                    kind="RMP"
                     locale={locale}
                   />
                   <MiniRatingScale
                     label={text(locale, "Difficulty", "难度")}
                     value={profile.difficulty}
                     count={null}
-                    tone="amber"
+                    kind="difficulty"
                     locale={locale}
                   />
                 </span>
                 <span className="we-overview-action">
-                  <strong>{formatRmpPercent(profile.wouldTakeAgain)}</strong>
+                  <strong
+                    style={{
+                      ...ratingPaint("again", profile.wouldTakeAgain != null),
+                      color: "var(--rating-ink)",
+                    }}
+                  >
+                    {formatRmpPercent(profile.wouldTakeAgain)}
+                  </strong>
                   <span>{text(locale, "Would take again", "愿意再选")}</span>
                 </span>
               </div>

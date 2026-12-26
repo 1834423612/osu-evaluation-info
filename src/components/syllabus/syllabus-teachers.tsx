@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { RmpFeedbackTag } from "@/components/rmp/feedback-tag";
 import { Iconify } from "@/components/ui/icons";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
@@ -49,6 +50,7 @@ export function TeacherMiniScores({
         return (
           <div
             key={source}
+            style={ratingPaint(source, valid)}
             data-tone={valid ? tone : "unknown"}
             title={[
               source,

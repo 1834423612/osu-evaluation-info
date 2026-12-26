@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -217,16 +218,22 @@ function ComparisonTable({
       text(locale, "RMP quality", "RMP 评分"),
       (p) => (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Score value={p.quality} />
+          <Score kind="RMP" value={p.quality} />
           {rating(p.quality) !== "—" && <QualityStars value={p.quality!} />}
         </div>
       ),
     ],
-    [text(locale, "Difficulty", "难度"), (p) => <Score value={p.difficulty} />],
+    [
+      text(locale, "Difficulty", "难度"),
+      (p) => <Score kind="difficulty" value={p.difficulty} />,
+    ],
     [
       text(locale, "Would take again", "愿意再选"),
       (p) => (
-        <strong className="text-course-title text-[#145e55]">
+        <strong
+          style={ratingPaint("again", percentage(p.wouldTakeAgain) !== "—")}
+          className="text-course-title text-[var(--rating-ink)]"
+        >
           {percentage(p.wouldTakeAgain)}
         </strong>
       ),
@@ -350,11 +357,22 @@ function ComparisonTable({
   );
 }
 
-function Score({ value }: { value: number | null }) {
+function Score({
+  value,
+  kind,
+}: {
+  value: number | null;
+  kind: "RMP" | "difficulty";
+}) {
   const label = rating(value);
   return (
     <span>
-      <strong className="text-course-title">{label}</strong>
+      <strong
+        style={ratingPaint(kind, label !== "—")}
+        className="text-course-title text-[var(--rating-ink)]"
+      >
+        {label}
+      </strong>
       {label !== "—" && (
         <span className="text-meta text-muted-foreground"> /5</span>
       )}

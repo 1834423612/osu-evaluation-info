@@ -2,7 +2,7 @@
 import { debugServiceControlled } from "@/lib/debug/services";
 import { useEffect, useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
-import { RmpFeedbackTag } from "./feedback-tag";
+import { feedbackPaint, RmpFeedbackTag } from "./feedback-tag";
 import { feedbackTagTone, type FeedbackTone } from "@/lib/rmp/insights";
 import { text, type Locale } from "@/lib/i18n";
 import {
@@ -451,7 +451,8 @@ export function RmpWordCloud({
               <span
                 key={tone}
                 data-mention-tone={tone}
-                className="whitespace-nowrap tabular-nums data-[mention-tone=concern]:text-rose-800 data-[mention-tone=mixed]:text-amber-800 data-[mention-tone=praise]:text-emerald-800"
+                style={feedbackPaint(tone)}
+                className="whitespace-nowrap text-[var(--rating-ink)] tabular-nums"
               >
                 {text(locale, ...toneLabels[tone])} {mentions[tone]}
               </span>

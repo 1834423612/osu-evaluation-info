@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { SSLECourseRibbon } from "@/components/ssle/course-notice";
 import { getSSLECourseNotice } from "@/lib/calendar/ssle-lifecycle";
 import { useSSLECourse } from "@/components/ssle/provider";
@@ -539,7 +540,10 @@ export function CourseCard({
         official={
           <button
             type="button"
-            className="rating-trigger group grid w-full min-w-0 gap-1 rounded-r-md border-l-[3px] border-[#35867d] bg-[#eef8f4] px-3 py-2 text-left text-[#175851] transition-colors hover:bg-[#dff2eb] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring @min-[62rem]/course:grid-cols-[auto_minmax(0,1fr)] @min-[62rem]/course:items-center @min-[62rem]/course:gap-x-3"
+            style={ratingPaint(
+              current.evaluation?.primary?.instrument ?? "missing",
+            )}
+            className="rating-trigger group grid w-full min-w-0 gap-1 rounded-r-md border-l-[3px] border-[var(--rating-fill)] bg-[var(--rating-soft)] px-3 py-2 text-left text-[var(--rating-ink)] transition-colors hover:bg-[color-mix(in_srgb,var(--rating-fill)_8%,var(--rating-soft))] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring @min-[62rem]/course:grid-cols-[auto_minmax(0,1fr)] @min-[62rem]/course:items-center @min-[62rem]/course:gap-x-3"
             onClick={() => openTab("ratings", true, "official")}
             aria-haspopup="dialog"
             aria-controls={tab ? detailId : undefined}
@@ -562,7 +566,7 @@ export function CourseCard({
                 iconify="lucide:chevron-right"
                 size={14}
                 aria-hidden="true"
-                className="rating-detail-link ml-auto text-[#236c60]"
+                className="rating-detail-link ml-auto text-current"
               />
             </span>
             <RatingSummary summary={current.evaluation} locale={locale} />

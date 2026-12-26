@@ -908,15 +908,11 @@ const appearance = `
 .dw-small-score small {
   font-size: 11px;
 }
-.dw-score-rmp {
-  background: var(--dw-blue-soft);
-  color: var(--dw-blue);
+.dw-teacher-scores .dw-small-score {
+  background: var(--rating-soft);
+  color: var(--rating-ink);
 }
-.dw-score-sei,
-.dw-score-ssle {
-  background: var(--dw-green-soft);
-  color: var(--dw-green);
-}
+.dw-small-score[data-tone="unknown"] strong { color: var(--dw-muted); }
 .dw-syllabus-choice-bottom {
   display: flex;
   align-items: center;
@@ -2470,14 +2466,11 @@ const appearance = `
   border-radius: 5px;
   font-size: 0.75rem;
   line-height: 1.125rem;
-  color: var(--we-blue);
-  background: var(--we-blue-soft);
+  color: var(--rating-ink);
+  background: var(--rating-soft);
   white-space: nowrap;
 }
-.we-review-score[data-kind="difficulty"] {
-  color: var(--we-amber);
-  background: var(--we-soft);
-}
+.we-review-score svg { color: var(--rating-line); }
 .we-review-score strong {
   font-size: 0.8125rem;
   font-weight: 650;
@@ -2846,16 +2839,7 @@ const appearance = `
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  color: var(--we-blue);
-}
-.waho-eval .we-mini-rating-amber {
-  color: var(--we-amber);
-}
-.waho-eval .we-mini-official {
-  color: var(--we-green);
-}
-.waho-eval .we-mini-official-sei {
-  color: var(--we-blue);
+  color: var(--rating-ink);
 }
 .waho-eval .we-mini-rating-heading {
   display: flex;
@@ -2893,7 +2877,7 @@ const appearance = `
   display: block;
   height: 5px;
   min-height: 5px;
-  background: var(--we-border);
+  background: var(--rating-soft);
   border-radius: 2px;
   margin: 3px 0;
   overflow: hidden;
@@ -2901,7 +2885,8 @@ const appearance = `
 .waho-eval .we-mini-scale > span {
   display: block;
   height: 100%;
-  background: currentColor;
+  background: var(--rating-fill);
+  box-shadow: inset 0 -1px var(--rating-line);
   border-radius: 2px;
 }
 .waho-eval .we-mini-scale::after {
@@ -2928,6 +2913,7 @@ const appearance = `
   width: 100%;
   height: 28px;
   max-width: 140px;
+  color: var(--rating-line);
   overflow: visible;
 }
 .waho-eval .we-mini-sparkline polyline {
@@ -3051,7 +3037,7 @@ const appearance = `
   white-space: normal;
 }
 .waho-eval .we-review-visible-facts strong {
-  color: var(--we-text);
+  color: var(--rating-ink);
   font-size: 0.8125rem;
   line-height: 1.5;
   white-space: nowrap;
@@ -3060,12 +3046,6 @@ const appearance = `
 .waho-eval .we-review-visible-facts small {
   font-size: 0.6875rem;
   color: var(--we-muted);
-}
-.waho-eval .we-review-visible-facts strong[data-answer="yes"] {
-  color: var(--we-green);
-}
-.waho-eval .we-review-visible-facts strong[data-answer="no"] {
-  color: var(--we-amber);
 }
 .waho-eval .we-review-host-translation {
   min-width: 0;
@@ -3406,14 +3386,15 @@ const appearance = `
   height: 3px;
   overflow: hidden;
   border-radius: 2px;
-  background: var(--dw-line);
+  background: color-mix(in srgb, var(--rating-ink) 12%, transparent);
 }
 .dw-section-meetings > .dw-meeting + .dw-meeting-dates { margin-top: -8px; }
 .dw-week-strip.w-47 { width: min(100%, 11.75rem) !important; }
 .dw-score-meter i {
   display: block;
   height: 100%;
-  background: currentColor;
+  background: var(--rating-fill);
+  box-shadow: inset 0 -1px var(--rating-line);
 }
 .dw-syllabus-meetings > span {
   white-space: normal;

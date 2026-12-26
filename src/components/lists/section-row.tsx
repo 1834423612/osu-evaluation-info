@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -88,6 +89,7 @@ function Rating({
         }}
         spacing={1}
         onPointerLeave={() => setOver(0)}
+        style={ratingPaint("star")}
         className="min-w-0 flex-nowrap gap-0"
       >
         {[1, 2, 3, 4, 5].map((score) => {
@@ -112,7 +114,7 @@ function Rating({
                 iconify="lucide:star"
                 className={
                   fill
-                    ? "size-[21px] text-[#9c5b06] [&_path]:fill-[#f5bb4c]"
+                    ? "size-[21px] text-[var(--rating-line)] [&_path]:fill-[var(--rating-fill)]"
                     : "size-[21px] text-zinc-500"
                 }
               />

@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -89,7 +90,8 @@ export function RmpCoursePreview({
         >
           <Iconify
             iconify="lucide:message-square-text"
-            className="text-[#68489a]"
+            style={ratingPaint("RMP")}
+            className="text-[var(--rating-fill)]"
             size={16}
             aria-hidden="true"
           />
@@ -131,6 +133,7 @@ export function RmpCoursePreview({
               {typeof insight.quality === "number" &&
                 insight.qualityCount > 0 && (
                   <RmpMetric
+                    kind="RMP"
                     label={text(locale, "Quality", "教学质量")}
                     value={insight.quality}
                     shared={shareSample}
@@ -141,6 +144,7 @@ export function RmpCoursePreview({
                 )}
               {difficulty !== null && insight.difficultyCount > 0 && (
                 <RmpMetric
+                  kind="difficulty"
                   label={text(locale, "Difficulty", "课程难度")}
                   value={difficulty}
                   shared={shareSample}
@@ -204,6 +208,7 @@ export function RmpCoursePreview({
 }
 
 function RmpMetric({
+  kind,
   label,
   value,
   shared,
@@ -211,6 +216,7 @@ function RmpMetric({
   locale,
   period,
 }: {
+  kind: "RMP" | "difficulty";
   label: string;
   value: number;
   shared: boolean;
@@ -228,13 +234,23 @@ function RmpMetric({
       ? text(locale, "all-time · May be outdated", "历史 · 可能过时")
       : text(locale, "2 years", "近两年");
   return (
-    <div data-period={period} className="grid min-w-0 gap-0.5">
-      <p className="flex flex-wrap items-baseline gap-1 text-meta">
+    <div
+      data-period={period}
+      style={ratingPaint(kind)}
+      className="grid min-w-0 gap-0.5"
+    >
+      <p className="relative flex flex-wrap items-baseline gap-1 overflow-hidden rounded-md bg-[var(--rating-soft)] px-1.5 pb-0.5 text-meta text-[var(--rating-ink)]">
         <span className="font-medium">{label}</span>
-        <strong className="text-card-title text-[#543681] tabular-nums">
+        <strong className="text-card-title text-[var(--rating-ink)] tabular-nums">
           {value.toFixed(1)}
         </strong>
         <span className="text-muted-foreground">/ 5</span>
+        <span
+          aria-hidden="true"
+          data-rating-fill=""
+          className="absolute bottom-0 left-0 h-0.5 rounded-full bg-[var(--rating-fill)]"
+          style={{ width: Math.min(100, Math.max(0, value * 20)) + "%" }}
+        />
       </p>
       {!shared && (
         <p className="text-meta text-muted-foreground">

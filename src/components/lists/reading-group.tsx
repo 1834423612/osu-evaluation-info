@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { useId, useState } from "react";
 import { Sheet, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,10 @@ function Item({
         headingId={headingId}
       >
         {score && (
-          <span className="inline-flex items-center gap-1 text-meta font-semibold tabular-nums">
+          <span
+            style={ratingPaint("star")}
+            className="inline-flex items-center gap-1 text-meta font-semibold tabular-nums"
+          >
             <span className="sr-only">{t("Creator rating", "作者评分")}</span>
             <span className="hidden gap-0.5 @lg/entries:flex" aria-hidden>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -107,8 +111,8 @@ function Item({
                   iconify="lucide:star"
                   className={
                     n <= score
-                      ? "text-[#ac670d] [&_path]:fill-[#eda12b]"
-                      : "text-[#948c80]"
+                      ? "text-[var(--rating-line)] [&_path]:fill-[var(--rating-fill)]"
+                      : "text-slate-500"
                   }
                   size={16}
                 />
@@ -116,7 +120,7 @@ function Item({
             </span>
             <Iconify
               iconify="lucide:star"
-              className="text-[#ac670d] @lg/entries:hidden [&_path]:fill-[#eda12b]"
+              className="text-[var(--rating-line)] @lg/entries:hidden [&_path]:fill-[var(--rating-fill)]"
               size={16}
             />
             <span className="@lg/entries:sr-only">{score}/5</span>

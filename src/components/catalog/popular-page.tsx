@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { TermCampusContext } from "@/components/ui/campus-label";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
@@ -152,7 +153,10 @@ function DiscoveryRow({
         {metric ? (
           <>
             <span>
-              <strong className="text-lg font-semibold text-[#175851]">
+              <strong
+                style={ratingPaint(metric.instrument)}
+                className="rounded-md bg-[var(--rating-soft)] px-1 text-lg font-semibold text-[var(--rating-ink)]"
+              >
                 {metric.score.toFixed(2)}
               </strong>{" "}
               / 5 · {metric.instrument}
@@ -177,14 +181,20 @@ function DiscoveryRow({
             <>
               <span>
                 RMP · {t("Quality", "质量")}{" "}
-                <b className="text-foreground">
+                <b
+                  style={ratingPaint("RMP", peer.quality != null)}
+                  className="text-[var(--rating-ink)]"
+                >
                   {peer.quality?.toFixed(1) ?? "—"}
                 </b>{" "}
                 ({peer.reviews})
               </span>
               <span>
                 {t("Difficulty", "难度")}{" "}
-                <b className="text-foreground">
+                <b
+                  style={ratingPaint("difficulty", peer.difficulty != null)}
+                  className="text-[var(--rating-ink)]"
+                >
                   {peer.difficulty?.toFixed(1) ?? "—"}
                 </b>{" "}
                 ({peer.reports}) · {t("2 years", "近两年")}

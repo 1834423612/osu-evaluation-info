@@ -1,4 +1,5 @@
 "use client";
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { Button } from "@/components/ui/button";
 import { CampusLabel } from "@/components/ui/campus-label";
 import {
@@ -178,7 +179,12 @@ function TrendChart({
   }, []);
   if (points.length === 0) return null;
   return (
-    <div className="min-w-0" ref={chartRef} data-chart>
+    <div
+      className="min-w-0"
+      ref={chartRef}
+      data-chart
+      style={ratingPaint(metric.instrument)}
+    >
       <svg
         className="block h-43 w-full [touch-action:pan-y] overflow-visible"
         viewBox={`0 0 ${width} ${height}`}
@@ -227,7 +233,7 @@ function TrendChart({
         {points.length > 1 ? (
           <polyline
             points={line}
-            className="[fill:none] [stroke:var(--primary)] [stroke-width:2] [stroke-linecap:round] [stroke-linejoin:round]"
+            className="[fill:none] [stroke:var(--rating-line)] [stroke-width:2] [stroke-linecap:round] [stroke-linejoin:round]"
             aria-hidden="true"
           />
         ) : null}
@@ -239,33 +245,33 @@ function TrendChart({
               width={Math.min(24, width - right - Math.max(left, activeX - 12))}
               height={plotHeight}
               rx="5"
-              className="[fill:color-mix(in_srgb,_var(--primary)_5%,_transparent)]"
+              className="[fill:color-mix(in_srgb,_var(--rating-line)_5%,_transparent)]"
             />
             <line
               x1={activeX}
               x2={activeX}
               y1={top}
               y2={height - bottom + 5}
-              className="[stroke:var(--ring)] [stroke-width:1.25] [stroke-dasharray:4_4] [stroke-linecap:round]"
+              className="[stroke:var(--rating-line)] [stroke-width:1.25] [stroke-dasharray:4_4] [stroke-linecap:round]"
             />
             <line
               x1={left}
               x2={width - right}
               y1={activeY}
               y2={activeY}
-              className="[stroke:var(--ring)] [stroke-width:0.8] opacity-[0.7] [stroke-dasharray:2_5]"
+              className="[stroke:var(--rating-line)] [stroke-width:0.8] opacity-[0.7] [stroke-dasharray:2_5]"
             />
             <circle
               cx={activeX}
               cy={activeY}
               r="8"
-              className="[fill:color-mix(in_srgb,_var(--primary)_12%,_transparent)] [stroke:color-mix(in_srgb,_var(--primary)_22%,_transparent)] [stroke-width:1]"
+              className="[fill:color-mix(in_srgb,_var(--rating-line)_12%,_transparent)] [stroke:color-mix(in_srgb,_var(--rating-line)_22%,_transparent)] [stroke-width:1]"
             />
             <circle
               cx={activeX}
               cy={height - bottom}
               r="3"
-              className="[fill:var(--primary)] [stroke:white] [stroke-width:1.5]"
+              className="[fill:var(--rating-line)] [stroke:white] [stroke-width:1.5]"
             />
           </g>
         ) : null}
@@ -345,7 +351,7 @@ function TrendChart({
                 cx={pointX}
                 cy={pointY}
                 r={activePoint === index ? 4.5 : 3.5}
-                className={`pointer-events-none [fill:var(--primary)] [stroke:var(--surface,_#fff)] [stroke-width:1.5] ${activePoint === index ? "[fill:var(--primary)] [stroke:#fff] [stroke-width:2]" : ""}`}
+                className={`pointer-events-none [fill:var(--rating-fill)] [stroke:var(--surface,_#fff)] [stroke-width:1.5] ${activePoint === index ? "[fill:var(--rating-fill)] [stroke:#fff] [stroke-width:2]" : ""}`}
                 pointerEvents="none"
                 aria-hidden="true"
               />
@@ -370,7 +376,7 @@ function TrendChart({
                           ? "end"
                           : "middle"
                   }
-                  className={`[fill:var(--muted)] [font-family:inherit] text-meta ${activePoint === index ? "[fill:var(--primary)] font-bold" : ""}`}
+                  className={`[fill:var(--muted)] [font-family:inherit] text-meta ${activePoint === index ? "[fill:var(--rating-ink)] font-bold" : ""}`}
                   pointerEvents="none"
                   aria-hidden="true"
                 >
@@ -384,7 +390,7 @@ function TrendChart({
         {active ? (
           <g pointerEvents="none" aria-hidden="true" data-trend-tooltip>
             <rect
-              className="[fill:var(--ink)] [stroke:var(--secondary-foreground)] [stroke-width:1] [filter:drop-shadow(_0_4px_7px_color-mix(in_srgb,_var(--ink)_25%,_transparent)_)]"
+              className="[fill:var(--rating-soft)] [stroke:var(--rating-line)] [stroke-width:1] [filter:drop-shadow(_0_4px_7px_color-mix(in_srgb,_var(--ink)_25%,_transparent)_)]"
               x={tooltipX}
               y={tooltipY}
               width={tooltipWidth}
@@ -392,14 +398,14 @@ function TrendChart({
               rx="9"
             />
             <text
-              className="[fill:white] [font-family:inherit] text-meta font-semibold"
+              className="[fill:var(--rating-ink)] [font-family:inherit] text-meta font-semibold"
               x={tooltipX + 11}
               y={tooltipY + 18}
             >
               {active.term} · {active.score.toFixed(2)} / 5
             </text>
             <text
-              className="[fill:white] [font-family:inherit] text-meta font-semibold"
+              className="[fill:var(--rating-ink)] [font-family:inherit] text-meta font-semibold"
               x={tooltipX + 11}
               y={tooltipY + 35}
             >
@@ -408,7 +414,7 @@ function TrendChart({
             <text
               x={tooltipX + 11}
               y={tooltipY + 50}
-              className="ui-components-evaluations-evaluation-panel-pointTooltipDetail [fill:var(--line)] [font-family:inherit] text-meta font-medium"
+              className="ui-components-evaluations-evaluation-panel-pointTooltipDetail [fill:var(--rating-ink)] [font-family:inherit] text-meta font-medium"
             >
               {labels.responseRateShort}:{" "}
               {active.responseRate === null
@@ -532,6 +538,7 @@ function OfficialMiniScore({
     .join("; ");
   return (
     <span
+      style={ratingPaint(instrument, !!metric)}
       className={`we-mini-official we-mini-official-${instrument.toLowerCase()}`}
     >
       <span className="we-mini-rating-heading">
@@ -648,7 +655,16 @@ function SurveySummary({
   return (
     <>
       <div className="we-summary-scope">
-        <span className="we-survey-badge">{metric.instrument}</span>
+        <span
+          style={{
+            ...ratingPaint(metric.instrument),
+            color: "var(--rating-ink)",
+            background: "var(--rating-soft)",
+          }}
+          className="we-survey-badge"
+        >
+          {metric.instrument}
+        </span>
         {labels[metric.instrument]}
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-x-4 gap-y-3">
@@ -707,17 +723,33 @@ function SurveyStat({
   tone?: ScoreTone;
 }) {
   return (
-    <div className="we-stat we-stat-green">
+    <div
+      className="we-stat"
+      style={
+        tone
+          ? ratingPaint(
+              tone === "high"
+                ? "SSLE"
+                : tone === "middle"
+                  ? "difficulty"
+                  : "caution",
+            )
+          : undefined
+      }
+    >
       <span className="we-stat-label">
-        <Iconify iconify={`lucide:${icon}`} size={15} aria-hidden="true" />
+        <Iconify
+          iconify={`lucide:${icon}`}
+          className="text-[var(--rating-line)]"
+          size={15}
+          aria-hidden="true"
+        />
         {label}
       </span>
       <div
         className={cn(
           "we-stat-number whitespace-nowrap",
-          tone === "high" && "text-[var(--we-green)]",
-          tone === "middle" && "text-[var(--we-amber)]",
-          tone === "low" && "text-[var(--we-brand)]",
+          tone && "text-[var(--rating-ink)]",
         )}
         data-score-tone={tone}
       >
@@ -935,7 +967,8 @@ export function EvaluationPanel({
         </div>
       </div>
       <section
-        className="border-t-2 border-[var(--we-border)] pt-3 data-[score-tone=high]:border-[var(--we-green)] data-[score-tone=low]:border-[var(--we-brand)] data-[score-tone=middle]:border-[var(--we-amber)]"
+        style={detailMetric ? ratingPaint(detailMetric.instrument) : undefined}
+        className="border-t-2 border-[var(--rating-fill,var(--we-border))] pt-3"
         data-score-tone={tone}
         data-official-course-summary={selectedKey ? undefined : true}
         data-official-instructor={selectedKey ?? undefined}

@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { cn } from "@/lib/utils";
 import {
   CircleHelp,
@@ -55,7 +56,16 @@ export function EvaluationSignalLabel({
         : CircleHelp;
   return (
     <span
-      className="filter-match-count inline-flex items-center gap-1 text-meta leading-[1.5] font-medium text-muted-foreground [&[data-signal='caution']]:[color:#b63f31] [&[data-signal='mixed']]:text-secondary-foreground [&[data-signal='positive']]:[color:var(--positive,_#35704a)]"
+      style={ratingPaint(
+        signal === "positive"
+          ? "SSLE"
+          : signal === "mixed"
+            ? "difficulty"
+            : signal === "caution"
+              ? "caution"
+              : "missing",
+      )}
+      className="filter-match-count inline-flex items-center gap-1 rounded-md bg-[var(--rating-soft)] px-1.5 text-meta leading-[1.5] font-medium text-[var(--rating-ink)]"
       data-signal={signal}
     >
       <Icon size={13} aria-hidden="true" />
@@ -114,14 +124,17 @@ export function RatingSummary({
       )}
     >
       <span
-        className="inline-flex items-baseline gap-1"
+        style={ratingPaint(metric.instrument)}
+        className="inline-flex items-baseline gap-1 text-[var(--rating-ink)]"
         title={labels.weighting}
       >
         <strong className="text-section-title leading-none font-semibold tabular-nums">
           {metric.score.toFixed(2)}
         </strong>
         <span className="text-muted-foreground">/ 5</span>
-        <span className="ml-1 font-semibold">{metric.instrument}</span>
+        <span className="ml-1 border-b-2 border-[var(--rating-fill)] font-semibold">
+          {metric.instrument}
+        </span>
       </span>
       <span className="text-muted-foreground">
         {metric.responseCount.toLocaleString(

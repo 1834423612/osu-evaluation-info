@@ -1,5 +1,6 @@
 "use client";
 
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -229,11 +230,24 @@ export function RmpProfilePage({
                   <p className="my-2 flex flex-wrap gap-x-4 gap-y-1 text-control tabular-nums">
                     <span>
                       {text(locale, "Quality", "综合")}{" "}
-                      <b>{rating(selected.quality)}</b>
+                      <b
+                        style={ratingPaint("RMP", selected.quality != null)}
+                        className="text-[var(--rating-ink)]"
+                      >
+                        {rating(selected.quality)}
+                      </b>
                     </span>
                     <span>
                       {text(locale, "Difficulty", "难度")}{" "}
-                      <b>{rating(selected.difficulty)}</b>
+                      <b
+                        style={ratingPaint(
+                          "difficulty",
+                          selected.difficulty != null,
+                        )}
+                        className="text-[var(--rating-ink)]"
+                      >
+                        {rating(selected.difficulty)}
+                      </b>
                     </span>
                     <span className="text-muted-foreground">
                       {text(

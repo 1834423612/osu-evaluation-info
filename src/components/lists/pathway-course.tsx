@@ -1,3 +1,7 @@
+import {
+  officialRatingPaint,
+  ratingPaint,
+} from "@/lib/evaluations/rating-palette";
 import { type ReactElement } from "react";
 import Link from "next/link";
 import { Iconify } from "@/components/ui/icons";
@@ -119,9 +123,13 @@ function CourseRecord({ period, item, locale, data }: Props) {
           </p>
         )}
         {metrics.map((m) => (
-          <div key={m.instrument} className="mt-3">
+          <div
+            style={officialRatingPaint(m.instrument)}
+            key={m.instrument}
+            className="mt-3"
+          >
             <div className="flex flex-wrap items-center justify-between gap-x-2">
-              <strong>
+              <strong className="text-[var(--rating-ink)]">
                 {m.instrument} · {m.score}/5
               </strong>
               <span className="text-meta text-slate-600">
@@ -130,11 +138,11 @@ function CourseRecord({ period, item, locale, data }: Props) {
               </span>
             </div>
             <div
-              className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100"
+              className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--rating-soft)]"
               aria-hidden="true"
             >
               <div
-                className="h-full rounded-full bg-[#2cae98]"
+                className="h-full rounded-full bg-[var(--rating-fill)] shadow-[inset_0_-1px_var(--rating-line)]"
                 style={{ width: 20 * m.score + "%" }}
               />
             </div>
@@ -142,7 +150,10 @@ function CourseRecord({ period, item, locale, data }: Props) {
         ))}
       </div>
       {peer && (
-        <div className="rounded-xl bg-[#fff4e4] p-3 text-amber-950">
+        <div
+          style={ratingPaint("difficulty")}
+          className="rounded-xl bg-[var(--rating-soft)] p-3 text-[var(--rating-ink)]"
+        >
           <h3 className="font-semibold">
             {t("RMP difficulty", "RMP 难度")} · {peer.difficulty}/5
           </h3>
@@ -371,7 +382,12 @@ export function PathwayCourse(props: Props) {
         <p className="mx-2 mb-2 rounded-lg bg-[#fff5de] px-2 py-1.5 text-meta wrap-anywhere whitespace-pre-wrap text-[#62421b]">
           {props.annotation.score && (
             <strong className="mr-2 inline-flex items-center gap-1">
-              <Iconify iconify="lucide:star" size={14} />
+              <Iconify
+                iconify="lucide:star"
+                size={14}
+                style={ratingPaint("star")}
+                className="text-[var(--rating-line)] [&_path]:fill-[var(--rating-fill)]"
+              />
               {props.annotation.score} / 5
             </strong>
           )}

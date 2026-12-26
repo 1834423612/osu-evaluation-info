@@ -351,7 +351,7 @@ function InstructorScores({
             ? instructor.recentQualityCount
             : instructor.historicalQualityCount
         }
-        tone="blue"
+        kind="RMP"
         locale={locale}
       />
       <MiniRatingScale
@@ -364,7 +364,7 @@ function InstructorScores({
             ? instructor.recentDifficultyCount
             : instructor.historicalDifficultyCount
         }
-        tone="amber"
+        kind="difficulty"
         locale={locale}
       />
     </span>

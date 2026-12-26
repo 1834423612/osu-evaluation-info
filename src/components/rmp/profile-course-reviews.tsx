@@ -1,3 +1,4 @@
+import { ratingPaint } from "@/lib/evaluations/rating-palette";
 import { useId, useState } from "react";
 import Link from "next/link";
 import { Iconify } from "@/components/ui/icons";
@@ -77,8 +78,18 @@ export function ProfileCourseReviews({
                   </button>
                 </th>
                 <td className="text-right">{count}</td>
-                <td className="text-right">{formatRmpRating(quality)}</td>
-                <td className="text-right">{formatRmpRating(difficulty)}</td>
+                <td
+                  style={ratingPaint("RMP", quality != null)}
+                  className="text-right font-semibold text-[var(--rating-ink)]"
+                >
+                  {formatRmpRating(quality)}
+                </td>
+                <td
+                  style={ratingPaint("difficulty", difficulty != null)}
+                  className="text-right font-semibold text-[var(--rating-ink)]"
+                >
+                  {formatRmpRating(difficulty)}
+                </td>
               </tr>
             ))}
           </tbody>
