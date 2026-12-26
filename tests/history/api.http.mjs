@@ -60,6 +60,9 @@ test("eight autumn records with distinct grade, enrollment and schedule evidence
     (o) => o.term.endsWith("8") && o.term >= "1198" && o.term <= "1268",
   );
   assert.equal(fall.length, 8);
+  assert.equal(m.courses[0].coverage.terms, m.courses[0].observations.length);
+  assert.ok(m.courses[0].coverage.first <= "1198");
+  assert.ok(m.courses[0].coverage.last >= "1268");
   assert.deepEqual(
     fall
       .filter((o) => o.gradeSections)

@@ -57,6 +57,12 @@ export type HistoryDetail = HistoryObservation & {
 export type HistoryCourse<T extends HistoryObservation = HistoryObservation> = {
   code: string;
   identity: "matched" | "unknown" | "conflict";
+  coverage?: { terms: number; first: string; last: string };
+  missingReason?:
+    | "identity_conflict"
+    | "unverified_identity"
+    | "unknown_at_cutoff"
+    | "no_observations";
   observations: T[];
 };
 export type OfferingHistory<T extends HistoryObservation = HistoryObservation> =

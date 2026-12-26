@@ -24,6 +24,8 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
  UPDATE publication SET revision=1;
  ALTER VIEW published_sections RENAME TO original_sections;
  CREATE TABLE published_sections AS TABLE original_sections WITH NO DATA;
+ ALTER VIEW catalog_heads RENAME TO original_heads;
+ CREATE VIEW catalog_heads AS SELECT '1268'::text term_code,'00000000-0000-0000-0000-000000000001'::uuid run_id;
  ALTER VIEW active_evaluations RENAME TO original_active;
  CREATE TABLE active_evaluations AS TABLE original_active WITH NO DATA;`);
     assert.equal((await load())[0].marks.E, 0);
@@ -45,9 +47,16 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     await sql("DELETE FROM active_evaluations");
     assert.equal((await load())[0].evalSections, 0);
     await sql(
-      "INSERT INTO published_sections VALUES (1268,'010101','MNS','TEST','0110.02H','21','3','UGRD',false)",
+      "INSERT INTO published_sections VALUES (1268,'010101','MNS','TEST','0110.02H','21','3','UGRD',false,'1268','00000000-0000-0000-0000-000000000001')",
     );
     assert.equal((await load())[0].catalogSections, 1);
+    await sql(
+      "UPDATE published_sections SET last_seen_run='00000000-0000-0000-0000-000000000002'",
+    );
+    assert.equal((await load())[0].catalogSections, 0);
+    await sql(
+      "UPDATE published_sections SET last_seen_run='00000000-0000-0000-0000-000000000001'",
+    );
     await sql("UPDATE published_sections SET cancelled=true");
     assert.equal((await load())[0].evidence, "cancelled");
     await sql("UPDATE published_sections SET catalog='0110'");

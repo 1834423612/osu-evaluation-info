@@ -1,7 +1,6 @@
 -- Mirrors FIND_CATALOG_SNAPSHOT_SQL with an additional archive membership
 -- check. Resolve heads before accessing either hot rows or packed archives.
-CREATE OR REPLACE VIEW __HISTORY__.published_sections AS
-WITH heads AS MATERIALIZED (
+CREATE OR REPLACE VIEW __HISTORY__.catalog_heads AS
   SELECT a.term_code,a.run_id
   FROM osu_catalog.term_archives a
   JOIN LATERAL (
@@ -12,8 +11,9 @@ WITH heads AS MATERIALIZED (
       AND r.terms ? a.term_code
     ORDER BY v.published_at DESC, r.id DESC LIMIT 1
   ) current_head ON current_head.id=a.run_id
-  WHERE a.term_code ~ '^1[0-9]{2}[248]$'
-)
+  WHERE a.term_code ~ '^1[0-9]{2}[248]$';
+CREATE OR REPLACE VIEW __HISTORY__.published_sections AS
+WITH heads AS MATERIALIZED (SELECT * FROM __HISTORY__.catalog_heads)
 SELECT h.term_code::int strm, s.class_number::text class_number,
  s.campus_code campus, s.subject, s.catalog_number catalog,
  s.course_id::text course_id,s.offering_number::text offering,
@@ -22,7 +22,8 @@ SELECT h.term_code::int strm, s.class_number::text class_number,
    WHEN 'Professional' THEN 'PROF' WHEN 'Law' THEN 'LAW' END) career,
  (lower(coalesce(s.data->>'classStatus','')) IN ('cancelled','canceled','c')
  OR lower(coalesce(s.data->>'status','')) IN ('cancelled','canceled','c')
- OR lower(coalesce(s.data->>'enrollmentStatus','')) IN ('cancelled','canceled')) cancelled
+ OR lower(coalesce(s.data->>'enrollmentStatus','')) IN ('cancelled','canceled')) cancelled,
+ s.term_code,s.last_seen_run
 FROM heads h JOIN osu_catalog.section_snapshots s
  ON s.term_code=h.term_code AND s.last_seen_run=h.run_id
 WHERE s.campus_code IN ('MNS','MRN','LMA','WST','NWK','COL')

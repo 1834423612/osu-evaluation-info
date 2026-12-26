@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { stockSql } from "../../src/lib/history/history-sql.ts";
 import { startSandbox } from "../../scripts/dev-db/start.mjs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,6 +42,22 @@ test("only accepted generations and active, unambiguous section identities contr
         .replaceAll("__HISTORY__.", "pg_temp.")
         .replaceAll("CREATE OR REPLACE VIEW pg_temp.", "CREATE TEMP VIEW ");
     await c.query(sql("db/schemas/history-stock.sql"));
+    await c.query(
+      "ALTER TABLE section RENAME TO eval_section; CREATE TEMP VIEW section AS TABLE incoming_section",
+    );
+    const inputs = [["TEST 1100"], "MNS", 1002, 1998];
+    const current = async () =>
+      (await c.query(stockSql("pg_temp"), inputs)).rows.filter(
+        (r) => r.kind === "catalog",
+      );
+    const baseline = await current();
+    assert(baseline.length);
+    await c.query(
+      "UPDATE snapshot_versions SET published_at=now()+interval '1 hour'",
+    );
+    assert.deepEqual(await current(), []);
+    await c.query("UPDATE snapshot_versions SET published_at=now()");
+    assert.deepEqual(await current(), baseline);
     const result = (await c.query(sql("scripts/history/reuse.sql"))).rows;
     assert.equal(result.length, 12);
     const rows = result

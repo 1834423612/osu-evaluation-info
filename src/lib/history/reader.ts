@@ -207,12 +207,22 @@ function forCourse(
           r.course_id !== identity.courseId || r.offering !== identity.offering,
       ))
   )
-    return { code, identity: "conflict", observations: [] };
+    return {
+      code,
+      identity: "conflict",
+      observations: [],
+      missingReason: "identity_conflict",
+    };
   const matched =
     !!identity && !!q.career && anchors.size === 1 && careers.has(q.career);
   // Package-only codes may be inspected, but must never establish eligibility.
   if (identity && !matched)
-    return { code, identity: "unknown", observations: [] };
+    return {
+      code,
+      identity: "unknown",
+      observations: [],
+      missingReason: "unverified_identity",
+    };
   const disputed = new Set(
     stock.filter((x) => x.kind === "conflict").map((x) => x.term),
   );
@@ -243,15 +253,25 @@ function forCourse(
           (x) => x.term === term && x.kind === "conflict",
         ).length;
     }
-  const observations = [...terms.values()].sort((a, b) =>
-    b.term.localeCompare(a.term),
-  );
+  const observations = [...terms.values()]
+    .filter((r) => !q.latestBefore || r.term < q.latestBefore)
+    .sort((a, b) => b.term.localeCompare(a.term));
   return {
     code,
     identity: matched ? "matched" : "unknown",
-    observations: q.latestBefore
-      ? observations.filter((r) => r.term < q.latestBefore!).slice(0, 1)
-      : observations,
+    coverage: observations.length
+      ? {
+          terms: observations.length,
+          first: observations.at(-1)!.term,
+          last: observations[0].term,
+        }
+      : undefined,
+    missingReason: observations.length
+      ? undefined
+      : disputed.size
+        ? "identity_conflict"
+        : "no_observations",
+    observations: q.latestBefore ? observations.slice(0, 1) : observations,
   };
 }
 
@@ -311,6 +331,7 @@ export async function readOfferingHistory(
         courses: codes.map((code) => ({
           code,
           identity: "unknown",
+          missingReason: "unknown_at_cutoff",
           observations: [],
         })),
       };

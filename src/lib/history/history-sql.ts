@@ -7,22 +7,30 @@ const requested = `WITH wanted AS MATERIALIZED (
 const match = `x.campus=$2 AND x.subject=w.subject AND x.catalog=w.catalog
  AND x.strm BETWEEN $3::int AND $4::int`;
 export function stockSql(schema: string) {
+  // Correlate both lookups with the physical snapshot keys. Joining the
+  // expanded UNION before filtering can scan every old publication.
   return (
     requested +
     `
- ,keys AS MATERIALIZED (
+ ,heads AS MATERIALIZED (
+ SELECT term_code,run_id FROM ${schema}.catalog_heads WHERE term_code::int BETWEEN $3 AND $4
+ ),keys AS MATERIALIZED (
  SELECT x.strm,x.class_number,x.subject,x.catalog,x.campus
  FROM wanted w JOIN ${schema}.section x ON ${match}
  ), live AS MATERIALIZED (
- SELECT strm,class_number,campus,subject,catalog FROM ${schema}.published_sections
- WHERE strm BETWEEN $3 AND $4 AND (class_number IN (SELECT class_number FROM keys)) IS TRUE
+ SELECT c.strm,c.class_number,c.campus,c.subject,c.catalog FROM keys k
+ JOIN heads a ON a.term_code=k.strm::text
+ CROSS JOIN LATERAL (SELECT * FROM ${schema}.published_sections s
+ WHERE s.term_code=a.term_code AND s.last_seen_run=a.run_id AND s.class_number=k.class_number OFFSET 0) c
  UNION ALL SELECT strm,class_number,campus,subject,catalog FROM ${schema}.active_evaluations
- WHERE strm BETWEEN $3 AND $4 AND (class_number IN (SELECT class_number FROM keys)) IS TRUE
+ WHERE strm BETWEEN $3 AND $4 AND ((strm,class_number) IN (SELECT strm,class_number FROM keys)) IS TRUE
  )
  SELECT c.subject||' '||c.catalog code,strm::text term,'catalog' kind,
  course_id,offering,career,bool_and(cancelled) cancelled,count(DISTINCT class_number)::int n,NULL::text disputed_key
- FROM wanted w JOIN ${schema}.published_sections c ON c.subject=w.subject AND c.catalog=w.catalog
- WHERE c.campus=$2 AND c.strm BETWEEN $3 AND $4
+ FROM wanted w CROSS JOIN heads a
+ CROSS JOIN LATERAL (SELECT * FROM ${schema}.published_sections s
+ WHERE s.term_code=a.term_code AND s.last_seen_run=a.run_id
+ AND s.subject=w.subject AND s.catalog=w.catalog AND s.campus=$2 OFFSET 0) c
  GROUP BY c.subject,c.catalog,strm,course_id,offering,career
  UNION ALL SELECT e.subject||' '||e.catalog,strm::text,'evaluation',NULL,NULL,NULL,false,
  count(DISTINCT class_number)::int,NULL FROM wanted w JOIN ${schema}.active_evaluations e
