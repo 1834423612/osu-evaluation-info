@@ -44,6 +44,26 @@ export function hasHistoryConflict(course: HistoryCourse) {
   );
 }
 
+function courseScopeDescription(locale: Locale) {
+  return text(
+    locale,
+    "Records combine offering numbers by campus and course code, without separating undergraduate and graduate students.",
+    "按校区和课号统计，包含不同开课编号，未区分本科和研究生。",
+  );
+}
+
+export function HistoryScopeNote({ locale }: { locale: Locale }) {
+  return (
+    <p
+      data-history-code-scope=""
+      className="flex items-start gap-1.5 text-meta text-muted-foreground"
+    >
+      <Iconify iconify="lucide:info" size={15} className="mt-0.5 shrink-0" />
+      {courseScopeDescription(locale)}
+    </p>
+  );
+}
+
 type Request<T extends HistoryObservation> = (
   campus: HistoryCampus,
   code: string,
@@ -106,10 +126,18 @@ export function HistoryPreview({
           )
           .sort((a, b) => b.term.localeCompare(a.term))[0]
       : undefined;
+  const scope =
+    latest &&
+    record &&
+    record !== "unavailable" &&
+    record.historyScope === "course_code"
+      ? courseScopeDescription(locale)
+      : undefined;
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
     <Button
       data-history-open={course.id}
+      title={scope}
       variant="ghost"
       size="xs"
       className="h-auto min-h-8 max-w-full flex-wrap gap-x-1.5 gap-y-0.5 px-1 text-meta font-semibold whitespace-normal text-primary"
@@ -127,6 +155,7 @@ export function HistoryPreview({
             {termKey(latest.term)}
           </strong>
           {latest.inferred && t(" · Inferred term", " · 推断学期")}
+          {scope && <span className="sr-only"> · {scope}</span>}
         </span>
       ) : (
         record && (
@@ -134,7 +163,7 @@ export function HistoryPreview({
             {record === "unavailable"
               ? t("Unavailable", "暂不可用")
               : hasHistoryConflict(record)
-                ? t("Check identity", "身份待核")
+                ? t("Records differ", "记录有差异")
                 : t("No earlier records", "未见往年记录")}
           </span>
         )

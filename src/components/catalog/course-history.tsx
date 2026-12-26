@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CampusSelect } from "@/components/ui/campus-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { HistoryCalendar } from "./history-calendar";
+import { HistoryConflict, HistoryConflictReview } from "./history-conflict";
 import {
   useHistorySelection,
   type HistorySelection,
@@ -17,6 +18,7 @@ import { fetchCourseHistory } from "@/lib/history/offerings-client";
 import { text, type Locale } from "@/lib/i18n";
 import {
   hasHistoryConflict,
+  HistoryScopeNote,
   historyKey,
   useCourseHistory,
 } from "./history-preview";
@@ -35,6 +37,7 @@ export default function CourseHistory({
   onEvaluations: () => void;
 }) {
   const { campus: initial, code, career } = historyKey(course);
+  const campusId = useId();
   const selection = useHistorySelection(
     course.id,
     [code, career, initial, course.termCode].join(":"),
@@ -63,6 +66,7 @@ export default function CourseHistory({
           </span>
         </h2>
         <CampusSelect
+          id={campusId}
           locale={locale}
           className="min-h-11"
           aria-label={t("History campus", "历史校区")}
@@ -77,7 +81,7 @@ export default function CourseHistory({
       {campus && (
         <RecordReader
           key={[campus, code, career, strict, attempt].join(":")}
-          {...{ locale, code, campus, career, strict, selection }}
+          {...{ locale, code, campus, campusId, career, strict, selection }}
           retry={() => retry((v) => v + 1)}
           onCatalog={campus === initial ? onCatalog : undefined}
           onEvaluations={campus === initial ? onEvaluations : undefined}
@@ -90,6 +94,7 @@ export default function CourseHistory({
 
 function RecordReader({
   campus,
+  campusId,
   code,
   career,
   locale,
@@ -101,6 +106,7 @@ function RecordReader({
   currentTerm,
 }: {
   campus: HistoryCampus;
+  campusId: string;
   code: string;
   career?: string;
   locale: Locale;
@@ -152,39 +158,50 @@ function RecordReader({
   const conflict = hasHistoryConflict(result);
   return (
     <>
-      {conflict || !result.observations.length ? (
+      {conflict ? (
+        <HistoryConflict
+          {...{ campus, code, locale }}
+          record={result}
+          changeCampus={(next) => {
+            // Keep focus on a control that survives the new campus request.
+            document.getElementById(campusId)?.focus();
+            selection.changeCampus(next);
+          }}
+        />
+      ) : !result.observations.length ? (
         <p
           data-history-empty=""
           role="status"
           className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--dw-line)] bg-[var(--dw-surface)] px-6 py-4 text-center text-muted-foreground"
         >
           <Iconify iconify="lucide:search-x" size={26} />
-          {conflict
-            ? t(
-                "Course identities conflict. Check the course code and academic career before comparing records.",
-                "课程身份有冲突，请先核实课号与学生类型。",
-              )
-            : t(
-                "No matching records here. Try another campus. Missing records do not confirm cancellation.",
-                "此校区未查到匹配记录，可切换校区。缺少记录不代表停开。",
-              )}
+          {t(
+            "No matching records here. Try another campus. Missing records do not confirm cancellation.",
+            "此校区未查到匹配记录，可切换校区。缺少记录不代表停开。",
+          )}
         </p>
       ) : (
-        <TermPicker
-          rows={result.observations}
-          {...{
-            locale,
-            onCatalog,
-            onEvaluations,
-            currentTerm,
-            campus,
-            code,
-            selection,
-          }}
-        />
+        <>
+          {result.historyScope === "course_code" && (
+            <HistoryScopeNote locale={locale} />
+          )}
+          <TermPicker
+            rows={result.observations}
+            {...{
+              locale,
+              onCatalog,
+              onEvaluations,
+              currentTerm,
+              campus,
+              code,
+              selection,
+            }}
+          />
+        </>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-meta text-muted-foreground">
-        {(strict || result.observations.some((r) => r.inferred)) && (
+        {(strict ||
+          (!conflict && result.observations.some((r) => r.inferred))) && (
           <label className="inline-flex min-h-10 cursor-pointer items-center gap-2">
             <Checkbox
               checked={strict}
@@ -328,6 +345,7 @@ function TermPicker({
       {row ? (
         <HistoryObservationView
           row={row}
+          reviewLink={<HistoryConflictReview {...{ campus, code, locale }} />}
           chart={chart({ ...pick, year, season, term: row.term })}
           locale={locale}
           onCatalog={row.term === currentTerm ? onCatalog : undefined}

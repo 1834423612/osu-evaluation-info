@@ -24,6 +24,11 @@ export function AdminMenu({ locale }: { locale: Locale }) {
       label: text(locale, "Review comments", "评论管理"),
     },
     {
+      href: "/admin/history" as Route,
+      icon: "lucide:history",
+      label: text(locale, "Course history review", "历年记录复核"),
+    },
+    {
       href: "/admin/rmp" as Route,
       icon: "lucide:link",
       label: text(locale, "Course & teacher bindings", "课程与教师绑定"),

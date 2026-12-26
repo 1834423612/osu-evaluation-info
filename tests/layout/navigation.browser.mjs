@@ -211,6 +211,7 @@ async function checkAdministrator(locale) {
       [
         "/admin/feedback",
         "/admin/community",
+        "/admin/history",
         "/admin/rmp",
         "/admin/users",
         "/admin/statistics",

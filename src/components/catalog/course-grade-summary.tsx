@@ -11,7 +11,11 @@ import { gradeFill } from "@/lib/history/grade-colors";
 import { gradeSignal } from "@/lib/history/grade-signal";
 import { GradeCue, describeGrade } from "./grade-cue";
 import { gradeMeaning, gradePolicyUrl } from "@/lib/history/grade-labels";
-import type { GradeSummary, HistoryCampus } from "@/lib/history/offerings";
+import type {
+  GradeSummary,
+  HistoryCampus,
+  HistoryCourse,
+} from "@/lib/history/offerings";
 import { fetchCourseSummary } from "@/lib/history/offerings-client";
 import { safeHistoryUrl } from "@/lib/history/source-link";
 import {
@@ -23,6 +27,7 @@ import {
 } from "@/lib/i18n";
 import {
   hasHistoryConflict,
+  HistoryScopeNote,
   historyKey,
   useCourseHistory,
 } from "./history-preview";
@@ -105,17 +110,19 @@ function SummaryRequest({
     row.gradeSummary.term >= term
   )
     return null;
+  const header = { campus, code, locale, historyScope: row.historyScope };
   return (
     <span className="inline-grid w-fit max-w-full min-w-0 grid-cols-[minmax(0,auto)_minmax(1.5rem,3.5rem)_auto] items-center gap-x-1.5 align-middle @max-[26rem]/details:grid-cols-[minmax(0,auto)_minmax(1.5rem,3rem)_auto]">
-      <ReleaseButton {...{ campus, code, locale }} data={row.gradeSummary} />
+      <ReleaseButton {...header} data={row.gradeSummary} />
       {row.gradeSeries && (
-        <OverallButton {...{ campus, code, locale }} series={row.gradeSeries} />
+        <OverallButton {...header} series={row.gradeSeries} />
       )}
     </span>
   );
 }
 
-type Header = Pick<Props, "campus" | "code" | "locale">;
+type Header = Pick<Props, "campus" | "code" | "locale"> &
+  Pick<HistoryCourse, "historyScope">;
 type Overall = NonNullable<ReturnType<typeof overallGrades>> & {
   mode: GradeMode;
   choose: (value: string) => void;
@@ -142,6 +149,7 @@ function ReleaseButton({
   campus,
   code,
   locale,
+  historyScope,
   overall,
 }: Header & { data: GradeSummary; overall?: Overall }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -293,6 +301,11 @@ function ReleaseButton({
               </Button>
             </Popover.Close>
           </div>
+          {historyScope === "course_code" && (
+            <div className="mt-2">
+              <HistoryScopeNote locale={locale} />
+            </div>
+          )}
           {overall && (
             <div
               role="group"

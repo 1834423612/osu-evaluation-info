@@ -35,12 +35,50 @@ await runHistoryScreens(
       sent = Promise.withResolvers();
     const reads = [];
     let disputedOnly = false;
+    let scoped = false;
+    const release = {
+      term: "1248",
+      sections: 1,
+      reported: 20,
+      bands: { A: 5, B: 5, C: 4, D: 3, E: 3 },
+      withdrawals: null,
+      includesW: false,
+      other: null,
+      otherLabels: [],
+      sources: [grade.url],
+    };
+    let admin = false;
+    await page.route("**/api/account/access", (route) =>
+      route.fulfill({
+        json: { admin, development: admin, accountId: null, expiresAt: null },
+      }),
+    );
+    const conflicts = {
+      COL: {
+        conflictReason: "multiple_careers",
+        conflictTerms: [
+          "1248",
+          "1248",
+          "1212",
+          "1208",
+          "1224",
+          "1232",
+          "bad",
+          1242,
+          null,
+        ],
+      },
+      MNS: { conflictReason: "multiple_offerings", conflictTerms: ["1258"] },
+      MRN: { conflictReason: "career_mismatch", conflictTerms: ["1242"] },
+      NWK: { conflictReason: "identity_mismatch", conflictTerms: ["1244"] },
+      WST: { conflictReason: "section_mismatch", conflictTerms: ["1238"] },
+    };
     await page.route("**/api/catalog/history", async (route) => {
       const { campus, codes, detail, excludeInferred } = route
         .request()
         .postDataJSON();
       reads.push({ campus, codes, detail });
-      if (campus === "MRN") {
+      if (!disputedOnly && campus === "MRN") {
         await slow.promise;
         sent.resolve();
       }
@@ -65,6 +103,8 @@ await runHistoryScreens(
               },
             ]
           : [observation];
+      if (disputedOnly && campus === "LMA" && rows.length)
+        rows[0].conflictedSections = 2;
       const observations = detail
         ? rows
         : rows.map(({ term, evidence, sources, inferred }) => ({
@@ -78,16 +118,29 @@ await runHistoryScreens(
           version: "synthetic-v2",
           campus,
           courses: codes.map((code) =>
-            disputedOnly
+            disputedOnly && campus !== "LMA"
               ? {
                   code,
-                  identity: "unknown",
+                  identity: campus === "WST" ? "unknown" : "conflict",
                   missingReason: "identity_conflict",
-                  observations: [],
+                  ...conflicts[campus],
+                  gradeSummary: release,
+                  // Never trust metrics or links attached to a disputed course.
+                  observations: campus === "MNS" ? observations : [],
                 }
               : {
                   code,
                   identity: "matched",
+                  ...(scoped && !detail && campus === "COL"
+                    ? {
+                        historyScope: "course_code",
+                        gradeSummary: release,
+                        gradeSeries: [release, { ...release, term: "1242" }],
+                      }
+                    : {}),
+                  ...(disputedOnly && campus === "LMA"
+                    ? { historyScope: "course_code" }
+                    : {}),
                   missingReason: observations.length
                     ? undefined
                     : "no_observations",
@@ -114,6 +167,7 @@ await runHistoryScreens(
     await card.locator("[data-history-open]").click();
     const history = page.locator("[data-offering-history]");
     await history.locator('[data-observed-term="1202"]').waitFor();
+    assert.equal(await history.locator("[data-history-code-scope]").count(), 0);
     assert.equal(
       await history.locator('a[href="' + grade.url + '"]').count(),
       1,
@@ -164,18 +218,153 @@ await runHistoryScreens(
     disputedOnly = true;
     await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 60000 });
     const trigger = card.locator("[data-history-open]");
-    await trigger.getByText(/Check identity|身份待核/).waitFor();
+    await trigger.getByText(t("Records differ", "记录有差异")).waitFor();
+    assert.equal(await card.locator("[data-grade-summary]").count(), 0);
     assert.doesNotMatch(
       await trigger.innerText(),
       /No earlier records|未见往年记录/,
     );
     assert.equal(await card.locator("[data-history-latest]").count(), 0);
     await trigger.click();
-    const notice = history.locator('[data-history-empty][role="status"]');
+    // The local history selection was Lima. Retain the verified term and
+    // show the exclusion without disclosing an admin action to visitors.
+    await history.locator('[data-observed-term="1248"]').waitFor();
+    const partial = history.locator("[data-history-excluded]");
+    await partial.waitFor();
+    assert.match(
+      await history.locator("[data-history-code-scope]").innerText(),
+      /offering numbers|开课编号/,
+    );
+    assert.match(await partial.innerText(), /2 class numbers|2 个班号/);
+    assert.equal(await history.locator("[data-history-review]").count(), 0);
+    assert.equal(await history.locator("[data-history-sources]").count(), 1);
+    await choose(campus, "COL");
+    const notice = history.locator("[data-history-conflict]");
     await notice.waitFor();
-    assert.match(await notice.innerText(), /identit.*conflict|身份.*冲突/i);
-    assert.doesNotMatch(await notice.innerText(), /another campus|切换校区/);
+    assert.match(await notice.innerText(), /academic levels|学生类型/i);
+    assert((await notice.innerText()).includes(code));
+    assert.match(await notice.innerText(), /Columbus|哥伦布/);
+    assert.equal(await history.locator("[data-history-review]").count(), 0);
+    assert.equal(
+      await notice.locator('[data-disputed-term="1248"]').count(),
+      1,
+    );
+    assert.equal(await notice.locator("[data-disputed-term]").count(), 5);
+    assert.match(await notice.innerText(), /AU2024/);
+    await notice.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await notice.locator('[data-disputed-term="1208"]').waitFor();
+    assert.doesNotMatch(await notice.innerText(), /bad|null|SP2024/);
     assert.equal(await history.locator("[data-history-map]").count(), 0);
     await capture("identity-conflict");
+    admin = true;
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("waho:admin-access")),
+    );
+    const review = history.locator("[data-history-review]");
+    const checkReview = async (campus) => {
+      await review.waitFor();
+      const url = new URL(await review.getAttribute("href"), origin);
+      assert.equal(url.origin, origin);
+      assert.equal(url.pathname, "/admin/history");
+      assert.deepEqual([...url.searchParams].sort(), [
+        ["campus", campus],
+        ["q", code],
+      ]);
+      assert.equal(await review.getAttribute("target"), "_blank");
+    };
+    await checkReview("COL");
+    for (const [value, reason] of [
+      ["MNS", /multiple catalog entries|多条课程目录/],
+      ["MRN", /different academic level|学生类型不符/],
+      ["NWK", /different course|不同课程/],
+      ["WST", /class number|班号/],
+    ]) {
+      await notice.locator('[data-switch-campus="' + value + '"]').focus();
+      await page.keyboard.press("Enter");
+      await notice
+        .locator(
+          '[data-disputed-term="' + conflicts[value].conflictTerms[0] + '"]',
+        )
+        .waitFor();
+      assert.match(await notice.innerText(), reason);
+      assert.equal(
+        await history
+          .getByRole("combobox", { name: campus })
+          .evaluate((node) => document.activeElement === node),
+        true,
+      );
+      assert.equal(
+        new URL(page.url()).searchParams.get("historyCampus"),
+        value,
+      );
+      assert.equal(
+        await history
+          .locator(
+            "[data-history-map], [data-observed-term], [data-history-sources], [data-history-count], [data-history-grade], [role=checkbox]",
+          )
+          .count(),
+        0,
+      );
+      assert.doesNotMatch(await history.innerText(), /Grades LLC|SP2020|13/);
+      await checkReview(value);
+    }
+    await capture("identity-admin");
+    await notice.locator('[data-switch-campus="LMA"]').click();
+    await partial.waitFor();
+    await checkReview("LMA");
+    assert.equal(await history.locator("[data-history-conflict]").count(), 0);
+    assert.equal(
+      await history
+        .locator('[data-history-count="scheduleEnrolled"]')
+        .innerText(),
+      "0",
+    );
+    await capture("identity-partial");
+    await partial.scrollIntoViewIfNeeded();
+    await capture("identity-exclusion");
+    admin = false;
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("waho:admin-access")),
+    );
+    await review.waitFor({ state: "detached" });
+    // An earlier server may supply only the top-level identity flag.
+    conflicts.COL = {};
+    await choose(campus, "COL");
+    await notice.waitFor();
+    assert.match(await notice.innerText(), /cannot match|无法匹配/i);
+    assert.equal(await notice.locator("[data-disputed-term]").count(), 0);
+    assert.equal(
+      await history
+        .locator("[data-history-map], [data-history-review]")
+        .count(),
+      0,
+    );
+    disputedOnly = false;
+    scoped = true;
+    await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await card.locator("[data-history-latest]").waitFor();
+    assert.match(
+      await trigger.getAttribute("title"),
+      /undergraduate and graduate|本科和研究生/,
+    );
+    assert.equal(await card.locator("[data-history-code-scope]").count(), 0);
+    for (const [control, name, shot] of [
+      ["[data-grade-summary]", "[data-grade-release]", "release"],
+      ["[data-grade-overall]", "[data-overall-panel]", "overall"],
+    ]) {
+      const button = card.locator(control);
+      await button.click();
+      const scope = page.locator(name).locator("[data-history-code-scope]");
+      await scope.waitFor();
+      assert.match(await scope.innerText(), /offering numbers|开课编号/);
+      assert.match(
+        await scope.innerText(),
+        /undergraduate and graduate|本科和研究生/,
+      );
+      await capture("scope-" + shot);
+      await page.keyboard.press("Escape");
+      await scope.waitFor({ state: "detached" });
+    }
   },
 );

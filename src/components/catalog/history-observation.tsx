@@ -1,4 +1,5 @@
 import { Iconify } from "@/components/ui/icons";
+import type { ReactNode } from "react";
 import type { HistoryDetail } from "@/lib/history/offerings";
 import type { HistoryChart } from "@/lib/history/selection";
 import { localizedTermCode, text, type Locale } from "@/lib/i18n";
@@ -8,6 +9,7 @@ import { Distribution } from "./history-grades";
 
 export function HistoryObservationView({
   row,
+  reviewLink,
   chart,
   locale,
   onCatalog,
@@ -16,6 +18,7 @@ export function HistoryObservationView({
   evaluationsHref,
 }: {
   row: HistoryDetail;
+  reviewLink?: ReactNode;
   chart?: HistoryChart;
   locale: Locale;
   onCatalog?: () => void;
@@ -212,19 +215,30 @@ export function HistoryObservationView({
           </p>
         )}
         {!!row.conflictedSections && (
-          <p className="my-1 text-meta text-[var(--dw-amber)]">
-            {t(
-              "Excluded " +
-                row.conflictedSections +
-                (row.conflictedSections === 1
-                  ? " class number"
-                  : " class numbers") +
-                " with conflicting course identities this term. Use the remaining sources for reference only.",
-              "本学期有 " +
-                row.conflictedSections +
-                " 个班号的课程身份与其他来源冲突，已隔离。其余资料仅供参考。",
-            )}
-          </p>
+          <div
+            data-history-excluded=""
+            className="flex flex-wrap items-center justify-between gap-x-3 rounded-md bg-[var(--dw-surface)] px-2 py-1 text-meta"
+          >
+            <p className="flex min-w-0 flex-1 basis-56 items-start gap-1.5 py-1 text-muted-foreground">
+              <Iconify
+                iconify="lucide:info"
+                size={15}
+                className="mt-0.5 shrink-0 text-[var(--dw-blue)]"
+              />
+              {t(
+                "Excluded " +
+                  row.conflictedSections +
+                  (row.conflictedSections === 1
+                    ? " class number"
+                    : " class numbers") +
+                  " linked to different courses this term. Remaining records are for reference only.",
+                "本学期有 " +
+                  row.conflictedSections +
+                  " 个班号对应不同课程，已排除。其余记录仅供参考。",
+              )}
+            </p>
+            {reviewLink}
+          </div>
         )}
         {row.historyTitle && row.sources.some((s) => s.kind === "bulletin") && (
           <p className="my-1 text-meta">
