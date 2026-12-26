@@ -1,6 +1,9 @@
 import type { Budget, SearchBudget } from "./solver-budget";
 import type { CatalogCourse, CatalogSection } from "../catalog/types";
-import { simulationAvailability } from "./simulation-availability.ts";
+import {
+  simulationAvailability,
+  simulationSeat,
+} from "./simulation-availability.ts";
 import {
   occurrences,
   missingTime,
@@ -21,46 +24,68 @@ export type SectionContext = SearchBudget & {
     }
   >;
   travel?: TravelTable;
-  priority?: "balanced" | "campus" | "gaps" | "changes";
+  priority?: "balanced" | "campus" | "gaps" | "changes" | "late" | "early";
   previous?: Record<string, string[]>;
-  seatPolicy?: "any" | "open" | "waitlist";
+  seatPolicy?: "any" | "open" | "waitlist" | "smart";
+  /** Already registered components only. These must also be hard locks. */
+  registered?: Record<string, string[]>;
   minFreeWeekdays?: number;
   engine?: "exact" | "bounded";
 };
 type Group = { component: string; sections: CatalogSection[] };
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const signature = (set: string[]) => JSON.stringify([...set].sort());
+export function sectionSeat(
+  section: CatalogSection,
+  key: string,
+  ctx: SectionContext,
+) {
+  if (!ctx.seatPolicy || ctx.seatPolicy === "any")
+    return simulationAvailability(section);
+  if (ctx.registered?.[key]?.includes(section.classNumber)) return "registered";
+  return simulationSeat(section);
+}
+type Seat = ReturnType<typeof sectionSeat>;
+export function allowedSeat(state: Seat, policy: SectionContext["seatPolicy"]) {
+  return (
+    !policy ||
+    policy === "any" ||
+    state === "registered" ||
+    state === "open" ||
+    (state === "waitlist" && policy !== "open")
+  );
+}
+const risk = { registered: 0, open: 0, waitlist: 2, unknown: 1, full: 3 };
 function makeOption(
   choice: SimulationChoice,
   ctx: SectionContext,
   closed: ReadonlySet<string>,
+  readings: Map<CatalogSection, Seat>,
 ) {
   const sections = choice.sections;
-  const seats = sections.map((section) => {
-    const state = simulationAvailability(section);
-    if (!ctx.seatPolicy || ctx.seatPolicy === "any") return state;
-    const reading = section.availability;
-    const age = Date.now() - Date.parse(reading?.fetchedAt ?? "");
-    if (!reading || !Number.isFinite(age) || age > 300000 || age < -60000)
-      return "unknown" as const;
-    if (state !== "waitlist") return state;
-    if (reading.waitlistCapacity === 0) return "full" as const;
-    if (reading.waitlistTotal == null || reading.waitlistCapacity == null)
-      return "unknown" as const;
-    return reading.waitlistTotal < reading.waitlistCapacity
-      ? state
-      : ("full" as const);
-  });
+  const seats = sections.map((section) => readings.get(section)!);
+  const queues = sections.flatMap((s, i) =>
+    seats[i] === "waitlist" ? [s.availability?.waitlistTotal ?? 0] : [],
+  );
   const before = ctx.previous?.[choice.key];
+  const rows = occurrences(choice, closed);
+  let first = 1440,
+    last = 0;
+  for (const { visit } of rows) {
+    first = Math.min(first, visit.start);
+    last = Math.max(last, visit.end);
+  }
   return {
     choice,
-    rows: occurrences(choice, closed),
+    rows,
+    first,
+    last,
     slots: sections.flatMap((s) => meetingSlots(s.meetings)),
     unknown: sections.some(missingTime),
-    risk: seats.reduce(
-      (v, s) => v + { open: 0, unknown: 1, waitlist: 2, full: 3 }[s],
-      0,
-    ),
+    risk: seats.reduce((v, s) => v + risk[s], 0),
+    queues: queues.length,
+    longestQueue: Math.max(0, ...queues),
+    queueTotal: queues.reduce((a, b) => a + b, 0),
     seats,
     changes:
       before &&
@@ -141,6 +166,26 @@ export function courseDomain(
   )
     domain.missing = true;
   if (new Set(pins).size !== pins.length) domain.invalid = true;
+  const readings = new Map<CatalogSection, Seat>();
+  for (const group of groups)
+    for (const s of group.sections) readings.set(s, sectionSeat(s, key, ctx));
+  function sectionOrder(a: CatalogSection, b: CatalogSection) {
+    if (ctx.seatPolicy === "smart") {
+      // Put usable sections before unavailable ones even if the component
+      // product is too large to materialize in full.
+      const left = readings.get(a)!,
+        right = readings.get(b)!;
+      const order =
+        Number(!allowedSeat(left, "smart")) -
+          Number(!allowedSeat(right, "smart")) ||
+        risk[left] - risk[right] ||
+        (left === "waitlist"
+          ? a.availability!.waitlistTotal! - b.availability!.waitlistTotal!
+          : 0);
+      if (order) return order;
+    }
+    return compare(a.classNumber, b.classNumber);
+  }
   const groupsWithPins = groups.map(({ component, sections }) => {
     const count = rules?.counts?.[component] ?? 1;
     const fixed = sections.filter((s) => pins.includes(s.classNumber));
@@ -155,9 +200,7 @@ export function courseDomain(
     return {
       fixed,
       needed: count - fixed.length,
-      rest: sections
-        .filter((s) => !fixed.includes(s))
-        .sort((a, b) => compare(a.classNumber, b.classNumber)),
+      rest: sections.filter((s) => !fixed.includes(s)).sort(sectionOrder),
     };
   });
   if (domain.missing || domain.invalid) return domain;
@@ -175,7 +218,12 @@ export function courseDomain(
         budget.limited.add("component");
         return;
       }
-      const option = makeOption({ key, sections: [...path] }, ctx, closed);
+      const option = makeOption(
+        { key, sections: [...path] },
+        ctx,
+        closed,
+        readings,
+      );
       if (!budget.reserve(option.rows.length)) return;
       options.push(option);
       return;
@@ -209,7 +257,7 @@ export function searchSections(
   ctx: SectionContext,
   closed: ReadonlySet<string>,
   budget: Budget,
-  accept: (options: Option[]) => void,
+  accept: (options: Option[]) => number | undefined,
 ) {
   const { counters, limited } = budget;
   const rejected = new Map<Option, Set<Option>>();
@@ -282,10 +330,13 @@ export function searchSections(
   }
   const selected: Array<Option | undefined> = domains.map(() => undefined);
   const indices = domains.map((_, i) => i);
-  function dfs(depth: number) {
+  let bestQueueCount = Infinity;
+  function dfs(depth: number, queues: number) {
     if (budget.stop()) return;
     if (depth === domains.length) {
-      accept(selected as Option[]);
+      const accepted = accept(selected as Option[]);
+      if (ctx.seatPolicy === "smart" && accepted !== undefined)
+        bestQueueCount = Math.min(bestQueueCount, accepted);
       return;
     }
     const open = indices.filter((i) => !selected[i]);
@@ -300,6 +351,11 @@ export function searchSections(
     const ordered = [...live[i]].sort(
       (a, b) =>
         Number(a.unknown) - Number(b.unknown) ||
+        (ctx.seatPolicy === "smart"
+          ? a.queues - b.queues ||
+            a.longestQueue - b.longestQueue ||
+            a.queueTotal - b.queueTotal
+          : 0) ||
         (rejected.get(a)?.size ?? 0) - (rejected.get(b)?.size ?? 0) ||
         a.risk - b.risk ||
         compare(a.identity, b.identity),
@@ -309,6 +365,10 @@ export function searchSections(
       trail.length + ordered.length,
     );
     for (const a of ordered) {
+      if (queues + a.queues > bestQueueCount) {
+        counters.pruned++;
+        continue;
+      }
       if (!budget.expand()) return;
       const mark = trail.length;
       selected[i] = a;
@@ -323,7 +383,7 @@ export function searchSections(
         }
         if (trail.length !== start) changed.push(j);
       }
-      if (propagate(changed)) dfs(depth + 1);
+      if (propagate(changed)) dfs(depth + 1, queues + a.queues);
       selected[i] = undefined;
       while (trail.length > mark) {
         const [j, b] = trail.pop()!;
@@ -334,5 +394,5 @@ export function searchSections(
   }
   if (ctx.engine === "bounded" && domains.some((d) => d.partial))
     limited.add("beam");
-  if (propagate(indices)) dfs(0);
+  if (propagate(indices)) dfs(0, 0);
 }

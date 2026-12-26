@@ -13,14 +13,19 @@ import {
 } from "./meeting-calendar.ts";
 export { meetingSlots } from "./meeting-calendar.ts";
 import {
+  allowedSeat,
   courseDomain,
   searchSections,
   type Option,
   type SectionContext,
 } from "./section-search.ts";
+import { scheduleRanking } from "./simulation-ranking.ts";
 import { searchBudget } from "./solver-budget.ts";
 import type { SearchReport } from "./solver-status";
-import { simulationAvailability } from "./simulation-availability.ts";
+import {
+  simulationAvailability,
+  simulationSeat,
+} from "./simulation-availability.ts";
 export type BlockedTime = { days: number[]; start: number; end: number };
 export type SimulationPreferences = {
   blocked: BlockedTime[];
@@ -222,12 +227,13 @@ function describe(
   choices: SimulationChoice[],
   preferences: SimulationPreferences,
   closed: ReadonlySet<string>,
+  strict = false,
 ) {
   const seats = choices.flatMap(({ key, sections }) =>
     sections.map((section) => ({
       key,
       classNumber: section.classNumber,
-      state: simulationAvailability(section),
+      state: strict ? simulationSeat(section) : simulationAvailability(section),
     })),
   );
   return {
@@ -242,18 +248,6 @@ function describe(
       ),
     ],
   };
-}
-type Metrics = ReturnType<typeof meetingMetrics>;
-type Candidate = {
-  options: Option[];
-  metrics: Metrics;
-  score: number[];
-  id: string;
-};
-function compare(a: Candidate, b: Candidate) {
-  for (let i = 0; i < a.score.length; i++)
-    if (a.score[i] !== b.score[i]) return a.score[i] - b.score[i];
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 function evidenceFor(
   data: ReturnType<typeof describe>,
@@ -300,6 +294,9 @@ export function simulateSchedule(
     new Set(courses.map((c) => c.publication)).size > 1 ||
     new Set(courses.map((c) => c.termCode).filter(Boolean)).size > 1 ||
     Object.keys(fixed).some((k) => fixed[k].length && !keys.includes(k)) ||
+    Object.entries(ctx.registered ?? {}).some(([key, classes]) =>
+      classes.some((id) => !fixed[key]?.includes(id)),
+    ) ||
     !Number.isInteger(preferences.buffer) ||
     preferences.buffer < 0 ||
     preferences.blocked.some(
@@ -341,6 +338,7 @@ export function simulateSchedule(
     .map((c) => c.subject + " " + c.catalogNumber);
   // Keep a diagnostic for blocked or unposted meetings. Never add it to the valid set.
   const fallback: SimulationChoice[] = [];
+  const blockedSeats: string[] = [];
   let uncertain = false,
     travelConflict = false;
   const dated = domains.some((d) =>
@@ -348,23 +346,19 @@ export function simulateSchedule(
   );
   for (const domain of domains) {
     const first = domain.options[0];
-    if (first) fallback.push(first.choice);
+    let seatMatch = false;
     domain.options = domain.options.filter((o) => {
       if (budget.stop()) return false;
-      if (dated && o.slots.some((s) => !s.from || !s.to)) uncertain = true;
-      if (o.unknown) {
+      const eligible = o.seats.every((s) => allowedSeat(s, ctx.seatPolicy));
+      if (eligible) seatMatch = true;
+      const undated = o.slots.some((s) => !s.from || !s.to);
+      if (dated && undated) uncertain = true;
+      // A weekly estimate cannot suppress a dated choice or be applied.
+      if (o.unknown || (ctx.seatPolicy === "smart" && undated)) {
         uncertain = true;
         return false;
       }
-      if (
-        ctx.seatPolicy &&
-        ctx.seatPolicy !== "any" &&
-        o.seats.some(
-          (s) =>
-            s !== "open" &&
-            !(s === "waitlist" && ctx.seatPolicy === "waitlist"),
-        )
-      ) {
+      if (!eligible) {
         if (o.seats.includes("unknown")) uncertain = true;
         counters.rejected++;
         return false;
@@ -377,12 +371,12 @@ export function simulateSchedule(
       }
       return true;
     });
+    if (first) {
+      fallback.push((domain.options[0] ?? first).choice);
+      if (!seatMatch && !budget.stop()) blockedSeats.push(domain.key);
+    }
   }
-  const ranked: Candidate[] = [];
-  let found = 0;
-  const stableOrder = keys
-    .map((_, i) => i)
-    .sort((a, b) => (keys[a] < keys[b] ? -1 : 1));
+  const ranking = scheduleRanking(keys, ctx, preferences.compact);
   function accept(options: Option[]) {
     const metrics = meetingMetrics(
       options.flatMap((o) => o.rows),
@@ -402,94 +396,72 @@ export function simulateSchedule(
       counters.rejected++;
       return;
     }
-    const risk = options.reduce((n, o) => n + o.risk, 0);
-    const changes = options.reduce((n, o) => n + o.changes, 0);
-    const primary =
-      ctx.priority === "changes"
-        ? changes
-        : ctx.priority === "gaps"
-          ? metrics.gaps
-          : ctx.priority === "campus"
-            ? metrics.campusDays
-            : 0;
-    const score = [
-      Number(metrics.daily.some((day) => day.estimated)),
-      Number(metrics.travelUnknown),
-      risk,
-      primary,
-      ...(preferences.compact ? [metrics.campusDays, metrics.gaps] : []),
-      changes,
-    ];
-    const id = JSON.stringify(stableOrder.map((i) => options[i].identity));
-    const candidate = { options, score, metrics, id };
-    found++;
-    if (ranked.length === 24 && compare(candidate, ranked[23]) >= 0) return;
-    const index = ranked.findIndex((other) => compare(candidate, other) < 0);
-    ranked.splice(index < 0 ? ranked.length : index, 0, {
-      ...candidate,
-      options: options.slice(),
-    });
-    if (ranked.length > 24) ranked.pop();
+    return ranking.add(options, metrics);
   }
   if (!invalid && domains.length && !unavailable.length && !budget.stop())
     searchSections(domains, preferences, ctx, closed, budget, accept);
+  const { ranked, highlights, found } = ranking.finish();
   if (uncertain) limited.add("missing_evidence");
   const cancelled = !!ctx.signal?.aborted;
-  const alternatives = (cancelled ? [] : ranked).map(
-    ({ options, metrics, score }) => {
-      const data = describe(
-        options.map((o) => o.choice),
-        preferences,
-        closed,
-      );
-      const repair = {
-        replaceable: 0,
-        locked: 0,
-        sample: ranked.length,
-        lowerBound: found > ranked.length || limited.size > 0,
-        minChanges: [] as number[],
-      };
-      for (const [i, option] of options.entries()) {
-        for (const section of option.choice.sections) {
-          if (fixed[option.choice.key]?.includes(section.classNumber)) {
-            repair.locked++;
-            continue;
-          }
-          let minimum = Infinity;
-          for (const other of ranked) {
-            if (other.options[i].choice.sections.includes(section)) continue;
-            minimum = Math.min(
-              minimum,
-              other.options.reduce(
-                (n, o, j) => n + Number(o !== options[j]),
-                0,
-              ),
-            );
-          }
-          if (Number.isFinite(minimum)) {
-            repair.replaceable++;
-            repair.minChanges.push(minimum);
-          }
+  const alternatives = (cancelled ? [] : ranked).map((candidate) => {
+    const { options, metrics, score } = candidate;
+    const data = describe(
+      options.map((o) => o.choice),
+      preferences,
+      closed,
+    );
+    const repair = {
+      replaceable: 0,
+      locked: 0,
+      sample: ranked.length,
+      lowerBound: found > ranked.length || limited.size > 0,
+      minChanges: [] as number[],
+    };
+    for (const [i, option] of options.entries()) {
+      for (const section of option.choice.sections) {
+        if (fixed[option.choice.key]?.includes(section.classNumber)) {
+          repair.locked++;
+          continue;
+        }
+        let minimum = Infinity;
+        for (const other of ranked) {
+          if (other.options[i].choice.sections.includes(section)) continue;
+          minimum = Math.min(
+            minimum,
+            other.options.reduce((n, o, j) => n + Number(o !== options[j]), 0),
+          );
+        }
+        if (Number.isFinite(minimum)) {
+          repair.replaceable++;
+          repair.minChanges.push(minimum);
         }
       }
-      const nondominated = !ranked.some(
-        (other) =>
-          other.score.every((v, j) => v <= score[j]) &&
-          other.score.some((v, j) => v < score[j]),
-      );
-      return {
-        ...data,
-        metrics,
-        score,
-        repair,
-        nondominated,
-        evidence: evidenceFor(data, linkage),
-      };
-    },
-  );
+    }
+    const nondominated = !ranked.some(
+      (other) =>
+        other.score.every((v, j) => v <= score[j]) &&
+        other.score.some((v, j) => v < score[j]),
+    );
+    return {
+      ...data,
+      highlight: highlights.get(candidate),
+      first: -candidate.costs.late,
+      last: candidate.costs.early,
+      metrics,
+      score,
+      repair,
+      nondominated,
+      evidence: evidenceFor(data, linkage),
+    };
+  });
   const diagnosticFallback =
     !alternatives.length && !cancelled && fallback.length
-      ? describe(fallback, preferences, closed)
+      ? describe(
+          fallback,
+          preferences,
+          closed,
+          !!ctx.seatPolicy && ctx.seatPolicy !== "any",
+        )
       : null;
   const best =
     alternatives[0] ?? diagnosticFallback ?? describe([], preferences, closed);
@@ -529,6 +501,7 @@ export function simulateSchedule(
     diagnosticFallback,
     alternatives,
     linked,
+    blockedSeats,
     unavailable,
     incomplete,
     metrics: alternatives[0]?.metrics ?? meetingMetrics([]),

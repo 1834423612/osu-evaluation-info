@@ -683,8 +683,18 @@ export function SimulationTimetable({
                           sideOffset={5}
                           collisionPadding={10}
                           data-telemetry-private
-                          className="rr-block z-[8505] grid max-h-[min(440px,var(--radix-popover-content-available-height))] w-[min(350px,calc(100vw-24px))] gap-2 overflow-auto overscroll-contain rounded-xl border border-border bg-card p-4 text-meta wrap-anywhere text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1.5"
-                          style={courseStyle(event.key)}
+                          className="rr-block z-[8505] grid max-h-[min(var(--detail-limit),var(--radix-popover-content-available-height))] w-[min(350px,calc(100vw-24px))] gap-2 overflow-auto overscroll-contain rounded-xl border border-border bg-card p-4 text-meta wrap-anywhere text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1.5"
+                          style={
+                            {
+                              ...courseStyle(event.key),
+                              // The portal measures viewport space, not the grid.
+                              // Keep the opposite half of a compressed day reachable.
+                              "--detail-limit":
+                                agenda || !axisHeight
+                                  ? "440px"
+                                  : `clamp(160px, ${Math.floor(axisHeight / 2)}px, 440px)`,
+                            } as CSSProperties
+                          }
                           aria-label={t(
                             "Selected class details",
                             "所选课程详情",

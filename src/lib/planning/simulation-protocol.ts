@@ -8,7 +8,11 @@ import {
   type simulateSchedule,
 } from "./simulation.ts";
 import { meetingMetrics, occurrences } from "./meeting-calendar.ts";
-import type { SectionContext } from "./section-search";
+import {
+  allowedSeat,
+  sectionSeat,
+  type SectionContext,
+} from "./section-search.ts";
 
 const day = z.int().min(0).max(6);
 const meeting = z.looseObject({
@@ -54,15 +58,18 @@ export const simulationInput = identity.extend({
   }),
   context: z.strictObject({
     closed: z.array(z.iso.date()).max(4000).optional(),
-    priority: z.enum(["balanced", "campus", "gaps", "changes"]).optional(),
+    priority: z
+      .enum(["balanced", "campus", "gaps", "changes", "early", "late"])
+      .optional(),
     previous: z.record(z.string(), z.array(z.string())).optional(),
-    seatPolicy: z.enum(["any", "open", "waitlist"]).optional(),
+    registered: z.record(z.string(), z.array(z.string())).optional(),
+    seatPolicy: z.enum(["any", "open", "waitlist", "smart"]).optional(),
     engine: z.enum(["exact", "bounded"]).optional(),
   }),
 });
 export type RunSettings = Pick<
   SectionContext,
-  "closed" | "priority" | "previous" | "seatPolicy" | "engine"
+  "closed" | "priority" | "previous" | "seatPolicy" | "engine" | "registered"
 >;
 export type SimulationRequest = z.infer<typeof identity> & {
   courses: CatalogCourse[];
@@ -109,6 +116,9 @@ const reply = identity.extend({
       .array(
         option.extend({
           metrics,
+          first: z.int().min(0).max(1440),
+          last: z.int().min(0).max(1440),
+          highlight: z.enum(["campus", "gaps", "early", "late"]).optional(),
           evidence: searchReportSchema.shape.evidence,
           repair: z.object({
             replaceable: z.int(),
@@ -121,6 +131,7 @@ const reply = identity.extend({
       )
       .max(24),
     linked: z.array(z.string()),
+    blockedSeats: z.array(z.string()),
     unavailable: z.array(z.string()),
     incomplete: z.array(z.string()),
     capped: z.boolean(),
@@ -151,6 +162,9 @@ export function validateSimulation(
 ) {
   if (
     result.report.scope !== "section" ||
+    Object.entries(request.context.registered ?? {}).some(([key, classes]) =>
+      classes.some((id) => !request.fixed[key]?.includes(id)),
+    ) ||
     (result.report.result === "feasible") !== !!result.alternatives.length
   )
     return null;
@@ -177,14 +191,20 @@ export function validateSimulation(
         return (
           key !== input.subject + " " + input.catalogNumber ||
           !sections.length ||
+          sections.length !==
+            new Set(input.sections.map((s) => s.component)).size ||
           new Set(sections.map((s) => s.classNumber)).size !==
             sections.length ||
           new Set(sections.map((s) => s.component)).size !==
             new Set(input.sections.map((s) => s.component)).size ||
           sections.some(
             (s) =>
+              !allowedSeat(
+                sectionSeat(s, key, request.context),
+                request.context.seatPolicy,
+              ) ||
               JSON.stringify(s) !==
-              JSON.stringify(inputs[i].get(s.classNumber)),
+                JSON.stringify(inputs[i].get(s.classNumber)),
           ) ||
           request.fixed[key]?.some(
             (id) => !sections.some((s) => s.classNumber === id),
@@ -199,10 +219,17 @@ export function validateSimulation(
       closed,
     );
     if (diagnostics.conflicts.length || diagnostics.unknown.length) return null;
-    const calculated = meetingMetrics(
-      candidate.choices.flatMap((c) => occurrences(c, closed)),
-    );
-    if (JSON.stringify(calculated) !== JSON.stringify(candidate.metrics))
+    const rows = candidate.choices.flatMap((c) => occurrences(c, closed));
+    const calculated = meetingMetrics(rows);
+    if (
+      (request.context.seatPolicy === "smart" &&
+        calculated.daily.some((d) => d.estimated)) ||
+      candidate.first !==
+        rows.reduce((n, row) => Math.min(n, row.visit.start), 1440) ||
+      candidate.last !==
+        rows.reduce((n, row) => Math.max(n, row.visit.end), 0) ||
+      JSON.stringify(calculated) !== JSON.stringify(candidate.metrics)
+    )
       return null;
   }
   if (

@@ -242,19 +242,33 @@ export function SeatBadge({
 export function ScheduleSummary({
   choices,
   conflicts,
+  locked,
+  blockedSeats,
+  timeOnly,
+  linked,
+  diagnostic,
   incomplete,
   locale,
   review,
 }: {
   choices: SimulationChoice[];
   conflicts: SimulationConflict[];
+  locked: Record<string, string[]>;
+  blockedSeats: string[];
+  timeOnly: boolean;
+  linked: string[];
+  diagnostic: boolean;
   incomplete: boolean;
   locale: Locale;
   review: ReviewSection;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const seats = choices.flatMap((choice) =>
-    choice.sections.map(simulationAvailability),
+  const seats = choices.flatMap(({ key, sections }) =>
+    sections.map((section) =>
+      locked[key]?.includes(section.classNumber)
+        ? "registered"
+        : simulationAvailability(section),
+    ),
   );
   const issues = [
     ["full", t("full", "已满")],
@@ -298,16 +312,41 @@ export function ScheduleSummary({
                   : conflicts.length + " time conflicts",
                 conflicts.length + " 处时间冲突",
               )
-            : incomplete
-              ? t("Times need checking", "上课时间待核对")
-              : t("No time conflicts", "上课时间无冲突")}
+            : diagnostic
+              ? t("Preview only", "仅供排查")
+              : incomplete
+                ? t("Times need checking", "上课时间待核对")
+                : t("No time conflicts", "上课时间无冲突")}
         </strong>
-        {!!seats.length && seats.every((state) => state === "open") && (
-          <span className="inline-flex items-center gap-1 text-success">
-            <SeatIcon state="open" />
-            {t("All sections open", "全部班次可选")}
+        {timeOnly && (
+          <span className="font-medium text-muted-foreground">
+            {t("Times only", "只看时间")}
           </span>
         )}
+        {seats.includes("registered") && (
+          <span className="inline-flex items-center gap-1 font-medium text-sky-800">
+            <Iconify iconify="lucide:lock-keyhole" size={14} />
+            {t("Registered", "已注册")}{" "}
+            {seats.filter((state) => state === "registered").length}
+          </span>
+        )}
+        {!!linked.length && (
+          <span
+            className="inline-flex items-center gap-1 text-muted-foreground"
+            title={linked.join(" · ")}
+          >
+            <Iconify iconify="lucide:link" size={14} />
+            {t("Check linked sections", "待核对联报")} {linked.length}
+          </span>
+        )}
+        {!diagnostic &&
+          !!seats.length &&
+          seats.every((state) => state === "open") && (
+            <span className="inline-flex items-center gap-1 text-success">
+              <SeatIcon state="open" />
+              {t("All sections open", "全部班次可选")}
+            </span>
+          )}
         {issues.map(([state, label]) => {
           const count = seats.filter((value) => value === state).length;
           if (!count) return null;
@@ -325,6 +364,31 @@ export function ScheduleSummary({
           );
         })}
       </div>
+      {blockedSeats.length > 0 && (
+        <div className="flex max-h-20 flex-wrap items-center gap-x-2 overflow-auto rounded-md bg-muted px-2 py-1 text-meta">
+          <span>{t("Check seats", "核对余位")}</span>
+          {choices
+            .filter((c) => blockedSeats.includes(c.key))
+            .map(({ key, sections }) => {
+              const section =
+                sections.find(
+                  (s) =>
+                    !locked[key]?.includes(s.classNumber) &&
+                    simulationAvailability(s) !== "open",
+                ) ?? sections[0];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="inline-flex min-h-8 cursor-pointer items-center gap-1 font-medium underline underline-offset-2 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  onClick={() => review(key, section.classNumber)}
+                >
+                  {key} <Iconify iconify="lucide:chevron-right" size={13} />
+                </button>
+              );
+            })}
+        </div>
+      )}
       {blocked && (
         <div className="max-h-24 [scrollbar-width:thin] divide-y divide-destructive/15 overflow-auto overscroll-contain rounded-lg border border-destructive/25 bg-[#fff2ef] px-2.5 py-1 max-[600px]:max-h-44">
           {conflicts.map((conflict, i) => (

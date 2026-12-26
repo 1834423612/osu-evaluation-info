@@ -181,7 +181,10 @@ try {
             json: { error: "Live read failed" },
           });
         const full = availabilityRound === 1 && selected === "FIXED";
-        const waitlist = availabilityRound === 1 && selected === "online";
+        const waitlist =
+          (availabilityRound === 1 && selected === "online") ||
+          (availabilityRound === 3 && ["NEAR", "LATE"].includes(selected)) ||
+          (availabilityRound === 4 && selected === "NEAR");
         const payload = {
           status: "success",
           data: {
@@ -196,7 +199,13 @@ try {
               enrollmentTotal: full || waitlist ? 30 : 22,
               availableSeats: full || waitlist ? 0 : 8,
               waitlistCapacity: 10,
-              waitlistTotal: waitlist ? 3 : 0,
+              waitlistTotal: !waitlist
+                ? 0
+                : selected === "LATE"
+                  ? 1
+                  : selected === "NEAR"
+                    ? 7
+                    : 3,
             },
           },
         };
@@ -1041,6 +1050,14 @@ try {
       .getByText(t("Schedule 1 / 1", "方案 1 / 1"), { exact: true })
       .waitFor();
     assert.equal(await next.isDisabled(), true);
+    assert.equal(
+      await save.isDisabled(),
+      true,
+      "a diagnostic containing a closed section and an unverified pin cannot be saved",
+    );
+    await dialog
+      .getByText(t("Preview only", "仅供排查"), { exact: true })
+      .waitFor();
     assert.deepEqual(
       availabilityReads
         .filter((read) => read.round === 1)
@@ -1096,6 +1113,86 @@ try {
       })
       .click();
     assert.match(await select.innerText(), /Automatic|自动/);
+    // A shorter line must win even though the early class has a smaller gap.
+    // Switching a candidate must not trigger more availability requests or
+    // silently write either schedule into the existing plan.
+    availabilityRound = 3;
+    await run.click();
+    const compare = dialog.getByRole("radiogroup", {
+      name: t("Compare schedules", "方案对比"),
+      exact: true,
+    });
+    const queue = dialog
+      .locator("details")
+      .filter({ hasText: t("OSU waitlist rules", "OSU 候补规则") });
+    await queue
+      .locator("summary")
+      .filter({ hasText: t("1 waiting", "候补 1 人") })
+      .waitFor();
+    assert.equal(await dialog.getByLabel(/CSE 2222.*12:00–13:00/).count(), 2);
+    assert.equal(await compare.getByRole("radio").count(), 2);
+    await queue.locator("summary").click();
+    const rules = queue.getByRole("link");
+    assert.equal(
+      await rules.getAttribute("href"),
+      "https://registrar.osu.edu/student-hub/course-enrollment-information/waitlist/",
+    );
+    assert.equal(await rules.getAttribute("target"), "_blank");
+    assert.match(await queue.innerText(), /No seat guaranteed|不保证入选/);
+    await page.screenshot({
+      path: resolve(out, "smart-queue-" + width + "-" + locale + ".png"),
+    });
+    await queue.locator("summary").click();
+    const switches = compare.getByRole("radio");
+    await switches.nth(1).click();
+    await queue
+      .locator("summary")
+      .filter({ hasText: t("7 waiting", "候补 7 人") })
+      .waitFor();
+    assert.equal(await dialog.getByLabel(/CSE 2222.*10:10–11:00/).count(), 2);
+    await switches.nth(1).focus();
+    await page.keyboard.down("ArrowLeft");
+    try {
+      await queue
+        .locator("summary")
+        .filter({ hasText: t("1 waiting", "候补 1 人") })
+        .waitFor({ timeout: 3000 });
+    } finally {
+      await page.keyboard.up("ArrowLeft");
+    }
+    assert.equal(availabilityReads.filter((r) => r.round === 3).length, 9);
+    assert.deepEqual(
+      await page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key)).schedule.calendars,
+        PLAN_STORAGE_KEY,
+      ),
+      stored.schedule.calendars,
+    );
+    if (width <= 850)
+      await dialog
+        .getByRole("radio", {
+          name: t("Sections & preferences", "班次与偏好"),
+          exact: true,
+        })
+        .click();
+    availabilityRound = 4;
+    await run.click();
+    await options
+      .getByText(t("Schedule 1 / 1", "方案 1 / 1"), { exact: true })
+      .waitFor();
+    assert.equal(
+      await queue.count(),
+      0,
+      "one open schedule removes unnecessary waitlists",
+    );
+    assert.equal(await dialog.getByLabel(/CSE 2222.*12:00–13:00/).count(), 2);
+    if (width <= 850)
+      await dialog
+        .getByRole("radio", {
+          name: t("Sections & preferences", "班次与偏好"),
+          exact: true,
+        })
+        .click();
     availabilityRound = 2;
     await run.click();
     await options

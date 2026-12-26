@@ -96,11 +96,15 @@ export function simulationAvailability(section: CatalogSection) {
     !isVerifiedSectionAvailability(current)
   )
     return "unknown";
-  if (/wait/i.test(current.enrollmentStatus)) return "waitlist";
+  // A nonempty capacity is not permission to join a closed list. Never read
+  // "waitlist full", "no waitlist", or "waitlist closed" as "waitlist".
+  const status = current.enrollmentStatus.trim();
+  if (/^(?:wait[ -]?list(?:ed| (?:open|available))?|W)$/i.test(status))
+    return "waitlist";
   if (
     current.availableSeats === 0 ||
     current.isOpen === false ||
-    /closed|full/i.test(current.enrollmentStatus)
+    /closed|full|cancell?ed/i.test(status)
   )
     return "full";
   if (
@@ -110,6 +114,21 @@ export function simulationAvailability(section: CatalogSection) {
   )
     return "open";
   return "unknown";
+}
+
+/** A fresh official snapshot is required to recommend a section. Displaying
+ * its last reported status in a time-only preview is a separate operation. */
+export function simulationSeat(section: CatalogSection) {
+  const state = simulationAvailability(section);
+  const reading = section.availability;
+  const age = Date.now() - Date.parse(reading?.fetchedAt ?? "");
+  if (!reading || !Number.isFinite(age) || age > 300000 || age < -60000)
+    return "unknown";
+  if (state !== "waitlist") return state;
+  if (reading.waitlistCapacity === 0) return "full";
+  if (reading.waitlistTotal == null || reading.waitlistCapacity == null)
+    return "unknown";
+  return reading.waitlistTotal < reading.waitlistCapacity ? state : "full";
 }
 
 function waitlistInformation(
@@ -184,9 +203,11 @@ export function simulationAvailabilityLabel(
   const current = section.availability!;
   const waitlist = waitlistInformation(current, locale);
   const waitlistLabel =
-    label.toLowerCase() === waitlist.label.toLowerCase()
-      ? waitlist.counts
-      : [waitlist.label, waitlist.counts].filter(Boolean).join(" ");
+    state === "full" && waitlist.state === "open"
+      ? ""
+      : label.toLowerCase() === waitlist.label.toLowerCase()
+        ? waitlist.counts
+        : [waitlist.label, waitlist.counts].filter(Boolean).join(" ");
   return [
     label,
     ...(current.availableSeats === null

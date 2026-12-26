@@ -14,6 +14,7 @@ import {
 } from "@/lib/planning/section-links";
 import { Button } from "@/components/ui/button";
 import { SimulationBlocks } from "./simulation-blocks";
+import { SimulationComparison } from "./simulation-comparison";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -221,7 +222,7 @@ export function SemesterSimulation({
   const [optionIndex, setOptionIndex] = useState(0);
   const [priority, setPriority] = useState<RunSettings["priority"]>("balanced");
   const [seatPolicy, setSeatPolicy] =
-    useState<RunSettings["seatPolicy"]>("any");
+    useState<RunSettings["seatPolicy"]>("smart");
   const closed = useMemo(() => {
     const dates = new Set<string>();
     for (const day of academicDays) {
@@ -479,6 +480,7 @@ export function SemesterSimulation({
           closed,
           priority,
           seatPolicy,
+          registered: selected.locked,
           previous: plan.schedule.sectionChoices?.[term],
           engine:
             process.env.NEXT_PUBLIC_PLANNING_BOUNDED === "1"
@@ -567,7 +569,12 @@ export function SemesterSimulation({
             ]
           : []),
         ...(output.report.outputTruncated
-          ? [t("Showing the first 24 schedules.", "仅展示排名前 24 的方案。")]
+          ? [
+              t(
+                "Showing 24 schedules for comparison.",
+                "已保留 24 个方案供对比。",
+              ),
+            ]
           : []),
         ...(output.report.result === "invalid_input"
           ? [
@@ -610,28 +617,33 @@ export function SemesterSimulation({
   const replaceGroup = savedGroups.find((group) => group.id === replaceId);
   const saveBlock = !output
     ? ""
-    : output.conflicts.length
-      ? t("Resolve the conflicts before saving.", "解决时间冲突后才能保存。")
-      : !hasScheduleWitness(output)
-        ? t(
-            "Check meeting times and dates before saving.",
-            "请先确认上课时间和日期再保存。",
-          )
-        : loaded?.failed.length ||
-            output.unavailable.length ||
-            !output.choices.length
+    : output.blockedSeats.length
+      ? t(
+          "No verified seat match. Adjust sections or the seat filter.",
+          "没有符合余位条件的班次，请调整选班或余位筛选。",
+        )
+      : output.conflicts.length
+        ? t("Resolve the conflicts before saving.", "解决时间冲突后才能保存。")
+        : !hasScheduleWitness(output)
           ? t(
-              "Check unavailable sections and run again.",
-              "请核对缺失的班次，再运行一次模拟。",
+              "Check meeting times and dates before saving.",
+              "请先确认上课时间和日期再保存。",
             )
-          : !replaceId && (plan.schedule.calendars?.length ?? 0) >= 40
+          : loaded?.failed.length ||
+              output.unavailable.length ||
+              !output.choices.length
             ? t(
-                "40 groups saved. Choose a group to replace.",
-                "已保存 40 组课表，请选择要替换的课表。",
+                "Check unavailable sections and run again.",
+                "请核对缺失的班次，再运行一次模拟。",
               )
-            : replaceId && !replaceGroup
-              ? t("Choose a new destination.", "请重新选择保存位置。")
-              : "";
+            : !replaceId && (plan.schedule.calendars?.length ?? 0) >= 40
+              ? t(
+                  "40 groups saved. Choose a group to replace.",
+                  "已保存 40 组课表，请选择要替换的课表。",
+                )
+              : replaceId && !replaceGroup
+                ? t("Choose a new destination.", "请重新选择保存位置。")
+                : "";
   const review = useMemo(() => {
     if (
       !output ||
@@ -1033,6 +1045,10 @@ export function SemesterSimulation({
                   </option>
                   <option value="campus">{t("Fewer visits", "少到校")}</option>
                   <option value="gaps">{t("Shorter gaps", "少空档")}</option>
+                  <option value="late">{t("Later starts", "晚点上课")}</option>
+                  <option value="early">
+                    {t("Earlier finish", "早点下课")}
+                  </option>
                   <option value="changes">
                     {t("Fewer changes", "少改动")}
                   </option>
@@ -1041,24 +1057,36 @@ export function SemesterSimulation({
               <label className="flex min-h-10 items-center justify-between gap-2 text-control">
                 {t("Seats", "余位")}
                 <ChoiceSelect
+                  aria-label={t("Seat filter", "余位筛选")}
                   value={seatPolicy}
                   onValueChange={(v) =>
                     setSeatPolicy(v as RunSettings["seatPolicy"])
                   }
                   className="w-fit bg-card text-meta"
                 >
-                  <option value="any">{t("All sections", "全部班次")}</option>
+                  <option value="smart">{t("Open first", "有余位优先")}</option>
                   <option value="open">{t("Open only", "仅有余位")}</option>
                   <option value="waitlist">
                     {t("Open or waitlist", "含候补")}
                   </option>
+                  <option value="any">{t("Times only", "只看时间")}</option>
                 </ChoiceSelect>
               </label>
               <p className="text-meta leading-relaxed text-muted-foreground">
-                {t(
-                  "Leave enough time to walk between classes. Shorter gaps will be flagged.",
-                  "预留换教室的步行时间。课间间隔不足会标为冲突。",
-                )}
+                {seatPolicy === "smart"
+                  ? t(
+                      "Open sections first. If needed, compare the fewest waitlists, then the shortest queues.",
+                      "优先选有余位的班次。需要候补时，先减少候补班次，再选排队人数少的。",
+                    )
+                  : seatPolicy === "any"
+                    ? t(
+                        "Includes closed sections and sections without seat data for time planning only.",
+                        "仅比较上课时间，含已关闭或余位未知的班次。",
+                      )
+                    : t(
+                        "Leave enough time to walk between classes. Shorter gaps will be flagged.",
+                        "预留换教室的步行时间。课间间隔不足会标为冲突。",
+                      )}
               </p>
             </div>
             <SimulationBlocks
@@ -1407,9 +1435,26 @@ export function SemesterSimulation({
                 }}
                 locale={locale}
               />
+              <SimulationComparison
+                alternatives={output.alternatives}
+                index={activeIndex}
+                policy={seatPolicy}
+                locked={locked}
+                partial={!!loaded?.failed.length || !output.report.optimal}
+                locale={locale}
+                select={(index) => {
+                  setSaveNotice("");
+                  setOptionIndex(index);
+                }}
+              />
               <ScheduleSummary
                 choices={output.choices}
                 conflicts={output.conflicts}
+                locked={locked}
+                blockedSeats={output.blockedSeats}
+                timeOnly={seatPolicy === "any"}
+                linked={output.linked}
+                diagnostic={!output.alternatives.length}
                 incomplete={
                   !!(
                     !hasScheduleWitness(output) ||
