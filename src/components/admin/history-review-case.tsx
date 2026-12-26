@@ -18,6 +18,50 @@ import { cn } from "@/lib/utils";
 type Translate = (en: string, zh: string) => string;
 export type RecordItem = ReviewCase & { events: ReviewEvent[] };
 
+// The server decides eligibility. A partial or stale response must not turn
+// an unverified claim into a clickable source or an available approval.
+function officialLink(value: string) {
+  if (typeof value !== "string" || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return (
+    url.protocol === "https:" &&
+    !url.username &&
+    !url.password &&
+    !url.port &&
+    /(^|\.)(osu\.edu|ohio-state\.edu)$/.test(url.hostname)
+  );
+}
+
+function verifiedChange(item: RecordItem) {
+  const change = item.change;
+  if (
+    !item.eligible ||
+    (item.kind !== "renumber" && item.kind !== "subject_change") ||
+    !change ||
+    !officialLink(change.proof) ||
+    !officialLink(change.corroboration) ||
+    change.from === change.to
+  )
+    return;
+  const matched = item.claims.some((claim) => {
+    if (claim.kind !== "evaluation" || claim.campus !== item.campus)
+      return false;
+    const evaluation = claim.subject + " " + claim.catalog;
+    return (
+      (item.code === change.to && evaluation === change.from) ||
+      (item.code === change.from && evaluation === change.to)
+    );
+  });
+  return matched ? change : undefined;
+}
+
+export function reviewCategory(
+  item: RecordItem,
+): "format" | "verified" | "complex" {
+  if (item.eligible && item.kind === "format" && !item.change) return "format";
+  return verifiedChange(item) ? "verified" : "complex";
+}
+
 function decisions(t: Translate) {
   return {
     pending: t("Pending", "待复核"),
@@ -29,6 +73,12 @@ function decisions(t: Translate) {
 }
 function reason(item: RecordItem, t: Translate) {
   switch (item.kind) {
+    case "renumber":
+    case "subject_change":
+      if (!verifiedChange(item)) return t("Check evidence", "核查依据");
+      return item.kind === "renumber"
+        ? t("Renumbered", "课号变更")
+        : t("Subject change", "学科变更");
     case "format":
       return t("Trailing zero", "仅尾零不同");
     case "campus":
@@ -42,6 +92,56 @@ function reason(item: RecordItem, t: Translate) {
     default:
       return t("Check identity", "核查课程身份");
   }
+}
+
+function ChangeEvidence({
+  change,
+  t,
+}: {
+  change: NonNullable<RecordItem["change"]>;
+  t: Translate;
+}) {
+  return (
+    <div
+      data-testid="review-change"
+      className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md border border-blue-200/70 bg-blue-50/80 px-3 py-2 text-blue-950 dark:border-blue-400/30 dark:bg-blue-950/30 dark:text-blue-100"
+    >
+      <div className="min-w-0">
+        <p className="inline-flex items-center gap-1 text-meta font-medium">
+          <Iconify iconify="lucide:badge-check" size={15} />
+          {t("Verified change", "校方变更记录")}
+        </p>
+        <p className="flex flex-wrap items-center gap-x-2 font-semibold tabular-nums">
+          <span>
+            <span className="sr-only">{t("From ", "变更前 ")}</span>
+            {change.from}
+          </span>
+          <Iconify iconify="lucide:arrow-right" size={15} />
+          <span>
+            <span className="sr-only">{t("To ", "变更后 ")}</span>
+            {change.to}
+          </span>
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-meta font-medium">
+        {[
+          [change.proof, t("Change record", "变更依据")],
+          [change.corroboration, t("University record", "校方佐证")],
+        ].map(([href, label]) => (
+          <a
+            key={label}
+            href={href}
+            className="inline-flex min-h-10 items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {label}
+            <NewTabIcon />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function HistoryReviewCase({
@@ -61,6 +161,8 @@ export function HistoryReviewCase({
 }) {
   const [expanded, setExpanded] = useState(false);
   const labels = decisions(t);
+  const change = verifiedChange(item);
+  const category = reviewCategory(item);
   const other = item.claims.find(
     (c) =>
       c.campus !== item.campus || c.subject + " " + c.catalog !== item.code,
@@ -104,7 +206,7 @@ export function HistoryReviewCase({
                 · {other.campus}
               </span>
               <div className="flex items-center gap-1.5 font-medium text-[#3b4e79] tabular-nums">
-                <Iconify iconify="lucide:arrow-right" size={14} />
+                <Iconify iconify="lucide:arrow-right-left" size={14} />
                 <span>
                   {other.subject} {other.catalog}
                 </span>
@@ -118,14 +220,20 @@ export function HistoryReviewCase({
           <span
             className={cn(
               "inline-flex items-center gap-1 rounded-md px-2 py-1 text-meta font-medium",
-              item.eligible
-                ? "bg-[#def1eb] text-[#13594f]"
-                : "bg-[#fff0d0] text-[#804900]",
+              change
+                ? "bg-blue-100 text-blue-900"
+                : category === "format"
+                  ? "bg-[#def1eb] text-[#13594f]"
+                  : "bg-[#fff0d0] text-[#804900]",
             )}
           >
             <Iconify
               iconify={
-                item.eligible ? "lucide:git-compare-arrows" : "lucide:layers"
+                change
+                  ? "lucide:badge-check"
+                  : category === "format"
+                    ? "lucide:git-compare-arrows"
+                    : "lucide:layers"
               }
               size={13}
             />
@@ -211,17 +319,21 @@ export function HistoryReviewCase({
               </div>
             ))}
           </div>
-          <div>
-            {item.eligible
-              ? t(
-                  "The term, class, campus and subject agree. Verify the decimal ending against the source before restoring.",
-                  "学期、班号、校区和学科一致。请对照原始来源确认课号仅差小数末尾的零。",
-                )
-              : t(
-                  "Keep this class separate until the source is corrected. Other verified classes stay visible.",
-                  "需先核实并修正来源。此班继续隔离，其余已核实的班次仍可查看。",
-                )}
-          </div>
+          {change ? (
+            <ChangeEvidence change={change} t={t} />
+          ) : (
+            <div>
+              {category === "format"
+                ? t(
+                    "The term, class, campus and subject agree. Verify the decimal ending against the source before restoring.",
+                    "学期、班号、校区和学科一致。请对照原始来源确认课号仅差小数末尾的零。",
+                  )
+                : t(
+                    "Keep this class separate until the source is corrected. Other verified classes stay visible.",
+                    "需先核实并修正来源。此班继续隔离，其余已核实的班次仍可查看。",
+                  )}
+            </div>
+          )}
           {!!item.events.length && (
             <div className="grid gap-1 border-t border-border pt-2 text-meta">
               <strong>{t("Last five decisions", "最近五次处理")}</strong>
@@ -259,17 +371,31 @@ export function HistoryDecision({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const labels = decisions(t);
+  const selection = items.map((item) => ({
+    item,
+    category: reviewCategory(item),
+  }));
+  const formats = selection.filter(
+    ({ category }) => category === "format",
+  ).length;
+  const verified = selection.filter(
+    ({ category }) => category === "verified",
+  ).length;
+  // Show substantive changes before decimal padding without reordering the POST.
+  const priority = { complex: 0, verified: 1, format: 2 };
+  selection.sort((a, b) => priority[a.category] - priority[b.category]);
+  const blocked = items.length - formats - verified;
   const allow = (d: Decision) =>
     items.every(
       (r) =>
         d !== r.state &&
-        (d !== "release" || r.eligible) &&
+        (d !== "release" || !blocked) &&
         (d !== "reopen" || r.state !== "pending"),
     );
   const explanations = {
     release: t(
-      "Show verified history under the original course code. The evaluation code and planning rules stay unchanged.",
-      "按历史文件中的课号恢复展示。评教课号和排课规则保持原样。",
+      "Restore these classes under the verified course codes. Source files and planning rules stay unchanged.",
+      "按已核实课号恢复这些班次。原始文件和排课规则保持不变。",
     ),
     investigate: t(
       "Flag for follow-up while the conflict persists.",
@@ -293,10 +419,11 @@ export function HistoryDecision({
     const body: Batch = {
       decision: action,
       note: note.trim(),
-      items: items.map(({ key, digest, revision }) => ({
+      items: items.map(({ key, digest, revision, change }) => ({
         key,
         digest,
         revision,
+        ...(action === "release" && change ? { target: change.to } : {}),
       })),
     };
     try {
@@ -321,7 +448,13 @@ export function HistoryDecision({
   return (
     <WorkspaceDialog
       open
-      title={t("Review classes", "处理班次") + " · " + items.length}
+      title={
+        (action === "release"
+          ? t("Restore history", "恢复历史班次")
+          : t("Review classes", "处理班次")) +
+        " · " +
+        items.length
+      }
       description={t(
         "Decisions affect the selected classes together.",
         "本次处理对所有选中班次一起生效。",
@@ -334,16 +467,41 @@ export function HistoryDecision({
       detectFormChanges={false}
     >
       <div className="grid min-w-0 gap-4 text-control" data-telemetry-private>
+        <div
+          data-testid="review-breakdown"
+          className="flex flex-wrap gap-2 text-meta font-medium tabular-nums"
+        >
+          {formats > 0 && (
+            <span className="rounded-md bg-[#def1eb] px-2 py-1 text-[#13594f]">
+              {t("Trailing zeros", "仅差尾零")} · {formats}
+            </span>
+          )}
+          {verified > 0 && (
+            <span className="rounded-md bg-blue-100 px-2 py-1 text-blue-900">
+              {t("Verified changes", "已查证变更")} · {verified}
+            </span>
+          )}
+          {blocked > 0 && (
+            <span className="rounded-md bg-[#fff0d0] px-2 py-1 text-[#804900]">
+              {t("Other conflicts", "其他冲突")} · {blocked}
+            </span>
+          )}
+        </div>
         <ul
           className="max-h-32 overflow-y-auto rounded-md bg-muted px-3 py-2 text-meta tabular-nums"
           tabIndex={0}
           aria-label={t("Selected classes", "已选班次")}
         >
-          {items.map((r) => (
+          {selection.map(({ item: r, category }) => (
             <li key={r.key} className="py-0.5 [overflow-wrap:anywhere]">
               {r.campus} · {termKey(r.term)} · #{r.number}　
-              <strong>{r.code}</strong>
-              {r.eligible &&
+              <strong>{category === "verified" ? r.change?.to : r.code}</strong>
+              {category === "verified" && (
+                <span className="block text-muted-foreground">
+                  {r.change?.from} → {r.change?.to}
+                </span>
+              )}
+              {category === "format" &&
                 " ↔ " + r.claims.find((c) => c.kind === "evaluation")?.catalog}
             </li>
           ))}
@@ -366,12 +524,17 @@ export function HistoryDecision({
         <p aria-live="polite" className="text-meta text-muted-foreground">
           {action
             ? explanations[action]
-            : items.some((i) => !i.eligible)
+            : blocked
               ? t(
-                  "Only verified decimal padding differences can be restored.",
-                  "仅课号小数末尾补零差异可恢复展示。",
+                  "This selection includes unresolved conflicts. Select only trailing zeros or verified changes to restore history.",
+                  "已选班次包含未核实的冲突。仅可恢复尾零差异或已查证变更。",
                 )
-              : t("Choose an action above.", "请选择处理方式。")}
+              : verified
+                ? t(
+                    "Check each change against both official records before restoring.",
+                    "恢复前，请对照变更依据和校方佐证核实每个变更。",
+                  )
+                : t("Choose an action above.", "请选择处理方式。")}
         </p>
         <label className="grid gap-1.5">
           {t("Reason · 4–300 characters", "处理依据 · 4 至 300 字")}
@@ -399,7 +562,11 @@ export function HistoryDecision({
         <Button data-testid="review-submit" disabled={!valid} onClick={submit}>
           {saving
             ? t("Saving…", "保存中…")
-            : t("Confirm", "确认处理") + " · " + items.length}
+            : (action === "release"
+                ? t("Confirm restoration", "确认恢复展示")
+                : t("Confirm", "确认处理")) +
+              " · " +
+              items.length}
         </Button>
       </div>
     </WorkspaceDialog>

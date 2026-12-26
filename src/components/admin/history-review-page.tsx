@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import {
   HistoryReviewCase,
   HistoryDecision,
+  reviewCategory,
   type RecordItem,
 } from "./history-review-case";
 
@@ -24,14 +25,22 @@ type Params = { campus: string; q: string; filter: string };
 type Queue = { ready: boolean; items: RecordItem[] };
 type Props = { initial: Params };
 const campuses = ["COL", "LMA", "MNS", "MRN", "NWK", "WST"];
-const filters = ["pending", "format", "complex", "done", "all"] as const;
+const filters = [
+  "pending",
+  "done",
+  "all",
+  "format",
+  "verified",
+  "complex",
+] as const;
 const pageSize = 50;
 const matches = {
   all: () => true,
   pending: (r: RecordItem) =>
     r.state === "pending" || r.state === "investigate",
-  format: (r: RecordItem) => r.eligible,
-  complex: (r: RecordItem) => !r.eligible,
+  format: (r: RecordItem) => reviewCategory(r) === "format",
+  verified: (r: RecordItem) => reviewCategory(r) === "verified",
+  complex: (r: RecordItem) => reviewCategory(r) === "complex",
   done: (r: RecordItem) => r.state === "release" || r.state === "hold",
 };
 function search(value: string) {
@@ -163,6 +172,7 @@ function ReviewQueue({
   const labels = {
     pending: t("To review", "待处理"),
     format: t("Trailing zeros", "仅差尾零"),
+    verified: t("Verified changes", "已查证变更"),
     complex: t("Other", "其他冲突"),
     done: t("Reviewed", "已处理"),
     all: t("All", "全部"),
@@ -170,6 +180,7 @@ function ReviewQueue({
   const icons = {
     pending: "lucide:inbox",
     format: "lucide:git-compare-arrows",
+    verified: "lucide:badge-check",
     complex: "lucide:layers",
     done: "lucide:circle-check",
     all: "lucide:list",
@@ -181,8 +192,8 @@ function ReviewQueue({
         section="bindings"
         title={t("Course history review", "历年记录复核")}
         description={t(
-          "Multiple offerings of the same verified course are grouped automatically. Only disputed classes need review.",
-          "同一课程的多个开课编号核实后自动汇总。这里只处理来源不一致的班次。",
+          "Compare historical files with evaluations. Verified changes show the official decision, supporting university record and course code to restore.",
+          "逐班对照历史文件与评教记录。已查证的课号或学科变更附有变更依据和校方佐证，恢复时使用变更后的课号。",
         )}
         actions={
           <Button
@@ -282,7 +293,7 @@ function ReviewQueue({
             )}
           </div>
           <div
-            className="my-4 grid grid-cols-6 gap-2 sm:grid-cols-5 sm:gap-3"
+            className="my-4 grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-6"
             role="group"
             aria-label={t("Filter by status or difference", "按状态或差异筛选")}
           >
@@ -294,19 +305,14 @@ function ReviewQueue({
                 onClick={() => change({ filter: f })}
                 data-testid={"review-filter-" + f}
                 className={cn(
-                  "h-auto min-w-0 justify-between gap-1 rounded-lg px-3 py-3 whitespace-normal aria-pressed:border-[#257567] aria-pressed:bg-[#e2f2ef] aria-pressed:text-[#124c43] max-sm:h-auto max-sm:py-2 sm:col-span-1 sm:flex-wrap lg:px-4",
-                  f === "pending" || f === "done"
-                    ? "max-sm:col-span-3"
-                    : "max-sm:col-span-2",
-                  f === "pending"
-                    ? "max-sm:order-0"
-                    : f === "done"
-                      ? "max-sm:order-1"
-                      : "max-sm:order-2",
+                  "h-auto min-w-0 justify-between gap-1 rounded-lg px-2 py-2 whitespace-normal max-sm:h-auto max-sm:flex-col max-sm:text-meta sm:px-3 sm:py-3",
+                  f === "verified"
+                    ? "aria-pressed:border-blue-600 aria-pressed:bg-blue-50 aria-pressed:text-blue-900"
+                    : "aria-pressed:border-[#257567] aria-pressed:bg-[#e2f2ef] aria-pressed:text-[#124c43]",
                 )}
               >
-                <span className="flex min-w-0 items-center gap-2 text-left [overflow-wrap:anywhere]">
-                  <Iconify iconify={icons[f]} className="max-lg:hidden" />
+                <span className="flex min-w-0 items-center gap-2 text-center [overflow-wrap:anywhere] sm:text-left">
+                  <Iconify iconify={icons[f]} className="max-sm:hidden" />
                   {labels[f]}
                 </span>
                 <strong className="sm:text-title text-body font-semibold tabular-nums">

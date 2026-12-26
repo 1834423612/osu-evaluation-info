@@ -104,6 +104,41 @@ function reviewFixture() {
   };
 }
 
+// Exercise the public review contract, independent of the production queue.
+// Test both orientations. Source order does not establish the direction of change.
+function verifiedBatch() {
+  const classes = Array.from({ length: 31 }, (_, index) => ({
+    ...reviewCase(
+      evidence(String(81000 + index), "ARTEDUC", "7000.10", "7000.1"),
+    ),
+    events: [],
+  }));
+  for (const [number, from, to, reverse] of [
+    ["82001", "BUSOBA 7332", "BUSOBA 7332.01", true],
+    ["82002", "ENGLISH 2271", "ENGLISH 3271", false],
+    ["82003", "EDUTL 8610", "TLCTE 8610", true],
+  ]) {
+    const [subject, catalog] = (reverse ? to : from).split(" ");
+    const [other, printed] = (reverse ? from : to).split(" ");
+    const row = evidence(number, subject, catalog, printed);
+    row.claims[0].subject = other;
+    classes.push({
+      ...reviewCase(row),
+      events: [],
+      eligible: true,
+      kind: subject === other ? "renumber" : "subject_change",
+      change: {
+        from,
+        to,
+        proof: "https://oaa.osu.edu/test/notice-" + number + ".pdf",
+        corroboration:
+          "https://solutions.org.ohio-state.edu/test/term-" + number + ".pdf",
+      },
+    });
+  }
+  return classes;
+}
+
 await runHistoryScreens(
   "admin-review",
   async ({ page, context, origin, t, capture, choose, width }) => {
@@ -264,7 +299,7 @@ await runHistoryScreens(
     const positions = await filters.evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
     );
-    assert.equal(positions.length, 5);
+    assert.equal(positions.length, 6);
     assert.equal(
       new Set(positions).size,
       width < 640 ? 2 : 1,
@@ -273,7 +308,7 @@ await runHistoryScreens(
     if (width >= 1024)
       assert.equal(
         await filters.locator("svg:visible").count(),
-        5,
+        6,
         "all filter icons render offline",
       );
     await openBatch();
@@ -392,5 +427,178 @@ await runHistoryScreens(
     await check("readonly");
     assert(await root.evaluate((root) => root.isConnected));
     await root.dispose();
+
+    // One page can contain both categories of eligible classes. Changing
+    // the filter never silently selects hidden records or auto-submits.
+    const queue = verifiedBatch();
+    let submitted;
+    await page.route(
+      (url) => local(url) && url.pathname === api,
+      (route) => {
+        const req = route.request();
+        if (req.method() === "GET")
+          return route.fulfill({ json: { items: queue, ready: true } });
+        assert.equal(req.method(), "POST");
+        assert.equal(submitted, undefined, "one explicit batch only");
+        submitted = reviewBatch.parse(req.postDataJSON());
+        for (const item of submitted.items) {
+          const row = queue.find((r) => r.key === item.key);
+          validateDecision(row, item, submitted.decision);
+          row.state = submitted.decision;
+        }
+        return route.fulfill({ json: { ok: true } });
+      },
+    );
+    await visit("?filter=verified");
+    await get("filter-verified").waitFor();
+    await count(3);
+    assert.equal(
+      await get("filter-verified").getAttribute("aria-pressed"),
+      "true",
+    );
+    await check("verified");
+    await mobileEdges("verified");
+    for (const { change, number, kind } of queue.filter((row) => row.change)) {
+      const row = list.filter({ hasText: "#" + number });
+      assert.match(
+        await row.innerText(),
+        kind === "renumber"
+          ? t(/Renumbered/i, /课号变更/)
+          : t(/Subject change/i, /学科变更/),
+      );
+      await row.getByTestId("review-compare").press("Enter");
+      const changeArea = row.getByTestId("review-change");
+      await changeArea.waitFor();
+      const text = await changeArea.innerText();
+      assert(text.includes(change.from) && text.includes(change.to));
+      assert(
+        text.indexOf(change.from) < text.lastIndexOf(change.to),
+        "official direction",
+      );
+      assert.doesNotMatch(await row.innerText(), /decimal ending|小数末尾/i);
+      for (const href of [change.proof, change.corroboration]) {
+        const link = changeArea.locator('a[href="' + href + '"]');
+        assert(await link.isVisible());
+        assert.equal(await link.getAttribute("target"), "_blank");
+        assert.match(await link.getAttribute("rel"), /noreferrer/);
+      }
+      await changeArea.scrollIntoViewIfNeeded();
+      await check(kind + "-" + number);
+      await row.getByTestId("review-compare").click();
+    }
+    await search.fill("edutl8610");
+    await count(1);
+    assert.match(await list.innerText(), /TLCTE/);
+    await search.fill("");
+    await filter("format", 31);
+    await filter("verified", 3);
+    await openBatch();
+    assert(await get("action-release").isEnabled());
+    await page.keyboard.press("Escape");
+    await get("note").waitFor({ state: "detached" });
+    await filter("pending", 34);
+    assert(!(await get("select-page").isChecked()));
+    await openBatch();
+    await get("action-release").click();
+    const dialog = page.getByRole("dialog");
+    assert.equal(await dialog.locator("li").count(), 34);
+    assert.match(
+      await dialog.locator("li").first().innerText(),
+      /BUSOBA 7332 → BUSOBA 7332\.01/,
+      "show official changes before the long list of trailing zeros",
+    );
+    const breakdown = await get("breakdown").innerText();
+    assert.match(breakdown, /31/);
+    assert.match(breakdown, /\b3\b/);
+    assert.match(breakdown, t(/verified changes/i, /已查证变更/));
+    assert.match(await dialog.innerText(), /EDUTL 8610/);
+    assert.match(await dialog.innerText(), /TLCTE 8610/);
+    assert.equal(
+      await dialog
+        .locator("li")
+        .filter({ hasText: "#82002" })
+        .locator("strong")
+        .innerText(),
+      "ENGLISH 3271",
+      "the restored code supersedes the original when the schedule is stale",
+    );
+    assert.match(
+      await dialog.innerText(),
+      t(/verified course codes/i, /已核实课号/),
+    );
+    assert.match(
+      await dialog.innerText(),
+      t(/source files and planning rules/i, /原始文件和排课规则/),
+    );
+    await get("note").fill(
+      t(
+        "Verified course changes and decimal padding",
+        "已核对课程变更依据及尾零差异",
+      ),
+    );
+    await check("batch-34");
+    await mobileEdges("batch-34");
+    const [saved] = await Promise.all([
+      response("POST"),
+      response("GET"),
+      get("submit").click(),
+    ]);
+    assert.equal(saved.status(), 200);
+    assert.equal(submitted.decision, "release");
+    assert.equal(submitted.items.length, 34);
+    assert.deepEqual(
+      submitted.items
+        .filter((item) => Object.hasOwn(item, "target"))
+        .map(({ key, target }) => [key, target])
+        .sort(),
+      [
+        ["1262/82001", "BUSOBA 7332.01"],
+        ["1262/82002", "ENGLISH 3271"],
+        ["1262/82003", "TLCTE 8610"],
+      ],
+      "only verified changes acknowledge a target code",
+    );
+    assert.deepEqual(
+      new Set(submitted.items.map((r) => r.key)),
+      new Set(queue.map((r) => r.key)),
+    );
+    await count(0);
+    await filter("done", 34);
+    // Missing, unsafe, or unrelated proof must not become a release option.
+    const [one, two, three] = queue.filter((r) => r.change);
+    queue.push(
+      { ...one, key: "1262/82004", number: "82004", eligible: false },
+      {
+        ...two,
+        key: "1262/82005",
+        number: "82005",
+        change: { ...two.change, from: "ENGLISH 2272" },
+      },
+      {
+        ...three,
+        key: "1262/82006",
+        number: "82006",
+        claims: [{ ...three.claims[0], campus: "MNS" }],
+      },
+    );
+    one.change.proof = "javascript:alert(1)";
+    two.change.corroboration = "https://osu.edu.example.invalid/test";
+    three.change = undefined;
+    for (const row of queue) row.state = "pending";
+    await visit("?filter=complex");
+    await count(6);
+    for (const compare of await list.getByTestId("review-compare").all())
+      await compare.click();
+    assert.equal(await get("change").count(), 0);
+    assert.equal(
+      await list
+        .locator('a[href^="javascript:"],a[href*="example.invalid"]')
+        .count(),
+      0,
+    );
+    await openBatch();
+    assert(await get("action-release").isDisabled());
+    assert(await get("action-investigate").isEnabled());
+    await check("unverified");
   },
 );
