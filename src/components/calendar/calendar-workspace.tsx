@@ -1,4 +1,5 @@
 "use client";
+import { archiveFilename } from "@/lib/timetable/export-name";
 import { CalendarArtwork } from "./calendar-artwork";
 import { DateField } from "./date-field";
 import { countLabel } from "@/lib/i18n";
@@ -736,7 +737,7 @@ function CalendarSession({ account }: { account: string | null }) {
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "calendar.ics";
+    a.download = archiveFilename("calendar.ics");
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

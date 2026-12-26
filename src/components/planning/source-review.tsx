@@ -1,4 +1,5 @@
 "use client";
+import { archiveFilename } from "@/lib/timetable/export-name";
 import { Checkbox } from "@/components/ui/checkbox";
 import { requestConfirmation } from "@/components/ui/confirmation";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -31,7 +32,7 @@ export function SourceReview({ plan, locale, update }: Props) {
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = "program-requirements.json";
+      link.download = archiveFilename("program-requirements.json");
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setTemplateMessage(

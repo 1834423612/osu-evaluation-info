@@ -1,3 +1,5 @@
+import { displayTitle } from "./export-titles.ts";
+import { exportSite } from "../timetable/export-name.ts";
 import { localizedCampus, text, type Locale } from "../i18n.ts";
 import {
   canvasPage,
@@ -38,7 +40,8 @@ export async function studyImages(
   try {
     const titles = new Map<string, string[]>();
     ctx.font = pageFont(14);
-    const pages = studyPages(terms, ({ title }) => {
+    const pages = studyPages(terms, (course) => {
+      const title = displayTitle(course, locale);
       if (!title || ctx.measureText(title).width <= 418) return 1;
       let split = 1;
       while (
@@ -269,13 +272,15 @@ export async function studyImages(
                   ? "≈ " + c.estimatedHours
                   : "—";
             line(c.code, 46, y + 18, 180, 13.5, true, ink);
-            const title = c.title ?? "—";
+            const title = displayTitle(c, locale);
             const parts = titles.get(title) ?? [title];
             parts.forEach((part, i) =>
               line(part, 238, y + 18 + 19 * i, 418, 14, false, ink),
             );
             line(
-              c.campus ? localizedCampus(c.campus, locale) : "—",
+              c.campus
+                ? localizedCampus(c.campus, locale)
+                : t("Unknown", "未注明"),
               672,
               y + 18,
               125,
@@ -334,7 +339,9 @@ export async function studyImages(
       }
       band(791, 1, "#ded8d1");
       line(
-        t("WahO!    ·    Planning draft only", "蛙O！   ·   仅供规划参考"),
+        t("WahO!    ·    Planning draft only", "蛙O！   ·   仅供规划参考") +
+          "    ·    " +
+          exportSite,
         34,
         818,
         800,

@@ -28,7 +28,11 @@ type Config = {
   locale: Locale;
   initial: () => Preferences;
   remember: (selection: Partial<Preferences>) => void;
-  build: (language: Locale, extended: boolean) => ExportFile | null;
+  build: (
+    language: Locale,
+    extended: boolean,
+    signal: AbortSignal,
+  ) => Promise<ExportFile | null>;
   option?: (checked: boolean, change: (on: boolean) => void) => ReactNode;
   empty: string;
 };
@@ -36,6 +40,7 @@ type Props = Config & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   description: string;
+  title: string;
   snapshot: string;
 };
 
@@ -45,6 +50,7 @@ export function ExportPreview({
   open,
   onOpenChange,
   description,
+  title,
   snapshot,
   ...config
 }: Props) {
@@ -53,7 +59,7 @@ export function ExportPreview({
     <WorkspaceDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t("Export preview", "导出预览")}
+      title={t("Export preview", "导出预览") + " · " + title}
       description={description}
       closeLabel={t("Close", "关闭")}
       detectFormChanges={false}
@@ -71,13 +77,6 @@ function ExportOptions(options: Config) {
   const [busy, setBusy] = useState(false);
   const { language } = preferences;
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const payload = useMemo(() => {
-    try {
-      return build(language, extended);
-    } catch {
-      return undefined;
-    }
-  }, [build, language, extended]);
   function choose(partial: Partial<Preferences>) {
     setPreferences((prev) => ({ ...prev, ...partial }));
     remember(partial);
@@ -124,27 +123,77 @@ function ExportOptions(options: Config) {
           </fieldset>
         )}
       </div>
-      {payload ? (
-        <Formats
-          key={language + "-" + extended}
-          {...{ locale, payload, preferences, choose, setBusy }}
-        />
-      ) : (
-        <p
-          role={payload === null ? "status" : "alert"}
-          className="rounded-lg bg-muted p-4 text-control"
-        >
-          {payload === null
-            ? empty
-            : t(
-                "This preview could not be verified. Close the dialog and recalculate before exporting.",
-                "当前预览未通过核验。请关闭窗口，重新排课后再导出。",
-              )}
-        </p>
-      )}
+      <PreparedExport
+        key={language + "-" + extended}
+        {...{ locale, build, extended, preferences, choose, setBusy, empty }}
+      />
     </div>
   );
 }
+
+function PreparedExport({
+  build,
+  extended,
+  empty,
+  ...other
+}: Pick<Config, "build" | "empty"> &
+  Omit<FormatProps, "payload"> & { extended: boolean }) {
+  const { language } = other.preferences;
+  const t = (en: string, zh: string) => text(other.locale, en, zh);
+  const [payload, setPayload] = useState<
+    ExportFile | null | "loading" | "error"
+  >("loading");
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    build(language, extended, signal).then(
+      (file) => {
+        if (!signal.aborted) setPayload(file);
+      },
+      () => {
+        if (!signal.aborted) setPayload("error");
+      },
+    );
+    return () => controller.abort();
+  }, [build, language, extended]);
+  if (payload === "loading")
+    return (
+      <p
+        role="status"
+        className="flex items-center gap-2 rounded-lg bg-muted px-4 py-6 text-control"
+      >
+        <Iconify
+          iconify="lucide:loader-circle"
+          className="motion-safe:animate-spin"
+          size={16}
+        />
+        {t("Preparing course names…", "正在整理课程名称…")}
+      </p>
+    );
+  if (payload === null || payload === "error")
+    return (
+      <p
+        role={payload === null ? "status" : "alert"}
+        className="rounded-lg bg-muted p-4 text-control"
+      >
+        {payload === null
+          ? empty
+          : t(
+              "This preview could not be verified. Close the dialog and recalculate before exporting.",
+              "当前预览未通过核验。请关闭窗口，重新排课后再导出。",
+            )}
+      </p>
+    );
+  return <Formats {...other} payload={payload} />;
+}
+
+type FormatProps = {
+  locale: Locale;
+  payload: ExportFile;
+  preferences: Preferences;
+  choose: (value: Partial<Preferences>) => void;
+  setBusy: (v: boolean) => void;
+};
 
 function Formats({
   locale,
@@ -152,13 +201,7 @@ function Formats({
   preferences,
   choose,
   setBusy,
-}: {
-  locale: Locale;
-  payload: ExportFile;
-  preferences: Preferences;
-  choose: (value: Partial<Preferences>) => void;
-  setBusy: (v: boolean) => void;
-}) {
+}: FormatProps) {
   const downloads = useRef<AbortController | null>(null);
   useEffect(
     () => () => {

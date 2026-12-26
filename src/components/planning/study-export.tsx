@@ -11,6 +11,7 @@ import type { Plan } from "@/lib/planning/model";
 import { scenarioId, studyPlanStamp } from "@/lib/planning/study-session";
 import { readStudyView, rememberStudyView } from "@/lib/planning/study-display";
 import { studyFeatures } from "@/lib/planning/study-features";
+import { fillExportTitles } from "@/lib/planning/export-titles";
 import { studyExport } from "@/lib/planning/study-export";
 import { studyExportV2 } from "@/lib/planning/study-export-v2";
 import {
@@ -43,7 +44,18 @@ function PlanExport(props: StudyProps | BoardProps) {
   const { reader } = usePlanningCatalog();
   const study = "input" in props;
   const plan = study ? props.input.plan : props.plan;
-  const label = t("Export plan", "导出规划");
+  const label = study
+    ? t("Export recommendations", "导出推荐课表")
+    : t("Export saved schedule", "导出已排课表");
+  const source = study
+    ? t(
+        "Current recommendations and existing courses, including unsaved changes.",
+        "包含本次推荐和已有安排，含尚未保存的调整。",
+      )
+    : t(
+        "Only courses in this plan. Unsaved recommendations stay out.",
+        "仅包含这份资料中已安排的课程，不含尚未保存的推荐。",
+      );
   const empty = t(
     "No dated courses in this view. Include completed courses or assign a semester first.",
     "当前范围没有已安排学期的课程。可勾选已修课程，或先安排学期。",
@@ -55,29 +67,63 @@ function PlanExport(props: StudyProps | BoardProps) {
       ? props.preview.key + ":" + scenarioId(props.preview)
       : studyPlanStamp(plan);
 
-  function build(language: Locale, full: boolean): ExportFile | null {
-    const legacy = study
-      ? studyExport(props.input, props.preview, language)
-      : null;
+  async function build(
+    language: Locale,
+    full: boolean,
+    signal: AbortSignal,
+  ): Promise<ExportFile | null> {
     const compact = full || !study;
-    let sheet: ScheduleDocument | undefined;
-    const schedule = () =>
-      (sheet ??= study
+    const detailed = study
+      ? studyExportV2(props.input, props.preview, language)
+      : null;
+    const sheet: ScheduleDocument =
+      study && detailed
         ? scheduleForStudy(
-            studyExportV2(props.input, props.preview, language),
+            detailed,
             full ? props.input : undefined,
             reader.peek,
           )
-        : semesterExport(plan, language, full, reader.peek));
-    const terms = legacy && !full ? legacy.terms : schedule().terms;
+        : semesterExport(plan, language, full, reader.peek);
+    const { terms } = sheet;
     if (!terms.length && compact) return null;
-    const omitted = full ? schedule().omittedUndated : 0;
+    const needsSavedStatus =
+      !compact &&
+      terms.some((row) =>
+        row.courses.some(
+          (c) => c.status === "existing" && !c.title && c.campus,
+        ),
+      );
+    await fillExportTitles(
+      terms,
+      signal,
+      fetch,
+      needsSavedStatus
+        ? semesterExport(plan, language, false, reader.peek).terms
+        : [],
+    );
+    // Both detailed exports use the same row order as the preview. Fill only
+    // the public label, never change the original hours or evidence.
+    function withTitles<
+      T extends Pick<ReturnType<typeof studyExport>, "terms">,
+    >(doc: T) {
+      doc.terms.forEach((row, i) =>
+        row.courses.forEach((c, j) => {
+          const resolved = terms[i]?.courses[j];
+          if (resolved?.code === c.code && resolved.campus === c.campus) {
+            c.title = resolved.title;
+            if (resolved.titleTerm) c.titleTerm = resolved.titleTerm;
+          }
+        }),
+      );
+      return doc;
+    }
+    const omitted = full ? sheet.omittedUndated : 0;
     return {
       file:
         (study ? "WahO-Study-Plan" : "WahO-Semester-Plan") +
         (full ? "-Full" : "") +
         (terms.length ? "-" + terms[0].term + "-" + terms.at(-1)!.term : ""),
-      alt: t("Study plan preview", "学业规划预览"),
+      alt: label,
       detail: omitted
         ? t(
             omitted + " records without a clear semester are excluded.",
@@ -91,18 +137,18 @@ function PlanExport(props: StudyProps | BoardProps) {
             { key: "v1", label: t("Compatible v1", "兼容版 v1") },
           ],
       json: (version) =>
-        !study || full
-          ? schedule()
+        !study || full || !detailed
+          ? sheet
           : version === "v1"
-            ? legacy
-            : studyExportV2(props.input, props.preview, language),
+            ? withTitles(studyExport(props.input, props.preview, language))
+            : withTitles(detailed),
       imageSize: [2200, 1700],
       png: terms.length
         ? async (signal) => {
             const { studyImages } =
               await import("@/lib/planning/study-export-sheet");
             signal.throwIfAborted();
-            return studyImages(schedule(), language, signal);
+            return studyImages(sheet, language, signal);
           }
         : undefined,
       pdf:
@@ -114,7 +160,7 @@ function PlanExport(props: StudyProps | BoardProps) {
                   import("@/lib/planning/study-pdf-preview"),
                 ]);
               signal.throwIfAborted();
-              const blob = await createStudyPdf(schedule(), signal);
+              const blob = await createStudyPdf(sheet, signal);
               const images = await previewStudyPdf(blob, signal);
               return { blob, images };
             }
@@ -129,12 +175,12 @@ function PlanExport(props: StudyProps | BoardProps) {
         type="button"
         aria-haspopup="dialog"
         aria-label={label}
-        title={label}
+        title={source}
         className={
           study
-            ? "min-h-11 gap-2 rounded-lg bg-[#165c59] px-4 text-control font-semibold text-white shadow-sm hover:bg-[#114c48] focus-visible:ring-2 focus-visible:ring-ring @max-[580px]/ref:ml-auto @max-[360px]/ref:px-2"
+            ? "order-3 h-9 min-h-9 gap-1.5 rounded-lg bg-[#165c59] px-3 text-control font-semibold text-white hover:bg-[#114c48] focus-visible:ring-2 focus-visible:ring-ring @max-[540px]/ref:px-2 @max-[540px]/ref:text-meta @max-[316px]/ref:w-9 @max-[316px]/ref:shrink-0 @max-[316px]/ref:gap-0"
             : cn(
-                "shrink-0 gap-1.5 border-teal-800/30 text-teal-900 hover:bg-teal-50 max-[600px]:size-10 max-[600px]:p-0",
+                "shrink-0 gap-1.5 border-teal-800/30 text-teal-900 hover:bg-teal-50 max-[600px]:h-10 max-[600px]:min-w-10 max-[600px]:gap-1 max-[600px]:px-1.5",
                 props.className,
               )
         }
@@ -144,7 +190,22 @@ function PlanExport(props: StudyProps | BoardProps) {
         onClick={() => setOpen(true)}
       >
         <Iconify iconify="lucide:download" size={16} />
-        <span className={study ? undefined : "max-[600px]:sr-only"}>
+        {!study && (
+          <span
+            aria-hidden
+            className="hidden text-meta max-[600px]:inline max-[359px]:hidden"
+          >
+            {t("Saved", "已排")}
+          </span>
+        )}
+        {study && (
+          <span className="hidden @min-[316px]/ref:@max-[540px]/ref:inline">
+            {t("Export draft", "导出推荐")}
+          </span>
+        )}
+        <span
+          className={study ? "@max-[540px]/ref:sr-only" : "max-[600px]:sr-only"}
+        >
           {label}
         </span>
       </Button>
@@ -152,16 +213,14 @@ function PlanExport(props: StudyProps | BoardProps) {
         open={open}
         onOpenChange={setOpen}
         locale={locale}
-        description={t(
-          "Dated courses only. Grades, personal notes and source reports stay private.",
-          "仅导出有明确学期的课程，不含成绩、私人笔记和报告原文。",
-        )}
+        description={source}
+        title={label}
         empty={empty}
         snapshot={snapshot}
         build={build}
         initial={() => ({
           language: readStudyView("studyLanguage", locale),
-          format: readStudyView("studyFormat", "json"),
+          format: "pdf",
           version: readStudyView("studyJson", "v2"),
         })}
         remember={({ format, version, language }) => {

@@ -234,15 +234,6 @@ function Preview({
       <div className="grid grid-cols-2 gap-2">
         <Button
           disabled={saving}
-          onClick={() => void download("png")}
-          size="sm"
-        >
-          <Iconify iconify="lucide:download" size={15} />
-          {count > 1 ? t("Page PNG", "本页 PNG") : t("Save PNG", "下载 PNG")}
-        </Button>
-        <Button
-          disabled={saving}
-          variant="outline"
           size="sm"
           onClick={() => void download("pdf")}
         >
@@ -250,6 +241,15 @@ function Preview({
             <Iconify iconify="lucide:file-down" size={15} />
           </span>
           {saving ? t("Preparing…", "正在生成…") : "PDF · US Letter"}
+        </Button>
+        <Button
+          disabled={saving}
+          variant="outline"
+          onClick={() => void download("png")}
+          size="sm"
+        >
+          <Iconify iconify="lucide:download" size={15} />
+          {count > 1 ? t("Page PNG", "本页 PNG") : t("Save PNG", "下载 PNG")}
         </Button>
       </div>
     </>

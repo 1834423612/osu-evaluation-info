@@ -1,3 +1,4 @@
+import { downloadFilename, exportSite } from "./export-name.ts";
 import { localizedCampus, text } from "../i18n.ts";
 import { semesterLabel } from "../planning/workspace.ts";
 import {
@@ -181,6 +182,7 @@ function renderPages(options: SheetOptions) {
       .filter(Boolean)
       .join("  ·  ");
     line(subtitle, margin, 75, 795, 13, false, grey);
+    line(exportSite, margin, height - 12, 340, 12, true, grey);
     const right = (
       s: string,
       y: number,
@@ -473,7 +475,7 @@ export async function renderSchedule(options: SheetOptions) {
 export function saveBlob(blob: Blob, file: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
-  anchor.download = file;
+  anchor.download = downloadFilename(file);
   anchor.href = url;
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   anchor.click();
@@ -487,8 +489,9 @@ export async function saveSchedule(
   const { file, images } = preview;
   if (format === "png") {
     const anchor = document.createElement("a");
-    anchor.download =
-      file + (images.length > 1 ? "-" + (page + 1) : "") + ".png";
+    anchor.download = downloadFilename(
+      file + (images.length > 1 ? "-" + (page + 1) : "") + ".png",
+    );
     anchor.href = images[page];
     anchor.click();
   } else {

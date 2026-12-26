@@ -150,6 +150,7 @@ async function parse(doc) {
         (i) => "str" in i && i.str.trim(),
       );
       pages.push(items.map((i) => i.str).join(" "));
+      assert.match(pages.at(-1).replaceAll(" ", ""), /osu-course\.kjch\.net/);
       for (const i of items.filter(
         (i) =>
           Math.abs(i.transform[4] - 41) < 0.05 &&

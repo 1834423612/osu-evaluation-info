@@ -1,3 +1,4 @@
+import { exportSite } from "../timetable/export-name.ts";
 import type { StudyInput, StudyPlan } from "./reference-solver.ts";
 import { localizedTermCode, type Locale } from "../i18n.ts";
 import { academicRows } from "./academic-evidence.ts";
@@ -116,7 +117,7 @@ export function studyTerms(
         courses.find((c) => c.code === seminar)?.campus ?? homeCampus;
       courses.push({
         code,
-        title: null,
+        title: catalog.at(code, term, campus)?.title ?? null,
         campus,
         source: "practicum",
         observedTerm: null,
@@ -175,6 +176,7 @@ export function studyExport(
       checks: preview.checks.length,
     },
     terms: studyTerms(input, preview, locale),
+    website: exportSite,
     entryGuidance: collegeEntry(input, preview, locale).map(
       ({ title, detail, source }) => ({ title, detail, source }),
     ),

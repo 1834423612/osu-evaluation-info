@@ -1,4 +1,5 @@
 "use client";
+import { archiveFilename } from "@/lib/timetable/export-name";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -125,7 +126,7 @@ function ReportActions({
     if (!backup) return;
     const url = URL.createObjectURL(backup);
     const link = document.createElement("a");
-    link.download = "waho-report-" + file + ".json";
+    link.download = archiveFilename("waho-report-" + file + ".json");
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -379,7 +380,9 @@ export function ImportRecovery({
                       const url = URL.createObjectURL(state.archive);
                       const link = document.createElement("a");
                       link.href = url;
-                      link.download = "waho-private-archive.json";
+                      link.download = archiveFilename(
+                        "waho-private-archive.json",
+                      );
                       link.click();
                       setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }}

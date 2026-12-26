@@ -11,6 +11,8 @@ import {
   type ScheduleTerm,
 } from "./semester-export.ts";
 
+import { displayTitle } from "./export-titles.ts";
+import { exportSite } from "../timetable/export-name.ts";
 type Unit = { render: () => Content; height: number };
 type Section = {
   head: Unit;
@@ -162,12 +164,14 @@ function termSection(row: ScheduleTerm, doc: ScheduleDocument): Section {
             fillColor,
           },
           {
-            ...text(c.title || "—", { color: c.title ? ink : muted }),
+            ...text(displayTitle(c, doc.locale), {
+              color: c.title ? ink : muted,
+            }),
             fillColor,
           },
           {
-            ...text(c.campus ?? "—", {
-              font: latin,
+            ...text(c.campus ?? (zh ? "未注明" : "Unknown"), {
+              font: c.campus ? latin : undefined,
               color: c.campus && c.campus !== row.homeCampus ? accent : muted,
             }),
             fillColor,
@@ -506,6 +510,15 @@ export function studyPdfLayout(doc: ScheduleDocument) {
               ? "规划草案    ·    * 选课前核对条件    ·    ~ 预计负荷    ·    — 暂无数据"
               : "Planning draft    ·    * Check before enrolling    ·    ~ Estimated load    ·    — Unavailable",
           ),
+          {
+            ...text(exportSite, {
+              color: teal,
+              bold: true,
+              alignment: "right",
+              font: latin,
+            }),
+            width: 100,
+          },
           {
             ...text(page + " / " + count, { alignment: "right", bold: true }),
             width: 54,

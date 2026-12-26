@@ -361,6 +361,7 @@ try {
           .click();
         const file = await pending;
         assert.match(file.suggestedFilename(), /Autumn2026/);
+        assert.match(file.suggestedFilename(), /_\d{14}\.(png|pdf)$/);
         const bytes = await readFile(await file.path());
         if (format === "png") {
           assert.equal(bytes.toString("base64"), full.split(",")[1]);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { exportSite } from "../timetable/export-name.ts";
 import { studySourceUrl, catalogSource } from "./study-source-url.ts";
 import { refCodeParts, referenceCampuses } from "./reference-model.ts";
 import { searchReportSchema } from "./solver-status.ts";
@@ -28,6 +29,7 @@ const guidanceUrl = z
 const course = z.strictObject({
   code,
   title: z.string().nullable(),
+  titleTerm: term.optional(),
   source: z.enum(["existing", "suggested", "practicum"]),
   campus,
   observedTerm: term.nullable(),
@@ -81,6 +83,7 @@ export const studyExportV1Schema = z.strictObject({
   ...base,
   review,
   terms: z.array(semester).refine(semestersInOrder),
+  website: z.literal(exportSite).optional(),
 });
 
 const finding = z.strictObject({
@@ -242,6 +245,7 @@ export const studyExportV2Schema = z
       .refine(unique),
     findings: z.array(finding),
     risks: z.array(risk),
+    website: z.literal(exportSite).optional(),
   })
   .superRefine((doc, ctx) => {
     const invalid = (key: string) =>

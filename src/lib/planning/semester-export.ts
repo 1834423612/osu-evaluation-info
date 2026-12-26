@@ -1,3 +1,4 @@
+import { exportSite } from "../timetable/export-name.ts";
 import { localizedTermCode, type Locale } from "../i18n.ts";
 import { academicRows, disputedAttempts } from "./academic-evidence.ts";
 import {
@@ -21,6 +22,10 @@ const hours = z.number().nonnegative();
 const scheduleCourse = z.strictObject({
   code: z.string().refine((s) => !!refCodeParts(s)),
   title: z.string().nullable(),
+  titleTerm: z
+    .string()
+    .regex(/^1\d{2}[248]$/)
+    .optional(),
   campus,
   credits: hours.nullable(),
   estimatedHours: hours.nullable(),
@@ -63,6 +68,7 @@ const scheduleSchema = z.strictObject({
   termCreditLimit: hours.nullable(),
   terms: z.array(scheduleTerm),
   omittedUndated: z.int().nonnegative(),
+  website: z.literal(exportSite).optional(),
   notes: z.array(
     z.strictObject({
       kind: z.enum(["campus", "entry", "check", "scenario"]),
@@ -97,6 +103,7 @@ function schedule(locale: Locale, full: boolean): ScheduleDocument {
     termCreditLimit: null,
     terms: [],
     omittedUndated: 0,
+    website: exportSite,
     notes: [],
   };
 }
@@ -169,7 +176,7 @@ export function semesterExport(
         ? null
         : planned || semester.campus || course.personalResult?.campus
           ? academicCampus(plan, course, date, semester)
-          : home.source === "semester"
+          : home.source === "semester" || home.source === "selected"
             ? home.campus
             : null;
     const row = terms.get(term) ?? {
@@ -223,7 +230,10 @@ export function semesterExport(
       code,
       status,
       campus,
-      title: typeof offering?.title === "string" ? offering.title : null,
+      title:
+        typeof offering?.title === "string"
+          ? offering.title.trim() || null
+          : null,
       credits,
       estimatedHours,
       needsReview: credits === null || !campus,
@@ -281,11 +291,20 @@ export function scheduleForStudy(
         }) => {
           const recorded =
             source === "existing"
-              ? records.get(term)?.courses.find((c) => c.code === code)
+              ? records
+                  .get(term)
+                  ?.courses.find((c) => c.code === code && c.campus === campus)
               : null;
+          const parts = refCodeParts(code);
+          const publicTitle =
+            title?.trim() ||
+            recorded?.title ||
+            (parts &&
+              peek?.({ ...parts, campus, term })?.course.title?.trim()) ||
+            null;
           return {
             code,
-            title: title ?? recorded?.title ?? null,
+            title: publicTitle,
             campus,
             credits,
             estimatedHours,

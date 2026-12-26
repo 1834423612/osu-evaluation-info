@@ -199,3 +199,176 @@ test("semester exports reuse only an already viewed exact offering and never req
   assert.equal(catalog.peek(query), undefined);
   assert.equal(calls, 1);
 });
+
+test("the exported campus uses an explicit semester selection but never overwrites the transcript", () => {
+  const { plan } = student();
+  plan.schedule.campuses = { Autumn2026: "COL", Spring2028: "LMA" };
+  record({ plan }, "ARTS 3200", "completed", "Spring2028", 3);
+  const rows = semesterExport(plan, "en", true).terms.flatMap((t) => t.courses);
+  assert.equal(rows.find((c) => c.code === "PAST 1110").campus, "MNS");
+  assert.equal(rows.find((c) => c.code === "ARTS 3200").campus, "LMA");
+});
+
+test("study export reuses a matching public title for every term, even without the completed-course option", () => {
+  const input = student(),
+    doc = studyExportV2(input, solveReference(input), "zh");
+  const row = doc.terms[0].courses.find((c) => c.code === "TEST 2100");
+  row.title = null;
+  assert.equal(row.campus, "MNS");
+  const preview = scheduleForStudy(doc, undefined, (q) => {
+    if (
+      q.subject === "TEST" &&
+      q.number === "2100" &&
+      q.campus === "MNS" &&
+      q.term === "1272"
+    )
+      return { course: { title: "Public technology" } };
+  });
+  assert.equal(
+    preview.terms[0].courses.find((c) => c.code === "TEST 2100").title,
+    "Public technology",
+  );
+  assert.equal(row.title, null);
+});
+
+test("all JSON schedules identify the site and accept only the fixed optional host when parsing old files", async () => {
+  const { studyExport } =
+    await import("../../src/lib/planning/study-export.ts");
+  const { parseStudyExport } =
+    await import("../../src/lib/planning/study-export-schema.ts");
+  const { checkedSchedule } =
+    await import("../../src/lib/planning/semester-export.ts");
+  const input = student(),
+    preview = solveReference(input);
+  for (const [doc, parse] of [
+    [semesterExport(input.plan, "en", true), checkedSchedule],
+    [studyExport(input, preview, "zh"), parseStudyExport],
+    [studyExportV2(input, preview, "en"), parseStudyExport],
+  ]) {
+    const { website, ...legacy } = doc;
+    assert.equal(website, "osu-course.kjch.net");
+    assert.deepEqual(parse(legacy), legacy);
+    assert.throws(() => parse({ ...doc, website: "private.invalid" }));
+  }
+});
+
+test("catalog title requests are scoped, bounded, cancellable and never disclose a list of courses", async () => {
+  const { fillExportTitles } =
+    await import("../../src/lib/planning/export-titles.ts");
+  const { plan } = student();
+  record({ plan }, "ARTS 1120", "planned", "Autumn2028", null);
+  record({ plan }, "ARTS 1100", "planned", "Autumn2028", null);
+  record({ plan }, "ARTS 1120", "planned", "Spring2029", null, {
+    repeated: true,
+  });
+  const doc = semesterExport(plan, "en", true);
+  const requests = [];
+  const fetcher = async (url, init) => {
+    const api = new URL(url, "https://example.net/");
+    requests.push([
+      api.searchParams.toString(),
+      init.credentials,
+      init.referrerPolicy,
+    ]);
+    const { campus, term } = Object.fromEntries(api.searchParams);
+    if (term === "1272") throw Error("failed");
+    return Response.json({
+      campus: term === "1292" ? "MNS" : campus,
+      term,
+      observedTerm: term === "1288" ? "1268" : term,
+      titles: [
+        ["PAST 1110", "First Class"],
+        ["ARTS 1120", "Drawing"],
+        ["ARTS 1100", "Sculpture"],
+      ],
+    });
+  };
+  await fillExportTitles(doc.terms, new AbortController().signal, fetcher);
+  assert.equal(requests.length, 4);
+  for (const [query, credentials, referrer] of requests) {
+    assert.match(query, /^campus=(MNS|COL)&term=\d{4}$/);
+    assert.equal(credentials, "omit");
+    assert.equal(referrer, "no-referrer");
+  }
+  assert.equal(doc.terms[0].courses[0].title, "First Class");
+  assert.equal(doc.terms[1].courses[0].title, null);
+  assert.equal(
+    doc.terms[2].courses.find((c) => c.code === "ARTS 1120").title,
+    "Drawing",
+  );
+  assert.equal(
+    doc.terms[2].courses.find((c) => c.code === "ARTS 1120").titleTerm,
+    "1268",
+  );
+  assert.equal(
+    doc.terms[2].courses.find((c) => c.code === "ARTS 1100").title,
+    "Sculpture",
+  );
+  assert.equal(doc.terms[3].courses[0].title, null);
+  assert.doesNotMatch(JSON.stringify(doc), /PRIVATE_|private-title/);
+  await assert.rejects(
+    fillExportTitles(doc.terms, AbortSignal.abort(), fetcher),
+    { name: "AbortError" },
+  );
+});
+
+test("a future existing course may reuse its own campus title only if the saved attempt is planned", async () => {
+  const { fillExportTitles } =
+    await import("../../src/lib/planning/export-titles.ts");
+  const course = (campus, status) => ({
+    code: "ARTS 1120",
+    status,
+    campus,
+    title: null,
+  });
+  const terms = [
+    {
+      term: "1288",
+      courses: [course("MNS", "existing"), course("COL", "existing")],
+    },
+  ];
+  const planned = [
+    {
+      term: "1288",
+      courses: [course("MNS", "planned"), course("COL", "in-progress")],
+    },
+  ];
+  const read = async (url) =>
+    Response.json({
+      campus: new URL(url, "https://example.net").searchParams.get("campus"),
+      term: "1288",
+      observedTerm: "1268",
+      titles: [["ARTS 1120", "Drawing"]],
+    });
+  await fillExportTitles(terms, new AbortController().signal, read, planned);
+  assert.deepEqual(
+    terms[0].courses.map((c) => [c.status, c.title, c.titleTerm]),
+    [
+      ["existing", "Drawing", "1268"],
+      ["existing", null, undefined],
+    ],
+  );
+});
+
+test("download timestamps are local, fixed-width and follow the last page/version suffix", async () => {
+  const { downloadFilename, archiveFilename } =
+    await import("../../src/lib/timetable/export-name.ts");
+  assert.equal(
+    downloadFilename(
+      "WahO-Study-Plan-1.png",
+      new Date(2026, 11, 23, 10, 20, 33),
+    ),
+    "WahO-Study-Plan-1_20261223102033.png",
+  );
+  assert.equal(
+    downloadFilename("WahO-Plan-v2.json", new Date(2026, 1, 8, 0, 7, 3)),
+    "WahO-Plan-v2_20260208000703.json",
+  );
+  assert.equal(
+    archiveFilename(
+      "course-atlas-plan.json",
+      new Date(2026, 11, 23, 10, 20, 33),
+    ),
+    "course-atlas-plan-osu-course.kjch.net_20261223102033.json",
+  );
+});

@@ -1,4 +1,5 @@
 "use client";
+import { archiveFilename } from "@/lib/timetable/export-name";
 import { Input } from "@/components/ui/input";
 
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -117,7 +118,7 @@ function Actions({
         type: "application/json",
       }),
     );
-    a.download = code + "-" + variant.id + ".json";
+    a.download = archiveFilename(code + "-" + variant.id + ".json");
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
