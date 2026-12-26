@@ -12,6 +12,8 @@ import { projectReference } from "../../src/lib/planning/reference-plan.ts";
 import { planSchema, emptyPlan } from "../../src/lib/planning/model.ts";
 import { createAlternativeGroup } from "../../src/lib/planning/groups.ts";
 import * as recommendations from "../../src/lib/planning/recommendation.ts";
+import { ratingPoints } from "../../src/lib/planning/recommendation-rating.ts";
+import { explainTermChoice } from "../../src/lib/planning/recommendation-bundles.ts";
 const { recommendCourses, applyRecommendationBundle, ratingRequest } =
   recommendations;
 const A = "ART 1000",
@@ -253,13 +255,53 @@ test("R08 ratings rotate rule coverage, use separate priors and never change eli
     [A]: { instrument: "SSLE", score: 5, responses: 1 },
     [B]: { instrument: "SEI", score: 4.5, responses: 100 },
   };
+  // Counterexample to the former unchecked course ranking. Retain its
+  // arithmetic as a baseline, even though this pair cannot be compared.
+  const previous = before.candidates
+    .map((c) => {
+      const rating = f.options.ratings[c.key];
+      return {
+        key: c.key,
+        rating,
+        legacy: c.score + (rating ? ratingPoints(rating) : 0.65 * 15),
+      };
+    })
+    .sort((a, b) => b.legacy - a.legacy);
+  assert.equal(previous[0].key, B);
+  assert.equal(previous.find((c) => c.key === A).rating.responses, 1);
+  assert.ok(
+    ratingPoints(f.options.ratings[A]) < ratingPoints(f.options.ratings[B]),
+  );
   const after = run(f);
   assert.deepEqual(codes(before.candidates), codes(after.candidates));
-  assert.equal(after.candidates[0].key, B);
-  assert.equal(after.candidates.find((c) => c.key === A).rating.responses, 1);
+  assert.deepEqual(
+    after.candidates.map((c) => c.key),
+    before.candidates.map((c) => c.key),
+  );
+  assert.equal(after.candidates.find((c) => c.key === A).rating, undefined);
   assert.equal(
     after.candidates.find((c) => c.key === electives[1]).breakdown.rating,
     "missing",
+  );
+});
+test("same requirement explanations distinguish an actual preference from stable ordering", () => {
+  const f = personal([[A, B]]);
+  f.options.maxCredits = 3;
+  const before = run(f),
+    tie = explainTermChoice(before.bundles[0], before.bundles);
+  assert.equal(tie.current, A);
+  assert.equal(tie.alternate, B);
+  assert.deepEqual(tie.factors, []);
+  f.options.preferredSubjects = ["BIOLOGY"];
+  const after = run(f),
+    why = explainTermChoice(after.bundles[0], after.bundles);
+  assert.equal(why.current, B);
+  assert.deepEqual(why.factors, [{ name: "subject", delta: 25 }]);
+  assert.deepEqual(why.other, [A]);
+  f.options.preferredSubjects = [];
+  assert.deepEqual(
+    run(f).bundle.map((c) => c.key),
+    [A],
   );
 });
 test("R11 a preference cannot force an incompatible branch or displace an explicit allocation", () => {

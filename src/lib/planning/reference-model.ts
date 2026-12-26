@@ -205,6 +205,33 @@ export const referenceCareers = {
   LAW: "Law",
 } as const;
 export type ReferenceCareer = keyof typeof referenceCareers;
+export const historyPageSize = 2048;
+export const historyPageLimit = 128;
+export type HistoryRow = {
+  code: string;
+  courseId: string;
+  offering: string;
+  title: string;
+  term: string;
+  state: "offered" | "absent" | "unknown" | "ambiguous";
+  credits: number | null;
+};
+export type HistoryPage = {
+  campus: Campus;
+  career: ReferenceCareer;
+  publication: string;
+  asOf: string;
+  version: string;
+  page: number;
+  nextPage: number | null;
+  terms: { term: string; complete: boolean; publishedAt: string | null }[];
+  entries: HistoryRow[];
+};
+export type StudyHistory = {
+  state: "ready" | "unavailable";
+  version: string;
+  pages: HistoryPage[];
+};
 type CareerIdentity = Pick<RefProgram, "code" | "id" | "career">;
 /** BDP #1004 is the JD. Some LAW numbers are offered through Graduate as well.
  * A different professional program must supply its own evidence. */

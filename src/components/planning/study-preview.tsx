@@ -1,16 +1,24 @@
 "use client";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef, useEffect } from "react";
 import { PlanningEvidence } from "./planning-evidence";
+import { HistoryGaps } from "./study-course-history";
 import { StudyCourseRow } from "./study-course-row";
 import { studyPools } from "@/lib/planning/study-adjustments";
 import type { TryStudyEdit } from "./study-choices";
+import { StudyComparison, type ComparisonTools } from "./study-comparison";
 import { StudyExport } from "./study-export";
 import { CollegeEntry } from "./college-entry";
 import { studyAlternatives } from "@/lib/planning/study-alternatives";
 import { SeasonMark } from "./semester-visuals";
 import { StudyImpact } from "./study-impact";
+import { campusDecisions } from "@/lib/planning/visit-policy";
+import { useStudyRisk } from "./use-study-risk";
 import { StudyTiming, TermTiming } from "./study-timing";
 import { publicUrl } from "@/lib/planning/curriculum";
+import { assessStudy } from "@/lib/planning/study-assessment";
+import { StudyReviewPanel, type ReviewJump } from "./study-review-panel";
+import { studyFeatures } from "@/lib/planning/study-features";
+import { StudyExplanation } from "./study-explanation";
 import { StudyOverview } from "./study-overview";
 import { DegreeChecklist, areas } from "./degree-checklist";
 import { CampusReview } from "./campus-review";
@@ -20,6 +28,7 @@ import { campusFeasibility } from "@/lib/planning/campus-feasibility";
 import { academicRows } from "@/lib/planning/academic-evidence";
 import { academicCampus } from "@/lib/planning/schedule";
 import { homeFor } from "@/lib/planning/study-campus";
+import { historyIndex } from "@/lib/planning/study-offering-evidence";
 import { text, type Locale, localizedCampus } from "@/lib/i18n";
 import { Iconify } from "@/components/ui/icons";
 import { semesterLabel } from "@/lib/planning/workspace";
@@ -32,6 +41,38 @@ import {
 } from "@/lib/planning/reference-solver";
 
 import { fieldHandbook } from "@/lib/planning/degree-practicum";
+function reviewText(value: string, locale: Locale) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  switch (value) {
+    case "rule_unknown":
+      return t("Insufficient evidence", "证据不足");
+    case "rule_conflict":
+      return t(
+        "Applicable prerequisite sources conflict. Check with your advisor.",
+        "适用的先修资料相互冲突，请与顾问确认。",
+      );
+    case "rule_unmet":
+      return t("The current requirements are not met.", "当前不符合条件。");
+    case "rule_conditional":
+      return t(
+        "Eligibility depends on passing the related courses.",
+        "通过相关课程后才可能满足。",
+      );
+    case "columbus-visit":
+      return t(
+        "Review all cross-campus courses for this term, including credits and permission. Try another term if needed.",
+        "请在校区检查中一并核对本学期的跨校课程、学分和许可。必要时可换个学期。",
+      );
+    case "catalog-match":
+      return t(
+        "Suggested from the published catalog",
+        "从已发布目录中推测的选项",
+      );
+    default:
+      return value;
+  }
+}
+
 function issueText(issue: StudyIssue, locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   if (issue.distribution) {
@@ -140,21 +181,7 @@ function Issues({
                 {i.distribution.codes.join(", ")}
               </span>
             )}
-            {i.detail &&
-              " · " +
-                (i.detail === "columbus-visit"
-                  ? text(
-                      locale,
-                      "Check 30 eligible credits before this term and keep Columbus below half the term load, or move this draft to a later term.",
-                      "请核对此前能否累计 30 个符合条件的学分，且主校学分少于本学期的一半。也可以延后这门草稿课。",
-                    )
-                  : i.detail === "catalog-match"
-                    ? text(
-                        locale,
-                        "Suggested from the published catalog",
-                        "从已发布目录中推测的选项",
-                      )
-                    : i.detail)}
+            {i.detail && " · " + reviewText(i.detail, locale)}
           </span>
         </li>
       ))}
@@ -183,6 +210,8 @@ function Issues({
 }
 
 export function StudyPreview({
+  comparison,
+  riskRemaining,
   preview,
   input,
   locale,
@@ -192,6 +221,8 @@ export function StudyPreview({
   draft,
   controls,
 }: {
+  comparison?: ComparisonTools;
+  riskRemaining?: number;
   active: boolean;
   adjust: TryStudyEdit;
   draft?: { code: string; from: string };
@@ -204,6 +235,16 @@ export function StudyPreview({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const term = (code: string) => semesterLabel(periodLabel(code), locale);
   const { tree, catalog, options } = input;
+  const tools = useStudyRisk(
+    input,
+    preview,
+    active || !studyFeatures.assessmentV2,
+    riskRemaining,
+  );
+  const enriched = useMemo(
+    () => (tools.rows.length ? { ...preview, risks: tools.rows } : preview),
+    [preview, tools.rows],
+  );
   const alternatives = useMemo(
     () => studyAlternatives(input, preview, { draft }),
     [input, preview, draft],
@@ -217,6 +258,52 @@ export function StudyPreview({
     el?.focus({ preventScroll: true });
     el?.scrollIntoView({ block: "start" });
   };
+  const model = useMemo(() => assessStudy(input, preview), [input, preview]);
+  const returning = useRef<AbortController | null>(null);
+  const timingFocus = useRef<string | null>(null);
+  useEffect(() => () => returning.current?.abort(), [preview]);
+  const jumpFromReview: ReviewJump = (term, source, code) => {
+    const panel = document.getElementById(id + term);
+    const timing = term === "timing";
+    const target = timing
+      ? panel?.querySelector<HTMLElement>("[data-study-timing]")
+      : code
+        ? Array.from(
+            panel?.querySelectorAll<HTMLElement>("[data-study-course]") ?? [],
+          ).find((e) => e.dataset.studyCourse === code)
+        : panel;
+    if (!target) return;
+    returning.current?.abort();
+    const controller = new AbortController();
+    returning.current = controller;
+    const back = () => {
+      controller.abort();
+      if (!source.isConnected) return;
+      source.focus({ preventScroll: true });
+      source.scrollIntoView({ block: "center" });
+    };
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+    if (timing) {
+      timingFocus.current = code ?? null;
+      target.addEventListener("focus", () => queueMicrotask(back), {
+        once: true,
+        signal: controller.signal,
+      });
+      target.click();
+    } else {
+      target.addEventListener(
+        "keydown",
+        (event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            back();
+          }
+        },
+        { signal: controller.signal },
+      );
+    }
+  };
   const affinity = studyRelevance(tree.program, options.degree);
   const nodes = new Map(tree.nodes.map((n) => [n.path, n]));
   const courses = useMemo(
@@ -229,6 +316,18 @@ export function StudyPreview({
         ),
       ),
     [catalog, input.catalogs],
+  );
+  // Earlier opportunity terms never belong to the current catalog. Only
+  // the solver’s verified identity can supply the current title and rules.
+  const historicalCourse = useMemo(
+    () =>
+      [...preview.picks, ...(preview.reservations ?? [])].some(
+        (p) =>
+          p.history?.lastOffered && !catalog.terms.includes(p.observedTerm),
+      )
+        ? historyIndex(input).projection
+        : undefined,
+    [input, preview, catalog],
   );
   const recorded = useMemo(
     () =>
@@ -262,6 +361,16 @@ export function StudyPreview({
     () => (showCampuses ? campusFeasibility(input, preview) : null),
     [input, preview, showCampuses],
   );
+  const visits = useMemo(
+    () =>
+      showCampuses
+        ? campusDecisions(input, preview).filter(
+            (row) =>
+              row.visitCount > 0 || row.reasons.includes("campus_unknown"),
+          )
+        : [],
+    [showCampuses, input, preview],
+  );
   const move = audit?.transition;
   const changes = audit?.phases.filter(
     (phase, i, all) => phase.home !== (all[i - 1]?.home ?? catalog.campus),
@@ -283,6 +392,15 @@ export function StudyPreview({
   };
   const limits = preview.picks.filter((p) => p.review.length > 0);
   const campus = localizedCampus(catalog.campus.toLowerCase(), locale);
+  const historicalScenarios = [
+    ...new Set(
+      [...preview.picks, ...(preview.reservations ?? [])]
+        .filter((p) => p.history?.simulationOnly)
+        .map((p) => p.code),
+    ),
+  ];
+  const historySource = (campus: typeof catalog.campus) =>
+    input.history?.pages.find((p) => p.campus === campus);
   const credits = (n: number) => Number(n.toFixed(3));
   const creditLabel = (n: number) =>
     credits(n) + t(credits(n) === 1 ? " credit" : " credits", " 学分");
@@ -290,6 +408,8 @@ export function StudyPreview({
     <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-muted-foreground">
         <span className="font-medium text-foreground">
+          {tree.program.code} ·{" "}
+          {options.adjustments?.length ? t("Edited · ", "编辑中 · ") : null}
           {(options.degree || options.campusPlan) && (
             <>
               {t("Entered ", "入学 ")}
@@ -324,10 +444,77 @@ export function StudyPreview({
           </a>
         )}
       </div>
-      <StudyOverview input={input} preview={preview} locale={locale} />
+      {studyFeatures.assessmentV2 ? (
+        <StudyReviewPanel
+          key={preview.key + "-review"}
+          model={model}
+          preview={preview}
+          locale={locale}
+          tools={tools}
+          jump={jumpFromReview}
+        />
+      ) : (
+        <p className="m-0 text-meta font-medium">
+          {t(
+            "Course draft only. Review the requirements, enrollment restrictions and schedule before using it.",
+            "仅供课程草拟。使用前请核对毕业要求、选课限制和时间安排。",
+          )}
+        </p>
+      )}
+      {input.history?.state === "unavailable" && (
+        <div
+          data-study-history-outage=""
+          role="status"
+          className="flex min-w-0 scroll-mt-36 items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed text-warning"
+        >
+          <Iconify
+            iconify="lucide:history"
+            size={17}
+            className="mt-0.5 shrink-0"
+          />
+          <span>
+            {t(
+              "Historical records are temporarily unavailable. Forecasts use only the latest matching season. Run the preview again to check for updates.",
+              "历史资料暂不可用。当前仅按最近同季记录预测，稍后可重新生成预览。",
+            )}
+          </span>
+        </div>
+      )}
+      {!!historicalScenarios.length && (
+        <div
+          data-history-scenario=""
+          className="grid min-w-0 gap-0.5 rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed wrap-anywhere text-warning"
+        >
+          <strong>
+            {t("Comparison only", "仅供比较")} ·{" "}
+            {historicalScenarios.join(", ")}
+          </strong>
+          <span>
+            {t(
+              "Recent offerings are uncertain. Open a course to test what happens if it isn’t offered. This schedule cannot be applied.",
+              "近期缺少可靠的开课依据。可在课程条件中试算停开的影响，当前方案不能应用。",
+            )}
+          </span>
+        </div>
+      )}
+      <StudyOverview
+        input={input}
+        preview={preview}
+        locale={locale}
+        ledger={model.ledger}
+      />
+      {comparison && (
+        <StudyComparison {...{ input, preview, locale }} tools={comparison} />
+      )}
       {controls}
-      <StudyExport {...{ input, preview, locale }} />
-      <CollegeEntry {...{ input, preview, locale }} />
+      {studyFeatures.explanation && (
+        <StudyExplanation input={input} preview={enriched} locale={locale} />
+      )}
+      <StudyExport input={input} preview={enriched} locale={locale} />
+      <CollegeEntry
+        {...{ input, preview, locale }}
+        onCampus={showCampuses ? () => jump("campus") : undefined}
+      />
       {checkMove && (
         <div
           data-transfer-note=""
@@ -524,6 +711,7 @@ export function StudyPreview({
         heading={t("Unplaced or unresolved", "未排入或待解决")}
         open
       />
+      <HistoryGaps {...{ input, preview, locale }} />
       <Issues
         items={preview.checks}
         locale={locale}
@@ -544,7 +732,7 @@ export function StudyPreview({
                 <strong className="font-semibold">{p.code}</strong>
                 {p.review.map((s, i) => (
                   <span className="text-meta text-muted-foreground" key={i}>
-                    {s}
+                    {reviewText(s, locale)}
                   </span>
                 ))}
               </li>
@@ -552,10 +740,14 @@ export function StudyPreview({
           </ul>
         </PlanningEvidence>
       )}
-      <StudyTiming
-        key={preview.key + "-timing"}
-        {...{ input, preview, locale, active }}
-      />
+      <div id={id + "timing"} className="contents">
+        <StudyTiming
+          key={preview.key + "-timing"}
+          tools={tools}
+          focusOnOpen={timingFocus}
+          {...{ input, preview, locale, active }}
+        />
+      </div>
       {preview.terms.length > 0 && (
         <div
           id={id + "terms"}
@@ -566,6 +758,9 @@ export function StudyPreview({
             <span>
               {t("Term load", "学期负荷")} · {t("Cap ", "上限 ")}
               {options.limit}
+              {options.preferredLimit !== undefined &&
+                t(" · Preferred max ", " · 希望不超过 ") +
+                  options.preferredLimit}
             </span>
             <span>{t("Includes existing work", "含已安排课程")}</span>
           </div>
@@ -672,6 +867,9 @@ export function StudyPreview({
           <div className="grid min-w-0 grid-cols-1 items-start gap-3 bg-slate-50 p-2 @min-[790px]/ref:grid-cols-2 @min-[790px]/ref:[&>section:last-child:nth-child(odd)]:col-span-2">
             {preview.terms.map((row) => {
               const workload = row.load + (row.reservedHours ?? 0);
+              const visit = visits.find(
+                (r) => r.term === row.term && r.visitCount,
+              );
               const items = preview.picks.filter((p) => p.term === row.term);
               const home = homeFor(input, row.term);
               const fixed = recorded.filter(
@@ -728,6 +926,63 @@ export function StudyPreview({
                           : creditLabel(row.knownCredits)}
                     </span>
                   </div>
+                  {visit && (
+                    <div
+                      data-term-campuses=""
+                      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md bg-muted/70 px-2 py-1.5 text-meta tabular-nums"
+                    >
+                      {Object.entries(visit.byOfferingCampus).map(
+                        ([campus, hours]) => (
+                          <span key={campus}>
+                            {campus === home
+                              ? t("Home", "本校")
+                              : localizedCampus(campus, locale)}{" "}
+                            ·{" "}
+                            {hours === null
+                              ? t("Check credits", "学分待核")
+                              : creditLabel(hours)}
+                          </span>
+                        ),
+                      )}
+                      {visit.knownHours > 0 && (
+                        <span className="text-muted-foreground">
+                          {t("Published load ", "已公布负荷 ")}
+                          {creditLabel(visit.knownHours)}
+                        </span>
+                      )}
+                      {visit.forecastHours > 0 && (
+                        <span className="text-warning">
+                          {t("Forecast ", "预计 ")}
+                          {creditLabel(visit.forecastHours)}
+                        </span>
+                      )}
+                      {visit.decision !== "allow" && (
+                        <button
+                          type="button"
+                          className="min-h-11 cursor-pointer font-medium text-primary underline"
+                          onClick={() => jump("campus")}
+                        >
+                          {t("Check permission", "核对许可")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {!row.blocked && !!row.abovePreference && (
+                    <p
+                      data-study-above-preference=""
+                      className="m-0 inline-flex items-center gap-1.5 text-meta font-medium text-warning tabular-nums"
+                    >
+                      <Iconify
+                        iconify="lucide:calendar-clock"
+                        size={16}
+                        className="shrink-0"
+                      />
+                      {t(
+                        creditLabel(row.abovePreference) + " over preference",
+                        "超过偏好 " + creditLabel(row.abovePreference),
+                      )}
+                    </p>
+                  )}
                   <div
                     className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
                     aria-hidden="true"
@@ -800,11 +1055,16 @@ export function StudyPreview({
                               r.term === row.term &&
                               r.campus === at,
                           );
-                          const offering = courses.get(
-                            [code, reserved?.observedTerm ?? row.term, at].join(
-                              "|",
-                            ),
-                          );
+                          const offering =
+                            courses.get(
+                              [
+                                code,
+                                reserved?.observedTerm ?? row.term,
+                                at,
+                              ].join("|"),
+                            ) ??
+                            (reserved?.history &&
+                              historicalCourse?.(code, row.term, at));
                           const status =
                             course.userStatus === "registered"
                               ? t("Registered", "已注册")
@@ -826,6 +1086,13 @@ export function StudyPreview({
                               key={course.id ?? i}
                               locale={locale}
                               code={code}
+                              tools={
+                                course.status === "planned" &&
+                                course.subject &&
+                                course.number
+                                  ? tools
+                                  : undefined
+                              }
                               scheduled={row.term}
                               at={at}
                               home={home}
@@ -834,6 +1101,8 @@ export function StudyPreview({
                               observed={
                                 reserved?.observedTerm ?? offering?.term
                               }
+                              history={reserved?.history}
+                              source={historySource(at)}
                               course={offering}
                               status={status}
                               options={choices(code, row.term)}
@@ -857,9 +1126,9 @@ export function StudyPreview({
                   <div className="grid min-w-0 items-start gap-2 @min-[760px]/term:grid-cols-2">
                     {items.map((p) => {
                       const at = p.campus ?? home;
-                      const course = courses.get(
-                        [p.code, p.observedTerm, at].join("|"),
-                      );
+                      const course =
+                        courses.get([p.code, p.observedTerm, at].join("|")) ??
+                        (p.history && historicalCourse?.(p.code, p.term, at));
                       const node = nodes.get(p.path);
                       const subjectMatch = affinity.interest(p.code);
                       const topic =
@@ -871,17 +1140,35 @@ export function StudyPreview({
                           key={p.code}
                           locale={locale}
                           code={p.code}
+                          tools={tools}
                           scheduled={row.term}
                           at={at}
                           home={home}
                           course={course}
-                          proposal={p}
+                          source={historySource(at)}
+                          proposal={{
+                            ...p,
+                            review: p.review.map((note) =>
+                              reviewText(note, locale),
+                            ),
+                          }}
                           title={course?.title}
                           hours={p.credits ?? p.estimatedHours}
                           observed={p.observedTerm}
                           options={choices(p.code, row.term)}
                           adjust={adjust}
                           busy={active}
+                          locks={options.adjustments?.flatMap<
+                            "pool" | "term" | "campus" | "place"
+                          >((edit) =>
+                            edit.kind === "pool"
+                              ? edit.codes.includes(p.code)
+                                ? ["pool" as const]
+                                : []
+                              : edit.code === p.code && edit.kind !== "draft"
+                                ? [edit.kind]
+                                : [],
+                          )}
                           pool={pools.get(p.code)}
                           from={
                             options.adjustments?.flatMap((e) =>
@@ -939,7 +1226,12 @@ export function StudyPreview({
           tabIndex={-1}
           className="min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] focus-visible:outline-2 focus-visible:outline-ring"
         >
-          <CampusReview input={input} review={audit} locale={locale} />
+          <CampusReview
+            input={input}
+            visits={visits}
+            review={audit}
+            locale={locale}
+          />
         </div>
       )}
       {!!preview.degree?.length && (

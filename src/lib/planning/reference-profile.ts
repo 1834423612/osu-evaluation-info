@@ -1,4 +1,5 @@
 import { departmentSurveys } from "./agriculture-credits.ts";
+import { allowsExperiment } from "./study-event.ts";
 import { studyIntent } from "./study-intent.ts";
 import { degreeCreditKey } from "./degree-overlap.ts";
 import {
@@ -77,11 +78,24 @@ import {
   type Load,
 } from "./reference-optimizer.ts";
 import type { Estimate, StudyIssue } from "./reference-needs.ts";
-import { effectiveGrade } from "./final-grades.ts";
+import { effectiveGrade, meetsMinimum } from "./final-grades.ts";
 import { resultPlan } from "./course-results.ts";
+import {
+  applicableRules,
+  rulePredicate,
+  unverifiedCourse,
+} from "./rule-resolution.ts";
 import { gradeIssue } from "./reference-grades.ts";
 
 export type StudyOptions = {
+  entryAsOf?: string;
+  entryEvidence?: import("./entry-applicability.ts").EntryEvidence;
+  entryPath?: "current_osu" | "external_transfer" | "unknown";
+  visitMode?: "strict" | "compare" | "no_col" | "no_travel";
+  specialization?: string;
+  ruleEvidence?: import("./rule-resolution.ts").RuleEvidence[];
+  milestones?: import("./study-eligibility.ts").Milestone[];
+  preferredLimit?: number;
   adjustments?: import("./study-adjustments.ts").StudyEdit[];
   start: string;
   count: number;
@@ -100,6 +114,8 @@ export type StudyOptions = {
   regionalFrom?: string;
 };
 export type StudyInput = {
+  history?: import("./reference-model.ts").StudyHistory;
+  experiment?: import("./study-counterfactual.ts").Experiment;
   sequence?: import("./reference-solver-sequence.ts").SequenceRequest;
   tree: RefTree;
   catalog: ProgramCatalog;
@@ -147,10 +163,14 @@ function asPredicate(
   if (!value) return review;
   if ((value.op === "course" || value.op === "pattern") && value.code) {
     const code = value.code;
-    const required = (candidate: string): Predicate =>
-      gradeIssue(estimates.get(candidate)?.grade, value.grade)
-        ? { op: "false" }
-        : { op: "course", code: candidate, order };
+    const required = (candidate: string): Predicate => {
+      const grade = estimates.get(candidate)?.grade;
+      const course = { op: "course" as const, code: candidate, order };
+      if (gradeIssue(grade, value.grade)) return { op: "false" };
+      if (value.grade && meetsMinimum(grade, value.grade) === undefined)
+        return unverifiedCourse(course);
+      return course;
+    };
     // The collector incorrectly carried the hosting department across a
     // semicolon for this exact clause. Retain the literal and require review
     // when using the department specified before the first catalog number.
@@ -230,11 +250,12 @@ function asPredicate(
       const restrict = (condition: Predicate): Predicate => {
         if (condition.op === "all" || condition.op === "any")
           return { ...condition, args: condition.args.map(restrict) };
-        if (
-          condition.op === "course" &&
-          gradeIssue(estimates.get(condition.code)?.grade, minimum)
-        )
-          return { op: "false" };
+        if (condition.op === "course") {
+          const grade = estimates.get(condition.code)?.grade;
+          if (gradeIssue(grade, minimum)) return { op: "false" };
+          if (meetsMinimum(grade, minimum) === undefined)
+            return unverifiedCourse(condition);
+        }
         return condition;
       };
       return { op: "all", args: [restrict(primary), review] };
@@ -375,6 +396,10 @@ export function prepareStudy(input: StudyInput) {
   )
     throw Error("reference_mismatch");
   if (
+    (options.preferredLimit !== undefined &&
+      (!Number.isFinite(options.preferredLimit) ||
+        options.preferredLimit < 1 ||
+        options.preferredLimit > options.limit)) ||
     !Number.isFinite(options.limit) ||
     options.limit < 1 ||
     options.limit > 30 ||
@@ -575,6 +600,22 @@ export function prepareStudy(input: StudyInput) {
   // or Honors setting. Keep its workload, but never infer eligibility.
   function eligibleInTerm(code: string, row: TermOffering, term: string) {
     if (!options.honors && /\dH$/.test(code)) return false;
+    // Program-only catalog restrictions concern the declared specialization.
+    // Admission to a college alone never authenticates that declaration.
+    const major = options.specialization;
+    if (
+      major &&
+      major !== "admitted" &&
+      row.rules.some(
+        (r) =>
+          r.kind === "restriction" &&
+          /open only to majors in|enrollment in the .+ (?:specialization|major)/i.test(
+            r.text,
+          ),
+      ) &&
+      (major === "pending" ? row.term === term : term < major)
+    )
+      return false;
     const admission = options.degree?.admission;
     return (
       !admission ||
@@ -1051,17 +1092,80 @@ export function prepareStudy(input: StudyInput) {
       detail: catalog.campus,
     });
   }
+  // Use the same accepted attempts as the placement compiler. Plan records
+  // carry dates and grades, but never establish independent authorization.
+  const ruleFacts = [...(options.milestones ?? [])];
+  if (options.ruleEvidence?.length) {
+    for (const [id, at] of Object.entries(fixed)) {
+      const row = observationsByCode.get(id);
+      const effectiveTerm = row
+        ? row.term === "credit" || row.term === "unassigned"
+          ? undefined
+          : semesterCatalogCode(row.term)
+        : periods[at];
+      // Never use a local copy of the same attempt to override a dated,
+      // verified decision. A separate retake has its own effective term.
+      if (
+        ruleFacts.some(
+          (m) =>
+            m.id === id &&
+            m.effectiveTerm === effectiveTerm &&
+            m.sourceKind !== "self" &&
+            m.verifiedAsOf &&
+            (m.state === "unmet" || m.state === "confirmed"),
+        )
+      )
+        continue;
+      ruleFacts.push({
+        id,
+        effectiveTerm,
+        state: !effectiveTerm
+          ? "unknown"
+          : row?.course.status === "completed"
+            ? "confirmed"
+            : "projected",
+        grade: estimates.get(id)?.grade,
+        sourceKind: "plan",
+        verifiedAsOf: null,
+      });
+    }
+  }
   const slots = new Map<string, Slot[]>();
   const eligible = new Set([
     ...Array.from(offerings.keys()).filter((code) => candidates.has(code)),
     ...Object.keys(fixed),
   ]);
-  function constraints(code: string, row: TermOffering) {
+  function constraints(code: string, row: TermOffering, term: string) {
     const beforeCreditOf: string[] = [];
     const depends: Predicate[] = [],
       excludes: string[] = [],
       review: string[] = [];
     let minimumPrior = 0;
+    if (options.ruleEvidence?.length) {
+      const rules = applicableRules(
+        {
+          question: "registration",
+          term,
+          courseId: row.courseId,
+          offering: row.offering,
+          code,
+          campus: row.campus,
+          career: tree.program.career,
+        },
+        options.ruleEvidence,
+      );
+      // Only uncontested predicates may prune. Re-evaluate competing paths on a complete assignment.
+      if (
+        rules.length &&
+        new Set(rules.map((r) => JSON.stringify(r.condition))).size === 1
+      ) {
+        const r = rules[0];
+        if (r.condition && rules.every((x) => x.parseStatus === "structured")) {
+          const predicate = rulePredicate(r.condition, term, ruleFacts);
+          if (predicate) depends.push(predicate);
+        } else review.push("rule_unknown");
+      }
+    }
     let alternate: Predicate | null = null;
     for (const rule of row.rules) {
       if (options.degree && sequenceException(code, rule, program.code)) {
@@ -1233,10 +1337,11 @@ export function prepareStudy(input: StudyInput) {
     code: string,
     row: TermOffering,
     group: ReturnType<typeof fieldReserve>,
+    term: string,
   ) {
-    const req = constraints(code, group?.seminar ?? row);
+    const req = constraints(code, group?.seminar ?? row, term);
     if (group) {
-      const other = constraints(group.placement.code, group.placement);
+      const other = constraints(group.placement.code, group.placement, term);
       req.depends.push(...other.depends);
       req.excludes.push(...other.excludes);
       req.review.push(...other.review);
@@ -1266,6 +1371,7 @@ export function prepareStudy(input: StudyInput) {
         savedFields.get(at)?.reserve.seminar === code
           ? savedFields.get(at)
           : undefined,
+        periods[at],
       ),
     },
   }));
@@ -1332,6 +1438,11 @@ export function prepareStudy(input: StudyInput) {
           !program.campuses.includes(r.campus)
         )
           return false;
+        if (
+          input.experiment &&
+          !allowsExperiment(input.experiment, code, term, r.campus)
+        )
+          return false;
         if (!eligibleInTerm(code, r, term)) return false;
         return !r.rules.some(
           (rule) =>
@@ -1354,7 +1465,7 @@ export function prepareStudy(input: StudyInput) {
             ? fieldReserve(projection.tree, index, row, existing)
             : undefined;
         const { depends, excludes, review, minPrior, beforeCreditOf } =
-          pairedConstraints(code, row, group);
+          pairedConstraints(code, row, group, term);
         if (
           beforeCreditOf?.some((c) => existing.has(c) && (fixed[c] ?? -1) <= at)
         )
@@ -1396,6 +1507,7 @@ export function prepareStudy(input: StudyInput) {
         if (seenRows) {
           const key = JSON.stringify([
             { ...candidate, campus: undefined },
+            index.history.summary(code, term, row.campus),
             row.tags,
             row.title,
             program.campuses.includes(row.campus),
@@ -1535,6 +1647,7 @@ export function prepareStudy(input: StudyInput) {
     base,
     fixed,
     observationsByCode,
+    ruleFacts,
     locked,
     checks,
     gaps,

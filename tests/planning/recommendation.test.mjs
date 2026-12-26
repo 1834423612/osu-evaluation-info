@@ -13,6 +13,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { createAlternativeGroup } from "../../src/lib/planning/groups.ts";
 import { boardCourses } from "../../src/lib/planning/workspace.ts";
+import { ratingPoints } from "../../src/lib/planning/recommendation-rating.ts";
 const options = {
   programId: "p",
   currentTerm: "Autumn2026",
@@ -197,15 +198,26 @@ test("recommendation respects quantitative and credit caps, excludes completed a
   );
   assert.equal(satisfied, undefined);
 });
-test("ratings stay separate by instrument, shrink small samples and whitelist requests", () => {
-  const result = recommendCourses(fixture(), {
-    ...options,
-    ratings: {
-      "CSE 1223": { score: 5, responses: 1, instrument: "SSLE" },
-      "MATH 1151": { score: 4.5, responses: 100, instrument: "SEI" },
-    },
-  });
-  assert.equal(result.candidates[0].key, "MATH 1151");
+test("mixed course instruments never reorder unchecked classes, and requests stay limited", () => {
+  const ratings = {
+    "CSE 1223": { score: 5, responses: 1, instrument: "SSLE" },
+    "MATH 1151": { score: 4.5, responses: 100, instrument: "SEI" },
+  };
+  const result = recommendCourses(fixture(), { ...options, ratings });
+  const baseline = recommendCourses(fixture(), options);
+  const previous = baseline.candidates
+    .map((c) => ({
+      key: c.key,
+      score:
+        c.score + (ratings[c.key] ? ratingPoints(ratings[c.key]) : 0.65 * 15),
+    }))
+    .sort((a, b) => b.score - a.score);
+  assert.equal(previous[0].key, "MATH 1151");
+  assert.notEqual(result.candidates[0].key, previous[0].key);
+  assert.deepEqual(
+    result.candidates.map((c) => c.key),
+    baseline.candidates.map((c) => c.key),
+  );
   const body = ratingRequest(result.candidates, "COL");
   assert.doesNotMatch(
     JSON.stringify(body),

@@ -10,6 +10,7 @@ import {
 import { resolveStudyCampuses } from "../../src/lib/planning/study-campus-choice.ts";
 import {
   rememberStudy,
+  openStudySession,
   recalledStudy,
   forgetStudy,
   recentStudy,
@@ -27,6 +28,239 @@ function setup() {
   p.schedule.campuses = { Spring2027: "MNS", Autumn2027: "LMA" };
   return p;
 }
+function draftStore() {
+  const records = new Map();
+  const store = {
+    getItem: (key) => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value),
+    removeItem: (key) => records.delete(key),
+  };
+  const scope = studyScope(null, "session");
+  const draft = {
+    form,
+    pace: { pace: {}, challenge: "MATH", interests: "", maxHeavy: 1 },
+    mode: "auto",
+    optionId: studyStamp([["TEST 1101", "1278", "MNS", 3, null]]),
+    adjustments: [
+      { kind: "term", code: "TEST 1101", term: "1278" },
+      { kind: "campus", code: "TEST 1101", campus: "MNS" },
+    ],
+  };
+  return { records, store, scope, draft };
+}
+test("schema 3 persists separate term and campus locks and the option ID, never assignments, consent or approval to apply", () => {
+  const { records, store, scope, draft } = draftStore();
+  assert.equal(
+    rememberStudy(
+      scope,
+      plan,
+      tree,
+      {
+        ...draft,
+        consent: true,
+        acknowledge: true,
+        preview: { assignments: ["private"] },
+        temporaryPermission: true,
+      },
+      store,
+    ),
+    true,
+  );
+  const [[key, raw]] = records;
+  assert.equal(JSON.parse(raw).schema, 3);
+  assert.doesNotMatch(
+    raw,
+    /consent|acknowledge|assignments|private|temporaryPermission/,
+  );
+  const saved = recalledStudy(scope, plan, tree, store);
+  assert.equal(saved.optionId, draft.optionId);
+  assert.deepEqual(saved.adjustments, draft.adjustments);
+  const replacement = {
+    ...plan,
+    documents: [{ source: "audit", id: "different" }],
+  };
+  assert.equal(
+    recalledStudy(scope, replacement, tree, store).optionId,
+    undefined,
+  );
+  for (const change of [
+    { optionId: "arbitrary personal value" },
+    { form: { ...form, admission: "approved by stale record" } },
+    {
+      adjustments: [
+        { kind: "term", code: "name instead of course", term: "1278" },
+      ],
+    },
+    { adjustments: [{ kind: "campus", code: "TEST 1101", campus: "BAD" }] },
+    {
+      adjustments: [
+        { kind: "campus", campus: "COL", code: "TEST 1101", term: "1278" },
+      ],
+    },
+    { adjustments: [{ kind: "term", term: "2026", code: "TEST 1101" }] },
+    { adjustments: [{ kind: "unlock", code: "TEST 1101" }] },
+  ]) {
+    assert.equal(
+      rememberStudy(scope, plan, tree, { ...draft, ...change }, store),
+      false,
+    );
+    assert.equal(records.get(key), raw);
+  }
+  store.setItem(key, JSON.stringify({ ...JSON.parse(raw), schema: 42 }));
+  assert.equal(recalledStudy(scope, plan, tree, store), null);
+  assert.equal(rememberStudy(scope, plan, tree, draft, store), false);
+  assert.equal(JSON.parse(records.get(key)).schema, 42);
+});
+test("unversioned v2 migrates by allowlist, keeps verified choices and never recovers a computed plan or a new option", () => {
+  const { records, store, scope, draft } = draftStore();
+  const key = scope.replace("study-preview:v1:", "study-settings:v2:");
+  const listed = [{ kind: "draft", code: "TEST 1101", term: "1278" }];
+  const row = {
+    ...draft,
+    adjustments: listed,
+    id: tree.program.id,
+    version: tree.version.id,
+    code: tree.program.code,
+    tree: JSON.stringify([
+      tree.program.id,
+      tree.version.id,
+      tree.version.treeId,
+    ]),
+    source: studyStamp([]),
+    preview: { key: "private" },
+    consent: true,
+    acknowledge: true,
+  };
+  store.setItem(
+    key,
+    JSON.stringify({ items: [row], check: studyStamp([row]) }),
+  );
+  const saved = recalledStudy(scope, plan, tree, store);
+  assert.equal(saved.optionId, undefined);
+  assert.equal(saved.preview, undefined);
+  assert.equal(saved.consent, undefined);
+  assert.deepEqual(saved.adjustments, listed);
+  assert.ok(rememberStudy(scope, plan, tree, saved, store));
+  assert.equal(JSON.parse(records.get(key)).schema, 3);
+  assert.doesNotMatch(records.get(key), /private|consent|acknowledge/);
+});
+test("a stale tab cannot overwrite or delete later edits, while unrelated program drafts merge", async () => {
+  const { store, scope, draft } = draftStore();
+  const open = (program = tree) =>
+    openStudySession(scope, plan, program, store);
+  const a = open(),
+    b = open(),
+    other = open({ ...tree, version: { ...tree.version, id: 216 } });
+  assert.equal(a.draft, null);
+  assert.equal(await a.remember(plan, draft), "saved");
+  assert.ok(!a.changed());
+  assert.equal(b.changed(), true);
+  assert.equal(other.changed(), false);
+  assert.equal(await other.remember(plan, draft), "saved");
+  assert.equal(
+    await b.remember(plan, { ...draft, optionId: undefined }),
+    "conflict",
+  );
+  assert.equal(await b.forget(), "conflict");
+  assert.equal(b.reload(plan).optionId, draft.optionId);
+  assert.ok(!b.changed());
+  assert.equal(await b.remember(plan, { ...draft, mode: "later" }), "saved");
+  assert.equal(await a.forget(), "conflict");
+  assert.equal(a.reload(plan).mode, "later");
+  assert.equal(await a.forget(), "saved");
+  assert.equal(b.changed(), true);
+  assert.equal(b.reload(plan), null);
+  assert.equal(other.changed(), false);
+  assert.equal(recentStudy(scope, plan, store).version, 216);
+});
+test("a repeated draft after an intervening edit is a new revision, but identical saves are inert", async () => {
+  const { scope, draft, store } = draftStore();
+  const open = () => openStudySession(scope, plan, tree, store);
+  const first = open();
+  assert.equal(await first.remember(plan, draft), "saved");
+  const other = open();
+  assert.equal(await first.remember(plan, draft), "saved");
+  assert.equal(other.changed(), false);
+  assert.equal(
+    await first.remember(plan, { ...draft, mode: "later" }),
+    "saved",
+  );
+  assert.equal(await first.remember(plan, draft), "saved");
+  assert.equal(other.changed(), true);
+  assert.equal(await other.remember(plan, draft), "conflict");
+});
+test("a queued write cannot undo explicit reload and storage listeners detach when the builder closes", async (t) => {
+  const { store, scope, draft, records } = draftStore();
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const savedNavigator = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "navigator",
+  );
+  t.after(() => {
+    for (const [key, descriptor] of [
+      ["window", savedWindow],
+      ["navigator", savedNavigator],
+    ]) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  let release;
+  const host = new EventTarget();
+  Object.defineProperty(globalThis, "window", {
+    value: host,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "navigator", {
+    value: {
+      locks: {
+        request(key, run) {
+          assert.equal(
+            key,
+            scope.replace("study-preview:v1:", "study-settings:v2:"),
+          );
+          return new Promise((resolve) => {
+            release = () => resolve(run());
+          });
+        },
+      },
+    },
+    configurable: true,
+  });
+  const tab = openStudySession(scope, plan, tree, store);
+  let changes = 0;
+  const unwatch = tab.watch(() => changes++);
+  const pending = tab.remember(plan, draft);
+  assert.equal(records.size, 0);
+  assert.ok(
+    rememberStudy(scope, plan, tree, { ...draft, mode: "later" }, store),
+  );
+  const notify = (key) =>
+    host.dispatchEvent(Object.assign(new Event("storage"), { key }));
+  notify("unrelated");
+  assert.equal(changes, 0);
+  notify([...records.keys()][0]);
+  assert.equal(changes, 1);
+  unwatch();
+  notify(null);
+  assert.equal(changes, 1);
+  assert.equal(tab.reload(plan).mode, "later");
+  release();
+  assert.equal(await pending, "conflict");
+  assert.equal(recalledStudy(scope, plan, tree, store).mode, "later");
+});
+test("a read-only or blocked settings store cannot prevent using an in-memory preview", async () => {
+  const { scope, draft } = draftStore();
+  const tab = openStudySession(scope, plan, tree, {
+    getItem() {
+      throw Error("unavailable");
+    },
+  });
+  assert.equal(tab.draft, null);
+  assert.ok(!tab.changed());
+  assert.equal(await tab.remember(plan, draft), "unavailable");
+  assert.equal(await tab.forget(), "unavailable");
+});
 test("mismatched terms require a decision, and may each use a different published catalog without mutating the board", () => {
   const p = setup(),
     original = structuredClone(p);

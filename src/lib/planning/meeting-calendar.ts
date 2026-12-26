@@ -40,10 +40,18 @@ export function meetingSlots(meetings: CatalogMeeting[]): Slot[] {
 export function explicitAsync(s: CatalogSection) {
   if (s.meetings.some((m) => m.days.length || m.startTime || m.endTime))
     return false;
+  // A mixed or negated mode can still require attendance. Match an
+  // affirmative delivery label, not the occurrence of a single keyword.
+  const affirmative = (label: string) =>
+    /^(?:(?:online|distance learning|dl)\s*[-:/]?\s*)?asynchronous(?:\s*[-:/]?\s*(?:online|distance learning|dl))?$/i.test(
+      label.trim(),
+    );
+  const mode = s.instructionMode ?? "";
   return (
-    /\basynchronous\b/i.test(s.instructionMode) ||
-    (s.meetings.length > 0 &&
-      s.meetings.every((m) => /\basynchronous\b/i.test(m.location ?? "")))
+    affirmative(mode) ||
+    (/^(?:online|distance learning|dl)?$/i.test(mode.trim()) &&
+      s.meetings.length > 0 &&
+      s.meetings.every((m) => affirmative(m.location ?? "")))
   );
 }
 export function missingTime(s: CatalogSection) {

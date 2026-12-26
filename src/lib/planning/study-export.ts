@@ -6,6 +6,7 @@ import { periodLabel } from "./degree-policy.ts";
 import { studyDegreeTarget } from "./degree-targets.ts";
 import type { Campus } from "./reference-model.ts";
 import { academicCampus, staleDraftScope } from "./schedule.ts";
+import { studyExportV1Schema } from "./study-export-schema.ts";
 import { campusIndex, exactHours } from "./study-campus.ts";
 
 type ExportCourse = {
@@ -21,27 +22,16 @@ type ExportCourse = {
 
 // The preview and the download share this allowlist. Even existing courses
 // get titles only from the scoped public catalog, never from a private report.
-export function studyExport(
+export function studyTerms(
   input: StudyInput,
   preview: StudyPlan,
   locale: Locale,
 ) {
-  const { tree, options, plan } = input;
+  const { plan } = input;
   const catalog = campusIndex(input);
   const conflicts = new Set<string>();
   const recorded = academicRows(plan, conflicts, "workload");
-  const target =
-    preview.budget && options.degree
-      ? {
-          credits: preview.budget.goal,
-          basis: options.degree.target
-            ? "custom"
-            : studyDegreeTarget(tree, options.degree, options.honors).verified
-              ? "program"
-              : "estimate",
-        }
-      : null;
-  const terms = preview.terms.map((row) => {
+  return preview.terms.map((row) => {
     const { term, knownCredits, blocked, reservedHours = 0 } = row;
     const homeCampus = catalog.home(term);
     const courses: ExportCourse[] = [];
@@ -131,7 +121,28 @@ export function studyExport(
       courses,
     };
   });
-  return {
+}
+
+export function studyExport(
+  input: StudyInput,
+  preview: StudyPlan,
+  locale: Locale,
+) {
+  const { tree, options } = input;
+  const target =
+    preview.budget && options.degree
+      ? {
+          credits: preview.budget.goal,
+          basis: options.degree.target
+            ? "custom"
+            : studyDegreeTarget(tree, options.degree, options.honors).verified
+              ? "program"
+              : "estimate",
+        }
+      : null;
+  // Enforce scalar types even for the legacy download. A malformed worker
+  // field could otherwise smuggle nested data through a public property.
+  const result = studyExportV1Schema.safeParse({
     schema: "waho.study-plan.v1",
     program: {
       code: tree.program.code,
@@ -147,11 +158,14 @@ export function studyExport(
       gaps: preview.gaps.length,
       checks: preview.checks.length,
     },
-    terms,
+    terms: studyTerms(input, preview, locale),
     entryGuidance: collegeEntry(input, preview, locale).map(
       ({ title, detail, source }) => ({ title, detail, source }),
     ),
-  };
+  });
+  // Validation details may contain untrusted field names.
+  if (!result.success) throw Error("invalid_study_export");
+  return result.data;
 }
 
 export type StudyDocument = ReturnType<typeof studyExport>;

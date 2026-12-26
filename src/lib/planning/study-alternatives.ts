@@ -99,7 +99,7 @@ export function studyAlternatives(
     term: string,
     campus: Campus,
   ): StudyAlternative | undefined {
-    const observedTerm = index.observed(term);
+    const observedTerm = index.observed(term, p.code, campus);
     if (!observedTerm) return;
     const row = index.at(p.code, observedTerm, campus);
     const hours = exactHours(row);
@@ -128,7 +128,7 @@ export function studyAlternatives(
 
   function away(p: Placement, term: string) {
     const home = index.home(term);
-    const seen = index.observed(term);
+    const seen = index.observed(term, p.code, home);
     if (!seen || index.at(p.code, seen, home) !== undefined) return;
     const kind = term === p.scheduledTerm ? "other-campus" : "earlier";
     if (home === "COL") {
@@ -142,6 +142,8 @@ export function studyAlternatives(
       return;
     }
     if (
+      options.visitMode === "no_col" ||
+      options.visitMode === "no_travel" ||
       input.tree.program.career !== "UGRD" ||
       !visitingDraft(
         { homeCampus: home, campus: "COL", term: periodLabel(term) },
@@ -249,6 +251,8 @@ export function studyAlternatives(
         const campuses = index.allowed(term);
         if (
           home !== "COL" &&
+          options.visitMode !== "no_col" &&
+          options.visitMode !== "no_travel" &&
           term > index.latest &&
           input.tree.program.career === "UGRD" &&
           visitingDraft(
@@ -257,15 +261,16 @@ export function studyAlternatives(
             term,
             entry,
           ) &&
-          !drafts.some(
-            (d) => d.scheduledTerm === term && d.scheduledCampus === "COL",
-          ) &&
-          !preview.picks.some(
-            (other) =>
-              other.code !== p.code &&
-              other.term === term &&
-              other.campus === "COL",
-          )
+          (options.visitMode === "compare" ||
+            (!drafts.some(
+              (d) => d.scheduledTerm === term && d.scheduledCampus === "COL",
+            ) &&
+              !preview.picks.some(
+                (other) =>
+                  other.code !== p.code &&
+                  other.term === term &&
+                  other.campus === "COL",
+              )))
         )
           campuses.push("COL");
         for (const campus of campuses) {

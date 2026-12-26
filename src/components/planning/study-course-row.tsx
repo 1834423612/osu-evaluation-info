@@ -2,7 +2,12 @@
 import type { ReactNode } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { localizedCampus, text, type Locale } from "@/lib/i18n";
-import type { Campus, TermOffering } from "@/lib/planning/reference-model";
+import { HistoryRecord, HistorySummary } from "./study-course-history";
+import type {
+  Campus,
+  HistoryPage,
+  TermOffering,
+} from "@/lib/planning/reference-model";
 import type { Proposal } from "@/lib/planning/reference-solver";
 import { periodLabel } from "@/lib/planning/degree-policy";
 import { semesterLabel } from "@/lib/planning/workspace";
@@ -11,6 +16,8 @@ import { StudyChoices, type TryStudyEdit } from "./study-choices";
 import type { StudyPool } from "@/lib/planning/study-adjustments";
 import { StudyCourseOptions } from "./study-course-options";
 import { PlanningEvidence } from "./planning-evidence";
+import type { RiskTools } from "./use-study-risk";
+import { RiskActions } from "./study-risk-actions";
 import { SubjectMark } from "./semester-visuals";
 
 function Detail({
@@ -34,6 +41,7 @@ function Detail({
 }
 
 export function StudyCourseRow({
+  tools,
   locale,
   code,
   scheduled,
@@ -43,6 +51,9 @@ export function StudyCourseRow({
   hours,
   observed,
   proposal,
+  locks,
+  history = proposal?.history,
+  source,
   course,
   status,
   reason,
@@ -55,6 +66,7 @@ export function StudyCourseRow({
   from,
 }: {
   locale: Locale;
+  tools?: RiskTools;
   code: string;
   scheduled: string;
   at: Campus;
@@ -63,6 +75,9 @@ export function StudyCourseRow({
   hours?: number | null;
   observed?: string;
   proposal?: Proposal;
+  locks?: ("term" | "place" | "campus" | "pool")[];
+  history?: Proposal["history"];
+  source?: HistoryPage;
   course?: TermOffering;
   status?: string;
   reason?: string;
@@ -106,6 +121,7 @@ export function StudyCourseRow({
     p?.minimumPrior !== undefined ||
     away ||
     p?.heavy;
+  const route = tools?.owner.timing?.find((t) => t.code === code);
   const moved = from && from !== scheduled;
   return (
     <div
@@ -166,6 +182,23 @@ export function StudyCourseRow({
                 >
                   {state}
                 </span>
+                {locks?.map((kind) => (
+                  <span
+                    key={kind}
+                    data-study-locked={kind}
+                    className="inline-flex items-center gap-1 text-meta font-medium text-foreground"
+                  >
+                    <Iconify iconify="lucide:lock" size={13} />
+                    {
+                      {
+                        place: t("Placement locked", "安排已锁"),
+                        term: t("Term locked", "学期已锁"),
+                        campus: t("Campus locked", "校区已锁"),
+                        pool: t("Group locked", "选修组已锁"),
+                      }[kind]
+                    }
+                  </span>
+                ))}
                 {p?.heavy && (
                   <span className="text-meta text-[#88500c]">
                     {t("Demanding", "吃力")}
@@ -177,6 +210,7 @@ export function StudyCourseRow({
                   {title}
                 </span>
               )}
+              {history && <HistorySummary evidence={history} locale={locale} />}
               {away && (
                 <span className="flex items-center gap-1 text-meta font-semibold text-[#264f84]">
                   <Iconify iconify="lucide:map-pin" size={14} />
@@ -297,6 +331,44 @@ export function StudyCourseRow({
               </div>
             </Detail>
           )}
+          {history && (
+            <Detail
+              icon="lucide:history"
+              title={t("Same-season offering history", "同季开课记录")}
+            >
+              <HistoryRecord
+                locale={locale}
+                source={source}
+                evidence={history}
+              />
+            </Detail>
+          )}
+          {tools && (
+            <Detail
+              icon="lucide:calendar-clock"
+              title={t("What if the timing changes?", "换个学期会怎样？")}
+            >
+              {!!route?.unlocks.length && (
+                <p className="m-0">
+                  {t("Later courses on this route", "此路线的后续课程")} ·{" "}
+                  {route.unlocks.join(", ")}
+                </p>
+              )}
+              <p className="m-0 text-meta text-muted-foreground">
+                {t(
+                  "Skip lets the course move earlier or later. A missed course can only be made up later. Your plan stays unchanged.",
+                  "移出本学期可以提前或延后，已错过则只能在之后补修。试算不会更改原方案。",
+                )}
+              </p>
+              <RiskActions
+                {...{ tools, code, locale }}
+                term={scheduled}
+                details
+                offeringCampus={forecast ? at : undefined}
+                locked={!p || !!from}
+              />
+            </Detail>
+          )}
           <Detail
             icon="lucide:book-open"
             title={t("Catalog basis", "目录依据")}
@@ -306,6 +378,12 @@ export function StudyCourseRow({
                 ? term(observed) + " · " + basis
                 : t("No matching catalog evidence.", "没有匹配的开课记录。")}
             </strong>
+            {course?.fetchedAt && (
+              <span className="text-meta text-muted-foreground">
+                {t("Catalog checked ", "目录核对日期 ")}
+                {course.fetchedAt.slice(0, 10)}
+              </span>
+            )}
             {forecast && (
               <p className="m-0 text-meta leading-relaxed text-[#77501a]">
                 {t(

@@ -1,6 +1,16 @@
+import { studyPlanStamp, studyStamp } from "./study-session.ts";
+import { visitReview } from "./campus-feasibility.ts";
 import type { StudyInput, StudyPlan, Proposal } from "./reference-solver.ts";
-import type { Campus } from "./reference-model.ts";
-import { minimums } from "./reference-plan.ts";
+import type { Campus, Requisite } from "./reference-model.ts";
+import {
+  academicCampus,
+  recordedSemesterCampus,
+  staleDraftScope,
+  semesterCampus,
+} from "./schedule.ts";
+import { semesterCatalogCode } from "./simulation.ts";
+import { referenceCoverages } from "./reference-coverage.ts";
+import { minimums, sameReference } from "./reference-plan.ts";
 import { campusIndex, exactHours } from "./study-campus.ts";
 import { previewStudy } from "./study-draft-move.ts";
 import { academicRows } from "./academic-evidence.ts";
@@ -10,9 +20,66 @@ import {
   specialExperience,
 } from "./degree-fit.ts";
 
+export type StudyConflictReason =
+  | "pinned_conflict"
+  | "earlier_prerequisite"
+  | "locked_load"
+  | "credit_regression"
+  | "degree_regression"
+  | "campus_policy"
+  | "gap_regression"
+  | "stale";
+type Repair = "unlock" | "later" | "different_campus" | "recompute";
+const repairs: Record<StudyConflictReason, Repair[]> = {
+  pinned_conflict: ["unlock", "recompute"],
+  earlier_prerequisite: ["later", "recompute"],
+  locked_load: ["later", "unlock"],
+  credit_regression: ["recompute"],
+  degree_regression: ["recompute"],
+  campus_policy: ["different_campus", "unlock"],
+  gap_regression: ["recompute"],
+  stale: ["recompute"],
+};
+export class StudyConflict extends Error {
+  readonly reason: StudyConflictReason;
+  readonly reasons: string[];
+  readonly options: Repair[];
+  readonly conflicts: { term: string; courses: string[] }[];
+  constructor(
+    input: StudyInput,
+    p: StudyPlan,
+    edits: StudyEdit[],
+    reason: StudyConflictReason = "pinned_conflict",
+  ) {
+    super("study_conflict");
+    this.reason = reason;
+    this.options = repairs[reason].slice();
+    const visit =
+      reason === "campus_policy" ? visitReview(input, p) : undefined;
+    this.reasons = [
+      ...new Set([
+        reason,
+        ...(visit?.reasons ?? []),
+        ...p.gaps.map((g) => g.kind),
+      ]),
+    ];
+    this.conflicts = visit
+      ? [{ term: visit.term, courses: visit.courses }]
+      : edits.map((e) => {
+          const courses = e.kind === "pool" ? e.codes : [e.code];
+          const term =
+            "term" in e
+              ? e.term
+              : (p.picks.find((x) => courses.includes(x.code))?.term ?? "");
+          return { term, courses: [...courses] };
+        });
+  }
+}
 export type StudyEdit =
   | { kind: "pool"; path: string; codes: string[] }
   | { kind: "place"; code: string; term: string; campus: Campus; from: string }
+  | { kind: "term"; code: string; term: string }
+  | { kind: "campus"; code: string; campus: Campus }
   | { kind: "draft"; code: string; term: string };
 
 export type StudyItem = {
@@ -258,18 +325,267 @@ export function updateEdits(
   edit: StudyEdit,
   pool?: StudyPool,
 ) {
-  const keep = edits.filter((e) =>
-    edit.kind === "pool"
-      ? e.kind === "pool"
-        ? e.path !== edit.path
-        : !pool?.active.includes(e.code) || edit.codes.includes(e.code)
-      : e.kind === "pool" || edit.code !== e.code,
-  );
+  // Keep the old pool argument for callers. A changed pool may conflict
+  // with a placement but must never silently remove the placement.
+  void pool;
+  if (edit.kind === "pool")
+    return [
+      ...edits.filter((e) => e.kind !== "pool" || e.path !== edit.path),
+      edit,
+    ];
+  const prior = edits.filter((e) => e.kind !== "pool" && e.code === edit.code);
+  const keep = edits.filter((e) => e.kind === "pool" || e.code !== edit.code);
+  if (edit.kind === "term" || edit.kind === "campus") {
+    const place = prior.find((e) => e.kind === "place");
+    const term =
+      edit.kind === "term"
+        ? edit.term
+        : (place?.term ?? prior.find((e) => e.kind === "term")?.term);
+    const campus =
+      edit.kind === "campus"
+        ? edit.campus
+        : (place?.campus ?? prior.find((e) => e.kind === "campus")?.campus);
+    if (term && campus)
+      return [
+        ...keep,
+        {
+          kind: "place" as const,
+          code: edit.code,
+          term,
+          campus,
+          from: place?.from ?? term,
+        },
+      ];
+  }
   return [...keep, edit];
 }
 
-// A trial is atomic. Re-run the normal solver and verify the chosen courses
-// actually landed, including when a narrow search fell back to another route.
+// Reopening a saved plan can legitimately produce zero new picks. Match
+// one dated record and its actual campus. A profile default is no proof.
+function savedPlacements({ plan }: StudyInput) {
+  return academicRows(plan, undefined, "workload").flatMap(
+    ({ course, term, semester }) => {
+      if (
+        !/^(Spring|Summer|Autumn)20\d{2}$/.test(term) ||
+        course.kind !== "course" ||
+        !["planned", "in-progress", "completed"].includes(course.status) ||
+        staleDraftScope(plan, course, term, semesterCampus(plan, term))
+      )
+        return [];
+      const recorded =
+        recordedSemesterCampus(plan, term) ||
+        (course.status !== "planned" && semester.campus) ||
+        (course.personalResult?.term === term && course.personalResult.campus);
+      const campus = recorded
+        ? academicCampus(plan, course, term, semester)
+        : undefined;
+      return [
+        {
+          course,
+          code: course.subject + " " + course.number,
+          term: semesterCatalogCode(term),
+          campus,
+        },
+      ];
+    },
+  );
+}
+
+function savedPoolPaths(
+  { plan, tree }: StudyInput,
+  placed: ReturnType<typeof savedPlacements>,
+) {
+  const program = plan.programs.find((p) => sameReference(p, tree));
+  if (!program) return [];
+  const cover = referenceCoverages(plan, program.id);
+  const paths = new Map(
+    plan.requirements
+      .filter(
+        (r) =>
+          r.programId === program.id && r.documentId === program.documentId,
+      )
+      .map((r) => [r.id, r.referenceRule?.path]),
+  );
+  const results: { code: string; path: string }[] = [];
+  for (const { course, code } of placed) {
+    const hint = course.studySuggestion?.intent;
+    if (
+      hint &&
+      hint.edition === tree.edition &&
+      hint.programId === tree.program.id &&
+      hint.versionId === tree.version.id &&
+      hint.treeId === tree.version.treeId &&
+      tree.nodes.some((n) => n.path === hint.path && n.options.includes(code))
+    )
+      results.push({ code, path: hint.path });
+    for (const link of plan.allocations) {
+      if (!link.confirmed || link.courseId !== course.id) continue;
+      const path = paths.get(link.requirementId);
+      if (
+        path &&
+        cover.get(link.requirementId)?.courses.some((c) => c.id === course.id)
+      )
+        results.push({ code, path });
+    }
+  }
+  return results;
+}
+
+// A draft concerns a separately replayed existing record. The solver
+// must never satisfy its pin by adding a second copy of the course.
+export function validatesLocks(
+  input: StudyInput,
+  preview: Pick<StudyPlan, "picks" | "gaps">,
+): boolean {
+  let existing: ReturnType<typeof savedPlacements> | undefined;
+  let paths: ReturnType<typeof savedPoolPaths> | undefined;
+  const saved = () => (existing ??= savedPlacements(input));
+  for (const e of input.options.adjustments ?? []) {
+    if (e.kind === "draft") continue;
+    if (e.kind === "pool") {
+      const picks = preview.picks.filter((p) => within(p.path, e.path));
+      if (
+        !e.codes.length ||
+        new Set(e.codes).size !== e.codes.length ||
+        new Set(picks.map((p) => p.code)).size !== picks.length ||
+        picks.some((p) => !e.codes.includes(p.code)) ||
+        !e.codes.every(
+          (code) =>
+            picks.some((p) => p.code === code) ||
+            (paths ??= savedPoolPaths(input, saved())).some(
+              (p) => p.code === code && within(p.path, e.path),
+            ),
+        ) ||
+        preview.gaps.some((g) => within(g.path, e.path))
+      )
+        return false;
+      continue;
+    }
+    const fresh = preview.picks.filter((p) => p.code === e.code);
+    const picks = fresh.length
+      ? fresh
+      : saved().filter((p) => p.code === e.code);
+    if (
+      picks.length !== 1 ||
+      ("term" in e && picks[0].term !== e.term) ||
+      ("campus" in e && picks[0].campus !== e.campus)
+    )
+      return false;
+  }
+  return true;
+}
+// A capacity gap can be caused by pinning a course to its precursor's
+// term. Explain that only if every eligible offering rules out this order.
+function prerequisiteConflict(
+  input: StudyInput,
+  preview: StudyPlan,
+  edits: StudyEdit[],
+) {
+  let index: ReturnType<typeof campusIndex> | undefined;
+  for (const edit of edits) {
+    if (edit.kind !== "term" && edit.kind !== "place") continue;
+    if (preview.picks.some((p) => p.code === edit.code)) continue;
+    const term = edit.term;
+    function blocked(expr: Requisite | null | undefined): boolean {
+      if (!expr) return false;
+      if (expr.op === "course")
+        return preview.picks.some(
+          (p) => p.code === expr.code && p.term >= term,
+        );
+      if (expr.op === "all") return !!expr.args?.some(blocked);
+      if (expr.op === "any")
+        return !!expr.args?.length && expr.args.every(blocked);
+      return expr.op === "minimum_grade" && blocked(expr.arg);
+    }
+    const rows = (index ??= campusIndex(input)).candidates(edit.code, term);
+    if (
+      rows.length &&
+      rows.every((row) =>
+        row.rules.some(
+          (rule) =>
+            rule.kind === "prerequisite" &&
+            rule.parse === "exact_expression" &&
+            blocked(rule.expression),
+        ),
+      )
+    )
+      return true;
+  }
+  return false;
+}
+
+function conflictReason(
+  input: StudyInput,
+  preview: StudyPlan,
+  before?: StudyPlan,
+): StudyConflictReason | undefined {
+  if (
+    preview.publication !== input.catalog.publication ||
+    (before && before.publication !== preview.publication)
+  )
+    return "stale";
+  const edits = input.options.adjustments ?? [];
+  const changed = preview.gaps.filter(
+    (g) =>
+      !before?.gaps.some(
+        (old) =>
+          old.kind === g.kind && old.path === g.path && old.title === g.title,
+      ),
+  );
+  if (
+    changed.some((g) => g.kind === "campus") ||
+    visitReview(input, preview)?.decision === "block"
+  )
+    return "campus_policy";
+  if (
+    changed.some((g) => g.kind === "capacity") &&
+    prerequisiteConflict(input, preview, edits)
+  )
+    return "earlier_prerequisite";
+  if (
+    preview.terms.some(
+      (t) =>
+        t.blocked ||
+        t.load + (t.reservedHours ?? 0) > input.options.limit + 1e-6,
+    ) ||
+    changed.some(
+      (g) =>
+        ["capacity", "locked", "unknown_load", "load_conflict"].includes(
+          g.kind,
+        ) && edits.some((e) => e.kind !== "pool" && e.code === g.title),
+    )
+  )
+    return "locked_load";
+  if (
+    changed.some(
+      (g) =>
+        (g.kind === "prior" || g.kind === "standing") &&
+        (before || edits.some((e) => e.kind !== "pool" && e.code === g.title)),
+    )
+  )
+    return "earlier_prerequisite";
+  if (preview.blockedByExisting || !validatesLocks(input, preview))
+    return "pinned_conflict";
+  if (!before) return;
+  const incomplete = new Set(["missing", "partial"]);
+  if (
+    before.degree?.some(
+      (row) =>
+        !incomplete.has(row.state) &&
+        !preview.degree?.some(
+          (d) => d.key === row.key && !incomplete.has(d.state),
+        ),
+    )
+  )
+    return "degree_regression";
+  if (
+    (before.budget && !preview.budget) ||
+    (preview.budget?.remaining ?? 0) > (before.budget?.remaining ?? 0)
+  )
+    return "credit_regression";
+  if (preview.gaps.length > before.gaps.length || changed.length)
+    return "gap_regression";
+}
 export async function adjustStudy(
   input: StudyInput,
   edits: StudyEdit[],
@@ -278,65 +594,39 @@ export async function adjustStudy(
   mode: "auto" | "later" = "auto",
   before?: StudyPlan,
 ) {
-  if (!edits.length) return previewStudy(input, run, original, mode);
-  const trial = { ...input, options: { ...input.options, adjustments: edits } };
-  const job = await previewStudy(trial, run, original, mode);
+  const stamp = () =>
+    studyStamp([
+      input.options,
+      input.tree.edition,
+      input.tree.program.id,
+      input.tree.version,
+      input.sequence,
+      input.catalogs?.map((c) => [c.campus, c.publication]),
+      input.catalog.publication,
+      input.history?.version,
+      studyPlanStamp(input.plan),
+      original === input.plan ? null : studyPlanStamp(original),
+      edits,
+    ]);
+  const prior = stamp();
+  const { trial, chosen, saved } = structuredClone({
+    trial: input,
+    chosen: edits,
+    saved: original,
+  });
+  trial.options.adjustments = chosen.length ? chosen : undefined;
+  const job = await previewStudy(trial, run, saved, mode);
   const { preview } = job;
-  // A new GE gap can be hidden by extra elective hours. Preserve coverage
-  // even when the total credit projection remains above the target.
-  const incomplete = new Set(["missing", "partial"]);
-  const covered = new Set(
-    before?.degree
-      ?.filter((row) => !incomplete.has(row.state))
-      .map((row) => row.key),
-  );
-  if (
-    preview.blockedByExisting ||
-    preview.degree?.some(
-      (row) => covered.has(row.key) && incomplete.has(row.state),
-    ) ||
-    preview.terms.some(
-      (t) =>
-        t.blocked ||
-        t.load + (t.reservedHours ?? 0) > input.options.limit + 1e-6,
-    ) ||
-    (before &&
-      (preview.gaps.length > before.gaps.length ||
-        preview.gaps.some(
-          (issue) =>
-            !before.gaps.some(
-              (previous) =>
-                previous.kind === issue.kind &&
-                previous.path === issue.path &&
-                previous.title === issue.title,
-            ),
-        ) ||
-        (preview.budget?.remaining ?? 0) > (before.budget?.remaining ?? 0)))
-  )
-    throw Error("study_conflict");
-  for (const e of edits) {
-    if (e.kind === "draft") {
-      if (job.move?.code !== e.code || job.move.to !== e.term)
-        throw Error("study_conflict");
-    } else if (e.kind === "place") {
-      if (
-        !preview.picks.some(
-          (p) =>
-            p.code === e.code && p.term === e.term && p.campus === e.campus,
-        )
-      )
-        throw Error("study_conflict");
-    } else {
-      const picks = preview.picks.filter((p) => within(p.path, e.path));
-      if (
-        !e.codes.length ||
-        new Set(e.codes).size !== e.codes.length ||
-        picks.length !== e.codes.length ||
-        !e.codes.every((code) => picks.some((p) => p.code === code)) ||
-        preview.gaps.some((g) => within(g.path, e.path))
-      )
-        throw Error("study_conflict");
-    }
-  }
+  if (prior !== stamp())
+    throw new StudyConflict(job.input, preview, chosen, "stale");
+  if (!chosen.length) return job;
+  const reason = conflictReason(job.input, preview, before);
+  if (reason) throw new StudyConflict(job.input, preview, chosen, reason);
+  for (const e of chosen)
+    if (
+      e.kind === "draft" &&
+      (job.move?.code !== e.code || job.move.to !== e.term)
+    )
+      throw new StudyConflict(job.input, preview, chosen, "pinned_conflict");
   return job;
 }

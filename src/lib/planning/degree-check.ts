@@ -228,7 +228,8 @@ export function academicFacts(
     const direct = date ? index.at(code, date, campus) : undefined;
     const exact = direct && direct.status === "fixed" ? direct : null;
     const observed =
-      (!exact && !posted && date && index.observed(date)) || undefined;
+      (!exact && !posted && date && index.observed(date, code, campus)) ||
+      undefined;
     const projected = observed ? index.at(code, observed, campus) : undefined;
     if (!posted) {
       const proof = c.catalogPlacement;

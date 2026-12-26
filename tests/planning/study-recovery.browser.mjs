@@ -7,6 +7,7 @@ import {
 import assert from "node:assert/strict";
 import { record } from "./reference-fixtures.mjs";
 import { mkdir } from "node:fs/promises";
+import { exerciseStudyExport } from "./study-pdf.browser.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
 
 const base = localOrigin(process.env.BASE_URL ?? "http://127.0.0.1:3000");
@@ -99,7 +100,8 @@ try {
     await page.addInitScript(() => {
       const post = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (message, ...rest) {
-        if (message?.tree?.version?.treeId && message.options && message.plan)
+        const input = message?.type === "solve" ? message.input : message;
+        if (input?.tree?.version?.treeId && input.options && input.plan)
           void window.recordStudySolve();
         return post.call(this, message, ...rest);
       };
@@ -191,39 +193,16 @@ try {
       await page.locator("[data-study-timing]").innerText(),
       /20\d\d/,
     );
-    const downloads = [];
-    page.on("download", (file) => downloads.push(file));
-    await page.locator("[data-study-export]").click();
-    const exportModal = page.getByRole("dialog", {
-      name: t("Export preview", "导出预览"),
+    await page.locator('[data-risk-state="ready"]').waitFor();
+    await exerciseStudyExport({
+      page,
+      base,
+      locale,
+      width,
+      output,
+      t,
+      release02: true,
     });
-    for (const format of ["PDF", "PNG", "JSON"]) {
-      await exportModal.getByText(format, { exact: true }).click();
-      if (format === "JSON") {
-        const document = JSON.parse(
-          await exportModal.locator("pre").innerText(),
-        );
-        assert.equal(document.schema, "waho.study-plan.v1");
-        assert.ok(document.terms.length > 0);
-        assert.ok(!JSON.stringify(document).includes("stored-id"));
-      } else await exportModal.locator("img").first().waitFor();
-      const save = exportModal.getByRole("button", {
-        name: t("Download ", "下载 ") + format,
-      });
-      await save.waitFor();
-      assert.equal(
-        downloads.length,
-        format === "PDF" ? 0 : format === "PNG" ? 1 : 2,
-      );
-      const [file] = await Promise.all([
-        page.waitForEvent("download"),
-        save.click(),
-      ]);
-      assert.ok(file.suggestedFilename().endsWith("." + format.toLowerCase()));
-      assert.equal(await file.failure(), null);
-    }
-    await page.keyboard.press("Escape");
-    await exportModal.waitFor({ state: "hidden" });
     await unchanged();
     const timing = page.getByRole("button", { name: /Course timing|课程时机/ });
     await timing.focus();
@@ -339,7 +318,48 @@ try {
         4,
         "Editing the preference recalculates automatically",
       );
-      await button("Reset settings").click();
+      // A sibling tab can hold the settings envelope Web Lock. A reset
+      // must stay visibly pending until that real lock has been released.
+      const settingsKey = await page.evaluate(async () => {
+        const key = Object.keys(localStorage).find((k) =>
+          k.startsWith("course-atlas:study-settings:v2:"),
+        );
+        if (!key) return null;
+        await new Promise((resolve) => {
+          void navigator.locks.request(
+            key,
+            () =>
+              new Promise((release) => {
+                window.releaseStudyReset = release;
+                resolve();
+              }),
+          );
+        });
+        return key;
+      });
+      assert.ok(settingsKey);
+      const resetting = page.locator("[data-study-resetting]");
+      try {
+        await button("Reset settings").click();
+        await resetting.waitFor();
+        assert.ok(await button("Reset settings").isDisabled());
+        assert.ok(await preview.isDisabled());
+        assert.ok(
+          await page.evaluate(
+            (key) => localStorage.getItem(key) !== null,
+            settingsKey,
+          ),
+        );
+        if (output)
+          await page.screenshot({
+            path: output + "/reset-pending.png",
+            animations: "disabled",
+          });
+      } finally {
+        await page.evaluate(() => window.releaseStudyReset());
+      }
+      await resetting.waitFor({ state: "detached" });
+      await jumps.waitFor({ state: "detached" });
       assert.equal(
         await page.evaluate(() =>
           Object.keys(localStorage).some((k) =>
@@ -348,7 +368,6 @@ try {
         ),
         false,
       );
-      await jumps.waitFor({ state: "detached" });
       await views.getByRole("button", { name: "Plans", exact: true }).click();
       await button("Balance semesters").waitFor();
       assert.equal(await page.locator("[data-resume-study]").count(), 0);

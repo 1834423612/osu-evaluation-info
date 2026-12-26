@@ -49,3 +49,45 @@ The offline audit accepts a 32-bit unsigned seed and 1–10,000 synthetic cases.
 | Identity and evidence | Course, term, campus and slot ID. A missing slot ID uses the input position. Locks already count in base. Standing checks prior hours, inter-term changes and provisional reservations only within the compiled projection.                                                                                  |
 | Objective             | Minimize required omissions when optional seats exist, total omissions, review cost and load plus timing. Fix each proven optimum before the next stage. Non-negative credits use millionths, rounded half up to tenths for load cost.                                                                       |
 | Limits                | Each stage uses one worker, seed 20261212, three seconds and 200,000 conflicts. The result includes status, bounds and branches. Guided objectives, mixed workload, practicum and out-of-range integers are unsupported. A compiled assignment cannot prove the accuracy of its source or degree completion. |
+
+## Choosing and rechecking a route
+
+The solver compares complete placements after checking the term's campus totals, unmatched requirements and credit floor. A lower workload score cannot override a known conflict. Up to three assignments per route can enter comparison. A bounded shortlist can miss another valid option. For a truncated pool the solver can widen from 12 to 48 routes when the initial result fails the visit check or misses an explicit target.
+
+Before a change is saved, the planner rebuilds the selected route at its recorded width, reconstructs the assignment and checks hours, degree rows, prerequisites and teaching campuses again. A changed witness calls for recalculation. The internal witness stays out of the public download.
+
+The maximum applies starting with the first term you select. Set a lower figure under **Workload preference** to favor lighter terms while keeping your original maximum. A label on each affected term shows the excess over that preference. Clear the optional field to remove it. A locked overload still needs a change to the plan or to the hard maximum.
+
+### Enrollment and degree rules
+
+Use the term's teaching campus for credit totals, even for a fully online course. Regional visitors can compare additional Columbus courses and tied workloads only within their selected terms. An approval-dependent comparison cannot be applied. The single-course and second-year defaults are conservative product limits. Never derive approval from a billing split. Only dated prior work can establish the planning threshold. Missing high-school dates, grades or registration evidence require review. [Campus change](https://campuschange.osu.edu/process.html) and [Fisher admission](https://fisher.osu.edu/undergraduate/admissions/current-buckeyes) use different evidence.
+
+An effective specialization is independent of college admission. Registration evidence is scoped to the selected offering. The audit uses the degree version at entry. Explicit applicable corrections can retire older evidence. Conflicting paths stay visible for advising. Edits and saves re-run term checks against the current inputs.
+
+### What if a course is missed?
+
+The first three risk checks share up to 1.5 seconds after preview. Expand a course for deeper analysis. Exclusion can move it earlier. Missing it freezes unaffected work through that term and moves unearned corequisites together. Losing a specific offering leaves other locations eligible. Forced terms, changed admission dates and unlocking a future plan are isolated experiments. The main result and saved credits do not change.
+
+A candidate window counts distinct terms. Confirmed windows need a complete scheduling witness. An optional extension adds two regular terms without enabling summer. The reported end of a conditional schedule is not necessarily the earliest possible end. An empty delay means it was not proved. Nodes, time and evidence can each limit the search. Confirm transfer, grade and program assumptions separately.
+
+### Seasonal evidence
+
+The original catalog remains authoritative for published terms. The optional history reader asks for public campus, career and page only. Each page must use the same publication time and accepted run vector. Unknown years keep their calendar positions. A full class counts as offered. A catalog row alone does not establish an available section.
+
+An active timetable section counts even when the archive omits live seat data. Cancelled and inactive sections do not count as active. If the entire campus and career lack section statuses for a term, the planner can still make a labeled single-season forecast from the catalog. When the term has evidence but the latest entry for a particular course is unknown or ambiguous, the planner withholds that suggestion.
+
+For unpublished terms the planner shows up to three prior observations of the same season. A recently cancelled offering with older support is a comparison only. If history fails to load, the previous single-season forecast remains available and labeled. After an edit or before saving, the browser refreshes the evidence and checks the version. V2 exports include counts and public observation states, excluding run IDs, internal scores and raw records.
+
+### Comparing schedules and preserving choices
+
+Compare keeps the selected program, terms, credits, locks, campus route and evidence fixed. The worker normalizes placements, evaluates up to twelve candidates and displays up to three. A different but more demanding elective may be shown without a preference label. Only completed probes count toward a comparison of the tested risk windows. A forced earlier class is shown separately with its campus. A missing result under a limit is inconclusive. Section attendance stays unknown without meeting evidence.
+
+Use term, campus, class or elective locks to try a change. A partial adoption recomputes the entire preview from the merged locks. Undo restores the last valid in-memory preview. Only settings, choices and a placement identifier survive refresh. Reopening recalculates and requires a new confirmation. A conflicting edit from another tab blocks applying the preview. Export the current version before loading the saved settings if needed. The storage fallback verifies revisions before and after writing but lacks atomic cross-tab locking on browsers without Web Locks.
+
+### When the target exceeds the available hours
+
+For an empty plan in full-degree mode, a target above the sum of the term limits leaves a shortfall even if every term fills. The planner reserves up to one eighth of its node budget to check leftover spaces after the first placements. It can add up to two rounds of compatible suggestions, including smaller electives. It holds earlier placements fixed, rebuilds the branch from the same catalog and validates the combined assignment again. All passes share a deadline. Unresolved requirements and estimated hours stay visible. On save, each branch is reconstructed before any changes are written.
+
+### Exporting a reviewed schedule
+
+Open Export plan to freeze the current findings and course list. Open it again to include any risk checks that arrived later. JSON starts with the detailed v2 document. Choose v1 for earlier readers. Both use the first and last term in the file name and include the schema version. The PDF uses the same v2 projection. It contains searchable text, internal navigation and links to registered public sources. PDF previews are rendered from the exact bytes saved on download. PNG saves the displayed page. Generating these files runs locally. If PDF font loading fails, retry or choose PNG or JSON. A successful export does not authorize applying the plan.

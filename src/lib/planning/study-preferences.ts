@@ -1,5 +1,6 @@
 import type { TermOffering } from "./reference-model.ts";
 import type { StudyOptions } from "./reference-profile.ts";
+import type { StudyPlan } from "./reference-solver.ts";
 
 export const domains = [
   "quantitative",
@@ -12,6 +13,89 @@ export const domains = [
 export type Domain = (typeof domains)[number];
 export type Pace = Partial<Record<Domain, "gentle" | "normal" | "confident">>;
 export type Demand = Domain | "related" | "named";
+
+/** A reduction in downstream candidate terms is observable, but does
+ * not prove a delay. Only compare the same requirement and course. */
+export function challengeChange(current: StudyPlan, other: StudyPlan) {
+  return current.terms.flatMap((term) => {
+    const next = other.terms.find((t) => t.term === term.term);
+    if (!next) return [];
+    const codes = (plan: StudyPlan) =>
+      plan.picks.filter((p) => p.term === term.term).map((p) => p.code);
+    const before = codes(current),
+      after = codes(other);
+    const removed = before.filter((code) => !after.includes(code));
+    const added = after.filter((code) => !before.includes(code));
+    if (!removed.length && !added.length) return [];
+    const unlocked = new Set(
+      current.timing
+        ?.filter((t) => removed.includes(t.code))
+        .flatMap((t) => t.unlocks),
+    );
+    const lost =
+      current.timing?.flatMap((t) => {
+        if (!unlocked.has(t.code)) return [];
+        const n = other.timing?.find(
+          (x) => x.code === t.code && x.path === t.path,
+        );
+        return n && t.offerings > n.offerings
+          ? [{ code: t.code, before: t.offerings, after: n.offerings }]
+          : [];
+      }) ?? [];
+    return [
+      {
+        term: term.term,
+        before: term.heavy,
+        after: next.heavy,
+        removed,
+        added,
+        lost,
+      },
+    ];
+  });
+}
+
+// Dated meetings describe active teaching weeks, not hours spent studying.
+// Missing intervals force a conservative term-wide estimate.
+export function weeklyChallengePeak(
+  rows: { code: string; start?: string | null; end?: string | null }[],
+) {
+  const fallback = {
+    peak: new Set(rows.map((r) => r.code)).size,
+    estimated: true,
+  };
+  const weeks = new Map<number, Set<string>>();
+  function week(date: string | null | undefined) {
+    if (!date || !/^\d{4}-\d\d-\d\d$/.test(date)) return NaN;
+    const at = Date.parse(date);
+    if (
+      !Number.isFinite(at) ||
+      new Date(at).toISOString().slice(0, 10) !== date
+    )
+      return NaN;
+    return Math.floor((at / 86400000 + 3) / 7);
+  }
+  let peak = 0;
+  for (const row of rows) {
+    const start = week(row.start),
+      end = week(row.end);
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      end < start ||
+      end - start > 53 ||
+      row.start! > row.end!
+    )
+      return fallback;
+    for (let at = start; at <= end; at++) {
+      const codes = weeks.get(at) ?? new Set<string>();
+      codes.add(row.code);
+      weeks.set(at, codes);
+      peak = Math.max(peak, codes.size);
+    }
+  }
+  return { peak, estimated: false };
+}
 
 /** Workload cues for a student to adjust. These do not estimate grades or
  * infer ability from transcripts. A course can involve several kinds of work. */
@@ -94,6 +178,11 @@ export function studentPreferences(options: StudyOptions) {
         : 0;
     return {
       heavy,
+      confidence: tagged(code)
+        ? ("explicit" as const)
+        : row?.tags?.some((tag) => tag === "F1" || tag === "F2")
+          ? ("tag" as const)
+          : ("low" as const),
       effort,
       demands,
       discount: Math.min(8, comfortable.length * 5),

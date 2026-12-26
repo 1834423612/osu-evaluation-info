@@ -81,6 +81,27 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.12.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.12.1) | 2026-12-24 | `v2.12.1` | Choosing a BDP audit format |
 | [v2.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.13.0) | 2026-12-24 | `v2.13.0` | Campus choices and resumable degree planning |
 | [v2.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.14.0) | 2026-12-25 | `v2.14.0` | Course choices and cross-campus degree plans |
+| [v2.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.15.0) | 2026-12-25 | `v2.15.0` | Compare degree plans and check enrollment conditions |
+
+## v2.15.0 — Compare degree plans and check enrollment conditions
+
+### Compare plans before saving
+
+Try another term, teaching campus or course combination while keeping your locked courses. If you miss a prerequisite, the planner checks the remaining terms and explains which later courses could be affected. An unfinished search leaves the delay unknown.
+
+Final checks now account for earlier courses and minimum grades. If a required grade is missing, the planner flags it for review. Reports show both the original and proposed terms when you try a move.
+
+### Check the evidence
+
+See earned and estimated credits separately, with a checklist of unresolved requirements and questions you can copy for an advisor. Compare same-season offerings where records are available. Cross-campus permission, section times, linked labs and seat availability are checked separately. A forecast does not guarantee registration or graduation.
+
+### Save and share
+
+The planner checks the selected schedule again before saving. Preview a searchable PDF with source links, a page image or structured JSON. Existing plans and backups remain readable. No database migration is required.
+
+OSU sources reviewed December 25, 2026. Confirm the rules for your audit version and registration term. In a local build, operators can disable comparisons and history first, then return to the single-plan view while keeping validation enabled. See [rollout instructions](planning/reference.md).
+
+[PR #18](https://github.com/1834423612/osu-evaluation-info/pull/18) · [v2.14.0 → v2.15.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.14.0...v2.15.0)
 
 ## v2.14.0 — Course choices and cross-campus degree plans
 

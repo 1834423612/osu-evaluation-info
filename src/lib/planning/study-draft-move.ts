@@ -158,13 +158,21 @@ export function replayDraftMove(
   if (
     from <= index.latest ||
     (pinned && pinned !== campus) ||
-    index.at(code, index.observed(from) ?? "", index.home(from)) !==
-      undefined ||
+    index.at(
+      code,
+      index.observed(from, code, index.home(from)) ?? "",
+      index.home(from),
+    ) !== undefined ||
     draftReservation(input, index, code, from, index.home(from))
   )
     throw Error("changed");
   if (move.visit) {
-    if (campus === "COL" || input.catalog.campus === "COL")
+    if (
+      options.visitMode === "no_col" ||
+      options.visitMode === "no_travel" ||
+      campus === "COL" ||
+      input.catalog.campus === "COL"
+    )
       throw Error("changed");
     const draft = { term: before, homeCampus: campus, campus: "COL" as const };
     const offer = draftReservation(input, index, code, to, "COL", draft);
@@ -231,6 +239,12 @@ export async function previewStudy(
   const requested = input.options.adjustments?.find(
     (e) => e.kind === "draft" && e.code === issue.title,
   );
+  if (
+    !requested &&
+    preference === "auto" &&
+    ["no_col", "no_travel"].includes(input.options.visitMode ?? "")
+  )
+    return unchanged;
   const candidates = periods.filter((t) => t > from);
   if (requested?.kind === "draft")
     candidates.splice(0, candidates.length, requested.term);

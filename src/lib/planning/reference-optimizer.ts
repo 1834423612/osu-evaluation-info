@@ -7,6 +7,15 @@
 import { createMixCost, type ExistingWork } from "./study-mix.ts";
 export const scale = 1_000_000;
 export const units = (hours: number) => Math.round(hours * scale);
+export function exceedsStudyLimit(
+  term: { load: number; reservedHours?: number; heavy: number },
+  { limit, heavyLimit }: { limit: number; heavyLimit: number },
+) {
+  return (
+    term.heavy > heavyLimit ||
+    units(term.load) + units(term.reservedHours ?? 0) > units(limit)
+  );
+}
 export type Ordering = "before" | "together" | "by";
 export type Predicate =
   | { op: "course"; code: string; order: Ordering }
@@ -59,6 +68,7 @@ type LockedConflict = {
   detail: string;
 };
 export type PlacementProblem = {
+  preferredCapacity?: number;
   existingMix?: ExistingWork[];
   locked?: { code: string; slot: Slot }[];
   variables: Variable[];
@@ -409,7 +419,16 @@ export function distributionCost(loads: Load[]) {
 }
 
 function balance(loads: Load[], problem: PlacementProblem) {
-  const base = distributionCost(loads);
+  const preferred = problem.preferredCapacity;
+  const base =
+    distributionCost(loads) +
+    (preferred
+      ? loads.reduce(
+          (cost, v) =>
+            cost + Math.max(0, (occupied(v) - preferred) / scale) ** 2 * 2000,
+          0,
+        )
+      : 0);
   if (!problem.guided) return base;
   // Shape well-supported full time plans. A short horizon, a low student
   // limit or an already-light final term is not a reason to add a course.
@@ -722,7 +741,9 @@ export function optimizePlacement(
     nodes = 200000,
     frontier = 50000,
     deadline = Infinity,
+    alternatives,
   }: {
+    alternatives?: (solution: Solution) => boolean;
     nodes?: number;
     frontier?: number;
     deadline?: number;
@@ -974,6 +995,29 @@ export function optimizePlacement(
     limits.add("time");
   if (!Number.isFinite(validation(best.selection, problem)))
     throw Error("invalid_result");
+  // The refined winner need not be the only valid assignment. Let the
+  // caller check retained final states without running the search again.
+  if (alternatives)
+    for (const state of pool) {
+      if (state === best || state.requiredMissing > best.requiredMissing)
+        continue;
+      if (deadline !== Infinity && performance.now() >= deadline) {
+        limits.add("time");
+        break;
+      }
+      if (!Number.isFinite(validation(state.selection, problem))) continue;
+      if (
+        !alternatives({
+          ...state,
+          ...stats(),
+          limited,
+          expanded,
+          loadCost: balance(state.loads, problem),
+          mixCost: mix?.(state.selection) ?? 0,
+        })
+      )
+        break;
+    }
   return {
     ...best,
     ...stats(),
@@ -998,6 +1042,14 @@ export function validateAssignment(
   assignment: Record<string, number>,
   campuses: Record<string, Slot["campus"]> = {},
 ) {
+  return !!replayAssignment(problem, assignment, campuses);
+}
+
+export function replayAssignment(
+  problem: PlacementProblem,
+  assignment: Record<string, number>,
+  campuses: Record<string, Slot["campus"]> = {},
+) {
   const selection: Selection = {};
   let loads = problem.base;
   if (Object.keys(assignment).length > problem.variables.length) return false;
@@ -1013,9 +1065,23 @@ export function validateAssignment(
     loads = updated;
     selection[v.code] = chosen;
   }
-  return (
-    Object.keys(assignment).every(
+  if (
+    !Object.keys(assignment).every(
       (k) => Object.hasOwn(selection, k) && !!selection[k],
-    ) && Number.isFinite(validation(selection, problem))
-  );
+    )
+  )
+    return false;
+  const caution = validation(selection, problem);
+  if (!Number.isFinite(caution)) return false;
+  const missing = problem.variables.filter((v) => !selection[v.code]);
+  return {
+    selection,
+    loads,
+    caution,
+    omitted: missing.length,
+    requiredMissing: missing.filter(required).length,
+    expanded: 0,
+    limited: false,
+    score: balance(loads, problem),
+  } satisfies Solution;
 }

@@ -1,5 +1,23 @@
+import { validatesLocks } from "./study-adjustments.ts";
+import { fillStudySlots, finishReplay, replayChoices } from "./study-replay.ts";
+import {
+  combineChoices,
+  findChoice,
+  replayPicks,
+  accountForRefinement,
+  lockedIssues,
+  timedOutRefinement,
+} from "./study-refinement.ts";
+import {
+  assignmentKey,
+  routeIdentity,
+  rankVector,
+  compareRank,
+  policyVersion,
+  type StudyWitness,
+} from "./study-candidate.ts";
 import { studyStamp, studyPlanStamp } from "./study-session.ts";
-import type { SearchReport } from "./solver-status.ts";
+import { searchReportSchema, type SearchReport } from "./solver-status.ts";
 import {
   reviewSequence,
   sequenceEvidence,
@@ -26,8 +44,13 @@ import { degreeRoutes } from "./degree-supplements.ts";
 import { planSchema, type Plan } from "./model.ts";
 import { addPlanningCourse, boardCourses } from "./workspace.ts";
 import { courseCampus } from "./schedule.ts";
-import { homeFor, type ForecastReservation } from "./study-campus.ts";
-import { visitConflict } from "./campus-feasibility.ts";
+import {
+  exactHours,
+  homeFor,
+  type ForecastReservation,
+} from "./study-campus.ts";
+import { resolveRules } from "./rule-resolution.ts";
+import { visitConflict, visitReview } from "./campus-feasibility.ts";
 import {
   refCodeParts,
   assignmentCareer,
@@ -52,17 +75,29 @@ import {
 import {
   scale,
   units,
+  exceedsStudyLimit,
   optimizePlacement,
   reviewMessages,
   plannedPath,
   supportingCourses,
   dependencies,
   validateAssignment,
+  replayAssignment,
   placementAt,
   type PlacementProblem,
+  type Predicate,
   type Solution,
   type Variable,
 } from "./reference-optimizer.ts";
+
+// A rejected grade or placement compiles to false without a course code.
+// A reviewable or independently satisfiable OR arm must stay open.
+function rejectedRequirement(p: Predicate): boolean {
+  if (p.op === "all") return p.args.some(rejectedRequirement);
+  if (p.op === "any")
+    return p.args.length > 0 && p.args.every(rejectedRequirement);
+  return p.op === "false";
+}
 
 export {
   planningHorizon,
@@ -72,6 +107,7 @@ export {
 } from "./reference-profile.ts";
 export type { StudyIssue } from "./reference-needs.ts";
 export type Proposal = {
+  history?: import("./study-offering-evidence.ts").OfferingEvidence;
   conditional?: boolean;
   campus?: Campus;
   estimatedHours?: number;
@@ -96,6 +132,9 @@ export type ExistingMatch = {
   linked: boolean;
 };
 export type StudyPlan = {
+  risks?: import("./study-risk.ts").StudyRisk[];
+  scenarioOnly?: true;
+  witness?: StudyWitness;
   sequence?: SequenceReview;
   report?: SearchReport;
   search?: RouteSearch;
@@ -113,6 +152,7 @@ export type StudyPlan = {
   picks: Proposal[];
   terms: {
     term: string;
+    abovePreference?: number;
     load: number;
     reservedHours?: number;
     practicum?: import("./degree-practicum.ts").FieldReserve;
@@ -139,13 +179,16 @@ export function studySnapshot(input: StudyInput) {
     input.catalog,
     input.catalogs,
     input.options,
+    policyVersion,
+    input.experiment,
+    input.history,
     ...(input.sequence?.enabled ? [sequenceEvidence(input)] : []),
     studyPlanStamp(input.plan),
   ]);
 }
 
 type Prepared = ReturnType<typeof prepareStudy>;
-function createProblem(
+export function createProblem(
   input: StudyInput,
   profile: Prepared,
   route: Route,
@@ -272,6 +315,9 @@ function createProblem(
     locked: profile.locked,
     base: profile.base,
     fixed: profile.fixed,
+    ...(input.options.preferredLimit && {
+      preferredCapacity: units(input.options.preferredLimit),
+    }),
     capacity: units(input.options.limit),
     heavyLimit: input.options.heavyLimit,
     prior: units(profile.priorCredits),
@@ -522,6 +568,7 @@ function tentativeCodes(
   profile: Prepared,
   problem: PlacementProblem,
   selection: Solution["selection"],
+  pending: ReadonlySet<string> = new Set(),
 ) {
   const uncertain = new Set(
     profile.reservations
@@ -529,6 +576,7 @@ function tentativeCodes(
       .map((r) => r.code),
   );
   const campuses = profile.projection.tree.program.campuses;
+  for (const code of pending) uncertain.add(code);
   const items = problem.variables.flatMap((v) => {
     const s = selection[v.code];
     if (!s) return [];
@@ -605,12 +653,17 @@ function tentativeCodes(
   return uncertain;
 }
 type RouteBudget = {
+  perRoute?: number;
+  collect?: (p: StudyPlan) => void;
   nodes?: number;
   maxWidth?: number;
   deadline?: number;
   frontier?: number;
 };
 type RouteSearch = {
+  finalized?: number;
+  rejectedCandidates?: number;
+  rankVector?: number[];
   generated: number;
   discarded: number;
   duplicates: number;
@@ -637,14 +690,25 @@ export function placementWidth(n: number) {
   return n <= 7 ? 4096 : n < 18 ? 128 : n < 55 ? 48 : n < 85 ? 20 : 8;
 }
 
+const defaultRouteNodes = 200000;
 function searchRoutes(
   input: StudyInput,
-  { nodes = 200000, maxWidth = 48, deadline = Infinity, frontier }: RouteBudget,
+  {
+    nodes = defaultRouteNodes,
+    maxWidth = 48,
+    deadline = Infinity,
+    frontier,
+    perRoute = 3,
+    collect,
+  }: RouteBudget,
 ) {
   if (
+    !Number.isInteger(perRoute) ||
+    perRoute < 1 ||
+    perRoute > 3 ||
     !Number.isSafeInteger(nodes) ||
     nodes < 0 ||
-    nodes > 200000 ||
+    nodes > defaultRouteNodes ||
     !Number.isInteger(maxWidth) ||
     maxWidth < 1 ||
     maxWidth > 48 ||
@@ -656,7 +720,20 @@ function searchRoutes(
   let width = Math.min(12, maxWidth);
   let batch = studyProblems(input, { width }),
     selectedBatch = batch;
+  // Reserve part of the same budget, only if even all terms at their
+  // hard caps cannot reach the goal. Never trade away a user lock.
+  if (
+    input.options.degree?.complete &&
+    nodes >= 512 &&
+    !input.plan.semesters.some((s) => s.courses.length) &&
+    creditBudget(input, batch.profile, [])?.beyondCapacity
+  )
+    nodes -= Math.floor(nodes / 8);
   let selected: Ranked | undefined;
+  let incumbent: StudyPlan | undefined;
+  let tie = "";
+  const retained = new Map<string, { plan: StudyPlan; rank: number[] }>();
+  const snapshot = studySnapshot(input);
   const seen = new Set<string>();
   const search: RouteSearch = {
     generated: 0,
@@ -668,9 +745,12 @@ function searchRoutes(
     unfinished: 0,
     width,
     rounds: 0,
+    finalized: 0,
+    rejectedCandidates: 0,
   };
   const full = (x?: Ranked) =>
     !!x &&
+    !incumbent?.blockedByExisting &&
     !x.solution.conflicts &&
     !x.solution.requiredMissing &&
     !x.route.gaps.length;
@@ -704,7 +784,15 @@ function searchRoutes(
       // return unused nodes, which the next route can immediately borrow.
       const reserve = Math.min(512, Math.floor(left / (runnable.length - i)));
       const allowance = left - (runnable.length - i - 1) * reserve;
+      const others: Solution[] = [];
       const solution = optimizePlacement(choice.problem, placementWidth(n), {
+        alternatives:
+          perRoute === 1
+            ? undefined
+            : (other) => {
+                others.push(other);
+                return others.length < perRoute - 1;
+              },
         nodes: allowance,
         deadline,
         frontier,
@@ -722,27 +810,98 @@ function searchRoutes(
         continue;
       }
       search.evaluated++;
-      const extra =
-        input.options.degree && !solution.conflicts
-          ? distributionGaps(batch.profile, choice.route, solution.selection)
-          : [];
-      const candidate: Ranked = {
-        ...choice,
-        solution,
-        ...(extra.length && {
-          route: { ...choice.route, gaps: [...choice.route.gaps, ...extra] },
-        }),
-      };
-      if (!selected || score(candidate, selected) < 0) {
-        selected = candidate;
-        selectedBatch = batch;
-        search.width = width;
+      const signatures = new Set<string>();
+      for (const attempt of [solution, ...others]) {
+        if (signatures.size && performance.now() >= deadline) {
+          limited.add("time");
+          break;
+        }
+        const solution = attempt;
+        const extra =
+          input.options.degree && !solution.conflicts
+            ? distributionGaps(batch.profile, choice.route, solution.selection)
+            : [];
+        const candidate: Ranked = {
+          ...choice,
+          solution,
+          ...(extra.length && {
+            route: { ...choice.route, gaps: [...choice.route.gaps, ...extra] },
+          }),
+        };
+
+        const report: SearchReport = {
+          scope: "route",
+          result: "feasible",
+          proof: "witness",
+          optimal: false,
+          limitedBy: [],
+          outputTruncated: false,
+          evidence: {
+            eligibility: "confirmed",
+            meeting: "unknown",
+            linkage: "unknown",
+            seat: "unknown",
+          },
+          counters,
+          reasons: [],
+        };
+        const plan = finalizeCandidate(
+          input,
+          batch,
+          candidate,
+          { ...search, width },
+          report,
+          snapshot,
+          !!collect,
+        );
+        const identity =
+          routeIdentity(choice.route) + assignmentKey(plan.picks);
+        if (signatures.has(identity)) continue;
+        signatures.add(identity);
+        search.finalized!++;
+        if (plan.blockedByExisting) {
+          search.rejectedCandidates!++;
+          if (signatures.size >= perRoute) limited.add("candidate");
+        }
+        const vector = rankVector(plan, candidate.route, solution);
+        const order = search.rankVector
+          ? compareRank(vector, search.rankVector)
+          : -1;
+        if (
+          !selected ||
+          order < 0 ||
+          (order === 0 &&
+            (score(candidate, selected) < 0 ||
+              (score(candidate, selected) === 0 &&
+                routeIdentity(candidate.route) !==
+                  routeIdentity(selected.route) &&
+                identity < tie)))
+        ) {
+          selected = candidate;
+          incumbent = plan;
+          selectedBatch = batch;
+          search.width = width;
+          search.rankVector = vector;
+          tie = identity;
+        }
+        if (collect && !plan.blockedByExisting) {
+          retained.set(identity, { plan, rank: vector });
+          if (retained.size > 12) {
+            const last = [...retained.entries()]
+              .sort((a, b) => compareRank(a[1].rank, b[1].rank))
+              .at(-1)!;
+            retained.delete(last[0]);
+            limited.add("candidate");
+          }
+        }
       }
     }
     if (
       !batch.limited ||
       width >= maxWidth ||
-      full(selected) ||
+      (full(selected) &&
+        !(incumbent?.budget?.remaining && input.options.degree?.target) &&
+        !collect) ||
       counters.expanded >= nodes ||
       (deadline !== Infinity && performance.now() >= deadline)
     )
@@ -789,13 +948,339 @@ function searchRoutes(
       evidenceRefs: [],
     })),
   };
-  return { selected, batch: selectedBatch, search, report };
+  if (collect)
+    for (const { plan } of retained.values()) {
+      const proof =
+        plan.gaps.length || plan.blockedByExisting ? "none" : "witness";
+      const limitedBy = [
+        ...new Set([...report.limitedBy, ...(plan.report?.limitedBy ?? [])]),
+      ];
+      collect({
+        ...plan,
+        limited: limitedBy.some(
+          (k) => k !== "missing_evidence" && k !== "catalog_partial",
+        ),
+        report: {
+          ...report,
+          limitedBy,
+          optimal: false,
+          result: proof === "none" ? "unknown" : "feasible",
+          proof,
+          evidence: plan.report!.evidence,
+        },
+      });
+    }
+  return { selected, batch: selectedBatch, search, report, snapshot };
 }
 export function solveReference(
   input: StudyInput,
   options: RouteBudget = {},
 ): StudyPlan {
-  const { batch, selected, search, report } = searchRoutes(input, options);
+  const { batch, selected, search, report, snapshot } = searchRoutes(
+    input,
+    options,
+  );
+  const plan = finalizeCandidate(
+    input,
+    batch,
+    selected,
+    search,
+    report,
+    snapshot,
+    true,
+  );
+  const filled = fillStudySlots(
+    input,
+    batch.profile,
+    selected,
+    createProblem,
+    plan,
+    (candidate) =>
+      finalizeCandidate(
+        input,
+        batch,
+        candidate,
+        search,
+        structuredClone(report),
+        snapshot,
+        true,
+      ),
+    options.deadline,
+    batch.choices,
+  );
+  return refineSchedule(input, batch, filled, options);
+}
+// Save only into a new in-memory plan, never into the user's active copy.
+function projectedInput(input: StudyInput, plan: StudyPlan, profile: Prepared) {
+  let serial = 0;
+  try {
+    return {
+      ...input,
+      plan: materialize(
+        input,
+        profile,
+        plan.picks,
+        [],
+        true,
+        () => "projection-" + ++serial,
+      ),
+    };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      [
+        "invalid_placement",
+        "changed_requirement",
+        "existing_placement",
+        "confirm_conditions",
+      ].includes(error.message)
+    )
+      return;
+    throw error;
+  }
+}
+
+type Batch = ReturnType<typeof studyProblems>;
+
+// Application and risk analysis rebuild both compilations. No nested search,
+// copied slots, or trusted solver assertions are needed on the UI thread.
+export function witnessChoices(
+  input: StudyInput,
+  batch: Batch,
+  plan: StudyPlan,
+  w: StudyWitness,
+): Batch["choices"] {
+  const steps = w.refinement;
+  if (steps === undefined)
+    return replayChoices(
+      input,
+      batch.profile,
+      batch.choices,
+      createProblem,
+      w.route,
+      plan.picks,
+    );
+  if (
+    !Array.isArray(steps) ||
+    steps.length < 1 ||
+    steps.length > 2 ||
+    steps.some(
+      (r) =>
+        !r ||
+        !Array.isArray(r.retained) ||
+        !Number.isInteger(r.width) ||
+        r.width < 1 ||
+        r.width > 48,
+    ) ||
+    !plan.search ||
+    !plan.report ||
+    !input.options.degree?.complete ||
+    input.plan.semesters.some((s) => s.courses.length)
+  )
+    return [];
+  let current: Batch["choices"][number] | undefined;
+  for (const [index, step] of steps.entries()) {
+    const codes = new Set(step.retained);
+    const target = new Set(
+      steps[index + 1]?.retained ?? plan.picks.map((p) => p.code),
+    );
+    const retained = plan.picks.filter((p) => codes.has(p.code));
+    const added = plan.picks.filter(
+      (p) => target.has(p.code) && !codes.has(p.code),
+    );
+    if (
+      !retained.length ||
+      !added.length ||
+      retained.length !== step.retained.length ||
+      retained.some((p) => !target.has(p.code))
+    )
+      return [];
+    current ??= findChoice(
+      input,
+      batch,
+      createProblem,
+      step.original,
+      retained,
+    );
+    if (!current || routeIdentity(current.route) !== step.original) return [];
+    const solution = replayPicks(batch, current.problem, retained);
+    if (!solution) return [];
+    const seed = finalizeCandidate(
+      input,
+      batch,
+      { ...current, solution },
+      plan.search,
+      structuredClone(plan.report),
+      plan.key,
+      false,
+    );
+    if (
+      seed.blockedByExisting ||
+      seed.scenarioOnly ||
+      assignmentKey(seed.picks) !== assignmentKey(retained) ||
+      !seed.budget?.beyondCapacity ||
+      seed.budget.paused
+    )
+      return [];
+    const fixed = projectedInput(input, seed, batch.profile);
+    if (!fixed) return [];
+    const locked = studyProblems(fixed, { width: step.width });
+    const residual = findChoice(
+      fixed,
+      locked,
+      createProblem,
+      step.residual,
+      added,
+    );
+    if (!residual || !replayPicks(locked, residual.problem, added)) return [];
+    current = combineChoices(
+      input,
+      batch,
+      createProblem,
+      current,
+      residual,
+      retained,
+      added,
+    );
+    if (!current) return [];
+  }
+  return current ? [current] : [];
+}
+
+function refineSchedule(
+  input: StudyInput,
+  batch: Batch,
+  plan: StudyPlan,
+  options: RouteBudget,
+) {
+  const deadline = options.deadline ?? Infinity;
+  const nodes = (options.nodes ?? defaultRouteNodes) - plan.expanded;
+  const w = plan.witness;
+  if (
+    !w ||
+    nodes <= 0 ||
+    !input.options.degree?.complete ||
+    input.plan.semesters.some((s) => s.courses.length) ||
+    !plan.picks.length ||
+    (!plan.gaps.length &&
+      plan.terms.every((t) => t.load >= input.options.limit)) ||
+    !plan.budget?.beyondCapacity ||
+    plan.budget.paused ||
+    plan.blockedByExisting ||
+    plan.scenarioOnly ||
+    input.experiment ||
+    (w.refinement?.length ?? 0) >= 2
+  )
+    return plan;
+
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  const fixed = projectedInput(input, plan, batch.profile);
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  if (!fixed) return plan;
+  const pass = searchRoutes(fixed, { ...options, collect: undefined, nodes });
+  const remaining = finalizeCandidate(
+    fixed,
+    pass.batch,
+    pass.selected,
+    pass.search,
+    pass.report,
+    pass.snapshot,
+    false,
+  );
+  accountForRefinement(plan, remaining);
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  if (
+    remaining.blockedByExisting ||
+    remaining.scenarioOnly ||
+    !remaining.witness ||
+    !pass.selected
+  )
+    return plan;
+  if (!remaining.picks.length) {
+    if (remaining.gaps.length && plan.gaps.length)
+      plan.gaps = lockedIssues(plan.gaps, remaining.gaps);
+    return plan;
+  }
+  const original = witnessChoices(input, batch, plan, w).find(
+    (c) => routeIdentity(c.route) === w.route,
+  );
+  const residual = findChoice(
+    fixed,
+    pass.batch,
+    createProblem,
+    remaining.witness.route,
+    remaining.picks,
+  );
+  if (!original || !residual) return plan;
+  const combined = combineChoices(
+    input,
+    batch,
+    createProblem,
+    original,
+    residual,
+    plan.picks,
+    remaining.picks,
+  );
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  if (!combined) return plan;
+  const next = finishReplay(combined, combined.solution, (candidate) =>
+    finalizeCandidate(
+      input,
+      batch,
+      candidate,
+      structuredClone(plan.search!),
+      structuredClone(plan.report!),
+      plan.key,
+      true,
+    ),
+  );
+  const retained = plan.picks.map((p) => p.code);
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  if (
+    !next.witness ||
+    !next.budget ||
+    next.blockedByExisting ||
+    next.scenarioOnly ||
+    next.budget.paused ||
+    next.budget.projected <= plan.budget.projected ||
+    next.gaps.length > plan.gaps.length ||
+    assignmentKey(next.picks.filter((p) => retained.includes(p.code))) !==
+      w.assignment ||
+    plan.degree?.some(
+      (d) =>
+        !["missing", "partial", "review"].includes(d.state) &&
+        !next.degree?.some(
+          (n) =>
+            d.key === n.key &&
+            !["missing", "partial", "review"].includes(n.state),
+        ),
+    )
+  )
+    return plan;
+  next.witness.refinement = [
+    ...(w.refinement ?? []),
+    {
+      original: w.route,
+      retained,
+      residual: remaining.witness.route,
+      width: pass.search.width,
+    },
+  ];
+  const projected = projectedInput(input, next, batch.profile);
+  if (performance.now() >= deadline) return timedOutRefinement(plan);
+  if (!projected) return plan;
+  return refineSchedule(input, batch, next, options);
+}
+
+function finalizeCandidate(
+  input: StudyInput,
+  batch: ReturnType<typeof studyProblems>,
+  selected: Ranked | undefined,
+  search: RouteSearch,
+  report: SearchReport,
+  snapshot: string,
+  includeTiming: boolean,
+): StudyPlan {
   const { profile, pinned, blockedByExisting } = batch;
   const { expanded } = report.counters;
   const bounded = report.limitedBy.some(
@@ -803,7 +1288,7 @@ export function solveReference(
   );
   if (!selected)
     return {
-      key: studySnapshot(input),
+      key: snapshot,
       publication: input.catalog.publication!,
       limited: bounded,
       expanded,
@@ -824,7 +1309,11 @@ export function solveReference(
             { kind: "limit", path: "0", title: input.tree.program.title },
           ],
     };
-  const { route, problem, solution } = selected;
+  const { route, problem } = selected;
+  const solution = {
+    ...selected.solution,
+    selection: { ...selected.solution.selection },
+  };
   const sequence = reviewSequence(
     input,
     problem,
@@ -835,7 +1324,7 @@ export function solveReference(
   const checks = profile.checks.concat(route.checks);
   for (const course of sequence?.conflicts ?? [])
     checks.push({ kind: "condition", path: "", title: course });
-  const gaps = profile.gaps.concat(route.gaps);
+  const gaps = profile.gaps.concat(route.gaps).map((g) => ({ ...g }));
   const picks: Proposal[] = [];
   const matched = route.needs.filter((n) =>
     Object.hasOwn(profile.fixed, n.code),
@@ -867,6 +1356,9 @@ export function solveReference(
       const excluded = slots
         .flatMap((s) => s.excludes)
         .filter((c) => !!solution.selection[c]);
+      const rejected =
+        slots.length > 0 &&
+        slots.every((s) => s.depends.some(rejectedRequirement));
       const standing =
         slots.length > 0 &&
         slots.every(
@@ -874,6 +1366,7 @@ export function solveReference(
             !!slot.minPrior &&
             (problem.prior ?? 0) +
               (problem.betweenTerms?.[slot.at] ?? 0) +
+              (problem.base[slot.at].tentativePrior ?? 0) +
               solution.loads
                 .slice(0, slot.at)
                 .reduce(
@@ -887,13 +1380,13 @@ export function solveReference(
         title: code,
         kind: excluded.length
           ? "duplicate"
-          : unavailable.length
+          : unavailable.length || rejected
             ? "prior"
             : standing
               ? "standing"
               : "capacity",
         detail:
-          standing && !unavailable.length && !excluded.length
+          standing && !rejected && !unavailable.length && !excluded.length
             ? String(Math.min(...slots.map((s) => s.minPrior!)) / scale)
             : [...new Set([...unavailable, ...excluded])].join(", "),
       });
@@ -907,6 +1400,14 @@ export function solveReference(
       path,
       term: profile.periods[picked.at],
       observedTerm: picked.observedTerm,
+      ...(input.history?.state === "ready" &&
+        picked.projected && {
+          history: profile.index.history.summary(
+            code,
+            profile.periods[picked.at],
+            picked.campus ?? input.catalog.campus,
+          ),
+        }),
       credits: picked.projected ? null : picked.amount / scale,
       campus: picked.campus,
       ...((picked.practicum ||
@@ -923,7 +1424,84 @@ export function solveReference(
       review: reviewMessages(picked, solution.selection, problem),
     });
   }
-  const uncertain = tentativeCodes(profile, problem, solution.selection);
+  let evidenceBlocked = false;
+  const rules = input.options.ruleEvidence;
+  const pending = new Set(
+    picks.filter((p) => p.review.includes("rule_unknown")).map((p) => p.code),
+  );
+  for (const check of checks)
+    if (check.detail === "rule_unknown") pending.add(check.title);
+  if (rules?.length) {
+    const facts = [
+      ...profile.ruleFacts,
+      ...picks.map((p) => ({
+        id: p.code,
+        state: "projected" as const,
+        effectiveTerm: p.term,
+        sourceKind: "plan",
+        verifiedAsOf: null,
+      })),
+    ];
+    for (const p of [
+      ...picks,
+      ...profile.locked.map(({ code, slot }) => ({
+        code,
+        campus: slot.campus,
+        observedTerm: slot.observedTerm,
+        term: profile.periods[slot.at],
+        review: [] as string[],
+      })),
+    ]) {
+      const row = profile.index.at(
+        p.code,
+        p.observedTerm,
+        p.campus ?? input.catalog.campus,
+      );
+      const query = {
+        courseId: row?.courseId,
+        offering: row?.offering,
+        term: p.term,
+        code: p.code,
+        campus: p.campus ?? input.catalog.campus,
+        career: input.tree.program.career,
+      };
+      for (const question of ["registration", "degree"] as const) {
+        if (
+          !rules.some(
+            (r) =>
+              r.code === p.code &&
+              (r.sourceKind === "audit") === (question === "degree") &&
+              !["self", "sample"].includes(r.sourceKind),
+          )
+        )
+          continue;
+        const result = resolveRules(
+          {
+            ...query,
+            question,
+            version: input.tree.version.label,
+            entry: input.options.degree?.entry,
+          },
+          rules,
+          facts,
+        );
+        if (result.state === "satisfied") continue;
+        const detail =
+          result.reason ??
+          (result.state === "conditional" ? "rule_conditional" : "rule_unmet");
+        if (!p.review.includes(detail)) p.review.push(detail);
+        pending.add(p.code);
+        if (result.state === "unsatisfied") evidenceBlocked = true;
+        checks.push({ path: "", kind: "condition", title: p.code, detail });
+      }
+    }
+  }
+  const uncertain = tentativeCodes(
+    profile,
+    problem,
+    solution.selection,
+    pending,
+  );
   for (const p of picks)
     if (uncertain.has(p.code) && p.credits !== null) p.conditional = true;
   picks.sort(
@@ -945,6 +1523,13 @@ export function solveReference(
   }
   const terms = solution.loads.map((t, i) => ({
     term: profile.periods[i],
+    ...(input.options.preferredLimit !== undefined && {
+      abovePreference:
+        Math.max(
+          0,
+          t.amount + (t.reserve ?? 0) - units(input.options.preferredLimit),
+        ) / scale,
+    }),
     load: t.amount / scale,
     ...(t.reserve && {
       reservedHours: t.reserve / scale,
@@ -957,10 +1542,12 @@ export function solveReference(
     locked: profile.base[i].amount / scale,
   }));
   const budget = creditBudget(input, profile, picks, route);
-  const conflict = visitConflict(input, {
+  const visit = visitReview(input, {
     picks,
     reservations: profile.reservations,
   });
+  const conflict =
+    visit?.decision === "block" ? { code: visit.courses[0] } : null;
   if (conflict)
     gaps.push({
       kind: "campus",
@@ -983,16 +1570,41 @@ export function solveReference(
   return {
     report,
     search,
-    timing: fullRouteDomains(problem).timing(profile.periods),
+    ...(includeTiming && {
+      timing: fullRouteDomains(problem).timing(profile.periods),
+    }),
+    witness: {
+      version: 1,
+      route: routeIdentity(route),
+      width: search.width,
+      assignment: assignmentKey(picks),
+      publication: input.catalog.publication!,
+      policy: policyVersion,
+    },
     ...(sequence && { sequence }),
-    ...((solution.conflicts || conflict) && { blockedByExisting: true }),
+    ...((visit?.decision === "review" ||
+      input.experiment ||
+      picks.some((p) => p.history?.simulationOnly) ||
+      profile.reservations.some(
+        (r) =>
+          profile.index.history.summary(r.code, r.term, r.campus)
+            ?.simulationOnly,
+      )) && {
+      scenarioOnly: true,
+    }),
+    ...((solution.conflicts ||
+      conflict ||
+      evidenceBlocked ||
+      !validatesLocks(input, { picks, gaps })) && {
+      blockedByExisting: true,
+    }),
     priorCredits: profile.priorCredits,
     picks,
     terms,
     gaps,
     checks,
     limited: bounded,
-    key: studySnapshot(input),
+    key: snapshot,
     publication: input.catalog.publication!,
     expanded,
     degree: checkDegree(input, picks, matched, profile.index),
@@ -1005,6 +1617,39 @@ export function solveReference(
           (m) => !uncertain.has(m.code),
         ),
   };
+}
+
+// The compiler can omit an entire elective before producing a route. Check
+// the original alternatives too, including ambiguous same-term offerings.
+export function closedTimingCatalog(f: StudyInput, periods: readonly string[]) {
+  const terms = new Set(periods);
+  if (
+    f.options.campusPlan ||
+    f.options.regional?.length ||
+    f.catalogs?.length ||
+    f.options.ruleEvidence?.length ||
+    f.tree.nodes.some((n) => n.unresolved.length) ||
+    [...terms].some(
+      (t) => !f.catalog.terms.includes(t) || homeFor(f, t) !== f.catalog.campus,
+    )
+  )
+    return false;
+  const codes = new Set(f.tree.nodes.flatMap((n) => n.options));
+  const seen = new Set<string>();
+  for (const row of f.catalog.offerings) {
+    if (!terms.has(row.term) || !codes.has(row.code)) continue;
+    const key = row.term + "|" + row.code;
+    if (
+      seen.has(key) ||
+      row.campus !== f.catalog.campus ||
+      !row.verifiedRules ||
+      exactHours(row) === null ||
+      row.rules.some((r) => r.parse !== "exact_expression")
+    )
+      return false;
+    seen.add(key);
+  }
+  return true;
 }
 
 export type CompletionImpact = ReturnType<typeof completionImpact>;
@@ -1036,8 +1681,10 @@ export function completionImpact(
   if (!choices.some((c) => c.problem.variables.some((v) => v.code === code)))
     throw Error("invalid_timing_request");
   const { periods } = profile;
+  const closed = closedTimingCatalog(input, periods);
   function run(defer: boolean) {
     let proven =
+      closed &&
       !limited &&
       !blockedByExisting &&
       !profile.gaps.length &&
@@ -1097,6 +1744,32 @@ export function completionImpact(
           if (result.limited) proven = false;
           continue;
         }
+        // A faster elective route that omits a mandatory course is not a
+        // witness for this request. Do not claim it or infer a delay from it.
+        const selected = (name: string, term?: string, campus?: Campus) => {
+          const s = result.selection[name];
+          return (
+            !!s &&
+            (!term || term === periods[s.at]) &&
+            (!campus || (s.campus ?? input.catalog.campus) === campus)
+          );
+        };
+        if (
+          input.options.adjustments?.some(
+            (pin) =>
+              pin.kind === "pool" ||
+              pin.kind === "draft" ||
+              !selected(
+                pin.code,
+                "term" in pin ? pin.term : undefined,
+                "campus" in pin ? pin.campus : undefined,
+              ),
+          ) ||
+          input.experiment?.prefix.some(
+            (x) => !selected(x.code, x.term, x.campus),
+          )
+        )
+          return { term: null, proven: false, expanded, placement };
         for (const [name, s] of Object.entries(result.selection))
           if (s) {
             placement[name] = periods[s.at];
@@ -1161,7 +1834,23 @@ export function applyReferenceSchedule(
     input.catalog.publication !== preview.publication
   )
     throw Error("stale_preview");
-  if (preview.blockedByExisting) throw Error("invalid_placement");
+  const report = searchReportSchema.safeParse(preview.report);
+  if (
+    input.experiment ||
+    preview.scenarioOnly ||
+    !Array.isArray(preview.picks) ||
+    !Array.isArray(preview.gaps) ||
+    !Array.isArray(preview.matches) ||
+    preview.picks.some(
+      (p) => !p || !Array.isArray(p.prerequisites) || !Array.isArray(p.review),
+    ) ||
+    !validatesLocks(input, preview) ||
+    preview.blockedByExisting ||
+    !report.success ||
+    !["feasible", "unknown"].includes(report.data.result) ||
+    report.data.evidence.eligibility === "blocked"
+  )
+    throw Error("invalid_placement");
   if (
     drafts &&
     (!acknowledge ||
@@ -1185,11 +1874,11 @@ export function applyReferenceSchedule(
   const width = preview.search?.width ?? 12;
   if (!Number.isInteger(width) || width < 1 || width > 48)
     throw Error("invalid_placement");
-  const { profile, choices, pinned, blockedByExisting } = studyProblems(input, {
-    width,
-  });
+  const batch = studyProblems(input, { width });
+  const { profile, pinned, blockedByExisting } = batch;
   if (blockedByExisting) throw Error("invalid_placement");
   if (
+    visitConflict(input, preview) ||
     visitConflict(input, { picks: chosen, reservations: profile.reservations })
   )
     throw Error("invalid_placement");
@@ -1209,8 +1898,19 @@ export function applyReferenceSchedule(
     !b.linked;
   if (links.some((l) => !preview.matches.some((m) => same(l, m))))
     throw Error("invalid_match");
-  const verified = choices.find(
+  const w = preview.witness;
+  if (
+    !w ||
+    w.version !== 1 ||
+    w.policy !== policyVersion ||
+    w.publication !== input.catalog.publication ||
+    w.width !== width ||
+    w.assignment !== assignmentKey(preview.picks)
+  )
+    throw Error("invalid_placement");
+  const verified = witnessChoices(input, batch, preview, w).find(
     ({ problem, route }) =>
+      routeIdentity(route) === w.route &&
       links.every((l) =>
         existingMatches(route, profile, pinned).some((m) => same(l, m)),
       ) &&
@@ -1239,6 +1939,39 @@ export function applyReferenceSchedule(
       validateAssignment(problem, assignment, campuses),
   );
   if (!verified) throw Error("invalid_placement");
+  const fullAssignment = Object.fromEntries(
+    preview.picks.map((p) => [p.code, profile.periods.indexOf(p.term)]),
+  );
+  const fullCampuses = Object.fromEntries(
+    preview.picks.map((p) => [p.code, p.campus ?? input.catalog.campus]),
+  );
+  const replay = replayAssignment(
+    verified.problem,
+    fullAssignment,
+    fullCampuses,
+  );
+  if (!replay || !preview.report || !preview.search)
+    throw Error("invalid_placement");
+  const rebuilt = finalizeCandidate(
+    input,
+    batch,
+    { ...verified, solution: replay },
+    preview.search,
+    report.data,
+    preview.key,
+    false,
+  );
+  if (
+    rebuilt.scenarioOnly ||
+    rebuilt.blockedByExisting ||
+    rebuilt.terms.some((t) => exceedsStudyLimit(t, input.options)) ||
+    links.some((l) => !rebuilt.matches.some((m) => same(l, m))) ||
+    assignmentKey(rebuilt.picks) !== w.assignment ||
+    JSON.stringify(rebuilt.budget) !== JSON.stringify(preview.budget) ||
+    JSON.stringify(rebuilt.degree) !== JSON.stringify(preview.degree) ||
+    JSON.stringify(rebuilt.terms) !== JSON.stringify(preview.terms)
+  )
+    throw Error("invalid_placement");
   const selection = Object.fromEntries(
     verified.problem.variables.map((v) => [
       v.code,
@@ -1264,6 +1997,17 @@ export function applyReferenceSchedule(
       ))
   )
     throw Error("confirm_conditions");
+  return materialize(input, profile, chosen, links, drafts, makeId);
+}
+
+function materialize(
+  input: StudyInput,
+  profile: Prepared,
+  chosen: Proposal[],
+  links: ExistingMatch[],
+  drafts: boolean,
+  makeId: () => string,
+): Plan {
   // projectReference returns its input for an existing version. Never edit
   // observations or allocations on that input, even when no new class is added.
   let plan = projectReference(planSchema.parse(input.plan), input.tree);

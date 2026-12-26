@@ -1,84 +1,134 @@
+import type {
+  CompletionImpact,
+  StudyPlan,
+  StudyInput,
+} from "../../lib/planning/reference-solver.ts";
+import type { StudyRisk } from "../../lib/planning/study-risk.ts";
+import type { StudyPortfolio } from "../../lib/planning/study-portfolio.ts";
 import {
-  studySnapshot,
-  type CompletionImpact,
-  type StudyPlan,
-  type StudyInput,
-} from "@/lib/planning/reference-solver";
-import { searchReportSchema } from "@/lib/planning/solver-status";
+  maxStudyMs,
+  readStudyReply,
+  studyJobKey,
+  type RiskRequest,
+  type StudyJob,
+  type StudyTask,
+  type TimingRequest,
+} from "../../lib/planning/study-job.ts";
+
+let nextJobId = 0;
 
 export function runStudyWorker(
   input: StudyInput,
   signal: AbortSignal,
-): Promise<StudyPlan> {
-  const key = studySnapshot(input);
-  return run<StudyPlan>(
-    input,
+  remainingMs = maxStudyMs,
+) {
+  return run<StudyPlan>({ type: "solve", input }, signal, remainingMs);
+}
+export function runTimingWorker(
+  input: StudyInput,
+  timing: TimingRequest,
+  signal: AbortSignal,
+  remainingMs = maxStudyMs,
+) {
+  return run<CompletionImpact>(
+    { type: "timing", input, timing },
     signal,
-    ({ result }) =>
-      result?.key === key &&
-      result.publication === input.catalog.publication &&
-      searchReportSchema.safeParse(result.report).success,
+    remainingMs,
+  );
+}
+export function runStudyRisk(
+  input: StudyInput,
+  preview: StudyPlan,
+  signal: AbortSignal,
+  remainingMs: number,
+  request?: RiskRequest,
+) {
+  return run<StudyRisk[]>(
+    { type: "risk", input, preview, request },
+    signal,
+    remainingMs,
   );
 }
 
-export function runTimingWorker(
+export function runStudyComparison(
   input: StudyInput,
-  timing: { code: string; at: number },
+  preview: StudyPlan,
   signal: AbortSignal,
+  remainingMs = maxStudyMs,
+  preferred?: string,
 ) {
-  const snapshot = studySnapshot(input);
-  return run<CompletionImpact>(
-    { input, timing },
+  return run<StudyPortfolio>(
+    { type: "compare", input, preview, preferred },
     signal,
-    ({ result, key }) =>
-      key === snapshot &&
-      result?.code === timing.code &&
-      result.at === timing.at &&
-      !!result.current &&
-      !!result.later &&
-      Array.isArray(result.changed),
+    remainingMs,
   );
 }
 
 function run<T>(
-  input: unknown,
+  task: StudyTask,
   signal: AbortSignal,
-  accept: (reply: { result: T; key?: string }) => boolean,
+  remainingMs: number,
 ): Promise<T> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./study.worker.ts", import.meta.url), {
-      type: "module",
-    });
-    function clean() {
+    if (signal.aborted) return reject(Error("aborted"));
+    if (!Number.isFinite(remainingMs) || remainingMs <= 0)
+      return reject(Error("timeout"));
+    const publication = task.input.catalog.publication;
+    if (!publication) return reject(Error("invalid"));
+    const job: StudyJob = {
+      ...task,
+      key: studyJobKey(task),
+      publication,
+      jobId: ++nextJobId,
+      remainingMs: Math.min(maxStudyMs, remainingMs),
+    };
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./study.worker.ts", import.meta.url), {
+        type: "module",
+      });
+    } catch {
+      return reject(Error("worker"));
+    }
+    let done = false;
+    function finish(
+      error?: "aborted" | "invalid" | "timeout" | "worker",
+      result?: unknown,
+    ) {
+      if (done) return;
+      done = true;
       clearTimeout(timer);
       signal.removeEventListener("abort", stop);
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      // A CPU-bound search cannot process messages until the search returns.
       worker.terminate();
+      if (error) reject(Error(error));
+      else resolve(result as T);
     }
     function stop() {
-      clean();
-      reject(Error("aborted"));
+      finish("aborted");
     }
-    const timer = setTimeout(() => {
-      clean();
-      reject(Error("timeout"));
-    }, 45000);
-    if (signal.aborted) return stop();
+    const timer = setTimeout(
+      () => finish("timeout"),
+      job.remainingMs + (job.type === "risk" ? 250 : 5000),
+    );
     signal.addEventListener("abort", stop, { once: true });
     worker.onmessage = (e) => {
-      clean();
-      if (!signal.aborted && e.data?.ok && accept(e.data))
-        resolve(e.data.result);
-      else reject(Error("invalid"));
+      if (done) return;
+      if (signal.aborted) return stop();
+      try {
+        const reply = readStudyReply(job, e.data);
+        if (reply?.ok) finish(undefined, reply.result);
+        else finish(reply?.error ?? "invalid");
+      } catch {
+        finish("invalid");
+      }
     };
-    worker.onerror = () => {
-      clean();
-      reject(Error("worker"));
-    };
+    worker.onerror = worker.onmessageerror = () => finish("worker");
     try {
-      worker.postMessage(input);
+      worker.postMessage(job);
     } catch {
-      clean();
-      reject(Error("worker"));
+      finish("worker");
     }
   });
 }

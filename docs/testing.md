@@ -1322,3 +1322,41 @@ With a local app serving a populated planning archive and published course catal
 The roster source and archive suites in `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs` run with the command above. Registrar form fixtures and in-memory PostgreSQL cover empty partitions, multiple instructors, same-day revisions, historical terms, transaction rollback and repeated writes.
 
 Set `SSLE_ROSTER_TEST_DATABASE_URL` to a disposable PostgreSQL database to exercise two real connections during first publication. This optional test creates and drops an isolated schema.
+
+## Study plan regression cases
+
+Run `node --test tests/planning/waho-infosys-regression.test.mjs tests/planning/study-sample.test.mjs` on Node 24. Six CASE tests preserve timing and prerequisite contracts. Four SNAPSHOT tests record the compatibility limits of the original search review, forecast and visit policy. The seven-term synthetic projection checks separate counts, redaction and credit totals. The solver receives only the input, including variants without future pins. These tests use no network or database and write only test output.
+
+Run `node --test tests/planning/study-assessment.test.mjs tests/planning/study-credit-ledger.test.mjs tests/planning/study-export-v2.test.mjs` for bounded witnesses, separate credit totals and the public document boundary. The offline tests use synthetic inputs and do not write to a database. For the bilingual review flow run `node tests/planning/study-risk.browser.mjs` with Chromium, Playwright, `PLANNING_TEST_BASE_URL` set to an isolated DEV server and `PLANNING_TEST_OUTPUT` set to a fresh external directory. Keep the browser storage and screenshots separate from live accounts.
+
+Run `node --test tests/planning/study-candidate.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/study-replay.test.mjs` to compare capped electives before and after applying an isolated synthetic plan. It runs without a database or network and logs to the terminal.
+
+Run `node --test tests/planning/rule-resolution.test.mjs tests/planning/visit-policy.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/reference-grade-projection.test.mjs` on Node 24 to check how minimum grades survive catalog projection, scheduling and validation before saving. The test uses synthetic rows in memory, makes no network or database calls and prints results to the terminal.
+
+Run `node --test tests/planning/study-concurrency.test.mjs tests/planning/study-risk-graph.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/study-history.test.mjs tests/planning/reference-history.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/reference-history.pg18.mjs` from the repository root on Node 24 as a non-root user. The test creates an isolated PostgreSQL 18 cluster with synthetic records and removes it at exit. It does not use an application database. To compare seasons offline, run `node scripts/planning/history-backtest.mjs /path/to/public-observations.json` with a JSON array of dated public records including campus, career, program, code, courseId, offering, term, publishedAt, state and critical. It prints per-fold counts, including missing truth and abstentions, to standard output. The first publication of each held-out term is the cut-off. These checks make no enrollment promises.
+
+Run `node --test tests/planning/study-portfolio.test.mjs tests/planning/study-diff.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+Run `node --test tests/planning/study-source-url.test.mjs tests/planning/study-pdf-preview.test.mjs tests/planning/study-export-privacy.test.mjs tests/planning/study-pdf.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+With Node 24 and Chromium, run `node tests/planning/study-pdf.browser.mjs` against an isolated DEV sandbox. Set BASE_URL and PLANNING_TEST_BASE_URL to its loopback URL and PLANNING_TEST_OUTPUT to a new external directory. Use the separate release02 development database for `node tests/planning/study-recovery.browser.mjs`. These flows use temporary browser storage and local downloads, with no production writes. The offline export tests above verify strict schemas, allowlisted links, data minimization, PDF text, typography and preview cancellation using local fonts and PDF.js.
+
+Run `node --test tests/planning/study-section-bridge.test.mjs tests/planning/study-workdays.test.mjs tests/planning/study-witness.test.mjs tests/planning/study-rating.test.mjs` on Node 24. Synthetic inputs run locally without network or database access. Results go to the terminal.
+
+For class identity, races, weekday constraints and recovery, run `node tests/planning/study-sections.browser.mjs` with the local synthetic Playwright environment above. Set `PLANNING_SECTIONS_REFERENCE=release02` for an isolated release02 sandbox. The app uses its disposable local database. The test supplies simulated meetings and seats. Screenshots and summaries go to `PLANNING_TEST_OUTPUT`.
+
+Run `node --test tests/planning/study-replay.test.mjs` for the initial and residual search passes. The local fixtures cover insufficient capacity, locked and tentative courses, forged branch identities, the common node budget and a serialized round trip. No database is used. Results go to the terminal.
+
+### Local explanation and rollback checks
+
+Run `node --test tests/planning/study-explanation.test.mjs tests/planning/study-boundaries.test.mjs tests/planning/study-features.test.mjs` on Node 24 to check evidence, small exhaustive assignment sets and independent switches. These print to the terminal without a database. For clipboard denial and keyboard recovery run `node tests/planning/study-explanation.browser.mjs` with the synthetic development database and Playwright setup above. The browser writes only to the sandbox, temporary browser profile and `PLANNING_TEST_OUTPUT`. Use `PLANNING_TEST_BASE_URL` for the loopback address.
+
+For the rollback rehearsal, start a separate no-dump sandbox with `NEXT_PUBLIC_WAHO_STUDY_DISABLED=portfolio,historyEvidence,visitScenarios,nativeStudyPdf,assessmentV2,candidateValidation,explanation,sections` in the server environment. Run `node tests/planning/study-rollback.browser.mjs` against this instance. It verifies disabled writes, absence of history reads and the actual bytes of both JSON downloads against their previews. Restart without this variable to restore normal behavior.

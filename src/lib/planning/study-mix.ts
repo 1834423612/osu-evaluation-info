@@ -108,12 +108,16 @@ export function createMixCost(problem: PlacementProblem) {
     if (row.project) counts[row.at * size + projects]++;
   }
   const base = counts.slice();
+  const initialHeavy = problem.base.map((t) => t.heavy ?? 0);
+  const heavy = initialHeavy.slice();
   return (selection: Selection) => {
     counts.set(base);
+    for (let i = 0; i < heavy.length; i++) heavy[i] = initialHeavy[i];
     let penalty = 0;
     for (const v of vars) {
       const slot = selection[v.code];
       if (!slot) continue;
+      heavy[slot.at] += slot.heavy ?? 0;
       penalty += mark(v.id, slot.at, slot.areas, v.role);
       if (slot.project) penalty += over(slot.at * size + projects, 1, 8500);
       if (slot.practicum) penalty += mark(v.id, slot.at, ["laboratory"]);
@@ -151,6 +155,15 @@ export function createMixCost(problem: PlacementProblem) {
       if (Number.isFinite(lower) && upper <= lower)
         penalty += 1100 + Math.min(3, lower - upper) * 900;
     }
+    // Keep peaks and runs of consecutive challenging terms soft. Hard
+    // limits are enforced separately by the placement validator.
+    let peak = 0,
+      adjacent = 0;
+    for (let i = 0; i < heavy.length; i++) {
+      peak = Math.max(peak, heavy[i]);
+      if (i && heavy[i] && heavy[i - 1]) adjacent++;
+    }
+    penalty += Math.max(0, peak - 1) ** 2 * 290 + adjacent * 45;
     return penalty;
   };
 }

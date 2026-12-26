@@ -24,6 +24,8 @@ import {
 } from "./recommendation-bundles.ts";
 import { scale, units } from "./reference-optimizer.ts";
 import type { SearchReport } from "./solver-status.ts";
+import type { Rating } from "./recommendation-rating.ts";
+export type { Rating } from "./recommendation-rating.ts";
 export type SampleCourse = {
   subject: string;
   number: string;
@@ -39,11 +41,6 @@ export type PublicSample = {
   reviewStatus: string;
   label?: string;
   courses: SampleCourse[];
-};
-export type Rating = {
-  score: number;
-  responses: number;
-  instrument: "SEI" | "SSLE";
 };
 export type PlanningCandidate = {
   eligibility?: Eligibility;
@@ -95,28 +92,24 @@ export function scoreBreakdown(
   options: RecommendationOptions,
 ) {
   const metric = options.ratings?.[c.key];
-  const usable =
-    metric &&
-    ["SEI", "SSLE"].includes(metric.instrument) &&
-    Number.isFinite(metric.score) &&
-    metric.score >= 1 &&
-    metric.score <= 5 &&
-    Number.isSafeInteger(metric.responses) &&
-    metric.responses > 0;
-  const rating = usable ? metric : undefined;
-  const value = rating
-    ? ((rating.score * rating.responses + 3.6 * 20) / (rating.responses + 20) -
-        1) /
-      4
-    : 0.65;
+  // The course pool has neither a meeting witness nor a verified instructor.
+  // Its ordering is independent of evaluations, including missing ones.
+  const rating =
+    metric?.course === c.key &&
+    metric.campus ===
+      (options.source?.catalog.campus ?? options.manualCatalog?.campus)
+      ? metric
+      : undefined;
+  const factors = {
+    requirement: c.ruleIds.length ? 45 : c.unreviewed ? 15 : 0,
+    sample: c.sampleMatch ? 25 : c.sample ? 8 : 0,
+    planned: c.planned ? 10 : 0,
+    subject: options.preferredSubjects?.includes(c.subject) ? 25 : 0,
+    conflict: c.conflict ? -20 : 0,
+  };
   return {
-    rawScore:
-      (c.ruleIds.length ? 45 : c.unreviewed ? 15 : 0) +
-      (c.sampleMatch ? 25 : c.sample ? 8 : 0) +
-      (c.planned ? 10 : 0) +
-      (options.preferredSubjects?.includes(c.subject) ? 25 : 0) +
-      value * (options.ratingPriority ? 40 : 15) -
-      (c.conflict ? 20 : 0),
+    factors,
+    rawScore: Object.values(factors).reduce((a, b) => a + b, 0),
     sourceRef: c.ruleIds,
     reasonCode: c.ruleIds.length
       ? "option"
@@ -517,6 +510,10 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
     quantitative,
     exclusive: alternativeCodes,
     unresolved: !!unresolvedExisting || manualBlocked,
+    confirmedEligibility:
+      !!manual &&
+      !campusReview.length &&
+      !lockedManual.some((c) => c.status !== "eligible"),
   });
   const valid = (items: PlanningCandidate[]) =>
     reference?.evaluate(items.map((c) => c.key));

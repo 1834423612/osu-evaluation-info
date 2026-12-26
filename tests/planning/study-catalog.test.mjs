@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fixture, clause, course } from "./reference-fixtures.mjs";
 import { readReference } from "../../src/lib/planning/reference-http.ts";
-import { loadStudyCatalog } from "../../src/lib/planning/study-catalog.ts";
+import {
+  loadStudyCatalog,
+  loadStudyHistory,
+} from "../../src/lib/planning/study-catalog.ts";
 import { campusIndex } from "../../src/lib/planning/study-campus.ts";
 import { referenceEdition } from "../../src/lib/planning/reference-model.ts";
 
@@ -79,6 +82,333 @@ function service(t, f, change = (data) => data) {
   return calls;
 }
 const signal = () => new AbortController().signal;
+
+function historyInput() {
+  const input = example();
+  input.catalog.offerings.push(row("COL", "1268", "CSE 2221.01H"));
+  input.options.forecast = true;
+  input.options.start = "1272";
+  input.options.count = 3;
+  return input;
+}
+function historyPage(campus = "COL", page = 0, version = "a".repeat(64)) {
+  return {
+    campus,
+    career: "UGRD",
+    publication: "test-1",
+    asOf: "2026-12-12T12:00:00Z",
+    version,
+    page,
+    nextPage: null,
+    terms: [
+      { term: "1248", complete: false, publishedAt: null },
+      { term: "1258", complete: true, publishedAt: "2025-09-21T00:00:00Z" },
+    ],
+    entries: [
+      {
+        code: "CSE 2221.01H",
+        courseId: "9",
+        offering: "1",
+        title: "Software",
+        state: "offered",
+        credits: 3,
+        term: "1258",
+      },
+    ],
+  };
+}
+const pageOf = (url) => new URL(url, "https://example.test").searchParams;
+function fullPage(campus = "COL", version) {
+  const p = historyPage(campus, 0, version);
+  p.nextPage = 1;
+  p.entries = Array.from({ length: 2048 }, (_, i) => ({
+    ...p.entries[0],
+    code: "CSE " + (1000 + i),
+    courseId: String(1000 + i),
+  }));
+  return p;
+}
+test("worker projection retains complete page metadata while filtering only by the public catalog of each campus", async () => {
+  const input = historyInput();
+  input.catalogs = [
+    {
+      ...input.catalog,
+      campus: "MNS",
+      offerings: [row("MNS", "1268", "MATH 1151")],
+    },
+  ];
+  const calls = [];
+  const result = await loadStudyHistory(input, signal(), async (url) => {
+    const q = pageOf(url);
+    calls.push([...q.keys()]);
+    const campus = q.get("campus");
+    const page = Number(q.get("page"));
+    if (!page) return Response.json(fullPage(campus));
+    const data = historyPage(campus, page);
+    data.entries[0].code = "MATH 1151";
+    return Response.json(data);
+  });
+  assert.ok(calls.every((keys) => keys.join() === "view,campus,career,page"));
+  assert.equal(result.state, "ready");
+  assert.deepEqual(
+    result.pages.map((p) => [
+      p.campus,
+      p.page,
+      p.nextPage,
+      p.entries.map((e) => e.code),
+    ]),
+    [
+      ["COL", 0, 1, ["CSE 2123"]],
+      ["COL", 1, null, []],
+      ["MNS", 0, 1, []],
+      ["MNS", 1, null, ["MATH 1151"]],
+    ],
+  );
+  for (const page of result.pages)
+    assert.deepEqual(page.terms, historyPage().terms);
+  assert.ok(
+    JSON.stringify(result).length < JSON.stringify(fullPage()).length / 50,
+  );
+});
+test("discarding irrelevant entries never conceals a repeated identity or a reversed cross-page boundary", async () => {
+  for (const [code, courseId] of [
+    ["MATH 2100", "1000"],
+    ["CSE 1001", "999999"],
+  ]) {
+    const result = await loadStudyHistory(
+      historyInput(),
+      signal(),
+      async (url) => {
+        if (pageOf(url).get("page") === "0") return Response.json(fullPage());
+        const next = historyPage("COL", 1);
+        Object.assign(next.entries[0], { code, courseId });
+        return Response.json(next);
+      },
+    );
+    assert.deepEqual(result, { state: "unavailable", version: "", pages: [] });
+  }
+});
+test("optional history has one time limit and aborts sibling fetches without cancelling the base preview", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const input = historyInput();
+  input.catalogs = [{ ...input.catalog, campus: "MNS" }];
+  const controller = new AbortController();
+  let stopped = 0;
+  const pending = loadStudyHistory(
+    input,
+    controller.signal,
+    (_url, init) =>
+      new Promise((_, reject) => {
+        init.signal.addEventListener(
+          "abort",
+          () => {
+            stopped++;
+            reject(init.signal.reason);
+          },
+          { once: true },
+        );
+      }),
+  );
+  t.mock.timers.tick(8000);
+  assert.deepEqual(await pending, {
+    state: "unavailable",
+    version: "",
+    pages: [],
+  });
+  assert.equal(stopped, 2);
+  assert.ok(!controller.signal.aborted);
+});
+test("history fetches only for future forecast windows and sends only public campus, career and page", async () => {
+  const input = historyInput();
+  let calls = 0;
+  const transport = async (url, init) => {
+    calls++;
+    assert.equal(
+      url,
+      "/api/planning/reference?view=history&campus=COL&career=UGRD&page=0",
+    );
+    assert.equal(init.cache, "no-store");
+    assert.equal(init.credentials, "omit");
+    assert.equal(init.referrerPolicy, "no-referrer");
+    assert.equal(init.method, "GET");
+    assert.equal(init.body, undefined);
+    return readReference(
+      new Request("https://example.test" + url, init),
+      () => ({
+        history: async (campus, career, page) => historyPage(campus, page),
+      }),
+    );
+  };
+  input.options.forecast = false;
+  assert.equal(await loadStudyHistory(input, signal(), transport), undefined);
+  input.options.forecast = true;
+  input.options.count = 1;
+  assert.equal(await loadStudyHistory(input, signal(), transport), undefined);
+  assert.equal(calls, 0);
+  input.options.count = 3;
+  const before = structuredClone(input);
+  assert.deepEqual(await loadStudyHistory(input, signal(), transport), {
+    state: "ready",
+    version: "a".repeat(64),
+    pages: [historyPage()],
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(input, before);
+});
+
+test("version drift restarts at page zero once, with no stale rows and no retry loop", async () => {
+  for (const persistent of [false, true]) {
+    const calls = [];
+    const result = await loadStudyHistory(
+      historyInput(),
+      signal(),
+      async (url) => {
+        const page = Number(pageOf(url).get("page"));
+        calls.push(page);
+        const version = (
+          calls.length === 1 || (persistent && page === 0) ? "a" : "b"
+        ).repeat(64);
+        const data = page
+          ? historyPage("COL", page, version)
+          : fullPage("COL", version);
+        if (page) data.entries[0].code = "MATH 1151";
+        return Response.json(data);
+      },
+    );
+    assert.deepEqual(calls, [0, 1, 0, 1]);
+    assert.equal(result.state, persistent ? "unavailable" : "ready");
+    assert.equal(result.pages.length, persistent ? 0 : 2);
+    assert.ok(result.pages.every((p) => p.version === "b".repeat(64)));
+  }
+});
+test("campus responses may arrive in reverse order, but they cannot mix versions or reorder public scope", async () => {
+  for (const mixed of [true, false]) {
+    const input = historyInput();
+    input.catalogs = [{ ...input.catalog, campus: "MNS" }];
+    let calls = 0;
+    const result = await loadStudyHistory(input, signal(), async (url) => {
+      calls++;
+      const campus = pageOf(url).get("campus");
+      if (campus === "COL")
+        await new Promise((resolve) => setImmediate(resolve));
+      return Response.json(
+        historyPage(
+          campus,
+          0,
+          (campus === "MNS" && mixed ? "c" : "a").repeat(64),
+        ),
+      );
+    });
+    assert.deepEqual(
+      result.pages.map((p) => p.campus),
+      mixed ? [] : ["COL", "MNS"],
+    );
+    assert.equal(result.state, mixed ? "unavailable" : "ready");
+    assert.equal(calls, mixed ? 4 : 2);
+  }
+});
+test("invalid scopes, historical identities, time cutoffs, partial pages and duplicates fail the entire batch", async () => {
+  for (const mutate of [
+    (p) => (p.page = 2),
+    (p) => (p.career = "LAW"),
+    (p) => (p.campus = "MNS"),
+    (p) => (p.publication = "old"),
+    (p) => (p.version = "bad"),
+    (p) => (p.asOf = "2026-12-11T00:00:00Z"),
+    (p) => (p.nextPage = 0),
+    (p) => (p.nextPage = 2),
+    (p) => (p.nextPage = 1),
+    (p) => (p.terms[1].publishedAt = "2026-12-12T12:00:01Z"),
+    (p) => (p.terms[1].publishedAt = null),
+    (p) => (p.terms[0].term = "1242"),
+    (p) => p.terms.push({ term: "1278", complete: false, publishedAt: null }),
+    (p) => p.terms.push(p.terms[1]),
+    (p) => p.terms.reverse(),
+    (p) => (p.entries[0].term = "1248"),
+    (p) => (p.entries[0].term = "1238"),
+    (p) => (p.entries[0].state = "invented"),
+    (p) => (p.entries[0].credits = -1),
+    (p) => (p.entries[0].credits = null),
+    (p) => (p.entries[0].code = "bad"),
+    (p) => (p.entries[0].private = "private"),
+    (p) => p.entries.push({ ...p.entries[0], code: "MATH 1151" }),
+    (p) => p.entries.push({ ...p.entries[0], courseId: "7" }),
+    (p) => (p.entries = Array(2049).fill(p.entries[0])),
+  ]) {
+    const page = historyPage();
+    mutate(page);
+    const result = await loadStudyHistory(historyInput(), signal(), async () =>
+      Response.json(page),
+    );
+    assert.equal(result.state, "unavailable", String(mutate));
+    assert.deepEqual(result.pages, []);
+  }
+});
+
+test("only locally valid scopes can reach public history, with explicit LAW and empty terms preserved", async () => {
+  const input = historyInput();
+  let calls = 0;
+  const load = async () => {
+    return loadStudyHistory(input, signal(), async (url) => {
+      calls++;
+      const p = historyPage();
+      p.career = pageOf(url).get("career");
+      p.entries = [];
+      return Response.json(p);
+    });
+  };
+  const other = { ...input.catalog, campus: "MNS", publication: "old" };
+  input.catalogs = [other];
+  assert.equal((await load()).state, "unavailable");
+  input.catalogs = [input.catalog];
+  assert.equal((await load()).state, "unavailable");
+  input.catalogs = [];
+  input.tree.program.career = "private";
+  assert.equal((await load()).state, "unavailable");
+  assert.equal(calls, 0);
+  Object.assign(input.tree.program, {
+    career: "PROF",
+    id: 1004,
+    code: "LAW-JD",
+  });
+  input.catalog.programId = 1004;
+  const valid = await load();
+  assert.equal(valid.pages[0].career, "LAW");
+  assert.equal(valid.pages[0].terms[0].complete, false);
+  assert.equal(calls, 1);
+});
+test("offline, interrupted and cancelled history reads never change the current catalog or expose a partial batch", async () => {
+  const input = historyInput(),
+    before = structuredClone(input);
+  for (const transport of [
+    async () => {
+      throw Error("offline");
+    },
+    async () => new Response("partial", { status: 206 }),
+    async () => new Response("{"),
+    async () => new Response(null, { status: 503 }),
+  ])
+    assert.deepEqual(await loadStudyHistory(input, signal(), transport), {
+      state: "unavailable",
+      version: "",
+      pages: [],
+    });
+  const c = new AbortController();
+  let calls = 0;
+  const abort = async () => {
+    calls++;
+    c.abort();
+    return Response.json(fullPage());
+  };
+  await assert.rejects(loadStudyHistory(input, c.signal, abort), {
+    name: "AbortError",
+  });
+  await assert.rejects(loadStudyHistory(input, c.signal, abort), {
+    name: "AbortError",
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(input, before);
+});
 
 test("a fresh degree catalog joins whole public terms without duplicating a major offering or exposing personal context", async (t) => {
   const f = example();

@@ -17,9 +17,9 @@ const A = "ART 1000",
   B = "BIOLOGY 1000",
   C = "CHEM 1000";
 const day = "2027-01-12T12:00:00.000Z";
-function setup(campus = "COL") {
+function setup(campus = "COL", more = []) {
   const f = fixture(
-    { children: [{ options: [A, B] }, C] },
+    { children: [{ options: [A, B, ...more] }, C] },
     { terms: ["1272"], campus },
   );
   if (campus !== "COL") {
@@ -611,3 +611,44 @@ for (const campus of ["LMA", "MNS", "MRN", "NWK", "WST"]) {
     },
   );
 }
+
+test("R09 the 25th bundle fits after 24 time conflicts; limited is not an infeasibility proof", async () => {
+  const f = setup(
+    "COL",
+    Array.from({ length: 23 }, (_, i) => "ART " + (1001 + i)),
+  );
+  f.plan.schedule.sectionChoices.Spring2027[C] = [
+    f.courses.get(C).sections[0].classNumber,
+  ];
+  const bundles = recommendCourses(f.plan, f.options).bundles;
+  assert.equal(bundles.length, 25);
+  assert.equal(bundles.at(-1).items[0].key, B);
+  const response = await f.check();
+  assert.equal(response.attempts.length, 24);
+  assert(response.attempts.every((a) => a.status === "conflict"));
+  assert.equal(response.status, "review");
+  assert.equal(response.limited, true);
+  assert(!f.calls.some((q) => q.subject === "BIOLOGY"));
+  const last = structuredClone(f.courses.get(B));
+  const lastCourse = f.courses.get(bundles[23].items[0].key);
+  lastCourse.sections[0].meetings = last.sections[0].meetings;
+  assert.equal((await f.check()).status, "confirmed");
+});
+test("R09 section lookup identity, component gaps and unknown dates use the same guards in both planners", async () => {
+  const f = setup();
+  const preview = await f.check();
+  f.courses.get(B).sections[0].section = "0011";
+  await assert.rejects(
+    recheckTermSections(f.plan, f.options, f.services, preview),
+    /changed_sections/,
+  );
+  f.courses.get(B).sections[0].component = "";
+  for (const key of [A, C])
+    Object.assign(f.courses.get(key).sections[0].meetings[0], {
+      startDate: null,
+      endDate: null,
+    });
+  const uncertain = await f.check();
+  assert.equal(uncertain.status, "review");
+  assert(uncertain.attempts.every((a) => a.status === "review"));
+});

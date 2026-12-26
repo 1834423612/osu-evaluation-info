@@ -19,7 +19,14 @@ import {
 import { text, type Locale } from "@/lib/i18n";
 import { runSimulation } from "@/lib/planning/simulation-client";
 import { availabilityStore } from "@/lib/catalog/availability-store";
-import { orderCandidates } from "@/lib/planning/recommendation-bundles";
+import {
+  explainTermChoice,
+  orderCandidates,
+} from "@/lib/planning/recommendation-bundles";
+import {
+  courseRating,
+  evaluationTerm,
+} from "@/lib/planning/recommendation-rating";
 import {
   checkTermSections,
   termCatalogOptions,
@@ -420,6 +427,20 @@ export function NextTerm({
   }>();
   const preview = checked?.scope === scope ? checked.value : undefined;
   const chosen = preview?.selected;
+  const first = result?.bundles[0];
+  const why =
+    first && result ? explainTermChoice(first, result.bundles) : undefined;
+  const factorNames = {
+    progress: t("Requirement progress", "要求进度"),
+    scarcity: t("Requirements with few alternatives", "备选有限的要求"),
+    support: t("Linked courses", "联动课程"),
+    credits: t("Credits", "学分"),
+    requirement: t("Requirement fit", "要求匹配"),
+    sample: t("Sample sequence", "样表顺序"),
+    planned: t("Already planned", "已有计划"),
+    subject: t("Preferred subject", "偏好科目"),
+    conflict: t("Conflicting information", "记录冲突"),
+  };
   useLayoutEffect(
     () => () => {
       verifying.current?.abort();
@@ -451,7 +472,7 @@ export function NextTerm({
       },
     };
   }
-  async function checkSections() {
+  async function checkSections(inspectBundle?: string[]) {
     if (verifying.current || !result?.bundle.length) return;
     const controller = new AbortController();
     verifying.current = controller;
@@ -467,12 +488,25 @@ export function NextTerm({
         controller.signal,
         AbortSignal.timeout(45000),
       ]);
-      const value = await checkTermSections(
-        plan,
-        recommendationOptions,
-        services(signal),
-      );
+      const value = await checkTermSections(plan, recommendationOptions, {
+        ...services(signal),
+        inspectBundle,
+      });
       signal.throwIfAborted();
+      if (inspectBundle && !value.selected) {
+        setMessage(
+          value.attempts.some((a) => a.status === "conflict")
+            ? t(
+                "The alternative conflicts with your timetable. Your draft is unchanged.",
+                "备选与课表冲突，已保留原草稿。",
+              )
+            : t(
+                "Times or seats for the alternative remain unverified. Your draft is unchanged.",
+                "备选班次时间或余位待核，已保留原草稿。",
+              ),
+        );
+        return;
+      }
       setChecked({ scope, value });
       setMessage("");
     } catch {
@@ -550,6 +584,10 @@ export function NextTerm({
       const body = ratingRequest(result.candidates, campus, requested);
       const response = await fetch("/api/evaluations", {
         method: "POST",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+        redirect: "error",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal: AbortSignal.any([
@@ -561,18 +599,13 @@ export function NextTerm({
       const data = await response.json();
       const next: Record<string, Rating> = {};
       for (const c of body.courses) {
-        const metric = data.summaries?.[c.id]?.primary;
-        if (
-          metric &&
-          ["SEI", "SSLE"].includes(metric.instrument) &&
-          Number.isFinite(metric.score) &&
-          Number.isFinite(metric.responseCount)
-        )
-          next[c.id] = {
-            score: metric.score,
-            responses: metric.responseCount,
-            instrument: metric.instrument,
-          };
+        const metric = courseRating(
+          data.summaries?.[c.id],
+          c.id,
+          campus,
+          targetTerm,
+        );
+        if (metric) next[c.id] = metric;
       }
       if (controller.signal.aborted) return;
       if (request.current !== controller) return;
@@ -799,7 +832,10 @@ export function NextTerm({
           </ChoiceSelect>
         </div>
         <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-meta font-medium">
-          {t("Prioritize highly rated courses", "优先推荐高评分课程")}
+          {t(
+            "Use comparable instructor ratings to break section ties",
+            "班次条件相同时，优先参考可比教师评价",
+          )}
           <Switch
             checked={ratingPriority}
             onCheckedChange={setRatingPriority}
@@ -1280,6 +1316,151 @@ export function NextTerm({
                   )}
                 </p>
               )}
+              {preview?.peak && preview.peak.peak > 0 && (
+                <p className="m-0 mt-2 text-meta" data-term-load-peak="">
+                  {t(
+                    "Peak weekly overlap for your selected subjects",
+                    "所选科目单周重叠峰值",
+                  )}{" "}
+                  · {preview.peak.peak}{" "}
+                  {preview.peak.estimated
+                    ? t(
+                        "(estimated, incomplete dates)",
+                        "（日期不全，按学期估计）",
+                      )
+                    : t("(by teaching dates)", "（按教学日期）")}
+                </p>
+              )}
+              {preview?.evaluations?.map(
+                ({
+                  code,
+                  section,
+                  previous,
+                  metric,
+                  alternative,
+                  delta,
+                  importedAt,
+                }) => (
+                  <p
+                    key={code}
+                    className="mt-2 text-meta leading-relaxed"
+                    data-term-rating-decision=""
+                  >
+                    {t(
+                      "Instructor ratings broke a tie",
+                      "班次条件相同，教师评价影响了选择",
+                    )}{" "}
+                    · {code} · OSU Blue {metric.instrument} ·{" "}
+                    {importedAt.slice(0, 10)}
+                    <span className="block">
+                      {section} · {metric.score}/5 · n={metric.responses} ·{" "}
+                      {evaluationTerm(metric.lastTerm)}
+                      {" / "}
+                      {previous} · {alternative.score}/5 · n=
+                      {alternative.responses} ·{" "}
+                      {evaluationTerm(alternative.lastTerm)}
+                    </span>
+                    {t(
+                      "Difference after adjusting for sample size",
+                      "按样本数调整后的排序分差",
+                    )}{" "}
+                    +{delta.toFixed(2)}
+                  </p>
+                ),
+              )}
+              {preview &&
+                requested.size > 0 &&
+                !preview.evaluations?.length && (
+                  <p className="mt-2 text-meta">
+                    {ratingPriority
+                      ? t(
+                          "No comparable instructor rating changed this selection.",
+                          "没有可比教师评价改变本次选择。",
+                        )
+                      : t(
+                          "Instructor ratings are off.",
+                          "已关闭教师评价排序。",
+                        )}
+                  </p>
+                )}
+              {first && (
+                <details
+                  data-term-reasons=""
+                  className="mt-3 min-w-0 border-t border-current/20 pt-2 text-meta leading-relaxed"
+                >
+                  <summary className="cursor-pointer font-medium">
+                    {t("Why this combination?", "为什么推荐这个组合？")}
+                  </summary>
+                  {preview?.inspected ? (
+                    <p>
+                      {t(
+                        "You checked the alternative. Check sections again to return to the original ranking.",
+                        "当前展示手动核验的备选。重新核对班次可恢复原排序。",
+                      )}
+                    </p>
+                  ) : chosen &&
+                    preview?.attempts.some((a) => a.status !== "confirmed") ? (
+                    <p>
+                      {t(
+                        "Earlier combinations had a conflict or unverified meetings or seats.",
+                        "排名靠前的组合存在冲突，或时间与余位未核实。",
+                      )}
+                    </p>
+                  ) : why ? (
+                    <>
+                      <p className="my-1">
+                        {why.current} · {t("Compared with", "对比")}{" "}
+                        {why.alternate}
+                      </p>
+                      {why.factors.length ? (
+                        <ul className="my-1 pl-4">
+                          {why.factors.map((f) => (
+                            <li key={f.name}>
+                              {factorNames[f.name]} {f.delta > 0 ? "+" : ""}
+                              {f.delta}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="my-1">
+                          {t(
+                            "Similar conditions. The stable course order broke the tie.",
+                            "条件相近，按固定课号顺序展示。",
+                          )}
+                        </p>
+                      )}
+                      <p className="my-1">
+                        {t("Switching changes credits by ", "替换后学分变化 ")}
+                        {why.creditChange} ·{" "}
+                        {t("Selected-subject count", "所选科目门数变化")}{" "}
+                        {why.quantitativeChange}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={checking || busy}
+                        className="min-h-10 font-medium underline underline-offset-2"
+                        onClick={() => void checkSections(why.other)}
+                      >
+                        {t("Recheck with ", "用备选重新核验 ")}
+                        {why.alternate}
+                      </button>
+                    </>
+                  ) : (
+                    <p>
+                      {t(
+                        "No one-course replacement was found for the same requirement in this search.",
+                        "本次搜索没有找到同一要求下可单独替换的课程。",
+                      )}
+                    </p>
+                  )}
+                  <p className="my-1">
+                    {t(
+                      "Alternatives need their own time and seat checks. Review later prerequisites in your study plan.",
+                      "备选的时间和余位须另行核验，后续先修安排请在学业规划中复核。",
+                    )}
+                  </p>
+                </details>
+              )}
               {preview?.knowledge && (
                 <div className="mt-2 min-w-0 text-meta leading-relaxed">
                   {preview.knowledge.status === "review" ? (
@@ -1478,8 +1659,19 @@ export function NextTerm({
                   )}
                   <li>
                     {c.rating
-                      ? `${c.rating.instrument} ${c.rating.score.toFixed(2)} / 5 · n=${c.rating.responses}`
-                      : t("Evaluation unknown", "评分未知")}
+                      ? t("Course history", "课程历史评价") +
+                        " · OSU Blue " +
+                        c.rating.instrument +
+                        " " +
+                        c.rating.score.toFixed(2) +
+                        "/5 · n=" +
+                        c.rating.responses +
+                        " · " +
+                        evaluationTerm(c.rating.lastTerm) +
+                        " · " +
+                        t("Imported ", "导入日期 ") +
+                        c.rating.importedAt.slice(0, 10)
+                      : t("No comparable data", "暂无可比数据")}
                   </li>
                 </ul>
                 <div className="flex flex-wrap items-center gap-3">
@@ -1530,8 +1722,8 @@ export function NextTerm({
           className={`leading-[1.7] text-muted-foreground ${compact ? "text-meta" : "text-control"}`}
         >
           {t(
-            "Reviewed requirement option +45; unreviewed option +15; matching sample semester +25, another sample semester +8; existing planned course +10; preferred subject +25; evaluation 0–40 when prioritized, otherwise 0–15 using (score × responses + 3.6 × 20) / (responses + 20); conflicting observations −20. Missing ratings receive a neutral ranking baseline and remain labelled unknown. Instruments are never pooled. The draft favors distinct requirement progress before ratings. Large searches retain up to 128 partial combinations. Confirm degree applicability separately.",
-            "已核对要求可选课 +45；未核对候选 +15；对应样表学期 +25，其他样表学期 +8；已有计划记录 +10；偏好科目 +25；评价优先时计 0–40 分，否则计 0–15 分，按 (评分 × 回答数 + 3.6 × 20) / (回答数 + 20) 收缩后排序；记录冲突 −20。缺失评价使用中性排序基准，仍显示未知。不同评价工具不混合。组合优先考虑不同要求的实际进度，再比较评价。较大搜索最多保留 128 个部分组合，是否计入毕业要求需另行核对。",
+            "Requirement progress comes first. Reviewed options add 45 points, unreviewed options 15, sample matches 25 or 8 in another term, planned courses 10 and preferred subjects 25. Course averages are for reference. After eligibility, meeting and seat checks, matching OSU instructor emails allow comparison within one course and instrument. Ratings from the last two years break ties using (rating × responses + 3.6 × 20) / (responses + 20), scaled to 40 points. Turning ratings off removes this effect. Missing data has no effect.",
+            "先比较要求进度。已核对的选项加 45 分，未核对的加 15 分，样表同学期加 25 分、其他学期加 8 分，已有计划加 10 分，偏好科目加 25 分。课程均分仅供参考。核实修读资格、班次时间和余位后，以任课教师的 OSU 邮箱匹配同课、同工具的近两年评价。班次条件相同时，按（评分 × 回答数 + 3.6 × 20）/（回答数 + 20）调整后折算为 40 分。关闭后或缺少可比数据时，评价不影响选择。",
           )}
         </p>
         <p

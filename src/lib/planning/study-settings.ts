@@ -24,7 +24,10 @@ import { currentSemester, semesterCampus } from "./workspace.ts";
 import { semesterCatalogCode } from "./simulation.ts";
 import type { Pace } from "./study-preferences.ts";
 
-export type StudyForm = {
+export type StudyForm = Pick<
+  StudyOptions,
+  "entryPath" | "specialization" | "visitMode"
+> & {
   campusChoices?: Record<string, Campus>;
   entry: string;
   start: string;
@@ -50,6 +53,7 @@ export type StudyForm = {
   earned: string;
   target: string;
   limit: string;
+  preferredLimit?: string;
   // Number inputs expose an empty value while editing e.g. "1e". Remember
   // badInput separately so optional fields cannot fall back to the default.
   incompleteCredits?: CreditField[];
@@ -59,7 +63,7 @@ export type StudyRoute = Pick<
   "start" | "graduation" | "summer" | "campus" | "move"
 > &
   Pick<StudyOptions, "regional" | "regionalFrom"> &
-  Pick<StudyForm, "campusChoices"> &
+  Pick<StudyForm, "campusChoices" | "visitMode"> &
   Partial<Pick<StudyForm, "entry">>;
 export function studyRouteConflicts(plan: Plan, route: StudyRoute) {
   const rows = academicRows(plan, undefined, "workload");
@@ -88,7 +92,12 @@ export function studyRouteConflicts(plan: Plan, route: StudyRoute) {
         proof?.homeCampus === home &&
         proof.term === period &&
         !allowed.includes(proof.campus) &&
-        !visitingDraft(course.draftCampus, home, term, route.entry)
+        ((route.visitMode === "no_col" &&
+          !!route.move &&
+          term < route.move &&
+          home !== "COL" &&
+          proof.campus === "COL") ||
+          !visitingDraft(course.draftCampus, home, term, route.entry))
       )
         issues.push({
           term,
@@ -148,7 +157,7 @@ export function initialStudy(
     } catch {
       value.tracks = {};
     }
-    const request = studyRequest(tree, value, defaultPreferences, 0);
+    const request = studyRequest(tree, value, defaultPreferences, 0, now);
     // Validate the route independently. A legacy target must be corrected
     // in the editor without resetting otherwise valid dates and campuses.
     if (request?.options.degree || request?.options.campusPlan)
@@ -255,6 +264,12 @@ export function updateDates(
   const periods = guideTerms(next.start, next.graduation, next.summer);
   if (next.admission !== "admitted" && !periods.includes(next.admission))
     next.admission = "pending";
+  if (
+    next.specialization &&
+    next.specialization !== "admitted" &&
+    !periods.includes(next.specialization)
+  )
+    next.specialization = "pending";
   // A later planning window can start after the intended move. Keep the
   // destination without carrying approval or regional permissions to a new date.
   if (
@@ -276,7 +291,11 @@ export function updateDates(
   if (next.campus !== v.campus || next.move !== v.move) {
     next.regional = [];
     next.campusApproved = false;
+    // Consent is scoped to a particular pre-move route. Do not extend it
+    // to a new campus or a different set of terms.
+    if (next.visitMode === "compare") delete next.visitMode;
   }
+  if (!next.move || next.move <= next.start) delete next.visitMode;
   // Cutting a summer or shortening a plan cannot bring a student's
   // opt-in forward. Continue on the next allowed term, or disable it.
   if (next.regional.length) {
@@ -296,6 +315,7 @@ type Preferences = {
 };
 export const creditFields = {
   limit: { required: true, min: 1, max: 30, step: 0.5 },
+  preferredLimit: { required: false, min: 1, max: 30, step: 0.5 },
   earned: { required: false, min: 0, max: 999, step: "any" },
   target: { required: false, min: 1, max: 300, step: "any" },
 } as const;
@@ -304,13 +324,14 @@ export function invalidCreditFields(form: StudyForm, recorded: number) {
   return (Object.keys(creditFields) as CreditField[]).filter((field) => {
     if (form.incompleteCredits?.includes(field)) return true;
     const { required, min, max, step } = creditFields[field];
-    const raw = form[field];
+    const raw = form[field] ?? "";
     if (raw === "" && field !== "earned") return required;
     const value = raw === "" ? recorded : Number(raw);
     return (
       !Number.isFinite(value) ||
       value < min ||
       value > max ||
+      (field === "preferredLimit" && value > Number(form.limit)) ||
       (step !== "any" && !Number.isInteger(value / step))
     );
   });
@@ -320,6 +341,7 @@ export function studyRequest(
   v: StudyForm,
   preferences: Preferences | null,
   recorded: number,
+  asOf = new Date(),
 ) {
   const periods = guideTerms(v.start, v.graduation, v.summer);
   const limit = Number(v.limit),
@@ -332,6 +354,12 @@ export function studyRequest(
     invalidCreditFields(v, recorded).length > 0 ||
     !referenceCampuses.includes(v.campus) ||
     (v.move && (v.campus === "COL" || !periods.includes(v.move))) ||
+    (v.entryPath !== undefined &&
+      !["current_osu", "external_transfer", "unknown"].includes(v.entryPath)) ||
+    (v.visitMode !== undefined &&
+      !["strict", "compare", "no_col", "no_travel"].includes(v.visitMode)) ||
+    (v.specialization !== undefined &&
+      !["admitted", "pending", ...periods].includes(v.specialization)) ||
     !["admitted", "pending", ...periods].includes(v.admission)
   )
     return null;
@@ -383,8 +411,16 @@ export function studyRequest(
   const options: StudyOptions = {
     start: v.start,
     count: periods.length,
+    entryAsOf: asOf.toISOString(),
+    ...(v.entryPath && { entryPath: v.entryPath }),
+    ...(policy.bachelor && { specialization: v.specialization ?? "pending" }),
+    ...(v.visitMode &&
+      v.campus !== "COL" &&
+      v.move > v.start &&
+      tree.program.career === "UGRD" && { visitMode: v.visitMode }),
     summer: v.summer,
     limit,
+    ...(v.preferredLimit ? { preferredLimit: Number(v.preferredLimit) } : {}),
     priorCredits,
     forecast: v.forecast,
     honors: v.honors,
@@ -463,6 +499,9 @@ export function savedStudyGoal(
     regionalFrom: options.regionalFrom ?? "",
     campusApproved: !!d.campusApproved,
     admission: d.admission,
+    entryPath: options.entryPath,
+    specialization: options.specialization,
+    visitMode: move > options.start ? options.visitMode : undefined,
     education: d.education,
     tracks,
     language: d.language ?? "",
@@ -517,7 +556,7 @@ export function existingStudyRequest(
   now = new Date(),
 ) {
   const form = initialStudy(plan, now, tree);
-  const request = studyRequest(tree, form, defaultPreferences, 0);
+  const request = studyRequest(tree, form, defaultPreferences, 0, now);
   // Leave an automatic total unset so the solver re-reads the transcript.
   if (request && form.earned === "") delete request.options.priorCredits;
   return request?.options.degree ? { ...request, form } : null;

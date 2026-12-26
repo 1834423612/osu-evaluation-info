@@ -17,6 +17,7 @@ import {
   type CampusRequirement,
   type CampusSelection,
 } from "@/lib/planning/campus-feasibility";
+import type { campusDecisions } from "@/lib/planning/visit-policy";
 import type { StudyInput } from "@/lib/planning/reference-solver";
 import type { RegionalCompletion } from "@/lib/planning/regional-programs";
 
@@ -86,11 +87,194 @@ function routeLabel(status: RegionalCompletion["state"], locale: Locale) {
 const concern = (item: CampusAvailability) =>
   item.state !== "published" && item.state !== "forecast";
 
+type Visit = ReturnType<typeof campusDecisions>[number];
+function VisitSummary({ row, locale }: { row: Visit; locale: Locale }) {
+  const { t, term, campus } = labels(locale);
+  const reason: Record<string, string> = {
+    prior_short: t(
+      "Not enough eligible credits before this term.",
+      "此前可计学分不足。",
+    ),
+    prior_unknown: t(
+      "Verify earlier credits and dates.",
+      "请核对既往学分及取得时间。",
+    ),
+    prior_conditional: t(
+      "Depends on passing earlier courses.",
+      "须先通过此前课程才可能达标。",
+    ),
+    threshold_same_term: t(
+      "The threshold is reached in this term, not before it.",
+      "本学期才可能达标，请检查后续学期。",
+    ),
+    gpa_unknown: t("Verify your OSU GPA.", "请核实 OSU GPA。"),
+    gpa_short: t(
+      "An OSU GPA below 2.0 requires special permission from your regional campus advisor.",
+      "OSU 累计 GPA 低于 2.0，需向分校顾问申请特别许可。",
+    ),
+    diploma_unknown: t(
+      "Check when you finished high school.",
+      "请核实高中毕业日期。",
+    ),
+    posted_away: t(
+      "An off-campus grade is already posted.",
+      "已有异校成绩入账。",
+    ),
+    credits_unknown: t(
+      "Confirm missing or variable credit hours.",
+      "缺失或可变学分需要核实。",
+    ),
+    campus_unknown: t("Check the offering campus.", "请核实开课校区。"),
+    multiple_visits: t(
+      "Ask about approval for several courses in the same term.",
+      "请核实同学期多门跨校课能否一并获批。",
+    ),
+    equal_load: t("The credit loads are equal.", "本校与跨校学分相等。"),
+    away_majority: t(
+      "More credits are offered away from your home campus.",
+      "跨校课程学分超过本校。",
+    ),
+    permission_required: t(
+      "Check registration permission with your advisor.",
+      "请向顾问确认跨校注册许可。",
+    ),
+    policy_unknown: t(
+      "Check the policy for this program and term.",
+      "尚无适用于此项目和学期的明确政策。",
+    ),
+    first_year: t(
+      "The planner considers visits from year two.",
+      "本工具从第二年起才试排跨校课。",
+    ),
+    predicted: t(
+      "Check the published schedule when available.",
+      "含预测班次，公布后请复核。",
+    ),
+    no_col: t("You excluded Columbus offerings.", "你已排除主校开课。"),
+    attendance_unknown: t(
+      "Confirm whether you need to travel to Columbus.",
+      "上课地点不明，请确认是否需到主校。",
+    ),
+    no_travel: t(
+      "You excluded travel to Columbus.",
+      "你已排除前往主校的课程。",
+    ),
+    withdrawn: t("Check the withdrawn course.", "请核对撤课记录。"),
+    permission_denied: t("Permission was denied.", "注册未获许可。"),
+    evidence_conflict: t("Course records disagree.", "课程记录存在冲突。"),
+  };
+  const allowed = row.decision === "allow";
+  const credits = (amount: number | null) =>
+    amount === null ? t("Unknown", "待核实") : amount + t(" credits", " 学分");
+  return (
+    <article
+      data-campus-visit={row.term}
+      data-visit-decision={row.decision}
+      className="grid min-w-0 gap-2 rounded-md border border-border px-3 py-2.5 text-meta"
+    >
+      <h4 className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-control font-semibold">
+        <Iconify
+          iconify="lucide:arrow-right-left"
+          size={16}
+          className="shrink-0"
+        />
+        {term(row.term)}
+        <span
+          className={
+            allowed ? "text-meta text-success" : "text-meta text-warning"
+          }
+        >
+          {allowed
+            ? t("Within planning limits", "通过排课检查")
+            : row.decision === "review"
+              ? t("For comparison only", "仅供比较")
+              : t("Needs replanning", "需要重新规划")}
+        </span>
+      </h4>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="text-muted-foreground">
+          {t("Cross-campus courses", "跨校课程")} · {row.visitCount}
+        </span>
+        {row.courses.map((code, i) => (
+          <strong key={code + i} className="font-semibold tabular-nums">
+            {code}
+          </strong>
+        ))}
+      </div>
+      <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-1.5">
+        {Object.entries(row.byOfferingCampus).map(([code, hours]) => (
+          <div
+            key={code}
+            className="flex flex-wrap items-center justify-between gap-x-2 rounded-sm bg-muted/65 px-2 py-1.5"
+          >
+            <dt>
+              {campus(code)}
+              {row.homeCampus === code && t(" · home", " · 所属校区")}
+            </dt>
+            <dd className="m-0 font-semibold tabular-nums">{credits(hours)}</dd>
+          </div>
+        ))}
+      </dl>
+      {row.homeCampus !== "COL" && (
+        <p className="m-0 tabular-nums">
+          {t("Before this term", "进入该学期前")} · {t("Earned ", "已获 ")}
+          {credits(row.priorEarned)}
+          {row.priorConditional > 0 &&
+            t(" · If passed +", " · 若通过另加 ") +
+              credits(row.priorConditional)}
+          {row.remaining !== null && row.remaining > 0 && (
+            <span className="text-warning">
+              {" "}
+              · {t("Short by ", "尚差 ")}
+              {credits(row.remaining)}
+            </span>
+          )}
+        </p>
+      )}
+      {row.billingReview && (
+        <p data-visit-billing="" className="m-0 text-warning">
+          {t(
+            "Check billing separately. Fees do not establish registration permission.",
+            "请单独核实学费归属。不能凭计费规则确定注册许可。",
+          )}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-x-2 gap-y-1 leading-relaxed">
+        {row.reasons.map((key) => (
+          <span key={key} data-visit-reason={key}>
+            {reason[key] ??
+              t(
+                "Confirm the requirement with your advisor.",
+                "请与顾问确认适用条件。",
+              )}
+          </span>
+        ))}
+      </div>
+      {row.unknownRows.length > 0 && (
+        <p className="m-0 text-warning">
+          {t("Check credits or campus", "学分或校区待核")} ·{" "}
+          {row.unknownRows.join(", ")}
+        </p>
+      )}
+      {!allowed && (
+        <p className="m-0 font-medium">
+          {t(
+            "Check with your advisor. This arrangement will not be applied automatically.",
+            "请向顾问核实，系统不会自动采用此安排。",
+          )}
+        </p>
+      )}
+    </article>
+  );
+}
+
 function ChangeGuidance({
+  visits,
   locale,
   review,
   input,
 }: {
+  visits: Visit[];
   locale: Locale;
   review: Review;
   input: StudyInput;
@@ -270,35 +454,9 @@ function ChangeGuidance({
           )}
         </>
       )}
-      {review.crossCampus.map((row) => (
-        <div
-          key={row.term}
-          className="grid gap-1 rounded-md bg-[#e9f2fa] px-3 py-2 text-meta text-[#245777]"
-        >
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-            <Iconify iconify="lucide:arrow-right-left" size={16} />
-            {t("Cross-campus", "跨校修读")} · {term(row.term)} ·{" "}
-            {campus(row.home)} + {row.campuses.map(campus).join(" + ")}
-            {row.forecast && t(" (includes forecasts)", "（含预测）")}
-          </div>
-          {row.majorityAway && (
-            <strong className="text-warning">
-              {t(
-                "More than half the hours are at another campus. Check enrollment and fees.",
-                "另一校区学分过半，请核对注册校区与费用。",
-              )}
-            </strong>
-          )}
-        </div>
+      {visits.map((row) => (
+        <VisitSummary key={row.term} row={row} locale={locale} />
       ))}
-      {!!review.crossCampus.length && (
-        <p className="m-0 text-meta text-muted-foreground">
-          {t(
-            "Confirm permission, section restrictions and travel time. Fees generally follow the campus carrying the most credits.",
-            "请核对跨校许可、班次限制和通勤时间。费用通常按主要修课校区计算。",
-          )}
-        </p>
-      )}
       <details>
         <summary className={disclosure}>
           {t("Campus rules and advising", "校区政策与顾问联系方式")}
@@ -312,7 +470,7 @@ function ChangeGuidance({
               )}
             </p>
           )}
-          {!review.crossCampus.length && (
+          {!visits.length && (
             <p className="m-0 max-w-prose">
               {t(
                 "Before studying across campuses, check permission, section restrictions and travel. Fees generally follow the campus carrying the most credits.",
@@ -665,11 +823,13 @@ function Results({
 }
 
 export function CampusReview({
+  visits,
   input,
   review,
   locale,
 }: {
   input: StudyInput;
+  visits: Visit[];
   review: Review;
   locale: Locale;
 }) {
@@ -767,7 +927,12 @@ export function CampusReview({
           )}
         </p>
       )}
-      <ChangeGuidance input={input} locale={locale} review={review} />
+      <ChangeGuidance
+        visits={visits}
+        input={input}
+        locale={locale}
+        review={review}
+      />
       <div>
         <Results
           id="issues"

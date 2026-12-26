@@ -1316,3 +1316,41 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 启动连接到已有班次归档和已发布课程目录的本地应用后，运行 `node tests/calendar/ssle-directory.browser.mjs`，核对真实名单、班次和课程数，并操作日程、整行点击和键盘展开、搜索、分页与日历导出。脚本通过本地 API 只读访问已配置数据库。Chromium 使用隔离存储，截图写到 `SSLE_OUTPUT`（默认系统临时目录下的 `ssle-directory`）。在具有分批调查日程、报告日期及可匹配开放课程的开发服务器上，设置 `SSLE_PREVIEW_CHECK=1` 可额外在名单页和搜索页打开全站 DEV 面板，检查模拟评价更新、自选美东日期和恢复真实时间。分批开放时还会在手机和桌面宽度下核对倒计时的学段名称。若全学期与 7 周时段 2 的窗口重叠，还会检查分批及同时开放的横幅；脚本在 320 和 390 像素宽度下比较横幅与页头副标题的字号，并核对倒计时字号和按钮间距。在 320、390 和 1024 像素宽度下核对报告条是否贴合卡片右上角，并检查课号、标题与按钮的边界。脚本不写入数据库或提交官方问卷。
 
 设置 `SSLE_ROSTER_TEST_DATABASE_URL` 可启用两条真实 PostgreSQL 连接的首次发布竞态测试。请使用测试数据库，脚本会创建并删除独立测试命名空间。
+
+## 学业规划回归用例
+
+在 Node 24 上运行 `node --test tests/planning/waho-infosys-regression.test.mjs tests/planning/study-sample.test.mjs`。六项 CASE 检查课程时机和先修契约，四项 SNAPSHOT 记录原有搜索摘要、预测和跨校限制的兼容行为。七学期合成报表用于检查分类计数、隐私和学分汇总。求解器只接收输入，另测撤去未来固定课的情形。测试不访问网络或数据库，结果只输出到终端。
+
+运行 `node --test tests/planning/study-assessment.test.mjs tests/planning/study-credit-ledger.test.mjs tests/planning/study-export-v2.test.mjs`，检查搜索受限时的排法、学分分账和公开文档边界。离线用例只用合成输入，不写数据库。双语复核流程用 Chromium 和 Playwright 运行 `node tests/planning/study-risk.browser.mjs`。将 `PLANNING_TEST_BASE_URL` 指向独立的 DEV 服务，`PLANNING_TEST_OUTPUT` 指向新的仓库外目录。浏览器存储和截图与真实账号隔离。
+
+在 Node 24 上运行 `node --test tests/planning/study-candidate.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+运行 `node --test tests/planning/study-replay.test.mjs`，比较容量受限的合成计划在应用前后如何处理选修课。无需数据库或网络，结果输出到终端。
+
+在 Node 24 上运行 `node --test tests/planning/rule-resolution.test.mjs tests/planning/visit-policy.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+在 Node 24 上运行 `node --test tests/planning/reference-grade-projection.test.mjs`，核对目录转换、排课和保存校验是否都保留最低成绩要求。测试只使用内存中的合成记录，不访问网络或数据库，结果输出到终端。
+
+在 Node 24 上运行 `node --test tests/planning/study-concurrency.test.mjs tests/planning/study-risk-graph.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+在 Node 24 上运行 `node --test tests/planning/study-history.test.mjs tests/planning/reference-history.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+在仓库根目录用非 root 用户和 Node 24 运行 `node --test tests/planning/reference-history.pg18.mjs`。测试仅使用临时 PostgreSQL 18 集群及合成数据，退出时清理，不使用应用数据库。离线回测执行 `node scripts/planning/history-backtest.mjs /path/to/public-observations.json`，输入为公开记录 JSON 数组，字段包括 campus、career、program、code、courseId、offering、term、publishedAt、state 和 critical。每轮以留出学期的首次发布为截止点，终端分别列出各组结果、缺失真值与弃答数，不表示实际可注册。
+
+在 Node 24 上运行 `node --test tests/planning/study-portfolio.test.mjs tests/planning/study-diff.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+在 Node 24 上运行 `node --test tests/planning/study-source-url.test.mjs tests/planning/study-pdf-preview.test.mjs tests/planning/study-export-privacy.test.mjs tests/planning/study-pdf.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+使用 Node 24 和 Chromium，在独立 DEV 沙盒运行 `node tests/planning/study-pdf.browser.mjs`。将 BASE_URL 和 PLANNING_TEST_BASE_URL 设为该服务的本机回环地址，将 PLANNING_TEST_OUTPUT 设为新建的仓库外目录。另用独立的 release02 开发数据库运行 `node tests/planning/study-recovery.browser.mjs`。两组仅使用临时浏览器存储和本地下载，无生产写入。上方离线测试使用本地字体和 PDF.js 检查严格结构、允许的链接、最少数据、正文、排版和取消预览。
+
+在 Node 24 上运行 `node --test tests/planning/study-section-bridge.test.mjs tests/planning/study-workdays.test.mjs tests/planning/study-witness.test.mjs tests/planning/study-rating.test.mjs`。合成输入只在本机执行，不依赖网络或数据库，结果输出到终端。
+
+使用上述隔离合成环境及 Playwright 运行 `node tests/planning/study-sections.browser.mjs`，验证班次身份、竞态、工作日和恢复。独立 release02 沙箱另设 `PLANNING_SECTIONS_REFERENCE=release02`。应用使用一次性本机数据库，测试提供合成会议和余位。截图及结果写到 `PLANNING_TEST_OUTPUT`。
+
+运行 `node --test tests/planning/study-replay.test.mjs` 检查首轮排课与后续补位。合成样例覆盖容量不足、锁定与暂定课程、伪造的路径标识、共用节点预算和序列化重开。不用数据库，结果输出到终端。
+
+### 本机解释与回退演练
+
+使用 Node 24 运行 `node --test tests/planning/study-explanation.test.mjs tests/planning/study-boundaries.test.mjs tests/planning/study-features.test.mjs`，核验解释来源、小图穷举和独立开关。结果输出到终端，不使用数据库。按上文合成开发库和 Playwright 环境运行 `node tests/planning/study-explanation.browser.mjs`，检查键盘操作和拒绝剪贴板后的恢复。浏览器只使用本机沙箱、临时浏览器配置及 `PLANNING_TEST_OUTPUT`，回环地址由 `PLANNING_TEST_BASE_URL` 指定。
+
+回退演练另启不加载 dump 的独立沙箱，在服务进程设置 `NEXT_PUBLIC_WAHO_STUDY_DISABLED=portfolio,historyEvidence,visitScenarios,nativeStudyPdf,assessmentV2,candidateValidation,explanation,sections`，运行 `node tests/planning/study-rollback.browser.mjs`。核对写入禁用、无历史请求和两版 JSON 的下载字节与预览。移除变量并重启以恢复功能。

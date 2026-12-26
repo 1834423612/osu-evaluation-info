@@ -1,3 +1,12 @@
+import { validateSimulation } from "./simulation-protocol.ts";
+import {
+  dated,
+  sectionIdentity,
+  freshnessMs,
+  seatReadLimit,
+  pendingSeats,
+  seatEvidence,
+} from "./section-seats.ts";
 import type { CatalogCourse } from "../catalog/types.ts";
 import { withoutCourseAvailability } from "../catalog/availability.ts";
 import {
@@ -12,10 +21,7 @@ import {
   semesterCatalogCode,
   type simulateSchedule,
 } from "./simulation.ts";
-import {
-  refreshSimulationAvailability,
-  simulationAvailability,
-} from "./simulation-availability.ts";
+import { refreshSimulationAvailability } from "./simulation-availability.ts";
 import {
   recommendCourses,
   type RecommendationOptions,
@@ -25,6 +31,11 @@ import { referenceCareer } from "./reference-model.ts";
 import type { SearchReport } from "./solver-status.ts";
 import type { Plan } from "./model.ts";
 import { semesterCampus } from "./workspace.ts";
+import {
+  byEvaluation,
+  type EvaluationDecision,
+} from "./recommendation-rating.ts";
+import { weeklyChallengePeak } from "./study-preferences.ts";
 
 import {
   readTermKnowledge,
@@ -34,7 +45,8 @@ import {
 } from "./next-term-knowledge.ts";
 
 type Bundle = ReturnType<typeof recommendCourses>["bundles"][number];
-type Services = {
+export type Services = {
+  inspectBundle?: string[];
   signal: AbortSignal;
   now?: () => number;
   readKnowledge?: KnowledgeReader;
@@ -61,18 +73,25 @@ type Attempt = {
 };
 export type TermSectionPreview = {
   status: "confirmed" | "review";
+  inspected?: boolean;
   selected?: Bundle;
   attempts: Attempt[];
   limited: boolean;
   checkedAt?: string;
   classes?: string[];
+  evaluations?: EvaluationDecision[];
+  peak?: ReturnType<typeof weeklyChallengePeak>;
   knowledge?: ReturnType<typeof byWorkload>["knowledge"];
 };
 const revisions = new WeakMap<
   TermSectionPreview,
-  { revision: string; signature: string; timestamps: number[] }
+  {
+    revision: string;
+    signature: string;
+    timestamps: number[];
+    inspectBundle?: string[];
+  }
 >();
-const freshnessMs = 5 * 60_000;
 
 export function termCatalogOptions(
   courses: CatalogCourse[],
@@ -150,7 +169,12 @@ function matchCourse(
   course: CatalogCourse,
   options: RecommendationOptions,
 ) {
-  if (!matchesOffering(query, course) || course.sectionsPartial) return false;
+  if (
+    !matchesOffering(query, course) ||
+    course.sectionsPartial ||
+    course.sections.some((s) => !s.component?.trim() || !s.section?.trim())
+  )
+    return false;
   const key = query.subject + " " + query.number;
   if (options.source) {
     // A batch can agree internally yet come from a different release.
@@ -191,53 +215,6 @@ function matchCourse(
   );
 }
 
-// The shared availability queue starts one request every 500 ms. Keep
-// time for catalog reads and worker runs within the 45 s preview deadline.
-const seatReadLimit = 48;
-
-function pendingSeats(
-  courses: CatalogCourse[],
-  schedule: ReturnType<typeof simulateSchedule>,
-  remaining: number,
-) {
-  const wanted = new Map<string, Set<string>>();
-  let count = 0;
-  let limited = false;
-  // Walk whole schedules in rank order, so the first one gets priority
-  // even when one course has hundreds of competing sections.
-  schedules: for (const option of schedule.alternatives) {
-    if (option.evidence.meeting !== "known") continue;
-    for (const { key, sections } of option.choices) {
-      const ids = wanted.get(key) ?? new Set<string>();
-      wanted.set(key, ids);
-      for (const section of sections) {
-        if (
-          section.availabilityState !== "idle" ||
-          ids.has(section.classNumber)
-        )
-          continue;
-        if (count === remaining) {
-          limited = true;
-          break schedules;
-        }
-        ids.add(section.classNumber);
-        count++;
-      }
-    }
-  }
-  const requests = courses.flatMap((course) => {
-    const ids = wanted.get(course.subject + " " + course.catalogNumber);
-    if (!ids?.size) return [];
-    return [
-      {
-        ...course,
-        sections: course.sections.filter((s) => ids.has(s.classNumber)),
-      },
-    ];
-  });
-  return { requests, limited };
-}
-
 /** Check only a small batch of distinct public offerings at once. No
  * exclusions survive a revision. Incomplete reads cannot prove a clash. */
 export async function checkTermSections(
@@ -256,6 +233,14 @@ export async function checkTermSections(
     : options.manualCatalog?.career;
   const publication = options.source?.catalog.publication ?? undefined;
   const result = recommendCourses(plan, options);
+  const inspectBundle = services.inspectBundle?.slice();
+  if (inspectBundle) {
+    result.bundles = result.bundles.filter(
+      (b) =>
+        b.items.length === inspectBundle.length &&
+        b.items.every((c, i) => c.key === inspectBundle[i]),
+    );
+  }
   const existing = semesterCourseLookups(plan, semester);
   const loaded = new Map<string, CatalogCourse | null>();
   const attempts: Attempt[] = [];
@@ -350,6 +335,7 @@ export async function checkTermSections(
       let schedule: ReturnType<typeof simulateSchedule>;
       // Re-rank with fresh seats. A full first page can reveal another
       // candidate on the second pass. Always simulate the complete domain.
+      let mismatched = false;
       for (let pass = 0; ; pass++) {
         schedule = await simulate(
           courses,
@@ -359,6 +345,17 @@ export async function checkTermSections(
           publication,
         );
         signal.throwIfAborted();
+        if (
+          !validateSimulation(schedule, {
+            courses,
+            fixed,
+            preferences,
+            context: {},
+          })
+        ) {
+          mismatched = true;
+          break;
+        }
         if (
           schedule.report.result !== "feasible" ||
           !["verified", "not_needed"].includes(schedule.report.evidence.linkage)
@@ -385,10 +382,21 @@ export async function checkTermSections(
           remaining -= batch.sections.length;
         }
       }
+      if (mismatched) {
+        attempts.push({
+          codes,
+          status: "review",
+          reason: "meeting",
+          seat: "unknown",
+        });
+        continue;
+      }
       const report: SearchReport = schedule.report;
       constrained ||= report.outputTruncated || report.limitedBy.length > 0;
       if (
         report.result === "infeasible" &&
+        courses.every(dated) &&
+        ["verified", "not_needed"].includes(report.evidence.linkage) &&
         (report.proof === "exhaustive" || report.proof === "bound")
       ) {
         attempts.push({
@@ -421,26 +429,7 @@ export async function checkTermSections(
       const alternatives = schedule.alternatives
         .filter((a) => a.evidence.meeting === "known")
         .map((option) => {
-          const sections = option.choices.flatMap((choice) => choice.sections);
-          const timestamps = sections.map((section) =>
-            Date.parse(section.availability?.fetchedAt ?? ""),
-          );
-          const states = sections.map(simulationAvailability);
-          const seat: Attempt["seat"] =
-            !sections.length || states.includes("unknown")
-              ? "unknown"
-              : timestamps.some(
-                    (value) =>
-                      !Number.isFinite(value) ||
-                      value < at - freshnessMs ||
-                      value > at + 60_000,
-                  )
-                ? "stale"
-                : states.includes("full")
-                  ? "full"
-                  : states.includes("waitlist")
-                    ? "waitlist"
-                    : "open";
+          const { timestamps, seat } = seatEvidence(option.choices, at);
           return { option, timestamps, seat };
         });
       const open = alternatives.filter((a) => a.seat === "open");
@@ -453,19 +442,58 @@ export async function checkTermSections(
         });
         continue;
       }
-      const { option, knowledge } = byWorkload(
-        open.map((a) => a.option),
-        evidence,
+      const choices = open.map((a) => a.option);
+      const workload = byWorkload(choices, evidence);
+      // A verified workload preference remains ahead of evaluations. The
+      // stable workload sort lets us retain peers tied with its first pick.
+      const peers =
+        evidence && options.ratings && options.ratingPriority !== false
+          ? choices.filter(
+              (o) => byWorkload([o, workload.option], evidence).option === o,
+            )
+          : choices;
+      const { option, decision } = byEvaluation(
+        workload.option,
+        peers,
+        options.ratings,
+        options.ratingPriority,
+        campus,
+        bundle.confirmed,
+      );
+      const knowledge =
+        option === workload.option
+          ? workload.knowledge
+          : byWorkload([option, workload.option], evidence).knowledge;
+      const quantitative = new Set(
+        options.quantitativeSubjects.map((s) => s.toUpperCase()),
+      );
+      const peak = weeklyChallengePeak(
+        option.choices
+          .filter((c) => quantitative.has(c.key.split(" ")[0]))
+          .flatMap((c) =>
+            c.sections.flatMap((s) =>
+              s.meetings.length
+                ? s.meetings.map((m) => ({
+                    code: c.key,
+                    start: m.startDate,
+                    end: m.endDate,
+                  }))
+                : [{ code: c.key, start: null, end: null }],
+            ),
+          ),
       );
       const timestamps = open.find((a) => a.option === option)!.timestamps;
       attempts.push({ codes, status: "confirmed", reason: "ok", seat: "open" });
       const selected: TermSectionPreview = {
         status: "confirmed",
         selected: bundle,
+        inspected: !!inspectBundle,
         attempts,
         limited: constrained,
         checkedAt: new Date(Math.min(...timestamps)).toISOString(),
         classes: classLabels(option.choices),
+        evaluations: decision ? [decision] : [],
+        peak,
         knowledge,
       };
       const signature = JSON.stringify(
@@ -473,13 +501,8 @@ export async function checkTermSections(
           choice.key,
           loaded.get(choice.key)?.publication,
           choice.sections.map((s) => [
-            s.classNumber,
-            s.component,
-            s.sessionCode,
-            s.courseId,
-            s.courseOfferingNumber,
-            s.instructionMode,
-            s.meetings,
+            sectionIdentity(s),
+            s.instructors?.map((i) => i.email),
             s.availability?.availableSeats,
             s.availability?.enrollmentStatus,
             s.availability?.waitlistTotal,
@@ -487,6 +510,7 @@ export async function checkTermSections(
         ]),
       );
       revisions.set(selected, {
+        inspectBundle,
         revision,
         signature: JSON.stringify([signature, knowledge]),
         timestamps,
@@ -514,7 +538,10 @@ export async function recheckTermSections(
     )
   )
     throw Error("changed_preview");
-  const current = await checkTermSections(plan, options, services);
+  const current = await checkTermSections(plan, options, {
+    ...services,
+    inspectBundle: previous.inspectBundle,
+  });
   const next = revisions.get(current);
   services.signal.throwIfAborted();
   if (
