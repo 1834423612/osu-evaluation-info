@@ -1,0 +1,51 @@
+name: History reader on PostgreSQL 18
+
+on:
+  push:
+    branches: [master]
+    paths: &history
+      - ".github/workflows/history-pg18.yml"
+      - "db/**"
+      - "scripts/dev-db/**"
+      - "scripts/history/**"
+      - "src/lib/history/**"
+      - "src/app/api/catalog/history/**"
+      - "tests/history/**"
+      - "tests/planning/reference-history.pg18.mjs"
+      - "pnpm-lock.yaml"
+  pull_request:
+    paths: *history
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: history-pg18-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 24 and pinned pnpm
+        run: bash scripts/ci/setup-catalog-runtime.sh
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r scripts/evaluations/requirements.txt lxml
+      - name: Check projections, review boundaries and the benchmark recorder
+        run: node --test tests/history/*.test.mjs
+      - name: Isolated PostgreSQL 18 checks with synthetic data
+        run: |
+          node --test --test-concurrency=1 \
+            tests/history/{cache,cache-auth,review,review-transition,review-random,stock}.pg18.mjs \
+            tests/planning/reference-history.pg18.mjs
+          python3 tests/history/deltas.pg18.py
+      - name: Exercise both query paths without the private source archive
+        run: node tests/history/benchmark.pg18.mjs --synthetic --profile smoke --output "$RUNNER_TEMP/history-smoke"

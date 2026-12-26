@@ -30,6 +30,9 @@ node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tes
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
 python3 -m unittest discover -s tests/history -p 'test_*.py'
 node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
+node --test tests/history/projection.test.mjs tests/history/review-boundaries.test.mjs tests/history/benchmark-metrics.test.mjs
+node --test --test-concurrency=1 tests/history/cache-auth.pg18.mjs tests/history/review-transition.pg18.mjs tests/history/review-random.pg18.mjs
+HISTORY_ZIP="$HISTORY_ZIP" node tests/history/benchmark.pg18.mjs --versions base,work --profile smoke --output "$WORK/history-smoke"
 node --test tests/history/review.test.mjs tests/history/review.pg18.mjs
 python3 tests/history/deltas.pg18.py
 python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"
@@ -69,6 +72,16 @@ node tests/history/fallback.browser.mjs
 HTTP 和 Chromium 测试前用 `pnpm dev` 启动开发服务。完整规划场景使用 release02 参考模式。tests/history/session.browser.mjs 覆盖中英文手机和桌面，tests/history/methodology.browser.mjs 从课程流程检查鸣谢和链接。必要时将 `PLAYWRIGHT_MODULE` 指向本地 Playwright 模块。边界用例用合成数据，课程和规划流程检查真实响应、焦点、失败恢复和本地保存重开。测试阻断外部跳转、遥测和账户写入。
 
 降级场景单独使用默认合成开发库。它模拟证据接口故障，检查恢复后仍能保留原计划。
+
+### 历史缓存与查询性能
+
+历史 PG18 工作流只跑隔离合成测试。缓存测试覆盖列授权、行级策略、角色切换、反序请求、取消、嵌套修改和淘汰。审核测试用不同连接池交错提交、复核实时证据，并按固定种子独立比对物理班次。测试创建本地集群和角色，无需共享数据库或邮件服务。将 `TMPDIR` 放在空间充足的磁盘。
+
+基准的输出父目录应在仓库外且仅自己可读，每次使用一个新子目录。没有经核验的 v2 包时会报告 `BLOCKED`。另加 `--synthetic` 才会切换到合成数据。使用原包时，目录和评教关联仍为本地样本。需安装 psycopg 3 和 tar。使用 `--versions parent,base,work` 前获取基线提交，三者依次对应 47350f61、531b17fa 和当前工作区。默认只跑 `work`。每次选择一个测试模式。
+
+- `screen` 覆盖六校区。`core` 对 200 门卡片和单门详情跑三轮。`reviews` 改变放行比例和日志长度。
+- `load` 通过本机 HTTP 测量读取函数，含 200 个模拟客户端分批请求。Next.js 另测。`scale` 配合 `--scale 3` 或 `--scale 10` 增加合成学期。`restart` 只重启本次临时 PostgreSQL。
+- 环境、计划、原始样本与汇总只保存在私有目录。统计错误、排队、降级、响应字节和临时块。至少有 1,000 个可比响应才使用 p99。两版对照须固定数据、池大小与进程资源上限。
 
 ## 排课搜索与学术证据验证
 

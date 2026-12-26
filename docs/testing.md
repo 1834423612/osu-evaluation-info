@@ -30,6 +30,9 @@ node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tes
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
 python3 -m unittest discover -s tests/history -p 'test_*.py'
 node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
+node --test tests/history/projection.test.mjs tests/history/review-boundaries.test.mjs tests/history/benchmark-metrics.test.mjs
+node --test --test-concurrency=1 tests/history/cache-auth.pg18.mjs tests/history/review-transition.pg18.mjs tests/history/review-random.pg18.mjs
+HISTORY_ZIP="$HISTORY_ZIP" node tests/history/benchmark.pg18.mjs --versions base,work --profile smoke --output "$WORK/history-smoke"
 node --test tests/history/review.test.mjs tests/history/review.pg18.mjs
 python3 tests/history/deltas.pg18.py
 python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"
@@ -69,6 +72,16 @@ The review suite checks atomic decisions, changed evidence, undo and read-only f
 Start the sandbox with `pnpm dev` before testing HTTP and Chromium. Use the release02 reference mode for the full planning scenario. tests/history/session.browser.mjs runs English and Simplified Chinese on phone and desktop. tests/history/methodology.browser.mjs checks credit and links from the course flow. Set `PLAYWRIGHT_MODULE` to a local Playwright module if needed. The edge case uses synthetic data. The course and planning flows check real responses, focus, error recovery and local save/reopen. The harness blocks external navigation, telemetry and account writes.
 
 Run the fallback scenario separately on the default synthetic sandbox. It simulates a failing evidence endpoint and checks recovery without discarding the plan.
+
+### History cache and query performance
+
+The history PG18 workflow runs isolated, synthetic checks only. The cache tests exercise column grants, row policies, `SET ROLE`, reordered requests, cancellation, nested mutations and eviction. The review tests interleave commits across pools, check live evidence and compare seeded physical classes against an independent result. They create local clusters and roles. No shared database or mail service is needed. Keep `TMPDIR` on a volume with sufficient space.
+
+The benchmark needs an existing private parent directory outside the repository and a new output directory on every run. With no verified v2 ZIP it reports `BLOCKED`. Only `--synthetic` requests the separate generated corpus. The verified corpus still uses local catalog and evaluation fixtures. Install psycopg 3 and tar. Fetch the baseline commits before selecting `--versions parent,base,work` (47350f61, 531b17fa and the checkout, respectively). The default is `work`. Choose one profile per run.
+
+- `screen` covers six campuses. `core` repeats the 200-course card and single-course detail in three rounds. `reviews` varies the number of approvals and journal length.
+- `load` exercises the reader over loopback HTTP, including 200 simulated clients in waves. Measure Next.js separately. `scale` takes `--scale 3` or `--scale 10` for additional synthetic terms. `restart` restarts only its disposable PostgreSQL instance.
+- Keep environment, plans, raw samples and summaries private. Include errors, queue time, fallbacks, payload size and temporary blocks. Use at least 1,000 comparable responses for p99. Compare with the same dataset, pool size and process limits.
 
 ## Planning search and evidence checks
 
