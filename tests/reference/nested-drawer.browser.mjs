@@ -144,9 +144,16 @@ try {
         .waitFor();
       await page
         .getByText(
-          locale === "zh"
-            ? "最近目录未收录 · 显示已保存课程"
-            : "Not in the latest catalog · Showing the saved course",
+          (locale === "zh"
+            ? "最新目录未收录 · 课程存档"
+            : "Not in the latest catalog · Archived course") +
+            " · " +
+            new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "America/New_York",
+            }).format(new Date("2026-11-13T12:00:00Z")) +
+            " ET",
           { exact: true },
         )
         .waitFor();

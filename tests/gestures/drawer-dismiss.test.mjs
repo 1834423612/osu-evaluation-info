@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 import {
   moveDrawerDrag,
+  drawerStep,
+  drawerOffset,
   shouldDismissDrawer,
 } from "../../src/lib/gestures/drawer-dismiss.ts";
 
@@ -46,4 +48,19 @@ it("rejects a downward pull that reverses or ends diagonally", () => {
     moveDrawerDrag(gesture, x, y);
     assert.equal(shouldDismissDrawer(gesture, 300), false);
   }
+});
+
+it("finger movement tracks both detents, including a slow reversal", () => {
+  const small = 633;
+  assert.equal(drawerOffset("compact", -4, small, 844), -4);
+  assert.equal(drawerOffset("compact", -80, small, 844), -80);
+  assert.equal(drawerOffset("compact", -410, small, 844), -211);
+  assert.equal(drawerOffset("full", 80, small, 844), 80);
+  assert.equal(drawerOffset("full", 400, small, 844), 211);
+  assert.equal(drawerStep("compact", -80, 1200), "full");
+  assert.equal(drawerStep("full", 280, 90), "compact");
+  assert.equal(drawerStep("compact", 110, 900), "dismiss");
+  assert.equal(drawerStep("full", 18, 620), "full");
+  assert.equal(drawerStep("compact", -33, 35), "full");
+  assert.equal(drawerStep("compact", 30, 400), "compact");
 });

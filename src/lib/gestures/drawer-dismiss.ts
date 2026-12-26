@@ -24,3 +24,29 @@ export function shouldDismissDrawer(drag: DrawerDrag, time: number) {
     (drag.distance >= 72 || (drag.distance >= 28 && velocity >= 0.55))
   );
 }
+
+export type DrawerLevel = "compact" | "full";
+
+// A gesture can cross one boundary only. A large pull from full height
+// should never close the drawer and throw away the user's place.
+export function drawerOffset(
+  level: DrawerLevel,
+  dy: number,
+  small: number,
+  full: number,
+) {
+  return level === "compact"
+    ? Math.max(small - full, dy)
+    : Math.min(full - small, Math.max(0, dy));
+}
+
+export function drawerStep(level: DrawerLevel, dy: number, elapsed: number) {
+  const distance = Math.abs(dy);
+  if (
+    distance < 72 &&
+    (distance < 28 || distance / Math.max(1, elapsed) < 0.55)
+  )
+    return level;
+  if (dy < 0) return "full";
+  return level === "full" ? "compact" : "dismiss";
+}
