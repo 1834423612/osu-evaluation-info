@@ -15,14 +15,15 @@ export function stockSql(schema: string) {
  ,heads AS MATERIALIZED (
  SELECT term_code,run_id FROM ${schema}.catalog_heads WHERE term_code::int BETWEEN $3 AND $4
  ),keys AS MATERIALIZED (
- SELECT x.strm,x.class_number,x.subject,x.catalog,x.campus
+ SELECT x.strm,x.class_number,x.subject,x.catalog,x.campus,x.disputed
  FROM wanted w JOIN ${schema}.section x ON ${match}
  ), live AS MATERIALIZED (
- SELECT c.strm,c.class_number,c.campus,c.subject,c.catalog FROM keys k
+ SELECT c.strm,c.class_number,c.campus,c.subject,c.catalog,c.course_id,c.offering,c.career,true in_catalog
+ FROM keys k
  JOIN heads a ON a.term_code=k.strm::text
  CROSS JOIN LATERAL (SELECT * FROM ${schema}.published_sections s
  WHERE s.term_code=a.term_code AND s.last_seen_run=a.run_id AND s.class_number=k.class_number OFFSET 0) c
- UNION ALL SELECT strm,class_number,campus,subject,catalog FROM ${schema}.active_evaluations
+ UNION ALL SELECT strm,class_number,campus,subject,catalog,NULL,NULL,NULL,false FROM ${schema}.active_evaluations
  WHERE strm BETWEEN $3 AND $4 AND ((strm,class_number) IN (SELECT strm,class_number FROM keys)) IS TRUE
  )
  SELECT c.subject||' '||c.catalog code,strm::text term,'catalog' kind,
@@ -38,12 +39,15 @@ export function stockSql(schema: string) {
  WHERE e.campus=$2 AND e.strm BETWEEN $3 AND $4
  GROUP BY e.subject,e.catalog,strm
  UNION ALL
- SELECT min(code),strm::text,'conflict',NULL,NULL,NULL,false,0,strm::text||'/'||class_number
- FROM (
-  SELECT k.*,k.subject||' '||k.catalog code FROM keys k
-  UNION ALL SELECT strm,class_number,subject,catalog,campus,NULL FROM live
- ) identities
- GROUP BY strm,class_number HAVING count(code)>0 AND count(DISTINCT (campus,subject,catalog))>1`
+ -- A disappearing snapshot or evaluation cannot clear an import-time dispute.
+ -- Apply the same course, offering and career comparison as reuse.sql.
+ SELECT k.subject||' '||k.catalog,k.strm::text,'conflict',NULL,NULL,NULL,false,0,
+ k.strm::text||'/'||k.class_number
+ FROM keys k LEFT JOIN live l USING(strm,class_number)
+ GROUP BY k.strm,k.class_number,k.campus,k.subject,k.catalog,k.disputed
+ HAVING k.disputed OR bool_or(l.class_number IS NOT NULL AND
+   (l.campus,l.subject,l.catalog) IS DISTINCT FROM (k.campus,k.subject,k.catalog))
+ OR count(DISTINCT (l.course_id,l.offering,l.career)) FILTER (WHERE l.in_catalog)>1`
   );
 }
 export function factsSql(schema: string, detail: boolean) {
@@ -53,7 +57,7 @@ export function factsSql(schema: string, detail: boolean) {
  hits AS MATERIALIZED (
  SELECT h.* FROM wanted w CROSS JOIN LATERAL (
  SELECT x.* FROM ${schema}.section x WHERE ${match}
- AND NOT ((x.strm::text||'/'||x.class_number)=ANY($7::text[]))
+ AND NOT x.disputed AND NOT ((x.strm::text||'/'||x.class_number)=ANY($7::text[]))
  AND (NOT $5::boolean OR x.original_strm IS NULL OR x.schedule_doc IS NOT NULL) OFFSET 0) h
  ), groups AS (
  SELECT campus,subject,catalog,strm,count(*)::int sections,count(schedule_doc)::int listed,

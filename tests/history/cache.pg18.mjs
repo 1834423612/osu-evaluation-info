@@ -63,6 +63,28 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     assert.ok(!(await load()).some((r) => r.marks));
     await sql("DELETE FROM published_sections");
     assert.equal((await load())[0].reportedTotal, 10);
+    // A conflict seen at import survives pruning. An independent offering
+    // match must not make that class a positive planner observation.
+    await sql("UPDATE section SET disputed=true");
+    assert.deepEqual(await load(), []);
+    await sql(
+      "INSERT INTO published_sections VALUES (1268,'010103','MNS','TEST','0110.02H','21','3','UGRD',false,'1268','00000000-0000-0000-0000-000000000001')",
+    );
+    const planning = {
+      ...req,
+      detail: false,
+      career: "UGRD",
+      through: "1268",
+      identities: [{ code: req.codes[0], courseId: "21", offering: "3" }],
+    };
+    const [held] = (await readOfferingHistory(pool, planning)).courses;
+    assert.equal(held.identity, "matched");
+    assert.equal(held.missingReason, "identity_conflict");
+    assert.deepEqual(held.observations, []);
+    await sql(
+      "UPDATE section SET disputed=false; DELETE FROM published_sections",
+    );
+    assert.equal((await load())[0].reportedTotal, 10);
     await sql("CREATE ROLE history_denied; SET ROLE history_denied");
     await assert.rejects(load, (e) => e.code === "42501");
     await sql(`RESET ROLE; GRANT USAGE ON SCHEMA osu_history_dev,osu_catalog TO history_denied;

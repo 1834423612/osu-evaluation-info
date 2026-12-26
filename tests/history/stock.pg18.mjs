@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { stockSql } from "../../src/lib/history/history-sql.ts";
+import { latest } from "../../src/lib/planning/reference-offerings.ts";
 import { startSandbox } from "../../scripts/dev-db/start.mjs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,7 +44,7 @@ test("only accepted generations and active, unambiguous section identities contr
         .replaceAll("CREATE OR REPLACE VIEW pg_temp.", "CREATE TEMP VIEW ");
     await c.query(sql("db/schemas/history-stock.sql"));
     await c.query(
-      "ALTER TABLE section RENAME TO eval_section; CREATE TEMP VIEW section AS TABLE incoming_section",
+      "ALTER TABLE section RENAME TO eval_section; CREATE TEMP VIEW section AS SELECT *,class_number='004' AS disputed FROM incoming_section",
     );
     const inputs = [["TEST 1100"], "MNS", 1002, 1998];
     const current = async () =>
@@ -53,9 +54,22 @@ test("only accepted generations and active, unambiguous section identities contr
     const baseline = await current();
     assert(baseline.length);
     await c.query(
+      "ALTER TABLE sync_runs ADD expected_sections int DEFAULT 1, ADD fetched_hits int DEFAULT 1",
+    );
+    const head = () =>
+      latest({
+        query: (sql) => c.query(sql.replaceAll("osu_catalog.", "pg_temp.")),
+      });
+    assert.equal((await head()).run_id, 4);
+    await c.query(
+      "UPDATE snapshot_versions SET published_at=now()+interval '1 hour' WHERE run_id=4",
+    );
+    assert.equal((await head()).run_id, 2);
+    await c.query(
       "UPDATE snapshot_versions SET published_at=now()+interval '1 hour'",
     );
     assert.deepEqual(await current(), []);
+    assert.equal(await head(), undefined);
     await c.query("UPDATE snapshot_versions SET published_at=now()");
     assert.deepEqual(await current(), baseline);
     const result = (await c.query(sql("scripts/history/reuse.sql"))).rows;
@@ -81,6 +95,28 @@ test("only accepted generations and active, unambiguous section identities contr
     );
     assert.equal(rows[0].in_eval, true);
     assert.equal(result.find((r) => r.strm === 1252).decision, "new_history");
+    const conflicts = async (campus = "MNS") =>
+      (
+        await c.query(stockSql("pg_temp"), [
+          inputs[0],
+          campus,
+          ...inputs.slice(2),
+        ])
+      ).rows
+        .filter((r) => r.kind === "conflict")
+        .map((r) => r.disputed_key)
+        .sort();
+    // 004 is held at import, 005 has a campus mismatch, 006 has two careers.
+    const held = ["1262/004", "1262/006"];
+    assert.deepEqual(await conflicts("COL"), ["1262/005"]);
+    assert.deepEqual(await conflicts(), held);
+    await c.query(`
+ INSERT INTO section_snapshots SELECT term_code,class_number,campus_code,subject,catalog_number,
+ last_seen_run,CASE class_number WHEN '001' THEN '2' ELSE course_id END,
+ CASE class_number WHEN '002' THEN '2' ELSE offering_number END,data
+ FROM section_snapshots WHERE class_number IN ('001','002');
+ UPDATE section_snapshots SET last_seen_run=2 WHERE class_number='002';`);
+    assert.deepEqual(await conflicts(), ["1262/001", "1262/002", ...held]);
     await c.query("update term set osu_term_code='1254'");
     assert.equal(
       (await c.query("select count(*) from active_evaluations")).rows[0].count,
