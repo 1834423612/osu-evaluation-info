@@ -5,6 +5,9 @@ import { latest } from "../planning/reference-offerings.ts";
 import { safeHistoryUrl } from "./source-link.ts";
 import { factsSql, stockSql } from "./history-sql.ts";
 import { summarizeGrades } from "./grade-summary.ts";
+import { classifyHistory } from "./identity.ts";
+import { reviewDisplay } from "./review.ts";
+import { approvedHistoryKeys } from "./review-store.ts";
 import type {
   GradeSummary,
   HistoryCourse,
@@ -49,6 +52,7 @@ type Stock = {
   course_id: string | null;
   offering: string | null;
   career: string | null;
+  course_career: string | null;
   cancelled: boolean;
   cancelled_grade?: boolean;
   n: number;
@@ -195,28 +199,39 @@ function forCourse(
     catalog.map((r) => JSON.stringify([r.course_id, r.offering, r.career])),
   );
   const careers = new Set(catalog.map((r) => r.career).filter(Boolean));
-  const idsByTerm = new Map<string, Set<string>>();
-  for (const row of catalog) {
-    const ids = idsByTerm.get(row.term) ?? new Set<string>();
-    ids.add(JSON.stringify([row.course_id, row.offering]));
-    idsByTerm.set(row.term, ids);
-  }
-  if (
-    careers.size > 1 ||
-    Array.from(idsByTerm.values()).some((ids) => ids.size > 1) ||
-    (q.career && careers.size && !careers.has(q.career)) ||
-    (identity &&
-      catalog.some(
-        (r) =>
-          r.course_id !== identity.courseId || r.offering !== identity.offering,
-      ))
-  )
-    return {
+  const classification = classifyHistory(catalog);
+  const historyScope = reviewDisplay(q) ? classification.scope : undefined;
+  if (!historyScope) {
+    const conflict = (
+      reason: NonNullable<HistoryCourse["conflictReason"]>,
+      terms: string[],
+    ): HistoryCourse => ({
       code,
       identity: "conflict",
       observations: [],
       missingReason: "identity_conflict",
-    };
+      conflictReason: reason,
+      conflictTerms: [...new Set(terms)].sort().reverse(),
+    });
+    if (classification.reason)
+      return conflict(classification.reason, classification.terms);
+    if (q.career && careers.size && !careers.has(q.career))
+      return conflict(
+        "career_mismatch",
+        catalog.filter((r) => r.career).map((r) => r.term),
+      );
+    if (identity) {
+      const mismatches = catalog.filter(
+        (r) =>
+          r.course_id !== identity.courseId || r.offering !== identity.offering,
+      );
+      if (mismatches.length)
+        return conflict(
+          "identity_mismatch",
+          mismatches.map((r) => r.term),
+        );
+    }
+  }
   const matched =
     !!identity && !!q.career && anchors.size === 1 && careers.has(q.career);
   // Package-only codes may be inspected, but must never establish eligibility.
@@ -277,6 +292,13 @@ function forCourse(
   return {
     code,
     identity: matched ? "matched" : "unknown",
+    ...(historyScope && observations.length ? { historyScope } : {}),
+    ...(!observations.length && disputed.size
+      ? {
+          conflictReason: "section_mismatch" as const,
+          conflictTerms: [...disputed].sort().reverse(),
+        }
+      : {}),
     ...(series?.length ? { gradeSummary: series[0] } : {}),
     ...(series && series.length > 1 && anchors.size <= 1
       ? { gradeSeries: series }
@@ -363,6 +385,7 @@ export async function readOfferingHistory(
     const {
       rows: [head],
     } = await client.query(`SELECT revision,
+   has_table_privilege(to_regclass('osu_catalog.course_snapshots')::oid,'SELECT') AS verify_courses,
    EXISTS(SELECT FROM ${schema}.source,${schema}.enrollment,${schema}.title WHERE false) acl,
    (SELECT max(published_at) FROM ${schema}.batch WHERE rolled_back_at IS NULL) last,
    (SELECT row_to_json(e) FROM ${evaluationHead} e) evaluations,
@@ -388,13 +411,23 @@ export async function readOfferingHistory(
       };
     }
     const { rows } = await client.query<Stock>(
-      stockSql(schema, !!query.latestBefore),
+      stockSql(
+        schema,
+        !!query.latestBefore,
+        reviewDisplay(query) && head.verify_courses === true,
+      ),
       args,
     );
-    const conflicts = rows
+    const held = rows
       .flatMap((row) => (row.disputed_key ? [row.disputed_key] : []))
       .sort();
+    const approved =
+      held.length && reviewDisplay(query)
+        ? await approvedHistoryKeys(client, held)
+        : [];
+    const conflicts = held.filter((key) => !approved.includes(key));
     const key = JSON.stringify([
+      approved,
       version,
       args,
       !!query.detail,
@@ -412,8 +445,19 @@ export async function readOfferingHistory(
     const data: Projection = hit ?? new Map();
     if (!hit) {
       const { rows } = await client.query<Fact>(
-        factsSql(schema, !!query.detail, !!query.latestBefore),
-        [...args, !!query.excludeInferred, !!query.identities, conflicts],
+        factsSql(
+          schema,
+          !!query.detail,
+          !!query.latestBefore,
+          approved.length > 0,
+        ),
+        [
+          ...args,
+          !!query.excludeInferred,
+          !!query.identities,
+          conflicts,
+          ...(approved.length ? [approved] : []),
+        ],
       );
       for (const row of rows) {
         if (!data.has(row.code)) data.set(row.code, { entries: [] });
@@ -464,7 +508,11 @@ export async function readOfferingHistory(
           query,
           code,
           data.get(code)?.entries ?? [],
-          rows.filter((r) => r.code === code),
+          rows.filter(
+            (r) =>
+              r.code === code &&
+              (!r.disputed_key || !approved.includes(r.disputed_key)),
+          ),
           data.get(code)?.summaries,
         ),
       ),

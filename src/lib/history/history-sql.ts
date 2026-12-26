@@ -6,7 +6,37 @@ const requested = `WITH wanted AS MATERIALIZED (
 )`;
 const match = `x.campus=$2 AND x.subject=w.subject AND x.catalog=w.catalog
  AND x.strm BETWEEN $3::int AND $4::int`;
-export function stockSql(schema: string, card = false) {
+// Only look up anchors whose sections disagree about the level of the same
+// offering. Match the exact published generation. Multiple matches, even
+// identical ones, cannot establish a unique catalog record.
+const verifiedCatalog = `,
+ ambiguous AS MATERIALIZED (
+   SELECT code FROM catalog GROUP BY code
+   HAVING count(DISTINCT course_id)=1 AND count(DISTINCT offering)>1
+     AND bool_and(nullif(trim(course_id),'') IS NOT NULL AND
+       nullif(trim(offering),'') IS NOT NULL AND nullif(trim(career),'') IS NOT NULL)
+     AND count(DISTINCT (offering,career)) > count(DISTINCT offering)
+ ), verified AS MATERIALIZED (
+   SELECT a.*, p.course_career FROM (
+     SELECT DISTINCT code,term,course_id,offering FROM catalog JOIN ambiguous USING(code)
+   ) a JOIN heads h ON h.term_code=a.term
+   CROSS JOIN LATERAL (
+     SELECT CASE WHEN count(*)=1 THEN max(trim(data->>'academicCareer'))
+       FILTER (WHERE jsonb_typeof(data->'academicCareer')='string') END AS course_career
+     FROM (
+       SELECT data FROM osu_catalog.course_snapshots c
+       WHERE c.term_code=h.term_code AND c.last_seen_run=h.run_id
+         AND c.campus_code=$2 AND c.subject=split_part(a.code,' ',1)
+         AND c.catalog_number=split_part(a.code,' ',2)
+         AND c.course_id=a.course_id AND c.offering_number=a.offering
+       LIMIT 2
+     ) matches
+   ) p
+ )
+ SELECT c.*,v.course_career FROM catalog c
+ LEFT JOIN verified v USING(code,term,course_id,offering)`;
+
+export function stockSql(schema: string, card = false, verify = false) {
   // Correlate both lookups with the physical snapshot keys. Joining the
   // expanded UNION before filtering can scan every old publication.
   return (
@@ -26,17 +56,24 @@ export function stockSql(schema: string, card = false) {
  WHERE s.term_code=a.term_code AND s.last_seen_run=a.run_id AND s.class_number=k.class_number OFFSET 0) c
  UNION ALL SELECT strm,class_number,campus,subject,catalog,NULL,NULL,NULL,false FROM ${schema}.active_evaluations
  WHERE strm BETWEEN $3 AND $4 AND ((strm,class_number) IN (SELECT strm,class_number FROM keys)) IS TRUE
- )
+ ),catalog AS MATERIALIZED (
  SELECT c.subject||' '||c.catalog code,strm::text term,'catalog' kind,
- course_id,offering,career,bool_and(cancelled) cancelled,count(DISTINCT class_number)::int n,NULL::text disputed_key
+ course_id,offering,career,bool_and(all_cancelled) cancelled,
+ count(*) FILTER (WHERE ordinal=1)::int n,NULL::text disputed_key
  ${card ? `,bool_or(cancelled AND (strm,class_number) IN (SELECT strm,class_number FROM keys WHERE graded)) cancelled_grade` : ""}
  FROM wanted w CROSS JOIN heads a
- CROSS JOIN LATERAL (SELECT * FROM ${schema}.published_sections s
+ -- Retain every identity for conflict checks, but count each physical class
+ -- once within this campus, course code and term, even across offerings.
+ CROSS JOIN LATERAL (SELECT s.*,bool_and(s.cancelled) OVER () all_cancelled,
+ row_number() OVER (PARTITION BY s.class_number ORDER BY s.course_id,s.offering,s.career) ordinal
+ FROM ${schema}.published_sections s
  WHERE s.term_code=a.term_code AND s.last_seen_run=a.run_id
  AND s.subject=w.subject AND s.catalog=w.catalog AND s.campus=$2 OFFSET 0) c
  GROUP BY c.subject,c.catalog,strm,course_id,offering,career
+ )
+ ${verify ? verifiedCatalog : "SELECT *,NULL::text AS course_career FROM catalog"}
  UNION ALL SELECT e.subject||' '||e.catalog,strm::text,'evaluation',NULL,NULL,NULL,false,
- count(DISTINCT class_number)::int,NULL ${card ? ",false" : ""} FROM wanted w JOIN ${schema}.active_evaluations e
+ count(DISTINCT class_number)::int,NULL ${card ? ",false" : ""},NULL FROM wanted w JOIN ${schema}.active_evaluations e
  ON e.subject=w.subject AND e.catalog=w.catalog
  WHERE e.campus=$2 AND e.strm BETWEEN $3 AND $4
  GROUP BY e.subject,e.catalog,strm
@@ -44,7 +81,7 @@ export function stockSql(schema: string, card = false) {
  -- A disappearing snapshot or evaluation cannot clear an import-time dispute.
  -- Apply the same course, offering and career comparison as reuse.sql.
  SELECT k.subject||' '||k.catalog,k.strm::text,'conflict',NULL,NULL,NULL,false,0,
- k.strm::text||'/'||k.class_number ${card ? ",false" : ""}
+ k.strm::text||'/'||k.class_number ${card ? ",false" : ""},NULL
  FROM keys k LEFT JOIN live l USING(strm,class_number)
  GROUP BY k.strm,k.class_number,k.campus,k.subject,k.catalog,k.disputed
  HAVING k.disputed OR bool_or(l.class_number IS NOT NULL AND
@@ -52,14 +89,19 @@ export function stockSql(schema: string, card = false) {
  OR count(DISTINCT (l.course_id,l.offering,l.career)) FILTER (WHERE l.in_catalog)>1`
   );
 }
-export function factsSql(schema: string, detail: boolean, card = false) {
+export function factsSql(
+  schema: string,
+  detail: boolean,
+  card = false,
+  reviewed = false,
+) {
   return (
     requested +
     `,
  hits AS MATERIALIZED (
  SELECT h.* FROM wanted w CROSS JOIN LATERAL (
  SELECT x.* FROM ${schema}.section x WHERE ${match}
- AND NOT x.disputed AND NOT ((x.strm::text||'/'||x.class_number)=ANY($7::text[]))
+ AND (NOT x.disputed ${reviewed ? "OR (x.strm::text||'/'||x.class_number)=ANY($8::text[])" : ""}) AND NOT ((x.strm::text||'/'||x.class_number)=ANY($7::text[]))
  AND (NOT $5::boolean OR x.original_strm IS NULL OR x.schedule_doc IS NOT NULL) OFFSET 0) h
  ), groups AS (
  SELECT campus,subject,catalog,strm,count(*)::int sections,count(schedule_doc)::int listed,

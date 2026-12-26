@@ -118,6 +118,16 @@ test("only accepted generations and active, unambiguous section identities contr
  FROM section_snapshots WHERE class_number IN ('001','002');
  UPDATE section_snapshots SET last_seen_run=2 WHERE class_number='002';`);
     assert.deepEqual(await conflicts(), ["1262/001", "1262/002", ...held]);
+    const counted = await current();
+    assert.equal(
+      counted.reduce((total, row) => total + row.n, 0),
+      6,
+      "each accepted class number counts once across offerings, IDs and careers",
+    );
+    assert.ok(
+      counted.some((row) => row.offering === "2"),
+      "identity checks still see duplicate listings",
+    );
     await c.query("update term set osu_term_code='1254'");
     assert.equal(
       (await c.query("select count(*) from active_evaluations")).rows[0].count,

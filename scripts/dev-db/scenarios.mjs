@@ -123,7 +123,7 @@ export const scenarios = [
   },
   {
     seed: "history",
-    routes: "catalog/history",
+    routes: "catalog/history admin/history",
     minimum: { "osu_history_dev.publication": 1 },
   },
   {

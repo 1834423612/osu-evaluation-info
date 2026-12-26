@@ -31,6 +31,7 @@ const files = [
   "20261213_publication.sql",
   "20261213_publication_geo.sql",
   "20261213_list_trash.sql",
+  "20261226_course_conflict_review.sql",
 ];
 const db = getDatabasePool(),
   schema = userDataSchema(),

@@ -11,12 +11,28 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
   const root = mkdtempSync(join(tmpdir(), "waho-cache-"));
   const sb = await startSandbox({ root, referenceDump: "" });
   const pool = new pg.Pool({ connectionString: sb.env.DATABASE_URL, max: 1 });
+  let calls = 0;
+  pool.on("connect", (client) => {
+    const query = client.query.bind(client);
+    client.query = (...args) => {
+      calls++;
+      return query(...args);
+    };
+  });
   const req = { campus: "MNS", codes: ["TEST 0110.02H"], detail: true };
   const load = async () =>
     (await readOfferingHistory(pool, req)).courses[0].observations;
   const sql = (text) => pool.query(text);
   try {
-    assert.deepEqual(await load(), []);
+    const cold = await load();
+    assert.deepEqual(cold, []);
+    assert.ok(calls <= 5, "a cold history read stays within five queries");
+    const beforeWarm = calls;
+    assert.deepEqual(await load(), cold);
+    assert.ok(
+      calls - beforeWarm <= 4,
+      "a cached projection stays within four queries",
+    );
     // A single plan may span multiple campuses, each fetched separately.
     // Mirror the evaluation importer's atomic activation and run completion.
     const initial = await readOfferingHistory(pool, req);
@@ -140,6 +156,10 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
       undefined,
       "multiple same-term identities cannot share a summary",
     );
+    const collision = (await readOfferingHistory(pool, req)).courses[0];
+    assert.equal(collision.conflictReason, "identity_mismatch");
+    assert.deepEqual(collision.conflictTerms, ["1268"]);
+    assert.equal(collision.historyScope, undefined);
     await sql("DELETE FROM published_sections WHERE class_number='010103'");
     await sql(
       "UPDATE published_sections SET last_seen_run='00000000-0000-0000-0000-000000000002'",
@@ -167,6 +187,8 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
       (await readOfferingHistory(pool, { ...req, detail: false, latestBefore }))
         .courses[0];
     assert.equal((await before("1272")).missingReason, "identity_conflict");
+    assert.equal((await before("1272")).conflictReason, "section_mismatch");
+    assert.deepEqual((await before("1272")).conflictTerms, ["1268"]);
     assert.equal((await before("1268")).missingReason, "no_observations");
     assert.equal((await before("1272")).missingReason, "identity_conflict");
     await sql(
@@ -259,6 +281,10 @@ async function exerciseGradeSeries(sql, pool, req) {
   assert.equal((await card({ from: "1264" })).gradeSeries, undefined);
   assert.equal((await card({ career: "GRAD" })).gradeSeries, undefined);
   assert.equal(
+    (await card({ career: "GRAD" })).conflictReason,
+    "career_mismatch",
+  );
+  assert.equal(
     (await readOfferingHistory(pool, req)).courses[0].gradeSeries,
     undefined,
   );
@@ -288,10 +314,13 @@ async function exerciseGradeSeries(sql, pool, req) {
   assert.deepEqual((await card()).gradeSummary, complete.gradeSummary);
   await sql("UPDATE published_sections SET offering='3' WHERE strm=1262");
   assert.deepEqual((await card()).gradeSeries, complete.gradeSeries);
+  await exerciseCodeHistory(sql, pool, req, card, complete);
   await sql(
     "UPDATE published_sections SET course_id='21',career='GRAD' WHERE strm=1262",
   );
   assert.equal((await card()).identity, "conflict");
+  assert.equal((await card()).conflictReason, "multiple_careers");
+  assert.deepEqual((await card()).conflictTerms, ["1268", "1262"]);
   await sql(
     "UPDATE published_sections SET career='UGRD' WHERE strm=1262;UPDATE section SET disputed=true WHERE class_number='010202'",
   );
@@ -302,4 +331,194 @@ async function exerciseGradeSeries(sql, pool, req) {
   await sql(
     "DELETE FROM section WHERE strm<1268; DELETE FROM published_sections WHERE strm<1268; UPDATE publication SET revision=revision+1",
   );
+}
+
+async function exerciseCodeHistory(sql, pool, req, card, complete) {
+  const history = async (options = {}) =>
+    (await readOfferingHistory(pool, { ...req, ...options })).courses[0];
+  // Same public course and campus, but two separate offerings. Duplicate
+  // catalog listings for an ungraded class count only once across offerings.
+  await sql(`INSERT INTO published_sections VALUES
+    (1268,'010103','MNS','TEST','0110.02H','21','4','UGRD',false,'1268','00000000-0000-0000-0000-000000000001'),
+    (1268,'010103','MNS','TEST','0110.02H','21','3','UGRD',false,'1268','00000000-0000-0000-0000-000000000001')`);
+  const view = await history();
+  assert.equal(view.historyScope, "course_code");
+  assert.equal(view.identity, "unknown");
+  assert.equal(view.conflictReason, undefined);
+  assert.equal(view.observations[0].catalogSections, 2);
+  assert.equal(view.observations[0].reportedTotal, 10);
+  assert.deepEqual((await card()).gradeSummary, complete.gradeSummary);
+  assert.equal((await card()).gradeSeries, undefined);
+  assert.equal((await card()).historyScope, "course_code");
+  assert.equal((await card({ latestBefore: "1268" })).historyScope, undefined);
+  assert.equal((await card({ career: "GRAD" })).historyScope, "course_code");
+  assert.doesNotMatch(
+    JSON.stringify(view),
+    /course_id|courseId|offering|class_number|010103/,
+  );
+  for (const options of [
+    { detail: false },
+    {
+      career: "UGRD",
+      identities: [{ code: req.codes[0], courseId: "21", offering: "3" }],
+    },
+  ]) {
+    const strict = await history(options);
+    assert.equal(strict.identity, "conflict");
+    assert.equal(strict.conflictReason, "multiple_offerings");
+    assert.deepEqual(strict.conflictTerms, ["1268"]);
+    assert.deepEqual(strict.observations, []);
+    assert.equal(strict.historyScope, undefined);
+  }
+  // A class linked to multiple offerings still fails the section-level
+  // check, including when a previously returned summary has been cached.
+  await sql(
+    "UPDATE published_sections SET class_number='010101' WHERE offering='4'",
+  );
+  const disputed = await card({ from: "1268" });
+  assert.equal(disputed.conflictReason, "section_mismatch");
+  assert.equal(disputed.historyScope, undefined);
+  assert.equal(disputed.gradeSummary, undefined);
+  await sql(
+    "UPDATE published_sections SET class_number='010103' WHERE offering='4'",
+  );
+  assert.deepEqual((await card()).gradeSummary, complete.gradeSummary);
+  await sql(
+    "UPDATE published_sections SET career='GRAD', cancelled=true WHERE offering='4'",
+  );
+  assert.equal((await history({ career: "UGRD" })).historyScope, "course_code");
+  assert.equal((await history()).observations[0].evidence, "grade_observed");
+  assert.deepEqual(
+    (await card({ career: "GRAD" })).gradeSummary,
+    complete.gradeSummary,
+  );
+  assert.equal((await card({ career: "GRAD" })).gradeSeries, undefined);
+  assert.equal(
+    (await history({ detail: false })).conflictReason,
+    "multiple_careers",
+  );
+  await sql(
+    "UPDATE published_sections SET career='GRAD' WHERE class_number='010103' AND offering='3'",
+  );
+  assert.equal((await history()).conflictReason, "multiple_careers");
+  assert.equal((await history()).historyScope, undefined);
+  await verifyCourseSnapshots(sql, history, req, card, complete);
+  await sql(
+    "UPDATE published_sections SET career='UGRD' WHERE class_number='010103' AND offering='3'",
+  );
+  await sql("UPDATE published_sections SET career=NULL WHERE offering='4'");
+  assert.equal((await history()).identity, "conflict");
+  await sql(
+    "UPDATE published_sections SET career='UGRD',course_id='' WHERE offering='4'",
+  );
+  assert.equal((await history()).identity, "conflict");
+  await sql(
+    "UPDATE published_sections SET course_id='21',offering=NULL WHERE offering='4'",
+  );
+  assert.equal((await history()).identity, "conflict");
+  await sql(`DELETE FROM published_sections WHERE class_number='010103';
+    UPDATE published_sections SET offering='4',career='GRAD' WHERE strm=1262`);
+  const crossTerm = await card({ career: "UGRD" });
+  assert.equal(crossTerm.historyScope, "course_code");
+  assert.equal(crossTerm.gradeSeries, undefined);
+  assert.deepEqual(crossTerm.gradeSummary, complete.gradeSummary);
+  await sql("UPDATE published_sections SET course_id='22' WHERE strm=1262");
+  assert.equal((await card()).identity, "conflict");
+  await sql(
+    "UPDATE published_sections SET course_id='21',offering='3',career='UGRD' WHERE strm=1262",
+  );
+  assert.deepEqual(await card(), complete);
+}
+
+async function verifyCourseSnapshots(sql, history, req, card, complete) {
+  // A section for offering 3 says GRAD, while its siblings say UGRD.
+  // Only the exact published course row can settle an offering's level.
+  await sql(`ALTER VIEW osu_catalog.course_snapshots RENAME TO saved_courses;
+    CREATE TABLE osu_catalog.course_snapshots AS
+      SELECT term_code,last_seen_run,campus_code,subject,catalog_number,course_id,offering_number,data
+        FROM osu_catalog.saved_courses WITH NO DATA;
+    INSERT INTO osu_catalog.course_snapshots
+      SELECT DISTINCT term_code,last_seen_run,campus,subject,catalog,course_id,offering,
+        jsonb_build_object('academicCareer',CASE WHEN offering='3' THEN 'Undergraduate' ELSE 'Graduate' END)
+      FROM published_sections WHERE strm=1268`);
+  assert.equal((await history()).identity, "conflict", "1262 is still missing");
+  assert.equal((await history({ from: "1268" })).historyScope, "course_code");
+  await sql(`INSERT INTO osu_catalog.course_snapshots
+    SELECT term_code,last_seen_run,campus,subject,catalog,course_id,offering,
+      '{"academicCareer":"Undergraduate"}'::jsonb FROM published_sections WHERE strm=1262`);
+  const result = await history();
+  assert.equal(result.historyScope, "course_code");
+  assert.equal(result.identity, "unknown");
+  assert.equal(result.observations[0].catalogSections, 2);
+  assert.deepEqual((await card()).gradeSummary, complete.gradeSummary);
+  assert.equal((await card()).gradeSeries, undefined);
+  await sql(`CREATE ROLE history_no_courses;
+    GRANT USAGE ON SCHEMA osu_history_dev,osu_catalog TO history_no_courses;
+    GRANT SELECT ON ALL TABLES IN SCHEMA osu_history_dev,osu_catalog TO history_no_courses;
+    REVOKE SELECT ON osu_catalog.course_snapshots FROM history_no_courses;
+    SET ROLE history_no_courses`);
+  assert.equal((await history()).conflictReason, "multiple_careers");
+  assert.equal((await card()).gradeSummary, undefined);
+  await sql("RESET ROLE");
+  assert.equal((await history()).historyScope, "course_code");
+  for (const options of [
+    { detail: false },
+    { asOf: "2099-01-01T00:00:00Z" },
+    {
+      career: "UGRD",
+      identities: [{ code: req.codes[0], courseId: "21", offering: "3" }],
+    },
+  ]) {
+    const strict = await history(options);
+    assert.equal(strict.conflictReason, "multiple_careers");
+    assert.deepEqual(strict.observations, []);
+  }
+  // A warm projection must not keep a validation whose key has drifted.
+  await sql("CREATE TEMP TABLE proof AS TABLE osu_catalog.course_snapshots");
+  await sql(
+    `UPDATE osu_catalog.course_snapshots SET data='{"academicCareer":"Unknown"}' WHERE offering_number='4'`,
+  );
+  assert.equal((await history()).conflictReason, "multiple_careers");
+  assert.equal((await card()).gradeSummary, undefined);
+  await sql(
+    "TRUNCATE osu_catalog.course_snapshots; INSERT INTO osu_catalog.course_snapshots TABLE proof",
+  );
+  for (const change of [
+    "term_code='1258'",
+    "last_seen_run='00000000-0000-0000-0000-000000000002'",
+    "campus_code='LMA'",
+    "subject='OTHER'",
+    "catalog_number='0110.02'",
+    "course_id='22'",
+    "offering_number='4'",
+    `data='{"academicCareer":"Graduate"}'`,
+    `data='{"academicCareer":" "}'`,
+    `data='{"career":"UGRD"}'`,
+  ]) {
+    await sql(
+      "UPDATE osu_catalog.course_snapshots SET " +
+        change +
+        " WHERE term_code='1262'",
+    );
+    assert.equal((await history()).conflictReason, "multiple_careers", change);
+    assert.equal((await card()).gradeSummary, undefined, change);
+    await sql(
+      "TRUNCATE osu_catalog.course_snapshots; INSERT INTO osu_catalog.course_snapshots TABLE proof",
+    );
+  }
+  await sql(
+    "INSERT INTO osu_catalog.course_snapshots SELECT * FROM proof WHERE term_code='1262'",
+  );
+  assert.equal(
+    (await history()).identity,
+    "conflict",
+    "duplicate catalog matches are not proof",
+  );
+  await sql("DROP TABLE osu_catalog.course_snapshots");
+  assert.equal(
+    (await history()).identity,
+    "conflict",
+    "missing course view leaves the original decision intact",
+  );
+  await sql("ALTER VIEW osu_catalog.saved_courses RENAME TO course_snapshots");
 }

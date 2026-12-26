@@ -42,7 +42,7 @@ try {
     (await page.request.get(origin + "/api/build-info")).status(),
     200,
   );
-  for (const route of ["community", "feedback", "users"]) {
+  for (const route of ["community", "feedback", "history", "users"]) {
     assert.equal(
       (await page.request.get(origin + "/api/admin/" + route)).status(),
       403,
@@ -142,6 +142,7 @@ try {
   assert.ok((await get("planning/backup")).plan);
   assert.ok((await get("calendar/links")).links.length >= 2);
   assert.ok((await get("admin/users")).total >= 4);
+  assert.equal((await get("admin/history")).ready, true);
   assert.ok((await get("popular")).items.length);
   const publicLists = await get("lists");
   assert.ok(publicLists.more && publicLists.lists.length > 1);

@@ -71,6 +71,15 @@ export type HistoryCourse<T extends HistoryObservation = HistoryObservation> = {
   /** Eligible releases, newest first, including gradeSummary. Omitted for one term. */
   gradeSeries?: GradeSummary[];
   identity: "matched" | "unknown" | "conflict";
+  /** A campus and printed course code may cover several distinct offerings. */
+  historyScope?: "course_code";
+  conflictReason?:
+    | "multiple_careers"
+    | "multiple_offerings"
+    | "career_mismatch"
+    | "identity_mismatch"
+    | "section_mismatch";
+  conflictTerms?: string[];
   coverage?: { terms: number; first: string; last: string };
   missingReason?:
     | "identity_conflict"
