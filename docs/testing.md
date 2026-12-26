@@ -4,12 +4,14 @@ English · [简体中文](zh-CN/testing.md)
 
 ## Public offering history
 
+The offline tests tests/history/test_bulletin_editions.py and tests/history/test_bulletin_audit.py exercise PDF columns, suffixes, edition checks, collisions and title evidence under `pnpm test:python`. They require no external service. Use the separate replay below for real PDFs.
+
 See [history operations](catalog/history.md) and the [independent replay](../tests/history/README.md). Run local commands with Node 24, Python 3.11+, psycopg 3 and the test dependencies in that guide. Set `WORK` outside the checkout. The first three commands are covered by `pnpm test` and `pnpm test:python`, including tests/history/test_import.py and tests/history/test_enrich_bulletin.py. Run the rest separately.
 
 ```sh
 node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tests/history/observation.test.mjs
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
-python3 -m unittest tests.history.test_import tests.history.test_enrich_bulletin
+python3 -m unittest discover -s tests/history -p 'test_*.py'
 node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
 python3 tests/history/deltas.pg18.py
 python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"

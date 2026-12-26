@@ -1,5 +1,9 @@
 # Offering history checks · 开课历史核验
 
+For a new schedule-backed delivery add `--bind-text` to `enrich_bulletin.py` and review the new SHA-256. Only the original reviewed 3,554-title delivery can omit text proof. The importer verifies the text hash but stores only the title and provenance. Use [history operations](../../docs/catalog/history.md) for a separate comparison against observed courses.
+
+新的课表补全批次运行 `enrich_bulletin.py` 时加 `--bind-text` 并核对新摘要。只有原先审定的 3,554 条课名文件可省略正文。导入时重算正文摘要，库中只保存标题与依据。与历史课程逐条比对的单独流程见[历史数据运维](../../docs/zh-CN/catalog/history.md)。
+
 Run from the repository root on Linux or WSL as a non-root user. Keep the external archive, originals, logs, and generated output outside Git. The tests use their own local PostgreSQL processes and never need a production connection. Install the project dependencies with the Node and pnpm versions in `package.json`.
 
 请在 Linux 或 WSL 的项目根目录以普通用户运行。整包、原件、日志和输出均放在仓库外。测试自行启动独立的 PostgreSQL 进程，无需生产连接。项目依赖请用 `package.json` 指定的 Node 和 pnpm 安装。
@@ -28,6 +32,82 @@ Only the Python unit tests run under `pnpm test:python`. The other three command
 - 增量测试只生成合成 CSV，覆盖旧版别名适用范围、前导零、成绩档位顺序、空值、重复键、错误来源、总量不变的两档篡改、补值和回滚、经批准的回看报表替换及标题出处。
 - `recovery.pg18.py` uses the full ZIP. Both PG18 tests create new project sandboxes. The recovery drill intentionally terminates its own writer before publication. It checks readers during publication, lock contention, unchanged tuple versions on retry, rollback and reimport. It dumps the sandbox history schema, renames it in the disposable database, restores it alongside the required catalog and evaluation schemas, and tests verification and undo. Expect a final `PASS` line. Earlier rejection messages for interruption and concurrent import are intentional. The temporary directories and their dumps are removed on exit.
 - 恢复演练使用完整 ZIP。两项 PG18 测试各自新建项目沙箱。恢复演练在发布前主动中断自身写入，检查并发读取、双导入互斥、重跑物理行版本、回滚及重导。再在同一临时库中备份历史域、更名、保留 Catalog 和评价依赖、恢复、校验并撤销。中断与并发拒绝是预期结果，最终应出现 `PASS`。退出时自动清理临时目录及备份。
+
+## Semester course bulletins · 学期制课程公报
+
+The [Registrar's archive](https://registrar.osu.edu/policies-information/about-the-university-registrar/archives/) dates the semester transition to Summer 2012. Keep earlier quarter publications separate. The semester audit covers all 14 academic years from 2012–13 through 2025–26 in the verified ZIP, plus 2012–13 and 2013–14 editions for Lima, Mansfield, Marion, Newark and Wooster (ATI). It also checks the [Knowledge Bank](https://kb.osu.edu/handle/1811/36200) copy of 2025–26 and the new 2026–27 edition. Annual editions do not prove that a section ran. Use the opening year for autumn and the preceding year for spring. Leave summer for review without evidence of the applicable edition.
+
+[注册处档案](https://registrar.osu.edu/policies-information/about-the-university-registrar/archives/)记载学校从 2012 年夏季起改为学期制。更早的学季制公报单独处理。本核验覆盖整包中 2012–13 至 2025–26 的连续 14 份年册，以及 Lima、Mansfield、Marion、Newark、Wooster（ATI）五校区各自的 2012–13 和 2013–14 版。另核对 [Knowledge Bank](https://kb.osu.edu/handle/1811/36200) 的 2025–26 副本与 2026–27 新版。秋季按当年起始版、春季按上一年起始版比较。夏季缺少明确的适用版次时保留待核。年册本身不能证明开课。
+
+### Originals and dependencies · 原件与依赖
+
+Use Python 3.11+ with PyMuPDF 1.26.7. The shell examples require Bash, curl and sha256sum on Linux or WSL. Set `WORK` to a private directory outside Git and `HISTORY_ZIP` to the pinned v2 package above. The ZIP's `bulletin/bulletin_sources.csv` and `bulletin/campus_documents.csv` supply the 24 original URLs, page counts and SHA-256 digests. Each run checks the package manifest. Only the initial `--fetch` run can request missing indexed PDFs. It sends serial requests with a one-second minimum interval per host. Supply `YY.pdf` and the exact campus filenames under `$WORK/raw` or reuse the digest cache to omit `--fetch`.
+
+使用 Python 3.11 以上版本与 PyMuPDF 1.26.7。以下示例需要 Linux 或 WSL 的 Bash、curl、sha256sum。设置仓库外的私有目录 `WORK` 和已固定摘要的 `HISTORY_ZIP`。包内 `bulletin/bulletin_sources.csv` 与 `bulletin/campus_documents.csv` 列出 24 个原件的固定网址、页数和 SHA-256。每次运行均校验包清单。以下步骤只有首次 `--fetch` 会联网获取缺少的索引原件，同一主机串行请求至少间隔一秒。若已有完整摘要缓存，或已在 `$WORK/raw` 备齐 `YY.pdf` 和清单指定的校区文件，可去掉 `--fetch`。
+
+The two additional originals are [2025–26](https://kb.osu.edu/server/api/core/bitstreams/a17bd0c4-e3a8-4775-9467-f0ac2522e669/content) and [2026–27](https://kb.osu.edu/server/api/core/bitstreams/df5465e8-e67f-478a-b1df-c48b3b7abf02/content). The following block downloads these PDFs only if missing. Keep their UUID filenames. If already present from an archive replay, the block verifies them locally.
+
+额外两份原件为 [2025–26](https://kb.osu.edu/server/api/core/bitstreams/a17bd0c4-e3a8-4775-9467-f0ac2522e669/content) 和 [2026–27](https://kb.osu.edu/server/api/core/bitstreams/df5465e8-e67f-478a-b1df-c48b3b7abf02/content)。下面的命令仅在原件缺失时下载，保留 UUID 文件名。若已通过档案重放取得文件，只做本地校验。
+
+```bash
+set -euo pipefail
+umask 077
+: "${WORK:?}" "${HISTORY_ZIP:?}"
+ORIGINALS="$WORK/legacy/originals"
+mkdir -p "$ORIGINALS"
+for id in a17bd0c4-e3a8-4775-9467-f0ac2522e669 df5465e8-e67f-478a-b1df-c48b3b7abf02
+do
+  if [[ ! -e "$ORIGINALS/$id.pdf" ]]; then
+    curl --proto '=https' --fail --silent --show-error --max-filesize 67108864 \
+      --output "$ORIGINALS/$id.pdf" "https://kb.osu.edu/server/api/core/bitstreams/$id/content"
+    sleep 1
+  fi
+done
+(cd "$ORIGINALS" && sha256sum --check - <<'DIGESTS'
+1aa6f0d5cb7e1ccf3e1662ab549f4631552c4cbacf93c29e4cdf50aab0d1b8ca  a17bd0c4-e3a8-4775-9467-f0ac2522e669.pdf
+232734a6f42939e0baef4704042b80333311644cff4d30cf27ead6454c8eef0b  df5465e8-e67f-478a-b1df-c48b3b7abf02.pdf
+DIGESTS
+)
+```
+
+### Run all three passes · 三轮提取
+
+Use the same Bash session. The fixture tests use no external PDFs. Full replay is an explicit, read-only check with no database or mail service. The three passes use different report names in one output directory. Keep the reports private because they include extracted text.
+
+在同一 Bash 会话中执行。单元测试无需外部 PDF。全量重放需单独运行，只读原件，不连接数据库或邮件服务。三轮各自在同一目录输出不同文件。报告包含提取的正文，请仅在本机保存。
+
+```bash
+python3 -m unittest discover -s tests/history -p 'test_bulletin_editions.py' -v
+OUT="$WORK/semester"
+args=(--input "$HISTORY_ZIP" --cache "$WORK/cache" --output "$OUT")
+python3 scripts/history/bulletin_editions.py "${args[@]}" --local "$WORK/raw" --fetch
+python3 scripts/history/bulletin_editions.py "${args[@]}" --recover
+python3 scripts/history/bulletin_editions.py "${args[@]}" --supplemental "$ORIGINALS"
+(cd "$OUT" && sha256sum --check - <<'DIGESTS'
+7bf137a44c6e9a58c2c16da6fdbb54e8081ecb56b25bacf701cb4d9204954de0  editions.jsonl
+ce5ec8d4f2d89548f5ae0e9c7fe64e0185b82ea17b14744d5b74fed4a956e57d  recovered.jsonl
+196f7643fbcdbe09112d73c38792b41576e77b85c897415ba68a38c429237c00  supplemental.jsonl
+DIGESTS
+)
+```
+
+| Output under `$OUT` · 输出 | Summary · 摘要 | Rows · 条目 | Verified · 单学段核验 | Review · 待核 |
+| --- | --- | ---: | ---: | ---: |
+| `editions.jsonl` | `summary.json` | 197,894 | 165,177 | 32,717 |
+| `recovered.jsonl` | `recovered-summary.json` | 1,391 | 1,304 | 87 |
+| `supplemental.jsonl` | `supplemental-summary.json` | 13,837 | 11,460 | 2,377 |
+| Total · 共计 | | 213,122 | 177,941 | 35,181 |
+
+- **Index replay** checks 6,987 pages, 189,757 annual entries and 8,137 campus entries. Annual controls include exact text digests and UTF-8 byte lengths. Campus controls cover identity and placement. Corrected fields preserve the prior evidence, including 289 ATI column locations and four annual credit cells. Both 2016 Anatomy 7890 entries remain under review.
+- **索引重放**核对 6,987 页，含年册 189,757 条、分校 8,137 条。年册逐条校验正文摘要与 UTF-8 字节数，分校逐条校验身份和定位。保留 289 条 ATI 栏位及 4 个年册学分单元格的原始核验值。2016 版 Anatomy 7890 的两个同键条目均待核。
+- **Recovery** independently checks span and word positions in the 22 non-ATI volumes. It finds 1,221 annual and 170 regional entries where a course number and title share a PDF span. These extra rows stay separate from the pinned index. The legacy index can include the next merged heading in the preceding description. Use its text for evidence checks only.
+- **漏项复核**对 ATI 以外的 22 卷分别按文本片段和单词坐标提取，经比对找回课号与标题合并的年册条目 1,221 条、分校 170 条。新条目与原索引分开保存。原索引中前一门课的描述可能包含下一门被合并的课头，原文仅用于证据核对。
+- **Supplement** checks the cover years, digests, page counts and independent header extractions. Both 463-page 2025–26 copies have the same 13,885 expanded entries. Count them once. The 455-page 2026–27 edition contributes 13,837 entries. The 26 source PDFs total 7,905 pages, or 25 distinct editions with 7,442 pages. Recovery revisits existing pages.
+- **补充版次**核对封面年份、摘要、页数和两种独立课头提取结果。两份 463 页的 2025–26 版扩充后 13,885 条完全相同，只计一次。455 页的 2026–27 版新增 13,837 条。26 份 PDF 共 7,905 页，去重后为 25 卷、7,442 页。漏项复核不会增加页数。
+
+A `verified` entry confirms a unique single-level printed candidate. Course identity, campus, term and any existing titles still require separate comparison. No pass rewrites the live catalog, historical records or degree rules. A missing original, digest mismatch, inconsistent edition, missing index row or disagreement between independent extractions fails that pass. Inspect its error, restore the approved file, and use a fresh output directory for a repeat run. Existing reports are never overwritten.
+
+`verified` 表示已核实印刷条目唯一且学段单一，仍需分别比对课程身份、校区、学期和已有标题。上述流程不会改写实时目录、历史记录或学位规则。缺失原件、摘要不符、版次错配、索引缺行或独立提取结果不一致时，该轮失败。根据报错恢复已审阅的文件，重跑时使用新输出目录。已有报告不会被覆盖。
 
 ## Targeted title checks · 定向核验历史标题
 

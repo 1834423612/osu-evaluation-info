@@ -14,6 +14,30 @@
 
 `POST /api/catalog/history` 接收至多 200 个公开课号和 48 KiB 请求。详情一次查询一门。卡片取摘要，详情按需取分布，规划批次绑定发布版本。历史投影缓存按连接池隔离且限制容量。命中缓存也会重查权限、归档头、有效评价和冲突。过去的启用状态无法重建，过往时间戳请求保守返回空结果。服务失败显示重试，规划沿用原求解器。构建时设置 `NEXT_PUBLIC_WAHO_STUDY_DISABLED=historyEvidence` 可停用规划历史依据。
 
+## 学期制公报对照
+
+历史库从 2012 夏季开始，只对照 2012–13 学年以后的学期制公报。参考[校档案馆](https://library.osu.edu/node/12471)和[2026–27 补充年册](https://hdl.handle.net/1811/107180)。按[复验说明](../../../tests/history/README.md)重建 `$WORK/semester` 的三份提取文件。2025–26 两份相同内容仅计一次。公报只提供历史课名和原文位置，具体校区是否开课仍须查学期记录。
+
+先完成基础批次，再分别在每个目标上比对。程序在同一个只读事务内读取公开历史学期和已发布目录，在新的私有目录写出观测、现有标题、差异、统计与候选文件。核实目标、版次、差异和摘要后再使用下列写入命令。标题文件上限为 128 MiB，单行上限为 256 KiB。保留原始产物以便复验和回退。
+
+```bash
+pnpm history local compare-bulletins --input "$HISTORY_ZIP" --editions "$WORK/semester" --output "$WORK/audit"
+sha256sum "$WORK/audit/titles.jsonl"
+```
+
+```bash
+: "${APPROVED_SHA:?请设置核对后的标题文件摘要}"
+args=(--input "$HISTORY_ZIP" --batch bulletin-2012-2026-r1 --editions "$WORK/semester" --titles "$WORK/audit/titles.jsonl" --titles-sha256 "$APPROVED_SHA")
+pnpm history local dry-run "${args[@]}" --report "$WORK/bulletin-preview.json"
+pnpm history local apply "${args[@]}"
+pnpm history local verify "${args[@]}"
+pnpm history local apply "${args[@]}"
+```
+
+导入后重新比对应为零新增。原批次复验仍须使用最初的候选文件。生产操作去掉 `local`，传入 `--production --target "$TARGET"`，先备份和迁移。迁移增加评价发布标记视图 `osu_history.evaluation_head`，迁移者需要读取 `osu_eval.ingest_run`，网站角色只需增加视图的 SELECT 权限。仅可撤销最新活动批次，本地命令为 `pnpm history local rollback --batch bulletin-2012-2026-r1`。重放原文件即可重新启用。
+
+秋季和次年春季采用同一版。夏季、学科名称无法核实、层级不明、分校版本不一致、班次身份存疑或现行标题冲突均留待核对。学科只接受原名直接匹配，或同一版次分校课表能够一一对应的代码和原名。注册或成绩记录须有完整课号和索引正文依据才可补入年册标题。已有课表的记录继续核对行号、原件和版次。公报更新、缺件、关联冲突或目标库不同均可能需要重新比对。
+
 ## 查看记录与规划
 
 搜索结果显示上一个有记录的学期。点开**历年记录**，选择校区、年份和季节，即可核对具体人数、来源及已公开成绩。学期图区分缺记录与零注册。数据与方法页集中说明来源政策和公开范围，课程条件按实际贡献提供原始文档链接。

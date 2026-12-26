@@ -4,12 +4,14 @@
 
 ## 公开开课历史
 
+离线测试 tests/history/test_bulletin_editions.py 与 tests/history/test_bulletin_audit.py 由 `pnpm test:python` 运行，核对 PDF 分栏、课号后缀、版次、冲突和标题依据，不调用外部服务。真实 PDF 使用下方独立复验流程。
+
 参见[历史运维](catalog/history.md)与[独立复验](../../tests/history/README.md)。本机使用 Node 24、Python 3.11+、psycopg 3 及复验指南中的依赖。将 `WORK` 设在仓库外。前三条由 `pnpm test` 和 `pnpm test:python` 覆盖，含 tests/history/test_import.py 和 tests/history/test_enrich_bulletin.py。其余需单跑。
 
 ```sh
 node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tests/history/observation.test.mjs
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
-python3 -m unittest tests.history.test_import tests.history.test_enrich_bulletin
+python3 -m unittest discover -s tests/history -p 'test_*.py'
 node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
 python3 tests/history/deltas.pg18.py
 python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"

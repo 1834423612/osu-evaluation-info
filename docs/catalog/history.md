@@ -14,6 +14,30 @@ Class number and STRM locate a section. Compare campus, subject, full catalog st
 
 `POST /api/catalog/history` takes up to 200 public course codes in 48 KiB. Use one course for detail. The API separates a compact card, on-demand distributions and a publication-bound planning batch. Package projections use a bounded, per-pool cache. The reader checks current authorizations, archive heads, active evaluations and collisions even on a cache hit. A past timestamp cannot reconstruct earlier activation state, so historical as-of requests fail closed. Service failure displays a retry and planning retains the standard solver. Set `NEXT_PUBLIC_WAHO_STUDY_DISABLED=historyEvidence` at build time to disable planning evidence.
 
+## Semester bulletin comparison
+
+Only semester editions from 2012–13 onward apply to the SU2012–AU2026 history. Use the [University Archives](https://library.osu.edu/node/12471) and the [2026–27 supplement](https://hdl.handle.net/1811/107180). Rebuild all three files in `$WORK/semester` with the [replay guide](../../tests/history/README.md). Replaying both copies of 2025–26 contributes one edition. Course entries provide a historical title and source location only. The printed catalog does not establish which campus actually taught the course.
+
+Run this **after** the base batch, on each target separately. The inventory reads public terms and published snapshots in one read-only transaction. A new private output directory contains observations, current titles, the comparison, counts and a candidate file. Check that the extracted files and intended target match. Review the differences and digest before applying. The CLI accepts a reviewed JSONL up to 128 MiB with a 256 KiB line limit. Keep the original artifact for verification and undo.
+
+```bash
+pnpm history local compare-bulletins --input "$HISTORY_ZIP" --editions "$WORK/semester" --output "$WORK/audit"
+sha256sum "$WORK/audit/titles.jsonl"
+```
+
+```bash
+: "${APPROVED_SHA:?Set the reviewed title artifact digest}"
+args=(--input "$HISTORY_ZIP" --batch bulletin-2012-2026-r1 --editions "$WORK/semester" --titles "$WORK/audit/titles.jsonl" --titles-sha256 "$APPROVED_SHA")
+pnpm history local dry-run "${args[@]}" --report "$WORK/bulletin-preview.json"
+pnpm history local apply "${args[@]}"
+pnpm history local verify "${args[@]}"
+pnpm history local apply "${args[@]}"
+```
+
+A fresh comparison after successful import should show zero new titles. Never use its empty candidate file to verify the previous batch. For production omit `local`, pass `--production --target "$TARGET"`, back up and migrate first. The migration adds the publication marker view `osu_history.evaluation_head`. Grant the migration owner read access to `osu_eval.ingest_run` and the web role SELECT on the view. Reverse only the newest active batch with `pnpm history local rollback --batch bulletin-2012-2026-r1`. Replay the same reviewed artifact to reactivate.
+
+Autumn and the following spring use the same printed edition. Summer, unresolved headings, ambiguous levels, inconsistent campus editions, disputed sections and conflicting live titles stay for review. Subject matching accepts literal headings or a one-to-one subject mapping in that edition's regional schedules. Enrollment and grade keys can receive an annual title when the full number and indexed text agree. Schedule-backed rows retain their stricter row, document and edition requirements. A revised release, missing document, conflicting anchor or different target can require a new comparison.
+
 ## Reading a history
 
 Search results show the latest earlier term. Open **Past terms** and select a campus, year and season for counts, provenance and released grades. The year grid marks gaps separately from zero enrollment. The methodology page collects source policies and release windows. Course conditions link to the documents that contributed to the estimate.
