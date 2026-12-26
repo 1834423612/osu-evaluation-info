@@ -48,6 +48,9 @@ export function ResultTools({ children }: { children: ReactNode }) {
       slot = dock?.slot;
     if (!slot || !node) return;
     const track = slot.parentElement!;
+    // The switch is a sibling of the track. Flipping to a taller slide
+    // may itself push the result across the observer's viewport boundary.
+    const toolbar = track.closest("[data-plan-dock]") ?? track;
     function activate(result: boolean) {
       track.scrollTo({
         left: result ? track.clientWidth : 0,
@@ -60,7 +63,7 @@ export function ResultTools({ children }: { children: ReactNode }) {
     const observer = new IntersectionObserver(() => {
       // A passive calculation or scroll must not make the focused slide inert.
       if (
-        track.contains(document.activeElement) ||
+        toolbar.contains(document.activeElement) ||
         document.activeElement?.closest("[data-plan-settings]")
       )
         return;
@@ -246,7 +249,10 @@ export function PlanningToolbar({
                 ? text(locale, "Plan tools", "资料工具")
                 : text(locale, "Schedule views", "排课视图")
             }
-            onClick={flip}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              flip();
+            }}
             className="grid min-h-11 w-10 shrink-0 cursor-pointer place-content-center justify-items-center gap-1.5 self-stretch rounded-r-xl border-l border-border bg-muted/60 text-[#215954] hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring dark:text-foreground"
           >
             <Iconify

@@ -106,17 +106,33 @@ await runHistoryScreens(
     assert.match(await chemistry.innerText(), /CHEM 1206 \+ CHEM 1208/);
     await chemistry.locator("summary").press("Enter");
     await capture("requirements");
+    assert.doesNotMatch(await prep.innerText(), /2027-02-01/);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator("[data-study-reused]").waitFor({ timeout: 50000 });
     await prep.waitFor();
     if (width === 1360) {
       const exportButton = page.locator("[data-study-export]");
-      if (await exportButton.evaluate((el) => !!el.closest("[inert]"))) {
-        await page.locator("[data-toolbar-switch]").press("Enter");
-        await page
-          .locator("[data-plan-slide]:not([inert]) [data-study-export]")
-          .waitFor();
-      }
+      const toggle = page.locator("[data-toolbar-switch]");
+      await toggle.focus();
+      if (await exportButton.evaluate((el) => !!el.closest("[inert]")))
+        await toggle.press("Enter");
+      const activeExport = page.locator(
+        "[data-plan-slide]:not([inert]) [data-study-export]",
+      );
+      await activeExport.waitFor();
+      // While the switch owns focus, crossing the automatic view threshold
+      // must not hide the just-selected controls or invalidate the next key.
+      await page.locator("[data-study-result]").evaluate(async (el) => {
+        const frame = () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+        el.scrollIntoView({ block: "start", behavior: "instant" });
+        await frame();
+        window.scrollTo({ top: 0, behavior: "instant" });
+        await frame();
+      });
+      assert(await activeExport.isVisible());
       await exportButton.press("Enter");
       const dialog = page.getByRole("dialog");
       const download = async (format) => {
