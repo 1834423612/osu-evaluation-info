@@ -19,14 +19,18 @@ LINKS = {
     "lima": r"https://lima\.osu\.edu/(?:media/\d+|sites/default/files/documents/\d{4}/\d{2}/(?:[A-Za-z0-9_.()-]|%20)+\.pdf)",
     "eari": r"https://eari\.osu\.edu/enrollment/queries/PSEnroll4\.asp\?DPT=[A-Z0-9_-]+&YrQtr=\d{5}&strm=1\d{2}[248]",
 }
-REQUIRED = {
-    "data/source.csv",
+COURSE_FILES = (
     "data/section.csv",
     "data/enrollment.csv",
     "audit/course_term.csv",
     "audit/grade_summary.csv",
-}
+)
+REQUIRED = {"data/source.csv", *COURSE_FILES}
 MAX_BYTES = 512 * 1024 * 1024
+# Keep original strings. Follow historyCodePattern (src/lib/history/query.ts)
+# and the stricter subject alphabet in the history tables.
+SUBJECT = re.compile(r"[A-Z][A-Z0-9]{0,19}")
+CATALOG = re.compile(r"[0-9]{3,5}(?:\.[0-9]{1,3})?[A-Z]{0,2}")
 
 # The pinned Lima source register identifies eight reports without a term
 # in the filename. Upload directories alone never establish the semester.
@@ -45,6 +49,28 @@ SEASONS = {
     4: ("SU", "Summer", "3"),
     8: ("AU", "Autumn", "4"),
 }
+
+
+def validate_course_keys(root):
+    # Reject the whole delivery before COPY. Identify the exact source line
+    # without echoing untrusted CSV values or rewriting the reviewed package.
+    for name in COURSE_FILES:
+        with (root / name).open(encoding="utf8", newline="") as f:
+            rows = csv.reader(f)
+            header = next(rows, [])
+            if header.count("subject") != 1 or header.count("catalog") != 1:
+                raise ValueError(f"{name}: invalid course header")
+            subject, catalog = header.index("subject"), header.index("catalog")
+            for row in rows:
+                if (
+                    len(row) != len(header)
+                    or not SUBJECT.fullmatch(row[subject])
+                    or not CATALOG.fullmatch(row[catalog])
+                ):
+                    raise ValueError(
+                        f"{name}:{rows.line_num}: unsupported course key or row, "
+                        "isolate the original row for review"
+                    )
 
 
 def validate_source(doc, kind, url):
@@ -167,4 +193,5 @@ def package_root(path, expected=None):
         with (root / "data/source.csv").open(encoding="utf8", newline="") as f:
             for r in csv.DictReader(f):
                 validate_source(r["doc"], r["kind"], r["url"])
+        validate_course_keys(root)
         yield root, version

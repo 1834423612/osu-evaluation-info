@@ -59,6 +59,68 @@ class Report(unittest.TestCase):
 
 
 class Package(unittest.TestCase):
+    def test_history_course_keys_match_public_query_domain(self):
+        # Keep source bytes authoritative, including all zeros and suffixes.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in package.REQUIRED:
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(
+                    "doc,kind,url\n"
+                    if name == "data/source.csv"
+                    else "subject,catalog\n"
+                    "TEST,100\n"
+                    "TEST,0110.02H\n"
+                    "TEST,07000.10\n"
+                    "TEST,7000.1\n"
+                    "TEST,7000.10\n"
+                    "TEST,7000.100\n"
+                    "TEST,7000.010\n"
+                    "TEST,12345.123AB\n"
+                )
+
+            def sign():
+                checksums = "".join(
+                    f"{package.digest(root / name)}  {name}\n"
+                    for name in sorted(package.REQUIRED)
+                )
+                manifest = root / "SHA256SUMS"
+                manifest.write_text(checksums)
+                return package.digest(manifest)
+
+            with package_root(root, sign()) as (accepted, _):
+                for name in package.REQUIRED:
+                    self.assertEqual(
+                        (accepted / name).read_bytes(), (root / name).read_bytes()
+                    )
+            for name, value in (
+                ("data/section.csv", "TEST,7000.1000"),
+                ("data/enrollment.csv", "TEST,999999"),
+                ("audit/course_term.csv", "TEST,7000XYZ"),
+                ("audit/grade_summary.csv", "TEST,99"),
+                ("data/section.csv", "3D,7000"),
+                ("data/section.csv", "TEST,７０００"),
+                ("data/section.csv", "TEST"),
+                ("data/section.csv", "TEST,7000,7001"),
+            ):
+                with self.subTest(name=name, value=value):
+                    path = root / name
+                    original = path.read_bytes()
+                    invalid = original + (value + "\n").encode()
+                    path.write_bytes(invalid)
+                    with self.assertRaisesRegex(ValueError, "isolate") as raised:
+                        with package_root(root, sign()):
+                            self.fail("Unqueryable course key reached the importer")
+                    self.assertIn(f"{name}:10", str(raised.exception))
+                    self.assertNotIn(value.split(",")[-1], str(raised.exception))
+                    self.assertEqual(path.read_bytes(), invalid)
+                    path.write_bytes(original)
+            (root / "data/section.csv").write_text("subject,catalog,catalog\n")
+            with self.assertRaisesRegex(ValueError, "invalid course header"):
+                with package_root(root, sign()):
+                    self.fail("Ambiguous course header")
+
     def test_zip_traversal_or_repeat_rejected_before_extraction(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp, "bad.zip")

@@ -727,6 +727,102 @@ class Deltas(unittest.TestCase):
         self.assertEqual(before["title"], self.snapshot()["title"])
         self.assertEqual(before["section"], self.snapshot()["section"])
 
+    def test_09_preserve_exact_queryable_codes_and_isolate_invalid_delivery(self):
+        def variants(codes):
+            rows = delivery(fresh=True)
+            for name in (
+                "data/section",
+                "data/enrollment",
+                "audit/course_term",
+                "audit/grade_summary",
+            ):
+                source, rows[name] = rows[name], []
+                for i, code in enumerate(codes):
+                    for entry in source:
+                        copy = list(entry)
+                        if name == "data/section":
+                            copy[1] = f"{int(entry[1]) + i * 2:05d}"
+                            copy[4] = code
+                        else:
+                            copy[2] = code
+                        rows[name].append(copy)
+            return rows
+
+        codes = [
+            "7000",
+            "7000.0",
+            "7000.00",
+            "7000.01",
+            "7000.010",
+            "7000.1",
+            "7000.10",
+            "7000.100",
+            "07000.10",
+            "7000.10H",
+            "0110.02H",
+        ]
+        before = self.snapshot()
+        rows = variants(codes)
+        self.command("apply", "decimals", rows)
+        self.command("verify", "decimals", rows)
+        for table, copies in (("section", 2), ("enrollment", 1)):
+            result = self.db.execute(
+                f"SELECT catalog FROM {table} WHERE subject='EXAMPLE'"
+            ).fetchall()
+            self.assertCountEqual([row[0] for row in result], codes * copies)
+        self.command("rollback", "decimals")
+        self.assertEqual(self.snapshot()["section"], before["section"])
+        before = self.snapshot()
+
+        # A regression in apply must not contaminate the following scenario.
+        def undo_invalid():
+            if self.db.execute(
+                "SELECT 1 FROM batch WHERE name='too-precise' AND rolled_back_at IS NULL"
+            ).fetchone():
+                self.command("rollback", "too-precise")
+
+        self.addCleanup(undo_invalid)
+        invalid = variants(["7000.100", "7000.1000"])
+        for action in ("validate", "dry-run", "apply"):
+            with self.subTest(action=action):
+                self.command(action, "too-precise", invalid, fail="isolate")
+                self.assertEqual(before, self.snapshot())
+
+    def test_10_batch_identity_and_source_versions(self):
+        def revision():
+            return self.db.execute("SELECT revision FROM publication").fetchone()[0]
+
+        before = self.snapshot()
+        old = revision()
+        reordered = delivery()
+        reordered["data/source"].reverse()
+        self.command("apply", "base", reordered, fail="active batch identity mismatch")
+        conflict = delivery()
+        conflict["data/source"][1][3] = "b" * 64
+        self.command("apply", "changed-source", conflict, fail="field conflict")
+        self.assertEqual(before, self.snapshot())
+
+        # Same schedule is reused. Grade URL matches too, but its digest differs.
+        fresh = delivery(fresh=True)
+        result = self.command("apply", "versions", fresh)
+        self.assert_delta(result, "source", "unchanged", 1)
+        self.assert_delta(result, "source", "insert", 2)
+        self.assertEqual(revision(), old + 1)
+        self.assertEqual(
+            self.db.execute(
+                "SELECT count(*), count(DISTINCT sha256) FROM source WHERE url=%s",
+                (grade(GRADE_DOC)[2],),
+            ).fetchone(),
+            (2, 2),
+        )
+        after = self.snapshot()
+        self.command("apply", "versions", fresh)
+        self.assertEqual(self.snapshot(), after)
+        self.command("rollback", "versions")
+        self.assertEqual(revision(), old + 2)
+        for table in ("source", "section", "enrollment"):
+            self.assertEqual(self.snapshot()[table], before[table])
+
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--inside"]:
