@@ -1,5 +1,6 @@
 "use client";
 import { useSyllabusModel } from "./use-syllabus-model";
+import { useCourseView } from "@/hooks/use-course-view";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useEffect, useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -40,7 +41,7 @@ export function SyllabusTranslation({
   const [modelOverride, setModelOverride] = useState<TranslationModel | null>(
     null,
   );
-  const [mode, setMode] = useState<SyllabusTranslationMode>("bilingual"),
+  const [mode = "bilingual", setMode] = useCourseView("syllabusTranslation"),
     [target, setTarget] = useState<"zh-CN" | "en">("zh-CN"),
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState({ done: 0, total: 0 }),
@@ -267,9 +268,7 @@ export function SyllabusTranslation({
               aria-label={text(locale, "Display & PDF", "显示与 PDF")}
               value={mode}
               disabled={busy}
-              onValueChange={(value) =>
-                setMode(value as SyllabusTranslationMode)
-              }
+              onValueChange={setMode}
             >
               <option value="bilingual">
                 {text(locale, "Bilingual", "双语对照")}

@@ -1,6 +1,7 @@
 "use client";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useState } from "react";
+import { useCourseView } from "@/hooks/use-course-view";
 import { Iconify } from "@/components/ui/icons";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -27,11 +28,12 @@ export function SyllabusRevisionHistory({
     [lines, setLines] = useState<SyllabusDiffLine[]>([]),
     [blocks, setBlocks] = useState<SyllabusDiffBlock[]>([]),
     [changes, setChanges] = useState<SyllabusRevisionChanges | null>(null),
-    [mode, setMode] = useState<"lines" | "document">("document"),
+    [mode = "document", setMode] = useCourseView("syllabusCompare"),
     [loading, setLoading] = useState(false),
     [failed, setFailed] = useState(false),
     [retry, setRetry] = useState(0),
-    [context, setContext] = useState(false);
+    [contextView, setContextView] = useCourseView("syllabusContext");
+  const context = contextView === "all";
   const t = (en: string, zh: string) => text(locale, en, zh);
   useEffect(() => {
     const c = new AbortController();
@@ -251,7 +253,7 @@ export function SyllabusRevisionHistory({
                     size="sm"
                     variant="ghost"
                     aria-pressed={context}
-                    onClick={() => setContext((value) => !value)}
+                    onClick={() => setContextView(context ? "changes" : "all")}
                   >
                     {context
                       ? t("Changes with context", "仅查看变更上下文")

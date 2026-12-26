@@ -2,6 +2,7 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
 import { createLocalTextIndex } from "@/lib/search/local-text";
+import { useCourseView } from "@/hooks/use-course-view";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import {
   forwardRef,
@@ -64,9 +65,10 @@ export const SyllabusViewer = forwardRef<
   }
 >(function SyllabusViewer({ document: syllabus, locale, downloadAction }, ref) {
   const sections = useMemo(() => extractSyllabusSections(syllabus), [syllabus]);
-  const [layout, setLayout] = useState<"official" | "reading">("official");
+  const [layout = "official", setLayout] = useCourseView("syllabusLayout");
   const [query, setQuery] = useState("");
-  const [zoom, setZoom] = useState(1);
+  const [scale = "100", setScale] = useCourseView("syllabusZoom");
+  const zoom = Number(scale) / 100;
   const [outlineChoice, setOutlineChoice] = useState<boolean | null>(null);
   const [position, setPosition] = useState<SyllabusViewerPosition>({
     activeId: sections[0]?.id ?? "",
@@ -262,7 +264,7 @@ export const SyllabusViewer = forwardRef<
             className="inline-flex min-h-7.5 min-w-7.5 shrink-0 items-center justify-center rounded-[5px] bg-transparent p-1 text-meta text-secondary-foreground [border:1px_solid_transparent] max-[700px]:min-h-9 max-[700px]:min-w-9 [&:disabled]:cursor-default [&:disabled]:opacity-[0.35] [&:hover:not(:disabled)]:border-border [&:hover:not(:disabled)]:bg-secondary"
             type="button"
             disabled={zoom <= 0.75}
-            onClick={() => setZoom((value) => Math.max(0.75, value - 0.25))}
+            onClick={() => setScale(String(Number(scale) - 25))}
             aria-label={text(locale, "Zoom out", "缩小文档")}
           >
             <Iconify iconify="lucide:minus" size={15} />
@@ -270,8 +272,8 @@ export const SyllabusViewer = forwardRef<
           <ChoiceSelect
             className="min-h-7.5 max-w-16.5 rounded-[4px] bg-transparent p-0.5 text-meta text-secondary-foreground tabular-nums [border:0]"
             aria-label={text(locale, "Document zoom", "文档缩放")}
-            value={Math.round(zoom * 100)}
-            onValueChange={(value) => setZoom(Number(value) / 100)}
+            value={scale}
+            onValueChange={setScale}
           >
             {[75, 100, 125, 150, 175].map((value) => (
               <option key={value} value={value}>
@@ -283,7 +285,7 @@ export const SyllabusViewer = forwardRef<
             className="inline-flex min-h-7.5 min-w-7.5 shrink-0 items-center justify-center rounded-[5px] bg-transparent p-1 text-meta text-secondary-foreground [border:1px_solid_transparent] max-[700px]:min-h-9 max-[700px]:min-w-9 [&:disabled]:cursor-default [&:disabled]:opacity-[0.35] [&:hover:not(:disabled)]:border-border [&:hover:not(:disabled)]:bg-secondary"
             type="button"
             disabled={zoom >= 1.75}
-            onClick={() => setZoom((value) => Math.min(1.75, value + 0.25))}
+            onClick={() => setScale(String(Number(scale) + 25))}
             aria-label={text(locale, "Zoom in", "放大文档")}
           >
             <Iconify iconify="lucide:plus" size={15} />
@@ -291,7 +293,7 @@ export const SyllabusViewer = forwardRef<
           <button
             className="inline-flex min-h-7.5 min-w-7.5 shrink-0 items-center justify-center rounded-[5px] bg-transparent p-1 text-meta text-secondary-foreground [border:1px_solid_transparent] max-[700px]:min-h-9 max-[700px]:min-w-9 [&:disabled]:cursor-default [&:disabled]:opacity-[0.35] [&:hover:not(:disabled)]:border-border [&:hover:not(:disabled)]:bg-secondary"
             type="button"
-            onClick={() => setZoom(1)}
+            onClick={() => setScale("100")}
           >
             {text(locale, "Fit", "适宽")}
           </button>

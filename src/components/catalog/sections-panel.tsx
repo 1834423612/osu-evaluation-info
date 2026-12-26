@@ -4,6 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ReferenceInfo } from "@/components/reference/reference-info";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCourseView } from "@/hooks/use-course-view";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -127,7 +128,8 @@ export default function SectionsPanel({
     (s) => s.availabilityState === "ready",
   ).length;
   const [filters, setFilters] = useState<SectionFilterState>(emptyFilters);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterView, setFilterView] = useCourseView("sectionFilters");
+  const filtersOpen = filterView === "open";
   const listRef = useRef<HTMLUListElement>(null);
   const id = useId();
   const { savedSections, savedInstructors, toggleSection, toggleInstructor } =
@@ -227,7 +229,7 @@ export default function SectionsPanel({
             className="dw-text-button max-w-full pl-0! text-left text-control! leading-snug! whitespace-normal text-primary!"
             aria-expanded={filtersOpen}
             aria-controls={id}
-            onClick={() => setFiltersOpen(!filtersOpen)}
+            onClick={() => setFilterView(filtersOpen ? "closed" : "open")}
           >
             <Iconify iconify="lucide:sliders-horizontal" size={15} />
             {text(locale, "Section preferences", "筛选班次")}

@@ -1,6 +1,7 @@
 import { planFirst } from "@/lib/lists/studio";
 import { studySchema } from "@/lib/lists/model";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useCourseView } from "@/hooks/use-course-view";
 import { StudyReader } from "./study-reader";
 import { ReadingGroup } from "./reading-group";
 import { SeasonMark } from "@/components/planning/semester-visuals";
@@ -11,11 +12,7 @@ import { text, type Locale } from "@/lib/i18n";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { SearchField } from "@/components/ui/search-field";
 import { suggestions } from "@/lib/lists/suggestions";
-import {
-  semesterCode,
-  filterGroups,
-  type ReadingOrder,
-} from "@/lib/lists/editor";
+import { semesterCode, filterGroups } from "@/lib/lists/editor";
 import type { ListDetail, ListContent } from "@/lib/lists/model";
 import { listSections } from "@/lib/lists/sections";
 
@@ -32,16 +29,20 @@ export function SectionReader({
 }) {
   const t = (a: string, b: string) => text(locale, a, b);
   const [selected, select] = useState(initial);
-  const [tools, setTools] = useState(
-    () =>
-      !!content.study &&
-      studySchema.safeParse(content.study).success &&
-      planFirst(content.study),
+  const hasPlan = useMemo(
+    () => !!content.study && studySchema.safeParse(content.study).success,
+    [content.study],
   );
   const [targetTerm, setTargetTerm] = useState("");
-  const [order, setOrder] = useState<ReadingOrder>("author");
+  const [reader, setReader] = useCourseView("listReader");
+  const tools =
+    hasPlan &&
+    !!content.study &&
+    (reader ? reader === "plan" : planFirst(content.study));
+  const [order = "author", setOrder] = useCourseView("listOrder");
   const [query, setQuery] = useState("");
-  const [showNotes, setShowNotes] = useState(!row);
+  const [notes, setNotes] = useCourseView("listNotes");
+  const showNotes = notes ? notes === "visible" : !row;
   const study = content.study;
   const version = study?.versions[selected];
   const sections = listSections(content, selected, locale);
@@ -69,7 +70,7 @@ export function SectionReader({
               size="sm"
               variant="outline"
               aria-pressed={tools}
-              onClick={() => setTools((v) => !v)}
+              onClick={() => setReader(tools ? "sections" : "plan")}
             >
               <Iconify
                 iconify={tools ? "lucide:list" : "lucide:git-compare-arrows"}
@@ -157,7 +158,7 @@ export function SectionReader({
                 variant="ghost"
                 className="min-h-11 rounded-lg text-muted-foreground aria-pressed:bg-[#fff0cc] aria-pressed:text-[#674517]"
                 aria-pressed={showNotes}
-                onClick={() => setShowNotes(!showNotes)}
+                onClick={() => setNotes(showNotes ? "hidden" : "visible")}
               >
                 <Iconify iconify="lucide:pencil" />
                 {showNotes
@@ -182,7 +183,7 @@ export function SectionReader({
                 <ChoiceSelect
                   aria-label={t("Sort courses", "课程排序")}
                   value={order}
-                  onValueChange={(v) => setOrder(v as ReadingOrder)}
+                  onValueChange={setOrder}
                   className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-control hover:bg-muted"
                 >
                   <option value="author">

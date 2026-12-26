@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useCourseView } from "@/hooks/use-course-view";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
@@ -52,7 +53,8 @@ function Library({
       active = false;
     };
   }, [create, verified, nickname]);
-  const [gallery, setGallery] = useState(true);
+  const [listLayout, setListLayout] = useCourseView("listLayout");
+  const gallery = listLayout !== "rows";
   const [term, setTerm] = useState("");
   const [kind, setKind] = useState("all");
   const [scope, setScope] = useState(initialScope);
@@ -311,7 +313,7 @@ function Library({
                   ? t("List view", "列表视图")
                   : t("Cover view", "封面视图")
               }
-              onClick={() => setGallery(!gallery)}
+              onClick={() => setListLayout(gallery ? "rows" : "covers")}
             >
               <Iconify
                 iconify={gallery ? "lucide:list" : "lucide:layout-grid"}

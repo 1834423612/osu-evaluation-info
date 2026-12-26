@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ReferenceInfo } from "@/components/reference/reference-info";
 import { useEffect, useId, useRef, useState } from "react";
+import { useCourseView } from "@/hooks/use-course-view";
 import { SceneMascot } from "@/components/brand/scene-mascot";
 import { Iconify } from "@/components/ui/icons";
 import { Community } from "@/components/community/community";
@@ -793,8 +794,9 @@ export function EvaluationPanel({
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "nearest" });
   }, [rowPrefix, selectedKey]);
-  const [courseSurvey, setCourseSurvey] = useState("");
-  const [instructorSurvey, setInstructorSurvey] = useState("");
+  const [courseSurvey, setCourseSurvey] = useCourseView("courseSurvey");
+  const [instructorSurvey, setInstructorSurvey] =
+    useCourseView("instructorSurvey");
   const importedDate = summary?.source.importedAt
     ? new Date(summary.source.importedAt)
     : null;
@@ -912,7 +914,11 @@ export function EvaluationPanel({
               }}
             >
               {text(locale, "Compare instructors", "对比教师")}
-              <Iconify iconify="lucide:arrow-down" size={14} aria-hidden="true" />
+              <Iconify
+                iconify="lucide:arrow-down"
+                size={14}
+                aria-hidden="true"
+              />
             </button>
           )}
           {(["sei", "ssle", "scoring"] as const).map((topic) => (
@@ -1062,10 +1068,7 @@ export function EvaluationPanel({
                       `View ${instructor.name}'s official evaluation trends`,
                       `查看 ${instructor.name} 的官方评价趋势`,
                     )}
-                    onClick={() => {
-                      setInstructorSurvey("");
-                      selectInstructor(key);
-                    }}
+                    onClick={() => selectInstructor(key)}
                   >
                     <span className="whitespace-nowrap">
                       {text(locale, "Details", "查看详情")}
