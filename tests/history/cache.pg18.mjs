@@ -131,6 +131,7 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
       "INSERT INTO published_sections VALUES (1268,'010101','MNS','TEST','0110.02H','21','3','UGRD',false,'1268','00000000-0000-0000-0000-000000000001')",
     );
     assert.equal((await load())[0].catalogSections, 1);
+    await exerciseGradeSeries(sql, pool, req);
     await sql(
       "INSERT INTO published_sections VALUES (1268,'010103','MNS','TEST','0110.02H','22','3','UGRD',false,'1268','00000000-0000-0000-0000-000000000001')",
     );
@@ -214,3 +215,91 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     await sb.stop();
   }
 });
+
+async function exerciseGradeSeries(sql, pool, req) {
+  const card = async (overrides = {}) =>
+    (
+      await readOfferingHistory(pool, {
+        ...req,
+        detail: false,
+        latestBefore: "1272",
+        ...overrides,
+      })
+    ).courses[0];
+  assert.equal((await card()).gradeSeries, undefined);
+  await sql(`INSERT INTO section(strm,class_number,campus,subject,catalog,grade_doc,grade_total,counts,source_lines,batch_id,original_strm)
+    VALUES (1264,'010201','MNS','TEST','0110.02H',2,16,ARRAY[16,0],ARRAY[4],1,1262),
+    (1262,'010202','MNS','TEST','0110.02H',2,17,ARRAY[15,2],ARRAY[5],1,NULL),
+    (1262,'010203','MNS','TEST','0110.02H',2,13,ARRAY[10,3],ARRAY[6],1,NULL),
+    (1258,'010204','MNS','TEST','0110.02H',2,30,ARRAY[12,18],ARRAY[7],1,NULL),
+    (1258,'010205','COL','TEST','0110.02H',2,120,ARRAY[120,0],ARRAY[8],1,NULL);
+    UPDATE publication SET revision=revision+1;
+    CREATE OR REPLACE VIEW catalog_heads AS SELECT term_code,'00000000-0000-0000-0000-000000000001'::uuid run_id
+      FROM unnest(ARRAY['1268','1262','1258']) term_code;
+    INSERT INTO published_sections VALUES (1262,'010202','MNS','TEST','0110.02H','21','3','UGRD',false,'1262','00000000-0000-0000-0000-000000000001')`);
+  const complete = await card();
+  assert.deepEqual(
+    complete.gradeSeries?.map((x) => [x.term, x.reported, x.bands.A]),
+    [
+      ["1268", 10, 10],
+      ["1262", 30, 25],
+      ["1258", 30, 12],
+    ],
+  );
+  assert.deepEqual(complete.gradeSummary, complete.gradeSeries[0]);
+  assert.deepEqual(
+    complete.observations.map((x) => x.term),
+    ["1268"],
+  );
+  assert.equal(complete.coverage.terms, 4);
+  assert.deepEqual(
+    (await card({ latestBefore: "1268" })).gradeSeries,
+    complete.gradeSeries.slice(1),
+  );
+  assert.equal((await card({ from: "1264" })).gradeSeries, undefined);
+  assert.equal((await card({ career: "GRAD" })).gradeSeries, undefined);
+  assert.equal(
+    (await readOfferingHistory(pool, req)).courses[0].gradeSeries,
+    undefined,
+  );
+  await sql("UPDATE published_sections SET cancelled=true WHERE strm=1262");
+  assert.deepEqual(
+    (await card()).gradeSeries.map((g) => g.term),
+    ["1268", "1258"],
+  );
+  await sql(
+    "INSERT INTO published_sections SELECT 1262,'010203','MNS','TEST','0110.02H','21','3','UGRD',false,'1262','00000000-0000-0000-0000-000000000001'",
+  );
+  assert.deepEqual(
+    (await card()).gradeSeries.map((g) => g.term),
+    ["1268", "1258"],
+    "a cancelled graded section cannot hide behind a live sibling",
+  );
+  await sql("DELETE FROM published_sections WHERE class_number='010203'");
+  await sql(
+    "UPDATE published_sections SET cancelled=false,course_id='22' WHERE strm=1262",
+  );
+  assert.equal((await card()).gradeSeries, undefined);
+  assert.deepEqual((await card()).gradeSummary, complete.gradeSummary);
+  await sql(
+    "UPDATE published_sections SET course_id='21',offering='4' WHERE strm=1262",
+  );
+  assert.equal((await card()).gradeSeries, undefined);
+  assert.deepEqual((await card()).gradeSummary, complete.gradeSummary);
+  await sql("UPDATE published_sections SET offering='3' WHERE strm=1262");
+  assert.deepEqual((await card()).gradeSeries, complete.gradeSeries);
+  await sql(
+    "UPDATE published_sections SET course_id='21',career='GRAD' WHERE strm=1262",
+  );
+  assert.equal((await card()).identity, "conflict");
+  await sql(
+    "UPDATE published_sections SET career='UGRD' WHERE strm=1262;UPDATE section SET disputed=true WHERE class_number='010202'",
+  );
+  assert.deepEqual(
+    (await card()).gradeSeries.map((g) => g.term),
+    ["1268", "1258"],
+  );
+  await sql(
+    "DELETE FROM section WHERE strm<1268; DELETE FROM published_sections WHERE strm<1268; UPDATE publication SET revision=revision+1",
+  );
+}

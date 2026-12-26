@@ -39,6 +39,29 @@ async function time(query) {
   const res = await readOfferingHistory(pool, query);
   const bytes = Buffer.byteLength(JSON.stringify(res));
   assert.equal(res.courses.length, query.codes.length);
+  if (query.latestBefore) {
+    assert.ok(
+      res.courses.some((c) => c.gradeSeries),
+      "a series must be returned for high-coverage courses",
+    );
+    for (const course of res.courses) {
+      assert.ok(course.observations.length <= 1);
+      if (!course.gradeSeries) continue;
+      assert.ok(course.gradeSeries.length >= 2);
+      assert.deepEqual(course.gradeSeries[0], course.gradeSummary);
+      let before = query.latestBefore;
+      for (const release of course.gradeSeries) {
+        assert.ok(release.term < before);
+        before = release.term;
+        assert.equal(
+          release.reported,
+          Object.values(release.bands).reduce((n, v) => n + (v ?? 0), 0) +
+            (release.other ?? 0) +
+            (release.withdrawals ?? 0),
+        );
+      }
+    }
+  }
   return { ms: performance.now() - start, sql: sql - before, bytes };
 }
 try {
@@ -56,6 +79,18 @@ try {
       )
     ).rows;
     const samples = sampleRows.map((x) => x.code);
+    const cards = { campus, codes: samples, latestBefore: "1272" };
+    const firstBatch = await time(cards);
+    const cachedBatch = await time(cards);
+    assert.ok(firstBatch.sql <= 5 && cachedBatch.sql <= 4);
+    console.log(
+      JSON.stringify({
+        campus,
+        cards: samples.length,
+        firstBatch,
+        cachedBatch,
+      }),
+    );
     const controls = sampleRows
       .filter((r) => !r.local_count)
       .map((r) => r.code);

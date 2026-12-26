@@ -68,6 +68,8 @@ export type GradeSummary = {
 export type HistoryCourse<T extends HistoryObservation = HistoryObservation> = {
   code: string;
   gradeSummary?: GradeSummary;
+  /** Eligible releases, newest first, including gradeSummary. Omitted for one term. */
+  gradeSeries?: GradeSummary[];
   identity: "matched" | "unknown" | "conflict";
   coverage?: { terms: number; first: string; last: string };
   missingReason?:

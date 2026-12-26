@@ -50,6 +50,7 @@ type Stock = {
   offering: string | null;
   career: string | null;
   cancelled: boolean;
+  cancelled_grade?: boolean;
   n: number;
   disputed_key: string | null;
 };
@@ -186,7 +187,7 @@ function forCourse(
   code: string,
   entries: HistoryObservation[],
   stock: Stock[],
-  summary?: GradeSummary,
+  summaries?: GradeSummary[],
 ): HistoryCourse {
   const identity = q.identities?.find((i) => i.code === code);
   const catalog = stock.filter((r) => r.kind === "catalog");
@@ -259,18 +260,26 @@ function forCourse(
   const observations = [...terms.values()]
     .filter((r) => !q.latestBefore || r.term < q.latestBefore)
     .sort((a, b) => b.term.localeCompare(a.term));
+  // Release eligibility changes with live heads, even on a projection hit.
+  // Keep single-term evidence when the printed code has changed identity,
+  // but do not pool grades from distinct courses or offerings.
+  const series = summaries
+    ?.filter(
+      (g) =>
+        q.latestBefore &&
+        g.term < q.latestBefore &&
+        !disputed.has(g.term) &&
+        terms.has(g.term) &&
+        terms.get(g.term)?.evidence !== "cancelled" &&
+        !catalog.some((row) => row.term === g.term && row.cancelled_grade),
+    )
+    .sort((a, b) => b.term.localeCompare(a.term));
   return {
     code,
     identity: matched ? "matched" : "unknown",
-    // The card describes one printed code, campus and release term. Different
-    // offering IDs in other terms are never pooled. Same-term collisions and
-    // cross-career conflicts were rejected above, just as for the detail view.
-    ...(summary &&
-    q.latestBefore &&
-    summary.term < q.latestBefore &&
-    !disputed.has(summary.term) &&
-    terms.get(summary.term)?.evidence !== "cancelled"
-      ? { gradeSummary: summary }
+    ...(series?.length ? { gradeSummary: series[0] } : {}),
+    ...(series && series.length > 1 && anchors.size <= 1
+      ? { gradeSeries: series }
       : {}),
     coverage: observations.length
       ? {
@@ -293,7 +302,7 @@ function forCourse(
 // every time under the same snapshot, including on a package cache hit.
 type Projection = Map<
   string,
-  { entries: HistoryObservation[]; summary?: GradeSummary }
+  { entries: HistoryObservation[]; summaries?: GradeSummary[] }
 >;
 const cache = new WeakMap<
   Pool,
@@ -378,7 +387,10 @@ export async function readOfferingHistory(
         })),
       };
     }
-    const { rows } = await client.query<Stock>(stockSql(schema), args);
+    const { rows } = await client.query<Stock>(
+      stockSql(schema, !!query.latestBefore),
+      args,
+    );
     const conflicts = rows
       .flatMap((row) => (row.disputed_key ? [row.disputed_key] : []))
       .sort();
@@ -414,12 +426,13 @@ export async function readOfferingHistory(
           row.grade &&
           !row.inferred
         ) {
-          group.summary = summarizeGrades(
+          const summary = summarizeGrades(
             row.term,
             row.grade,
             row.bins,
             row.total,
           );
+          if (summary) (group.summaries ??= []).push(summary);
         }
       }
     }
@@ -452,7 +465,7 @@ export async function readOfferingHistory(
           code,
           data.get(code)?.entries ?? [],
           rows.filter((r) => r.code === code),
-          data.get(code)?.summary,
+          data.get(code)?.summaries,
         ),
       ),
     };
