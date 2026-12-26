@@ -242,9 +242,16 @@ test("30 credits and seven groups can fit the first application cycle without a 
   assert.equal(n.planned, 7);
   assert.equal(n.first, "1278");
   assert.equal(n.finish, "1302");
+  const copy = (locale) =>
+    relevantEntry(f, preview, locale)
+      .map((note) => note.detail)
+      .join(" ");
+  assert.match(copy("en"), /2027-02-01/);
   f.catalog.campus = "MNS";
   f.options.campuses = { 1272: "COL", 1278: "MNS", 1288: "COL" };
   assert.equal(nursingPath(f, preview).first, "1288");
+  assert.doesNotMatch(copy("en"), /2027-02-01|February 1, 2027/);
+  assert.doesNotMatch(copy("zh"), /2027-02-01|2027 年 2 月 1 日/);
 });
 test("a shorter horizon cannot retain a future EXP start and internal changes cannot use freshman admission", () => {
   const f = sample("BIOMSCI-BS", ["TEST 1010"]);

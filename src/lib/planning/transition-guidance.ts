@@ -86,6 +86,9 @@ export function nursingPath(input: StudyInput, preview: StudyPlan) {
     first && first <= "1968" ? planningHorizon(first, 6, false).at(-1) : null;
   return {
     ...assessment,
+    // The published date belongs only to this entering class. A later
+    // transfer or an incomplete route cannot inherit a past application.
+    appliesToCycle: first === assessment.publishedIntake,
     first,
     finish,
     move,
@@ -190,17 +193,18 @@ export function transitionNotes(
         "。",
     );
     const when =
-      n.window === "closed"
+      n.appliesToCycle && n.window === "open"
         ? t(
-            "The AU27 application has closed. Check the next published cycle.",
-            "2027 秋申请已截止，等学院公布后续轮次。",
+            term(n.publishedIntake) +
+              " application deadline · " +
+              n.deadline +
+              ". ",
+            term(n.publishedIntake) + "申请截止 " + n.deadline + "。",
           )
-        : n.window === "open"
-          ? t(
-              "Apply by " + n.deadline + ". ",
-              "本轮申请截止 " + n.deadline + "。",
-            )
-          : "";
+        : t(
+            "Check the application dates for your intake. ",
+            "按目标入读年份查询申请日期。",
+          );
     const route = !n.move
       ? t(
           "Plan a move to Columbus before starting the BSN.",

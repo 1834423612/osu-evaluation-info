@@ -377,6 +377,7 @@ export function nursingEntry(input: StudyInput, picks: readonly Pick[] = []) {
     preHours,
     combinedGpa,
     window,
+    publishedIntake: cycle.term,
     deadline: cycle.end,
     earliestAutumn,
     admitted,

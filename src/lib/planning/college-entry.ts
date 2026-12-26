@@ -1,5 +1,5 @@
 import { programSteps } from "./transition-programs.ts";
-import { transitionNotes } from "./transition-guidance.ts";
+import { nursingPath, transitionNotes } from "./transition-guidance.ts";
 import {
   fisherEvidence,
   majorEvidence,
@@ -260,6 +260,23 @@ export function collegeEntry(
     ({ term }) => homeFor(input, term) !== "COL",
   );
   const notes = programEntry(p.college, p.code, regional);
+  if (p.code === "NURSING-BS") {
+    const cycle = nursingPath(input, preview);
+    const position = notes.findIndex((n) => n.id === "bsn");
+    if (
+      position !== -1 &&
+      !(cycle?.appliesToCycle && cycle.window === "open")
+    ) {
+      notes[position] = rule(
+        "bsn",
+        notes[position].source,
+        "Traditional BSN application",
+        "传统 BSN 申请条件",
+        "Check application and transcript dates for your intake. Review the age requirement, 3.2 combined GPA, 30 credits and seven prerequisite groups at C+ or above. Transfer courses must be direct equivalents.",
+        "按目标年份查看申请和成绩单截止日。请核对年龄要求、合并 GPA 3.2、30 学分及七类先修课每门至少 C+。转学分必须直接等效。",
+      );
+    }
+  }
   const schools = schoolEvidence(p.college);
   if (!notes.length && !schools.length) return [];
   const specific = ati ? [] : majorEvidence(p);

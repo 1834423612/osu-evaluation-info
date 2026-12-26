@@ -214,14 +214,11 @@ export function TransitionPreview({
             className="inline-flex min-h-10 w-fit items-center gap-1 font-semibold underline underline-offset-4"
           >
             {n
-              ? n.window === "open"
-                ? t("Apply by ", "本轮申请截止 ") + n.deadline
-                : n.window === "closed"
-                  ? t(
-                      "AU27 closed · check next cycle",
-                      "2027 秋已截止 · 查后续轮次",
-                    )
-                  : t("BSN prerequisites", "护理申请条件")
+              ? n.appliesToCycle && n.window === "open"
+                ? term(n.publishedIntake) +
+                  t(" · apply by ", " · 申请截止 ") +
+                  n.deadline
+                : t("Check BSN application dates", "查询护理申请时间")
               : t("Read OSU guidance", "查看学校说明")}
             <Iconify iconify="lucide:arrow-up-right" size={15} />
           </a>
