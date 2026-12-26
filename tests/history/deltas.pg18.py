@@ -164,7 +164,21 @@ def regional(legacy):
 
 def write_delivery(directory, rows):
     sums = []
-    for name, fields in HEADERS.items():
+    data = dict(rows)
+    data["bulletin/bulletin_sources"] = [
+        [2024, 8, "e" * 64, "https://registrar.osu.edu/media/synthetic/sample.pdf"]
+    ]
+    data["bulletin/bulletin_index"] = [
+        [2024, 4, 1, "Example", "0100.02H", "f" * 64],
+        [2024, 4, 1, "Example", "1100", "f" * 64],
+    ]
+    for name, fields in (
+        HEADERS
+        | {
+            "bulletin/bulletin_sources": "academic_start pdf_pages source_sha256 source_url",
+            "bulletin/bulletin_index": "academic_start pdf_page pdf_column subject_heading catalog evidence_hash",
+        }
+    ).items():
         path = directory / (name + ".csv")
         path.parent.mkdir(exist_ok=True, parents=True)
         with path.open("w", newline="", encoding="utf8") as stream:
@@ -172,7 +186,7 @@ def write_delivery(directory, rows):
             writer.writerow(
                 [field.replace("No_Grade", "No Grade") for field in fields.split()]
             )
-            writer.writerows(rows[name])
+            writer.writerows(data[name])
         sums.append(f"{sha256(path.read_bytes()).hexdigest()}  {name}.csv\n")
     manifest = "".join(sums).encode()
     (directory / "SHA256SUMS").write_bytes(manifest)
@@ -448,6 +462,34 @@ class Deltas(unittest.TestCase):
             ]
 
         before = self.snapshot()
+        for change in (
+            {"edition": "2012"},
+            {"sha256": "a" * 64},
+            {"locator": "page=5&column=1"},
+            {"evidenceHash": "2" * 64},
+            {"kind": "campus"},
+            {"schedule": [reviewed["schedule"][0] | {"row": "99999"}]},
+            {
+                "schedule": [
+                    reviewed["schedule"][0] | {"url": "https://lima.osu.edu/media/409"}
+                ]
+            },
+            {
+                "schedule": reviewed["schedule"]
+                + [reviewed["schedule"][0] | {"row": "9"}]
+            },
+            {"schedule": []},
+            {"locator": "page=0&column=1"},
+        ):
+            with self.subTest(change=change):
+                self.command(
+                    "apply",
+                    "links",
+                    delivery(),
+                    *flags(reviewed | change),
+                    fail="title provenance|missing schedule",
+                )
+                self.assertEqual(before, self.snapshot())
         self.command(
             "apply",
             "links",
@@ -540,6 +582,48 @@ class Deltas(unittest.TestCase):
             ).fetchone()
 
         self.addCleanup(activate, True)
+        # Adding only a title may not depend on an identity in dispute, even
+        # when the historical section itself has no field-level changes.
+        fresh = delivery(fresh=True)
+        fresh["data/section"][1][1] = number
+        activate(False)
+        self.command("apply", "previously-clear", fresh)
+        activate(True)
+        artifact = self.work.parent / "contested.jsonl"
+        artifact.write_text(
+            json.dumps(
+                dict(
+                    campus="MNS",
+                    subject="EXAMPLE",
+                    catalog="1100",
+                    strm="1248",
+                    edition="2024",
+                    title="Example",
+                    reason="verified_title",
+                    status="enrich",
+                    kind="annual",
+                    sourceUrl="https://registrar.osu.edu/media/synthetic/sample.pdf",
+                    locator="page=4&column=1",
+                    sha256="e" * 64,
+                    evidenceHash="f" * 64,
+                    schedule=[dict(sha256=SCHEDULE[3], row="7", url=SCHEDULE[2])],
+                )
+            )
+            + "\n"
+        )
+        self.command(
+            "apply",
+            "contested",
+            fresh,
+            "--titles",
+            str(artifact),
+            "--titles-sha256",
+            sha256(artifact.read_bytes()).hexdigest(),
+            fail="missing schedule|disputed",
+        )
+        activate(False)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM title").fetchone()[0], 0)
+        self.command("rollback", "previously-clear")
         for initially_disputed in (True, False):
             with self.subTest(initially_disputed=initially_disputed):
                 activate(initially_disputed)

@@ -136,17 +136,21 @@ def connect(args, schema):
         raise
 
 
-def titles(db, schema, args):
+def titles(db, schema, args, root):
+    from bulletin_proof import TitleProof
     from psycopg.types.json import Jsonb
 
     if not args.titles:
         return 0
+    if args.titles.stat().st_size > 16777216:
+        raise ValueError("unreviewed title artifact")
     data = args.titles.read_bytes()
     if len(data) > 16777216 or hashlib.sha256(data).hexdigest() != args.titles_sha256:
         raise ValueError("unreviewed title artifact")
+    proof = TitleProof(root)
     db.execute(
         """CREATE TEMP TABLE additions(campus text,subject text,catalog text,strm int,
-      title text,url text,digest text,locator text,schedule_sha text,companion jsonb,
+      title text,url text,digest text,locator text,anchors jsonb,companion jsonb,
       PRIMARY KEY(campus,subject,catalog,strm)) ON COMMIT DROP"""
     )
     with db.cursor().copy("COPY additions FROM STDIN") as dest:
@@ -156,6 +160,8 @@ def titles(db, schema, args):
                 continue
             if (
                 r["reason"] != "verified_title"
+                or not r.get("schedule")
+                or not proof.matches(r)
                 or not (
                     re.fullmatch(
                         r"https://registrar\.osu\.edu/media/[\w-]+/[\w.-]+\.pdf",
@@ -195,17 +201,28 @@ def titles(db, schema, args):
                     r["sourceUrl"],
                     r["sha256"],
                     r["locator"],
-                    r["schedule"][0]["sha256"],
+                    Jsonb(r["schedule"]),
                     companion,
                 )
             )
     invalid, added = db.execute(
-        f"""SELECT count(*) FILTER(WHERE NOT EXISTS (
-        SELECT 1 FROM incoming_section s JOIN incoming_source d ON s.schedule_doc=d.doc
-        WHERE (s.campus,s.subject,s.catalog,s.strm,d.sha256)=(a.campus,a.subject,a.catalog,a.strm,a.schedule_sha))
+        f"""WITH verified AS (
+        SELECT s.campus,s.subject,s.catalog,s.strm,
+          jsonb_agg(jsonb_build_object('url',d.url,'sha256',d.sha256,'row',s.locator)) anchors,
+          bool_or(l.decision='identity_conflict' OR coalesce(old.disputed,false)) disputed
+        FROM incoming_section s JOIN incoming_source d ON s.schedule_doc=d.doc
+        JOIN links l ON (s.strm,s.class_number)=(l.strm,l.class_number)
+        LEFT JOIN {schema}.section old ON (s.strm,s.class_number)=(old.strm,old.class_number)
+        GROUP BY 1,2,3,4)
+        SELECT count(*) FILTER(WHERE v.anchors IS NULL OR
+        NOT (a.anchors @> v.anchors AND v.anchors @> a.anchors)
+        OR jsonb_array_length(v.anchors)<>jsonb_array_length(a.anchors)
+        OR (p.title IS NULL AND v.disputed)
         OR (p.title IS NOT NULL AND (p.title,p.url,p.digest,p.locator,p.companion)
         IS DISTINCT FROM (a.title,a.url,a.digest,a.locator,a.companion))),
-        count(*) FILTER (WHERE p.title IS NULL) FROM additions a LEFT JOIN {schema}.title p USING(campus,subject,catalog,strm)"""
+        count(*) FILTER (WHERE p.title IS NULL) FROM additions a
+        LEFT JOIN verified v USING(campus,subject,catalog,strm)
+        LEFT JOIN {schema}.title p USING(campus,subject,catalog,strm)"""
     ).fetchone()
     if invalid:
         raise ValueError("title conflict or missing schedule")
@@ -286,7 +303,7 @@ def execute(db, args, schema, root, manifest):
     stage(db, root, schema, legacy)
     links = reuse(db, schema)
     counts = compare(db, schema, args.approve_prior)
-    added = titles(db, schema, args)
+    added = titles(db, schema, args, root)
     title_artifact = args.titles_sha256 if args.titles else None
     metadata = dict(
         new_titles=added,
