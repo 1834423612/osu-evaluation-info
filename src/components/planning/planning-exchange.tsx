@@ -1,4 +1,5 @@
 "use client";
+import { useToolbarMenu } from "./planning-toolbar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import {
@@ -79,6 +80,7 @@ export function PlanningExchange({
   disabled: boolean;
   contextTerm?: string;
 }) {
+  const menu = useToolbarMenu();
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { reader } = usePlanningCatalog();
   const favoritesAccount = useSyncExternalStore(
@@ -498,8 +500,8 @@ export function PlanningExchange({
           className="hidden min-w-0 max-[600px]:block"
           data-mobile-planning-tools
         >
-          <DropdownMenu.Root modal>
-            <DropdownMenu.Trigger asChild>
+          <DropdownMenu.Root modal {...menu.root}>
+            <DropdownMenu.Trigger asChild {...menu.trigger}>
               <button
                 className="inline-flex min-h-8 cursor-pointer items-center gap-[5px] bg-transparent p-[5px_6px] text-meta text-foreground [border:0] [&_>_svg]:shrink-0"
                 disabled={disabled}

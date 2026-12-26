@@ -5,6 +5,8 @@ import {
   type PlanCourse,
 } from "./model.ts";
 import { scenarioPlan, editScenario } from "./scenarios.ts";
+import { clearActivePlan } from "./report-sources.ts";
+import { pruneAllocations } from "./snapshots.ts";
 import {
   courseCampus,
   placedCatalogEvidence,
@@ -21,7 +23,12 @@ export type TransferScope =
   | { kind: "all" | "schedule" }
   | { kind: "term"; term: string }
   | { kind: "year"; year: number };
-export type TransferRequest = { from: Owner; to: Owner; scope: TransferScope };
+export type TransferRequest = {
+  from: Owner;
+  to: Owner;
+  scope: TransferScope;
+  cleanup?: "keep" | "moved" | "all";
+};
 type Issue =
   | "campus"
   | "protected"
@@ -31,6 +38,7 @@ type Issue =
   | "sections"
   | "record";
 type Item = { term: string; course: string; issue?: Issue; at?: string };
+type Moved = Map<string, { term: string; sectionKey: string | null }>;
 type Schedule = Plan["schedule"];
 type Group = NonNullable<Schedule["groups"]>[number];
 const dated = /^(Autumn|Spring|Summer)20\d{2}$/;
@@ -84,6 +92,7 @@ function mergeSchedule(
   target: Plan,
   scope: TransferScope,
   items: Item[],
+  moved: Moved,
 ) {
   const result = structuredClone(target);
   const id = nextId(target);
@@ -297,7 +306,13 @@ function mergeSchedule(
           (selected[term] ??= {})[course] = choices;
         }
         if (c.kind === "course") remember(r, term);
-        items.push({ term, course });
+        const item = { term, course };
+        items.push(item);
+        if (c.id)
+          moved.set(c.id, {
+            term,
+            sectionKey: c.kind === "course" ? course : null,
+          });
         placed++;
       }
       if (group)
@@ -317,9 +332,52 @@ function mergeSchedule(
   return result;
 }
 
+// A transfer is one workspace write. Only rows accepted by the merge
+// contribute to cleanup. Legacy rows without IDs cannot be safely removed.
+function removeTransferred(plan: Plan, moved: Moved) {
+  const schedule = structuredClone(plan.schedule);
+  for (const { term, sectionKey } of moved.values()) {
+    const choices = schedule.sectionChoices?.[term];
+    if (choices && sectionKey) delete choices[sectionKey];
+  }
+  if (schedule.groups)
+    schedule.groups = schedule.groups
+      .filter(
+        (g) =>
+          g.kind !== "alternatives" || !g.courseIds.some((id) => moved.has(id)),
+      )
+      .map((g) => {
+        if (g.credits)
+          for (const id of Object.keys(g.credits))
+            if (moved.has(id)) delete g.credits[id];
+        return g;
+      });
+  return pruneAllocations({
+    ...plan,
+    schedule,
+    reviewed: false,
+    semesters: plan.semesters.map((s) => ({
+      ...s,
+      courses: s.courses.filter((c) => !c.id || !moved.has(c.id)),
+    })),
+  });
+}
+
+export function deletePlan(workspace: Plan, id: Owner): Plan {
+  if (id === null) return clearActivePlan(workspace);
+  if (!workspace.scenarios?.some((s) => s.id === id))
+    throw Error("plan_removed");
+  return planSchema.parse({
+    ...workspace,
+    scenarios: workspace.scenarios.filter((s) => s.id !== id),
+  });
+}
+
 export function previewTransfer(workspace: Plan, request: TransferRequest) {
-  const { from, to, scope } = request;
+  const { from, to, scope, cleanup = "keep" } = request;
   if (
+    !["keep", "moved", "all"].includes(cleanup) ||
+    (scope.kind === "all" && cleanup === "moved") ||
     from === to ||
     from === "" ||
     to === "" ||
@@ -335,10 +393,20 @@ export function previewTransfer(workspace: Plan, request: TransferRequest) {
   const source = scenarioPlan(before, from);
   const target = scenarioPlan(before, to);
   const items: Item[] = [];
+  const moved: Moved = new Map();
   const next =
-    scope.kind === "all" ? source : mergeSchedule(source, target, scope, items);
-  const after = editScenario(before, to, () => next);
-  return { before, after, request, items, changed: !same(before, after) };
+    scope.kind === "all"
+      ? source
+      : mergeSchedule(source, target, scope, items, moved);
+  let after = editScenario(before, to, () => next);
+  const changed =
+    !same(before, after) &&
+    (scope.kind === "all" || items.some((i) => !i.issue));
+  if (!changed) after = before;
+  else if (cleanup === "all") after = deletePlan(after, from);
+  else if (cleanup === "moved" && moved.size)
+    after = editScenario(after, from, (p) => removeTransferred(p, moved));
+  return { before, after, request, items, changed, movedCount: moved.size };
 }
 export type TransferPreview = ReturnType<typeof previewTransfer>;
 // Compare inside the shared mutation lock. A rebase of a whole-plan replacement

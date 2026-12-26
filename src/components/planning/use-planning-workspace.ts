@@ -14,6 +14,7 @@ import {
   type TransferPreview,
 } from "@/lib/planning/plan-transfer";
 import { reconcilePlans } from "@/lib/planning/reconcile";
+import { usePlanRecovery } from "./use-plan-recovery";
 
 /** Keep a local editing base so incoming sync never overwrites a newer draft. */
 export function usePlanningWorkspace(account: string | null) {
@@ -32,6 +33,9 @@ export function usePlanningWorkspace(account: string | null) {
     writing: false,
   });
   const flush = useRef<() => Promise<boolean>>(async () => false);
+  const recovery = usePlanRecovery(account, plan, commit);
+  const { record } = recovery;
+  const transferred = useRef<string | null>(null);
   useEffect(() => {
     const draft = {
       plan: emptyPlan() as Plan | null,
@@ -53,7 +57,12 @@ export function usePlanningWorkspace(account: string | null) {
       try {
         while (JSON.stringify(draft.plan) !== JSON.stringify(draft.base)) {
           const sent = draft.plan;
-          const value = await savePlanningLocal(account, draft.base, sent);
+          const value = await savePlanningLocal(
+            account,
+            draft.base,
+            sent,
+            record,
+          );
           draft.plan = reconcilePlans(sent, draft.plan, value);
           draft.base = value;
           publish();
@@ -125,7 +134,7 @@ export function usePlanningWorkspace(account: string | null) {
       window.removeEventListener("online", retry);
       void flush.current();
     };
-  }, [account]);
+  }, [account, record]);
   function setPlan(value: Plan | ((previous: Plan) => Plan)) {
     const draft = editor.current;
     if (!draft.loaded) return;
@@ -136,29 +145,48 @@ export function usePlanningWorkspace(account: string | null) {
   }
   // Do not stage a replacement as a normal optimistic edit. It is safe to
   // display only after the preview still matches under the shared write lock.
-  async function transfer(preview: TransferPreview, undo = false) {
+  async function commit(
+    edit: (current: Plan | null) => Plan,
+    onCommit: (before: Plan | null, after: Plan | null) => void,
+  ) {
     const draft = editor.current;
     if (!draft.active || !draft.loaded || !(await flush.current()))
       throw Error("transfer_storage");
     try {
-      await updatePlanningLocal(account, (current) => {
-        if (
-          !draft.active ||
-          draft.writing ||
-          planningScope() !== account ||
-          JSON.stringify(draft.plan) !== JSON.stringify(current)
-        )
-          throw Error("transfer_stale");
-        if (account && planningState(account).conflict)
-          throw Error("transfer_conflict");
-        return confirmTransfer(preview, current, undo);
-      });
+      await updatePlanningLocal(
+        account,
+        (current) => {
+          if (
+            !draft.active ||
+            draft.writing ||
+            planningScope() !== account ||
+            JSON.stringify(draft.plan) !== JSON.stringify(current)
+          )
+            throw Error("transfer_stale");
+          if (account && planningState(account).conflict)
+            throw Error("transfer_conflict");
+          return edit(current);
+        },
+        onCommit,
+      );
     } catch (error) {
       if (draft.active) window.dispatchEvent(new Event(PLANNING_EVENT));
       throw error;
     }
   }
+  async function transfer(preview: TransferPreview, undo = false) {
+    await commit(
+      (current) => confirmTransfer(preview, current, undo),
+      (before, after) => {
+        if (undo) {
+          if (transferred.current) recovery.consume(transferred.current);
+          transferred.current = null;
+        } else transferred.current = record(before, after, true);
+      },
+    );
+  }
   return {
+    recovery,
     plan: loadedAccount === account ? plan : emptyPlan(),
     setPlan,
     ready: loadedAccount === account && ready,

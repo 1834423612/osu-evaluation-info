@@ -293,6 +293,137 @@ test("timetable transfer remaps selected and hidden alternatives together and ke
   assert.ok(!codes(result).some(([n]) => n === "2221"));
   assert.equal(result.allocations.length, 0);
   assert.equal(move(result, { kind: "term", term: autumn }).changed, false);
+  const moved = previewTransfer(base, {
+    from: "alt",
+    to: null,
+    scope: { kind: "term", term: autumn },
+    cleanup: "moved",
+  });
+  const remaining = scenarioPlan(moved.after, "alt");
+  assert.deepEqual(remaining.schedule.groups, []);
+  assert(
+    !remaining.semesters
+      .flatMap((s) => s.courses)
+      .some((c) => ids.includes(c.id)),
+  );
+  assert.deepEqual(confirmTransfer(moved, moved.after, true), base);
+});
+
+test("remove only rows actually added, retaining conflicts, reports, other terms and protected records", () => {
+  const base = setup(),
+    alt = base.scenarios[0].plan;
+  base.semesters[0].courses[0].number = "2221";
+  const expected = structuredClone(base);
+  const review = previewTransfer(base, {
+    from: "alt",
+    to: null,
+    scope: { kind: "year", year: 2026 },
+    cleanup: "moved",
+  });
+  const result = confirmTransfer(review, base);
+  const source = scenarioPlan(result, "alt");
+  assert.deepEqual(
+    codes(source)
+      .map(([n]) => n)
+      .sort(),
+    ["1151", "2221", "2321"],
+  );
+  assert.deepEqual(source.documents, alt.documents);
+  assert.equal(
+    source.schedule.sectionChoices?.[autumn]?.["CSE 1223"],
+    undefined,
+  );
+  assert.deepEqual(result.schedule.sectionChoices[autumn]["CSE 1223"], [
+    "55123",
+  ]);
+  assert.deepEqual(base, expected);
+  assert.deepEqual(confirmTransfer(review, result, true), base);
+});
+test("a moved placeholder named like a conflicting course leaves the original section choice in the source", () => {
+  const base = setup();
+  base.semesters[0].courses[0].number = "1223";
+  const source = base.scenarios[0].plan;
+  const term = source.semesters[0];
+  term.courses.push({
+    documentId: term.documentId,
+    id: "placeholder",
+    title: "CSE 1223",
+    subject: null,
+    number: null,
+    status: "planned",
+    kind: "placeholder",
+    page: null,
+    credits: null,
+  });
+  const review = previewTransfer(base, {
+    from: "alt",
+    to: null,
+    scope: { kind: "term", term: autumn },
+    cleanup: "moved",
+  });
+  assert.equal(review.movedCount, 1);
+  assert.deepEqual(
+    review.after.scenarios[0].plan.schedule.sectionChoices[autumn]["CSE 1223"],
+    ["55123"],
+  );
+});
+test("source removal is opt-in, requires a real transfer, and a cleared default keeps calendars and siblings", () => {
+  const base = setup();
+  for (const scope of [{ kind: "term", term: autumn }, { kind: "all" }]) {
+    const review = previewTransfer(base, {
+      from: "alt",
+      to: null,
+      scope,
+      cleanup: "all",
+    });
+    assert.deepEqual(
+      review.after.scenarios.map((x) => x.id),
+      ["other"],
+    );
+    assert.deepEqual(confirmTransfer(review, review.after, true), base);
+    assert.equal(move(base, scope).after.scenarios.length, 2);
+  }
+  const clear = previewTransfer(base, {
+    from: null,
+    to: "alt",
+    scope: { kind: "all" },
+    cleanup: "all",
+  });
+  assert.deepEqual(clear.after.documents, []);
+  assert.equal(clear.after.scenarios.length, 2);
+  assert.deepEqual(
+    clear.after.schedule.officialCalendarPresentation,
+    base.schedule.officialCalendarPresentation,
+  );
+  assert.deepEqual(clear.after.scenarios[0].plan.documents, base.documents);
+  const nothing = previewTransfer(base, {
+    from: "alt",
+    to: null,
+    scope: { kind: "term", term: "Spring2030" },
+    cleanup: "all",
+  });
+  assert.equal(nothing.changed, false);
+  assert.deepEqual(nothing.after, base);
+  assert.throws(
+    () =>
+      previewTransfer(base, {
+        from: "alt",
+        to: null,
+        scope: { kind: "all" },
+        cleanup: "moved",
+      }),
+    /transfer_invalid/,
+  );
+  assert.throws(
+    () =>
+      previewTransfer(base, {
+        from: "alt",
+        to: null,
+        scope: { kind: "schedule" },
+        cleanup: "unknown",
+      }),
+    /transfer_invalid/,
+  );
 });
 test("stale previews, same plan, invalid scope, missing source and removed destination all fail closed", () => {
   const base = setup(),
@@ -351,4 +482,226 @@ test("workspace selection survives a reload per account, while explicit destinat
   );
   rememberPlanChoice("acc", null, store);
   assert.equal(selected(""), null);
+});
+
+const recoveryLib = () => import("../../src/lib/planning/plan-recovery.ts");
+test("trash records only affected plans, restores deleted plans in order and never overwrites newer work", async () => {
+  const { recoveryRecord, restoreRecovery } = await recoveryLib();
+  const before = setup(),
+    after = structuredClone(before);
+  after.scenarios.shift();
+  const item = recoveryRecord(before, after, false, "a", 100);
+  assert.equal(item.kind, "plan");
+  assert.equal(item.parts.length, 1);
+  assert(!JSON.stringify(item).includes("doc-home"));
+  assert.deepEqual(restoreRecovery(after, item, 101), before);
+  const latest = structuredClone(after);
+  latest.scenarios[0].title = "Changed";
+  const restored = restoreRecovery(latest, item, 102);
+  assert.equal(restored.scenarios[1].title, "Changed");
+  assert.throws(() => restoreRecovery(restored, item, 102), /stale/);
+  const copy = restoreRecovery(restored, item, 103, () => ({
+    id: "copy",
+    title: "Recovered",
+  }));
+  assert.equal(copy.scenarios[2].title, "Recovered");
+  assert.deepEqual(copy.scenarios[2].plan, before.scenarios[0].plan);
+  assert.equal(recoveryRecord(after, latest, false, "b", 101), null);
+  const grouped = structuredClone(after);
+  grouped.schedule.groups = [
+    { id: "grp", kind: "alternatives", term: autumn, courseIds: [] },
+  ];
+  const truncated = recoveryRecord(grouped, after, false, "g", 100);
+  assert.deepEqual(restoreRecovery(after, truncated, 101), grouped);
+});
+test("closed transfers undo source and destination together or restore as copies on conflict", async () => {
+  const { recoveryRecord, restoreRecovery } = await recoveryLib();
+  const base = setup();
+  const { before, after } = previewTransfer(base, {
+    from: "alt",
+    to: null,
+    scope: { kind: "term", term: autumn },
+    cleanup: "all",
+  });
+  const item = recoveryRecord(before, after, true, "a", 100);
+  assert.equal(item.kind, "transfer");
+  assert.equal(item.parts.length, 2);
+  assert.deepEqual(restoreRecovery(after, item, 101), before);
+  const edited = structuredClone(after);
+  edited.semesters[0].courses[0].title = "Later work";
+  assert.throws(() => restoreRecovery(edited, item, 102), /stale/);
+  let i = 0;
+  const copy = restoreRecovery(edited, item, 103, () => ({
+    id: "copy" + ++i,
+    title: "Recovered " + i,
+  }));
+  assert.equal(copy.scenarios.length, 3);
+  assert.deepEqual(copy.semesters, edited.semesters);
+  assert.deepEqual(
+    copy.scenarios.find((s) => s.id === "copy1").plan.documents,
+    before.documents,
+  );
+  assert.deepEqual(
+    copy.scenarios.find((s) => s.id === "copy2").plan.documents,
+    before.scenarios[0].plan.documents,
+  );
+  assert.deepEqual(
+    copy.schedule.officialCalendarPresentation,
+    before.schedule.officialCalendarPresentation,
+  );
+});
+test("course, source, group, semester and year deletions are undoable, adding a plan is not a deletion", async () => {
+  const { recoveryRecord, restoreRecovery } = await recoveryLib();
+  const initial = setup();
+  assert.equal(recoveryRecord(emptyPlan(), initial, false, "none", 100), null);
+  for (const edit of [
+    (p) => p.semesters[0].courses.pop(),
+    (p) => p.schedule.terms.pop(),
+    (p) => (p.schedule.removedYears = { 2030: [] }),
+    (p) => p.scenarios[0].plan.semesters[1].courses.pop(),
+    (p) => p.semesters.pop(),
+  ]) {
+    const after = structuredClone(initial);
+    edit(after);
+    const item = recoveryRecord(initial, after, false, "a", 100);
+    assert(item);
+    assert.deepEqual(restoreRecovery(after, item, 101), initial);
+  }
+});
+test("page-only fallback keeps consecutive deletes independent, bounded, and expiring", async () => {
+  const {
+    temporaryRecoveries,
+    recoveryRecord,
+    restoreRecovery,
+    retentionMs,
+    recoveryLimit,
+  } = await recoveryLib();
+  const initial = setup(),
+    one = structuredClone(initial);
+  one.scenarios.pop();
+  const both = structuredClone(one);
+  both.scenarios.pop();
+  const a = recoveryRecord(initial, one, false, "first", 100);
+  const b = recoveryRecord(one, both, false, "second", 101);
+  let entries = temporaryRecoveries([], a, 100);
+  entries = temporaryRecoveries(entries, b, 101);
+  assert.deepEqual(
+    entries.map((i) => i.id),
+    ["second", "first"],
+  );
+  assert.deepEqual(
+    restoreRecovery(restoreRecovery(both, entries[0], 102), entries[1], 102),
+    initial,
+  );
+  assert.deepEqual(temporaryRecoveries(entries, undefined, 100 + retentionMs), [
+    b,
+  ]);
+  assert.deepEqual(
+    temporaryRecoveries(entries, undefined, 101 + retentionMs),
+    [],
+  );
+  for (let i = 0; i < recoveryLimit; i++)
+    entries = temporaryRecoveries(entries, { ...a, id: "n" + i }, 102);
+  assert.equal(entries.length, recoveryLimit);
+  assert.deepEqual(
+    entries.map((i) => i.id),
+    Array.from(
+      { length: recoveryLimit },
+      (_, i) => "n" + (recoveryLimit - i - 1),
+    ),
+  );
+
+  // Two large snapshots exceed the combined memory budget even below the item cap.
+  const heavy = structuredClone(a);
+  const plan = heavy.parts[0].before;
+  const term = plan.semesters[0];
+  const row = { ...term.courses[0], id: undefined, title: "A".repeat(390) };
+  plan.semesters = Array.from({ length: 40 }, () => ({
+    ...term,
+    courses: Array(80).fill(row),
+  }));
+  const latest = { ...heavy, id: "latest" };
+  assert.deepEqual(temporaryRecoveries([heavy], latest, 102), [latest]);
+});
+
+test("recycle bin expires items, isolates users, caps size and handles invalid storage", async () => {
+  const { recoveryRecord, restoreRecovery, recoveryStore, retentionMs } =
+    await recoveryLib();
+  const map = new Map();
+  const storage = {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => map.set(k, v),
+    removeItem: (k) => map.delete(k),
+  };
+  const before = setup(),
+    after = structuredClone(before);
+  after.scenarios.shift();
+  const bin = recoveryStore("a", storage);
+  const issued = bin.add(
+    recoveryRecord(before, after, false, "first", 100),
+    110,
+  );
+  assert.equal(
+    JSON.stringify(issued),
+    JSON.stringify(bin.read(110)),
+    "toast and persisted recovery point must be byte-identical",
+  );
+  let attempts = 0;
+  const limited = recoveryStore("a", {
+    ...storage,
+    setItem(k, v) {
+      attempts++;
+      if (JSON.parse(v).length > 1)
+        throw new DOMException("quota", "QuotaExceededError");
+      storage.setItem(k, v);
+    },
+  });
+  limited.add(recoveryRecord(before, after, false, "new", 102), 110);
+  assert.equal(attempts, 2);
+  assert.deepEqual(
+    bin.read(110).map((r) => r.id),
+    ["new"],
+  );
+  let blockedAttempts = 0;
+  const blocked = recoveryStore("a", {
+    ...storage,
+    setItem() {
+      blockedAttempts++;
+      throw Error("denied");
+    },
+  });
+  assert.throws(
+    () =>
+      blocked.add(recoveryRecord(before, after, false, "failure", 104), 110),
+    /denied/,
+  );
+  assert.equal(blockedAttempts, 1);
+  assert.deepEqual(
+    bin.read(110).map((r) => r.id),
+    ["new"],
+  );
+  for (let n = 0; n < 10; n++)
+    bin.add(recoveryRecord(before, after, false, "x" + n, 100 + n), 110);
+  assert.equal(bin.read(110).length, 8);
+  assert.equal(recoveryStore(null, storage).read(110).length, 0);
+  assert.equal(recoveryStore("b", storage).read(110).length, 0);
+  const newest = bin.read(110)[0];
+  assert.equal(newest.id, "x9");
+  assert.equal(bin.read(109 + retentionMs).length, 0);
+  assert.equal(bin.prune(109 + retentionMs).length, 0);
+  assert.equal(storage.getItem(bin.key), null);
+  assert.throws(
+    () => restoreRecovery(after, newest, 109 + retentionMs),
+    /expired/,
+  );
+  bin.add(newest, 110);
+  bin.remove(newest.id, 110);
+  assert.equal(bin.read(110).length, 0);
+  storage.setItem(bin.key, "[] malformed");
+  assert.deepEqual(bin.read(110), []);
+  storage.setItem(
+    bin.key,
+    JSON.stringify([{ ...newest, at: 120 }, { bad: true }]),
+  );
+  assert.deepEqual(bin.read(110), []);
 });

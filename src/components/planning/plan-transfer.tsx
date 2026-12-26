@@ -63,7 +63,7 @@ export function TransferButton({
       }
       onClick={() => onOpen(scope)}
     >
-      <Iconify iconify="lucide:copy" size={16} />
+      <Iconify iconify="lucide:arrow-right-left" size={16} />
       <span
         className={
           scope.kind === "year"
@@ -98,19 +98,24 @@ function Details({
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { items, request } = preview;
+  const deleting = request.cleanup === "all";
   const all = request.scope.kind === "all";
   const issues = {
-    record: t(
-      "Grades, registrations and other records stay in the source",
-      "成绩、注册与其他记录留在来源资料",
-    ),
+    record: deleting
+      ? t("Excluded from the destination", "不会合入目标资料")
+      : t(
+          "Grades, registrations and other records stay in the source",
+          "成绩、注册与其他记录留在来源资料",
+        ),
     protected: t("Kept existing records", "保留目标已有记录"),
     existing: t("Kept existing placements", "保留目标已有安排"),
     campus: t("Different or uncertain campus", "校区不同或未确定"),
-    group: t(
-      "Kept alternative group together in the source",
-      "整组备选保留在来源资料",
-    ),
+    group: deleting
+      ? t("Alternative group excluded", "备选组不会合入")
+      : t(
+          "Kept alternative group together in the source",
+          "整组备选保留在来源资料",
+        ),
     settings: t("Kept existing simulation preferences", "保留目标模拟设置"),
     sections: t("Kept existing sections", "保留目标已选班次"),
   };
@@ -202,6 +207,7 @@ export function PlanTransferDialog({
   workspace,
   initial,
   active,
+  temporary,
   commit,
   backup,
   onApplied,
@@ -211,6 +217,7 @@ export function PlanTransferDialog({
   workspace: Plan;
   initial: TransferScope;
   active: Owner;
+  temporary: boolean;
   commit: (preview: TransferPreview, undo?: boolean) => Promise<void>;
   backup: () => void;
   onApplied: (id: Owner) => void;
@@ -224,7 +231,9 @@ export function PlanTransferDialog({
     to: active === null ? (base.scenarios?.[0]?.id ?? null) : null,
     scope: initial,
   });
-  const { from, to, scope } = request;
+  const { from, to, scope, cleanup = "keep" } = request;
+  const [cleanupChecked, setCleanupChecked] = useState(false);
+  const destructive = cleanup !== "keep";
   const [checked, setChecked] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
@@ -278,6 +287,7 @@ export function PlanTransferDialog({
   );
   if (index < 0) index = scopes.push(scope) - 1;
   function change(next: TransferRequest) {
+    setCleanupChecked(false);
     setError("");
     setChecked(false);
     setRequest(next);
@@ -307,7 +317,7 @@ export function PlanTransferDialog({
       !preview?.changed ||
       stale ||
       running.current ||
-      (!saved && whole && !checked)
+      (!saved && ((whole && !checked) || (destructive && !cleanupChecked)))
     )
       return;
     setError("");
@@ -320,6 +330,7 @@ export function PlanTransferDialog({
       else setSaved(true);
     } catch (e) {
       setChecked(false);
+      setCleanupChecked(false);
       const code = e instanceof Error ? e.message : "";
       setError(
         code === "transfer_conflict"
@@ -353,10 +364,21 @@ export function PlanTransferDialog({
       title={label}
       description={
         saved
-          ? t("The source plan is unchanged.", "来源资料已保留。")
+          ? cleanup === "keep"
+            ? t("The source plan is unchanged.", "来源资料已保留。")
+            : cleanup === "moved"
+              ? t(
+                  "Transferred classes removed from the source.",
+                  "已从来源移除成功迁入的课程。",
+                )
+              : from === null
+                ? t("The main plan was cleared.", "已清空默认资料。")
+                : temporary
+                  ? t("Source plan deleted.", "来源资料已删除。")
+                  : t("Source moved to trash.", "来源资料已移至回收站。")
           : t(
-              "Copy to another plan. The original stays available.",
-              "复制到另一份资料，保留来源资料。",
+              "Choose what to move and what to keep.",
+              "选择要迁入的内容和来源保留方式。",
             )
       }
       closeLabel={close}
@@ -384,12 +406,24 @@ export function PlanTransferDialog({
                 {t("Transferred to ", "已迁移至 ")}
                 {title(to)}
               </strong>
-              <span className="text-meta">
-                {t(
-                  "You can undo here until the next edit.",
-                  "下次编辑前，可在此撤回。",
-                )}
-              </span>
+              {temporary ? (
+                <span
+                  data-transfer-temporary=""
+                  className="mt-1 block text-meta font-medium text-amber-950"
+                >
+                  {t(
+                    "Undo before refreshing or leaving this page. This recovery point could not be saved to your browser.",
+                    "恢复记录未能保存到本机。如需撤回，请在刷新前或离开此页前操作。",
+                  )}
+                </span>
+              ) : (
+                <span className="text-meta">
+                  {t(
+                    "Undo here or close to review the destination. Undo remains available from Trash.",
+                    "可在此撤回，也可关闭后查看结果并从回收站恢复。",
+                  )}
+                </span>
+              )}
             </div>
           </div>
         ) : (
@@ -456,7 +490,7 @@ export function PlanTransferDialog({
                 className="w-full"
                 disabled={working}
                 onValueChange={(i) =>
-                  change({ ...request, scope: scopes[Number(i)] })
+                  change({ from, to, scope: scopes[Number(i)] })
                 }
               >
                 {scopes.map((s, i) => (
@@ -495,7 +529,40 @@ export function PlanTransferDialog({
                 )}
               </div>
             )}
-            {whole && (
+            <label className="grid gap-1">
+              <span className="font-semibold">
+                {t("Source after transfer", "迁移后如何处理来源")}
+              </span>
+              <ChoiceSelect
+                className="w-full"
+                data-transfer-cleanup
+                aria-label={t("Source after transfer", "迁移后如何处理来源")}
+                value={cleanup}
+                disabled={working || stale}
+                onValueChange={(v) =>
+                  change({
+                    ...request,
+                    cleanup:
+                      v === "all" ? "all" : v === "moved" ? "moved" : "keep",
+                  })
+                }
+              >
+                <option value="keep">
+                  {t("Keep source unchanged", "保留来源资料")}
+                </option>
+                {!whole && (
+                  <option value="moved">
+                    {t("Remove transferred classes", "移除已迁移课程")}
+                  </option>
+                )}
+                <option value="all">
+                  {from === null
+                    ? t("Clear entire main plan", "清空整份默认资料")
+                    : t("Delete entire source plan", "删除整份来源资料")}
+                </option>
+              </ChoiceSelect>
+            </label>
+            {(whole || destructive) && (
               <div className="grid gap-2">
                 <Button
                   type="button"
@@ -508,22 +575,63 @@ export function PlanTransferDialog({
                   <Iconify iconify="lucide:download" size={16} />
                   {t("Back up all plans", "备份全部资料")}
                 </Button>
-                <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-amber-50 p-3 text-amber-950">
-                  <Checkbox
-                    className="mt-0.5"
-                    data-transfer-check
-                    checked={checked}
-                    disabled={working || stale}
-                    onCheckedChange={setChecked}
-                  />
-                  <span className="min-w-0 wrap-anywhere">
-                    {t(
-                      "Replace all saved contents of ",
-                      "我确认替换这份资料的全部已保存内容 · ",
-                    )}
-                    <strong>{title(to)}</strong>
-                  </span>
-                </label>
+                {whole && (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-amber-50 p-3 text-amber-950">
+                    <Checkbox
+                      className="mt-0.5"
+                      data-transfer-check
+                      checked={checked}
+                      disabled={working || stale}
+                      onCheckedChange={setChecked}
+                    />
+                    <span className="min-w-0 wrap-anywhere">
+                      {t(
+                        "Replace all saved contents of ",
+                        "我确认替换这份资料的全部已保存内容 · ",
+                      )}
+                      <strong>{title(to)}</strong>
+                    </span>
+                  </label>
+                )}
+                {destructive && (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-950">
+                    <Checkbox
+                      className="mt-0.5"
+                      data-cleanup-check
+                      checked={cleanupChecked}
+                      disabled={working || stale}
+                      onCheckedChange={setCleanupChecked}
+                    />
+                    <span className="grid min-w-0 gap-1 wrap-anywhere">
+                      <strong>
+                        {cleanup === "all"
+                          ? from === null
+                            ? t("Clear main plan", "确认清空默认资料")
+                            : t("Delete source", "确认删除来源资料")
+                          : t(
+                              "Remove " +
+                                (preview?.movedCount ?? 0) +
+                                " transferred classes",
+                              "确认移除 " +
+                                (preview?.movedCount ?? 0) +
+                                " 门已迁移课程",
+                            )}{" "}
+                        · {title(from)}
+                      </strong>
+                      <span className="text-meta">
+                        {cleanup === "all"
+                          ? t(
+                              "This also removes the source’s BDP, grades and any classes outside this transfer from synced devices.",
+                              "来源中的 BDP、成绩、未合入的课程及其他学期也会从同步设备移除。",
+                            )
+                          : t(
+                              "Keep skipped courses, records and rows without an ID. Remove assignments for moved courses.",
+                              "跳过项、成绩及无编号的记录保留，移除迁出课程及其在来源中的关联。",
+                            )}
+                      </span>
+                    </span>
+                  </label>
+                )}
               </div>
             )}
           </>
@@ -571,7 +679,8 @@ export function PlanTransferDialog({
               working ||
               stale ||
               !preview?.changed ||
-              (!saved && whole && !checked)
+              (!saved &&
+                ((whole && !checked) || (destructive && !cleanupChecked)))
             }
             onClick={apply}
           >
@@ -579,9 +688,11 @@ export function PlanTransferDialog({
               ? t("Saving…", "保存中…")
               : saved
                 ? t("Undo transfer", "撤回迁移")
-                : whole
-                  ? t("Confirm replacement", "确认替换")
-                  : t("Merge timetable", "合入课表")}
+                : destructive
+                  ? t("Transfer and remove", "迁移并移除")
+                  : whole
+                    ? t("Confirm replacement", "确认替换")
+                    : t("Merge timetable", "合入课表")}
           </Button>
         </div>
       </div>

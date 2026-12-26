@@ -132,7 +132,74 @@ try {
           .evaluate((el) => el.clientWidth >= 48),
         "The selected plan remains readable beside the compact toolbar",
       );
+    async function libraryAction(action) {
+      if (width < 600) await selected.click();
+      await page.locator("[data-plan-" + action + "]:visible").click();
+    }
+    const notice = page.locator("[data-plan-undo]");
+    const closeToast = async () => {
+      await notice.locator("[data-recovery-dismiss]").click();
+      await notice.waitFor({ state: "hidden" });
+    };
     await capture("toolbar");
+    await libraryAction("delete");
+    await notice.waitFor();
+    assert.equal((await read()).scenarios.length, 1);
+    await capture("undo");
+    await notice.locator("[data-recovery-undo]").click();
+    await selected.waitFor();
+    assert.deepEqual(await read(), workspace);
+    await page.locator('[data-transfer-period="Autumn2026"]').click();
+    await option(dialog.locator('[data-transfer-plan="to"]'), "Another");
+    const cleanup = dialog.locator("[data-transfer-cleanup]");
+    await option(
+      cleanup,
+      locale === "en" ? "Remove transferred classes" : "移除已迁移课程",
+    );
+    assert.ok(await confirm.isDisabled());
+    await dialog.locator("[data-cleanup-check]").click();
+    await confirm.click();
+    await saved.waitFor();
+    assert.deepEqual(codes((await read()).scenarios[0].plan), ["2111", "2221"]);
+    await page.keyboard.press("Escape");
+    await notice.waitFor();
+    await notice.locator("[data-recovery-undo]").click();
+    await selected.waitFor();
+    assert.deepEqual(await read(), workspace);
+    await page.locator('[data-transfer-period="Autumn2026"]').click();
+    await option(dialog.locator('[data-transfer-plan="to"]'), "Another");
+    await option(
+      cleanup,
+      locale === "en" ? "Delete entire source plan" : "删除整份来源资料",
+    );
+    assert.ok(await confirm.isDisabled());
+    await capture("cleanup");
+    await dialog.locator("[data-cleanup-check]").click();
+    await confirm.click();
+    await saved.waitFor();
+    await page.keyboard.press("Escape");
+    await closeToast();
+    const moved = await read();
+    assert.deepEqual(
+      moved.scenarios.map((s) => s.id),
+      ["other"],
+    );
+    assert.deepEqual(codes(moved.scenarios[0].plan), ["1223"]);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    if (width < 600)
+      await page
+        .locator("[data-plan-library] [aria-label]:visible")
+        .filter({ hasText: "Another" })
+        .first()
+        .click();
+    await page.locator("[data-plan-trash]:visible").click();
+    const recycle = page.locator("[data-plan-recovery]");
+    await recycle.locator("[data-recovery-restore]").waitFor();
+    await capture("trash");
+    await recycle.locator("[data-recovery-restore]").click();
+    await selected.waitFor();
+    assert.deepEqual(await read(), workspace);
+    await notice.waitFor({ state: "hidden" });
     await open.focus();
     await page.keyboard.press("Enter");
     await dialog.locator("[data-transfer-conflicts]").waitFor();
@@ -242,6 +309,144 @@ try {
     await stale.waitFor();
     assert.ok(await confirm.isDisabled());
     assert.deepEqual(await read(), newest);
+    // An unrelated rename makes the old confirmation stale. A later change
+    // in the destination itself must prevent destructive restoration too.
+    const later = structuredClone(newest);
+    later.semesters[0].courses[0].title = "Newer title";
+    await page.evaluate(
+      ({ key, data }) => {
+        localStorage.setItem(key, data);
+        window.dispatchEvent(
+          new StorageEvent("storage", {
+            key,
+            newValue: data,
+            storageArea: localStorage,
+          }),
+        );
+      },
+      { key: PLAN_STORAGE_KEY, data: JSON.stringify(later) },
+    );
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await notice
+      .getByRole("button", {
+        name: locale === "en" ? "Trash" : "回收站",
+        exact: true,
+      })
+      .click();
+    const recoverCopy = recycle.getByRole("button", {
+      name: locale === "en" ? "Restore as copy" : "恢复为副本",
+      exact: true,
+    });
+    await recoverCopy.first().waitFor();
+    await capture("recover-copy");
+    await recoverCopy.first().click();
+    await recycle.waitFor({ state: "hidden" });
+    const copied = await read();
+    assert.equal(copied.scenarios.length, 3);
+    assert.deepEqual(copied.semesters, later.semesters);
+    assert.deepEqual(copied.scenarios[2].plan.documents, year.documents);
+    assert.equal(copied.scenarios[1].title, "Edited again");
+    if (width === 1280) {
+      await page.evaluate(() => {
+        const original = Storage.prototype.setItem;
+        window.restoreRecoveryStorage = () => {
+          Storage.prototype.setItem = original;
+        };
+        Storage.prototype.setItem = function (k, v) {
+          if (k.startsWith("course-atlas:planning-recovery:")) {
+            throw new DOMException("Quota full", "QuotaExceededError");
+          }
+          return original.call(this, k, v);
+        };
+      });
+      await libraryAction("delete");
+      await notice
+        .getByText(locale === "en" ? "This page only" : "仅当前页面可撤回", {
+          exact: true,
+        })
+        .waitFor();
+      // Keep the recovery journal blocked for two consecutive deletes.
+      const choosePlan = async (id) => {
+        await page
+          .locator('[data-plan-library] [role="combobox"]:visible')
+          .click();
+        await page.locator('[data-choice-value="' + id + '"]').click();
+      };
+      await closeToast();
+      await choosePlan("alt");
+      await selected.waitFor();
+      await libraryAction("delete");
+      await notice.waitFor();
+      assert.deepEqual(
+        (await read()).scenarios.map((s) => s.id),
+        ["other"],
+      );
+      await closeToast();
+      await libraryAction("trash");
+      const transient = recycle.locator("[data-temporary-recovery]");
+      await transient.nth(1).waitFor();
+      assert.equal(await transient.count(), 2);
+      await capture("temporary-pair");
+      await transient.first().locator("[data-recovery-restore]").click();
+      await recycle.waitFor({ state: "hidden" });
+      await selected.waitFor();
+      assert.deepEqual(await read(), later);
+
+      // A subsequent destructive transfer must warn before closing the drawer.
+      await page.locator('[data-transfer-period="Autumn2026"]').click();
+      await option(dialog.locator('[data-transfer-plan="to"]'), "Edited again");
+      await option(
+        cleanup,
+        locale === "en" ? "Delete entire source plan" : "删除整份来源资料",
+      );
+      await dialog.locator("[data-cleanup-check]").click();
+      await confirm.click();
+      await saved.locator("[data-transfer-temporary]").waitFor();
+      assert.match(await saved.innerText(), /before refreshing|刷新前/);
+      await capture("temporary-transfer");
+      await confirm.click();
+      await dialog.waitFor({ state: "hidden" });
+      await selected.waitFor();
+      assert.deepEqual(await read(), later);
+      await libraryAction("trash");
+      await transient.waitFor();
+      assert.equal(await transient.count(), 1);
+      await transient.locator("[data-recovery-restore]").click();
+      await recycle.waitFor({ state: "hidden" });
+      assert.deepEqual(await read(), copied);
+      await libraryAction("delete");
+      await notice.waitFor();
+      await page.evaluate(() => window.restoreRecoveryStorage());
+      await notice.locator("[data-recovery-undo]").click();
+      await notice.waitFor({ state: "hidden" });
+      assert.deepEqual(await read(), copied);
+      await libraryAction("delete");
+      await notice.waitFor();
+      if (locale === "en") {
+        await page.mouse.move(0, 0);
+        await notice.waitFor({ state: "hidden", timeout: 20000 });
+      } else await closeToast();
+      await libraryAction("trash");
+      const erase = recycle.getByRole("button", {
+        name: locale === "en" ? "Delete forever" : "永久删除",
+        exact: true,
+      });
+      await erase.first().click();
+      await recycle
+        .getByRole("button", {
+          name: locale === "en" ? "Confirm deletion" : "确认永久删除",
+          exact: true,
+        })
+        .click();
+      await recycle
+        .getByText(locale === "en" ? "Plan deleted" : "资料已删除", {
+          exact: false,
+        })
+        .waitFor({ state: "hidden" });
+      assert.deepEqual((await read()).semesters, later.semesters);
+      assert.equal((await read()).scenarios.length, 2);
+    }
     assert.deepEqual(errors, []);
     await context.close();
     console.log("transfer", locale, width, "passed");

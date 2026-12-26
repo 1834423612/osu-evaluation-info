@@ -99,9 +99,12 @@ export async function savePlanningLocal(
   account: string | null,
   base: Plan | null,
   plan: Plan | null,
+  onCommit?: (before: Plan | null, after: Plan | null) => void,
 ) {
-  return updatePlanningLocal(account, (current) =>
-    reconcilePlans(base, plan, current),
+  return updatePlanningLocal(
+    account,
+    (current) => reconcilePlans(base, plan, current),
+    onCommit,
   );
 }
 
@@ -109,12 +112,20 @@ export async function savePlanningLocal(
 export async function updatePlanningLocal(
   account: string | null,
   update: (current: Plan | null) => Plan | null,
+  onCommit?: (before: Plan | null, after: Plan | null) => void,
 ) {
   const result = await withSavedMutation(() => {
     if (account) assertAuthenticatedAccount(account);
     const current = planningState(account);
     const next = { ...current, plan: update(current.plan) };
     commit(account, next);
+    // The optional local recovery journal uses this same synchronous lock.
+    // A journal failure must never report a committed plan as unsaved.
+    try {
+      onCommit?.(current.plan, next.plan);
+    } catch {
+      /* Already committed. */
+    }
     return next.plan;
   });
   notify();
