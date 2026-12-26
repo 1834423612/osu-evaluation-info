@@ -20,7 +20,14 @@ import {
 import type { Plan } from "@/lib/planning/model";
 import type { SaveStudyPlan } from "@/lib/planning/study-session";
 import { projectReference, sameReference } from "@/lib/planning/reference-plan";
-import { suggestedVersion } from "@/lib/planning/study-settings";
+import {
+  programPins,
+  directoryVersions,
+  rememberDirectoryVersion,
+  versionForDirectory,
+  pinRank,
+} from "@/lib/planning/program-directory";
+import { ProgramResult, categoryLabel } from "./program-result";
 import { ReferenceRules } from "./reference-rules";
 import dynamic from "next/dynamic";
 const StudyBuilder = dynamic(
@@ -33,7 +40,6 @@ type Props = {
   locale: Locale;
   plan: Plan;
   selection: ProgramChoice | null;
-  initialQuery?: string;
   choose: (c: ProgramChoice | null) => void;
   examples: (programId: number) => void;
   attach: (p: Plan) => void;
@@ -84,7 +90,11 @@ export function ReferenceBrowser(props: Props) {
   const { data: index, retry } = useResource<ReferenceIndex>(
     referenceUrl({ view: "index" }),
   );
-  const [q, setQ] = useState(props.initialQuery ?? "");
+  const [q, setQ] = useState("");
+  const [versions, setVersions] = useState(() =>
+    directoryVersions(props.scope),
+  );
+  const recent = versions[0]?.[0];
   const deferred = useDeferredValue(q.trim());
   const query = normalizeLocalSearchText(deferred);
   const [category, changeCategory] = useState("");
@@ -95,13 +105,8 @@ export function ReferenceBrowser(props: Props) {
   const head = useRef<HTMLHeadingElement>(null);
   const lastSelection = useRef<number | null>(null);
   const tracked = useMemo(
-    () =>
-      new Set(
-        plan.programs.flatMap((p) =>
-          p.reference ? [p.reference.programId] : [],
-        ),
-      ),
-    [plan.programs],
+    () => programPins(index?.programs ?? [], plan),
+    [index, plan],
   );
   const programs = useMemo(
     () =>
@@ -111,6 +116,7 @@ export function ReferenceBrowser(props: Props) {
         p.code,
         String(p.id),
         p.category,
+        categoryLabel(p.category),
         p.categoryZh,
         p.degree ?? "",
         p.college,
@@ -133,18 +139,33 @@ export function ReferenceBrowser(props: Props) {
         )
         .sort(
           (a, b) =>
-            Number(tracked.has(b.id)) - Number(tracked.has(a.id)) ||
+            pinRank(tracked.get(b.id)) - pinRank(tracked.get(a.id)) ||
+            Number(b.id === recent) - Number(a.id === recent) ||
             Number(b.code === deferred.toUpperCase()) -
               Number(a.code === deferred.toUpperCase()) ||
             Number(normalizeLocalSearchText(b.title) === query) -
               Number(normalizeLocalSearchText(a.title) === query),
         ),
-    [programs, deferred, query, category, college, inPlan, available, tracked],
+    [
+      programs,
+      deferred,
+      query,
+      category,
+      college,
+      inPlan,
+      available,
+      tracked,
+      recent,
+    ],
   );
+  function remember(c: ProgramChoice | null) {
+    if (c) setVersions(rememberDirectoryVersion(props.scope, c.id, c.version));
+    choose(c);
+  }
   function select(p: RefProgram) {
-    const version = suggestedVersion(p, plan.programs);
+    const version = versionForDirectory(p, plan, versions, props.jumpToBuilder);
     lastSelection.current = p.id;
-    choose({ id: p.id, version: version.id });
+    remember({ id: p.id, version: version.id });
     requestAnimationFrame(() => head.current?.focus());
   }
   function back() {
@@ -203,9 +224,12 @@ export function ReferenceBrowser(props: Props) {
           <ProgramDetail
             key={program.id + ":" + props.jumpToBuilder}
             {...props}
+            choose={remember}
             program={program}
             version={
-              selection.version || suggestedVersion(program, plan.programs).id
+              selection.version ||
+              versionForDirectory(program, plan, versions, props.jumpToBuilder)
+                .id
             }
             back={back}
           />
@@ -222,14 +246,20 @@ export function ReferenceBrowser(props: Props) {
         )
       ) : (
         <>
-          <div className="grid min-w-0 gap-2 rounded-lg border border-border bg-card p-3 @min-[620px]/ref:grid-cols-2 @min-[960px]/ref:grid-cols-[minmax(200px,1.7fr)_minmax(158px,1fr)_minmax(160px,1.15fr)]">
-            <label className="grid min-w-0 gap-1 text-meta font-medium text-muted-foreground @min-[620px]/ref:col-span-2 @min-[960px]/ref:col-span-1">
-              {t("Program, code or version", "项目名称、代码或版本")}
+          <div
+            role="search"
+            aria-label={t("Filter programs", "筛选专业与项目")}
+            className="grid min-w-0 grid-cols-2 items-center gap-2 rounded-xl border border-[#b5cec7] bg-[#edf6f2] p-2.5 @min-[840px]/ref:grid-cols-[minmax(230px,1.7fr)_minmax(160px,0.8fr)_minmax(165px,1fr)] @min-[840px]/ref:p-3"
+          >
+            <label className="col-span-2 grid min-w-0 gap-1 text-meta font-semibold text-[#21564e] @min-[840px]/ref:col-span-1">
+              <span className="sr-only">
+                {t("Program, code or version", "项目名称、代码或版本")}
+              </span>
               <span className="relative block min-w-0">
                 <Iconify
                   iconify="lucide:search"
-                  size={17}
-                  className="pointer-events-none absolute inset-s-3 top-1/2 z-10 -translate-y-1/2"
+                  size={19}
+                  className="pointer-events-none absolute inset-s-3.5 top-1/2 z-10 -translate-y-1/2"
                 />
                 <SearchField
                   appearance="field"
@@ -239,15 +269,15 @@ export function ReferenceBrowser(props: Props) {
                     changeLimit(24);
                   }}
                   placeholder="Information Systems, INFOSYS-BS, AU2022"
-                  className="h-11 w-full min-w-0 ps-10 text-control text-foreground max-sm:ps-10"
+                  className="h-12 w-full min-w-0 rounded-lg border-[#90b6ac] bg-card ps-11 text-control font-medium text-foreground placeholder:font-normal focus-visible:ring-[#397666]/25 max-sm:ps-11"
                 />
               </span>
             </label>
             <label className="grid min-w-0 gap-1 text-meta font-medium text-muted-foreground">
-              {t("Program type", "项目类型")}
+              <span className="sr-only">{t("Program type", "项目类型")}</span>
               <ChoiceSelect
                 aria-label={t("Program type", "项目类型")}
-                className="h-11 w-full min-w-0 justify-between text-foreground"
+                className="min-h-12 w-full min-w-0 justify-between rounded-lg border-[#bdd4cc] bg-card text-control text-foreground"
                 value={category}
                 onValueChange={(v) => {
                   changeCategory(v);
@@ -263,16 +293,16 @@ export function ReferenceBrowser(props: Props) {
                   .sort()
                   .map(([k, zh]) => (
                     <option key={k} value={k}>
-                      {t(k, zh)}
+                      {t(categoryLabel(k), zh)}
                     </option>
                   ))}
               </ChoiceSelect>
             </label>
             <label className="grid min-w-0 gap-1 text-meta font-medium text-muted-foreground">
-              {t("College", "学院")}
+              <span className="sr-only">{t("College", "学院")}</span>
               <ChoiceSelect
                 aria-label={t("College", "学院")}
-                className="h-11 w-full min-w-0 justify-between text-foreground"
+                className="min-h-12 w-full min-w-0 justify-between rounded-lg border-[#bdd4cc] bg-card text-control text-foreground"
                 value={college}
                 onValueChange={(v) => {
                   changeCollege(v);
@@ -327,7 +357,10 @@ export function ReferenceBrowser(props: Props) {
               </Button>
             )}
           </div>
-          <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+          <div
+            data-program-results=""
+            className="grid min-w-0 gap-2 @min-[800px]/ref:grid-cols-2 @min-[800px]/ref:gap-3"
+          >
             {!rows.length && (
               <p className="m-0 p-5 text-control">
                 {t(
@@ -337,51 +370,14 @@ export function ReferenceBrowser(props: Props) {
               </p>
             )}
             {rows.slice(0, limit).map((p) => (
-              <button
+              <ProgramResult
                 key={p.id}
-                id={"ref-program-" + p.id}
-                type="button"
-                onClick={() => select(p)}
-                className="group grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-3 text-start hover:bg-[var(--subtle-surface)] @min-[740px]/ref:grid-cols-[minmax(0,1fr)_minmax(8rem,0.45fr)_minmax(7rem,0.38fr)_auto] @min-[740px]/ref:px-4"
-              >
-                <span className="grid min-w-0 gap-1">
-                  <strong className="text-control font-semibold wrap-anywhere group-hover:text-primary">
-                    {p.title}
-                  </strong>
-                  <span className="text-meta wrap-anywhere text-muted-foreground">
-                    {[p.code, p.degree ?? p.career].filter(Boolean).join(" · ")}
-                  </span>
-                </span>
-                <span className="min-w-0 text-meta wrap-anywhere text-muted-foreground max-[460px]:leading-relaxed">
-                  {t(p.category, p.categoryZh)} · {p.college || p.career}
-                </span>
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-meta text-muted-foreground">
-                  {tracked.has(p.id) && (
-                    <span className="font-medium text-[var(--positive)]">
-                      {t("Added", "已加入")}
-                    </span>
-                  )}
-                  {p.hold ? (
-                    <span className="font-medium text-amber-800">
-                      {t("On hold", "暂缓")}
-                    </span>
-                  ) : (
-                    <span>
-                      {t("Versions", "版本")} {p.versions.length}
-                    </span>
-                  )}
-                  {p.examples > 0 && (
-                    <span>
-                      {t("Examples", "示例")} {p.examples}
-                    </span>
-                  )}
-                </span>
-                <Iconify
-                  iconify="lucide:chevron-right"
-                  size={17}
-                  className="col-start-2 row-start-1 row-end-4 text-muted-foreground group-hover:text-primary @min-[740px]/ref:col-start-auto @min-[740px]/ref:row-auto"
-                />
-              </button>
+                program={p}
+                locale={locale}
+                recent={p.id === recent}
+                pin={tracked.get(p.id)}
+                onSelect={select}
+              />
             ))}
           </div>
           {rows.length > limit && (
@@ -465,7 +461,7 @@ function ProgramDetail(
       <header className="grid min-w-0 gap-4 rounded-t-lg border border-border bg-[#eaf3f0] p-3 @min-[640px]/ref:p-5 @min-[880px]/ref:grid-cols-[minmax(0,1fr)_minmax(230px,0.45fr)]">
         <div className="min-w-0">
           <div className="text-meta font-medium wrap-anywhere text-[#316653]">
-            {[p.college, t(p.category, p.categoryZh), p.code]
+            {[p.college, t(categoryLabel(p.category), p.categoryZh), p.code]
               .filter(Boolean)
               .join(" · ")}
           </div>

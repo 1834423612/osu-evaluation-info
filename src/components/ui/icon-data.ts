@@ -472,6 +472,11 @@ export const coreIcons: Record<string, IconifyIcon> = {
     height: 24,
     body: '<g fill="none" stroke="currentColor" stroke-width="var(--icon-stroke-width,1.75)" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></g>',
   },
+  "lucide:pin": {
+    width: 24,
+    height: 24,
+    body: '<g fill="none" stroke="currentColor" stroke-width="var(--icon-stroke-width,1.75)" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M5 17h14v-2a2 2 0 0 0-1.25-1.85l-.9-.36A3 3 0 0 1 15 10V6a2 2 0 0 0 0-4H9a2 2 0 0 0 0 4v4a3 3 0 0 1-1.85 2.79l-.9.36A2 2 0 0 0 5 15z"></path></g>',
+  },
   "lucide:map-pin": {
     width: 24,
     height: 24,

@@ -4,6 +4,7 @@ import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { createElement } from "react";
+import { preferenceOptions } from "../../src/lib/planning/study-subjects.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
@@ -246,9 +247,17 @@ test("study preferences show bilingual shortcuts and removable choices with an a
       const [browse] = find(tree, "data-study-browse", role);
       assert.ok(browse);
       assert.equal(browse.attribs["aria-haspopup"], "dialog");
-      assert.match(
+      const direct = browse.parent.children
+        .map((node) => node.attribs?.["data-study-quick"])
+        .filter(Boolean);
+      assert.ok(direct.length);
+      const alreadyVisible = new Set(["MATH", "PSYCH", ...direct]);
+      const more = preferenceOptions("", [], true).filter(
+        (s) => !alreadyVisible.has(s),
+      ).length;
+      assert.equal(
         words(browse),
-        locale === "en" ? /Browse all \d+/ : /全部 \d+ 个学科/,
+        locale === "en" ? more + " more subjects" : more + " 更多学科",
       );
     }
     assert.equal(find(tree, "data-study-chip", "MATH").length, 1);
