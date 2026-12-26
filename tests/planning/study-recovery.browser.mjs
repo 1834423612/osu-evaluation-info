@@ -138,9 +138,7 @@ try {
       },
     );
     await button(t("Balance semesters", "多学期排课")).click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill("INFOSYS-BS");
+    await page.locator("[data-program-search]").fill("INFOSYS-BS");
     await page.locator("#ref-program-918").click();
     await preview.waitFor();
     assert.match(await campus.innerText(), /Columbus|哥伦布/);
@@ -412,9 +410,7 @@ try {
       );
       await page.reload({ waitUntil: "domcontentloaded" });
       await button("Balance semesters").click();
-      await page
-        .getByPlaceholder(/Information Systems, INFOSYS/)
-        .fill("INFOSYS-BS");
+      await page.locator("[data-program-search]").fill("INFOSYS-BS");
       await page.locator("#ref-program-918").click();
       await preview.waitFor();
       const choose = async (name, value) => {

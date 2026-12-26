@@ -70,9 +70,7 @@ await runHistoryScreens(
       timeout: 60000,
     });
     await button(t("Balance semesters", "多学期排课")).click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill("INFOSYS-BS");
+    await page.locator("[data-program-search]").fill("INFOSYS-BS");
     await page.locator("#ref-program-918").click();
     await page
       .getByRole("checkbox", {

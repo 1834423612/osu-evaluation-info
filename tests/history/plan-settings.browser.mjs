@@ -14,9 +14,7 @@ await runHistoryScreens(
         exact: true,
       })
       .click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill("INFOSYS-BS");
+    await page.locator("[data-program-search]").fill("INFOSYS-BS");
     await page.locator("#ref-program-918").click();
     const route = page.locator("[data-study-itinerary]");
     const routeTerms = () =>

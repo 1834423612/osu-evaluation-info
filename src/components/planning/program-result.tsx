@@ -2,6 +2,7 @@ import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import type { ProgramPin } from "@/lib/planning/program-directory";
 import type { RefProgram } from "@/lib/planning/reference-model";
+import { routeAlias } from "./exploration-hub";
 
 const types: Record<string, [string, string, string]> = {
   major: ["Major", "lucide:graduation-cap", "bg-[#e1f2ec] text-[#15594e]"],
@@ -105,7 +106,7 @@ export function ProgramResult({
         )}
       </span>
       <strong className="text-card-title font-semibold wrap-anywhere group-hover:text-[#165c59]">
-        {p.title}
+        {routeAlias(p.code, locale) || p.title}
       </strong>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta wrap-anywhere text-muted-foreground">
         <span className="me-auto">

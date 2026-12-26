@@ -139,7 +139,7 @@ try {
         exact: true,
       })
       .click();
-    const directory = page.getByPlaceholder(/Information Systems, INFOSYS/);
+    const directory = page.locator("[data-program-search]");
     await directory.waitFor();
     assert.equal(await directory.inputValue(), "");
     await page.locator("[data-program-results] button").first().waitFor();
@@ -166,8 +166,8 @@ try {
     const limit = page.getByRole("spinbutton", {
       name: /Credits per term, max|每学期学分上限/,
     });
-    const challenge = page.getByPlaceholder("MATH 1151, STAT");
-    const interests = page.getByPlaceholder("COMM, PSYCH");
+    const challenge = page.locator('[data-subject-search="challenge"]');
+    const interests = page.locator('[data-subject-search="interest"]');
     const recover = async (input, saveAs) => {
       const id = await input.getAttribute("id");
       assert.ok(id);

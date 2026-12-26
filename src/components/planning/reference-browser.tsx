@@ -28,6 +28,14 @@ import {
   pinRank,
 } from "@/lib/planning/program-directory";
 import { ProgramResult, categoryLabel } from "./program-result";
+import {
+  CurrentStage,
+  ExplorationHub,
+  programKeywords,
+  routeAlias,
+} from "./exploration-hub";
+import { transitionBlock } from "@/lib/planning/transition-policy";
+import { programStage } from "@/lib/planning/program-stage";
 import { ReferenceRules } from "./reference-rules";
 import dynamic from "next/dynamic";
 const StudyBuilder = dynamic(
@@ -121,6 +129,7 @@ export function ReferenceBrowser(props: Props) {
         p.degree ?? "",
         p.college,
         p.career,
+        ...programKeywords(p),
         ...p.campuses,
         ...p.versions.map((v) => v.label),
       ]),
@@ -225,6 +234,8 @@ export function ReferenceBrowser(props: Props) {
             key={program.id + ":" + props.jumpToBuilder}
             {...props}
             choose={remember}
+            programs={index.programs}
+            select={select}
             program={program}
             version={
               selection.version ||
@@ -246,6 +257,12 @@ export function ReferenceBrowser(props: Props) {
         )
       ) : (
         <>
+          <CurrentStage
+            plan={plan}
+            programs={index.programs}
+            locale={locale}
+            select={select}
+          />
           <div
             role="search"
             aria-label={t("Filter programs", "筛选专业与项目")}
@@ -268,7 +285,12 @@ export function ReferenceBrowser(props: Props) {
                     setQ(value);
                     changeLimit(24);
                   }}
-                  placeholder="Information Systems, INFOSYS-BS, AU2022"
+                  data-program-search=""
+                  autoComplete="off"
+                  placeholder={t(
+                    "Search by program, code or version",
+                    "搜索项目名称、代码或版本",
+                  )}
                   className="h-12 w-full min-w-0 rounded-lg border-[#90b6ac] bg-card ps-11 text-control font-medium text-foreground placeholder:font-normal focus-visible:ring-[#397666]/25 max-sm:ps-11"
                 />
               </span>
@@ -431,7 +453,13 @@ function Unavailable({
 }
 
 function ProgramDetail(
-  props: Props & { program: RefProgram; version: number; back: () => void },
+  props: Props & {
+    programs: RefProgram[];
+    select: (p: RefProgram) => void;
+    program: RefProgram;
+    version: number;
+    back: () => void;
+  },
 ) {
   const { program: p, locale, plan } = props;
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -452,7 +480,8 @@ function ProgramDetail(
       ? data
       : null;
   const held = p.hold || v?.state === "hold";
-  const enabled = !!ref?.nodes.length && !held;
+  const blocked = transitionBlock(plan, p);
+  const enabled = !!ref?.nodes.length && !held && !blocked;
   const added =
     !!ref && plan.programs.some((program) => sameReference(program, ref));
   const balance = enabled && tool === "balance";
@@ -466,7 +495,7 @@ function ProgramDetail(
               .join(" · ")}
           </div>
           <h3 className="my-1 text-section-title leading-tight font-semibold tracking-tight wrap-anywhere">
-            {p.title}
+            {routeAlias(p.code, locale) || p.title}
           </h3>
           <p className="m-0 text-control wrap-anywhere text-muted-foreground">
             {[p.degree, p.career].filter(Boolean).join(" · ")}
@@ -562,6 +591,35 @@ function ProgramDetail(
           </Button>
         )}
       </div>
+      {blocked === "entry_unavailable" && (
+        <div
+          data-entry-block=""
+          className="mb-4 rounded-xl bg-[#fcf0d4] p-4 text-control text-[#644515]"
+        >
+          <strong>
+            {t("Incoming first-year students only", "仅在首次入学时招生")}
+          </strong>
+          <p className="my-1">
+            {t(
+              "Biomedical Science does not accept internal changes or transfers. You can still review the curriculum below.",
+              "生物医学科学不接收在校转专业或转学生。下方保留课程要求供比较。",
+            )}
+          </p>
+          <a
+            href="https://medicine.osu.edu/education/undergraduate/biomedical-science/admissions/faqs"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center gap-1 underline"
+          >
+            {t("Admission rules", "招生规则")}
+            <Iconify iconify="lucide:arrow-up-right" size={15} />
+          </a>
+          <Button onClick={props.back} variant="ghost">
+            {t("Explore other majors", "浏览其他专业")}
+          </Button>
+        </div>
+      )}
+      {programStage(p) !== "other" && <ExplorationHub {...props} />}
       {error && (
         <p role="alert">
           {t(

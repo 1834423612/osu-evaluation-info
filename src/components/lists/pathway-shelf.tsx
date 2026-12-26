@@ -481,7 +481,10 @@ function PublishedShelf({
                     value={q}
                     onValueChange={(q) => update({ q })}
                     maxLength={120}
-                    placeholder={t("Finance, MATH 1131", "金融学、MATH 1131")}
+                    placeholder={t(
+                      "Program name or course number",
+                      "专业名称或课程编号",
+                    )}
                   />
                 </span>
               </label>

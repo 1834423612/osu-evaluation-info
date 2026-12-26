@@ -166,7 +166,10 @@ export function CurriculumDirectory({
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="Molecular Genetics, AU2022…"
+            placeholder={t(
+              "Program name or catalog year",
+              "项目名称或目录年份",
+            )}
           />
         </label>
         <label>

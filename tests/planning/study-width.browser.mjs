@@ -110,7 +110,7 @@ try {
         exact: true,
       })
       .click();
-    const search = page.getByPlaceholder(/Information Systems, INFOSYS/);
+    const search = page.locator("[data-program-search]");
     await search.fill("INFOSYS-BS");
     const entry = region.locator("#ref-program-918");
     await entry.waitFor();

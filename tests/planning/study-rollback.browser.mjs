@@ -61,9 +61,7 @@ try {
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button(t("Balance semesters", "多学期排课")).click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill(studyReviewScenario.code);
+    await page.locator("[data-program-search]").fill(studyReviewScenario.code);
     await page.locator("#ref-program-" + studyReviewScenario.program).click();
     await button(t("Preview schedule", "生成排课预览")).click();
     await page.locator("[data-study-overview]").waitFor({ timeout: 60000 });

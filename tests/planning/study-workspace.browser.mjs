@@ -13,9 +13,7 @@ await runHistoryScreens(
       },
     );
     await button(t("Balance semesters", "多学期排课")).click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill("INFOSYS-BS");
+    await page.locator("[data-program-search]").fill("INFOSYS-BS");
     await page.locator("#ref-program-918").click();
     const preview = button(t("Preview schedule", "生成排课预览"));
     await preview.waitFor();

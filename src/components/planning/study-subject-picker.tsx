@@ -219,7 +219,12 @@ export function StudySubjectPicker({
           autoComplete="off"
           maxLength={2049}
           value={query}
-          placeholder={subjectsOnly ? "COMM, PSYCH" : "MATH 1151, STAT"}
+          data-subject-search={subjectsOnly ? "interest" : "challenge"}
+          placeholder={
+            subjectsOnly
+              ? t("Subject name or code", "学科名称或代码")
+              : t("Subject or course code", "学科或课程代码")
+          }
           aria-invalid={invalid}
           aria-describedby={id + "-hint"}
           aria-autocomplete="list"

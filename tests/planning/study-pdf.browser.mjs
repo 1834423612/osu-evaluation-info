@@ -1054,9 +1054,7 @@ async function synthetic() {
         timeout: 60000,
       });
       await button(t("Balance semesters", "多学期排课")).click();
-      await page
-        .getByPlaceholder(/Information Systems, INFOSYS/)
-        .fill(scenario.code);
+      await page.locator("[data-program-search]").fill(scenario.code);
       await page.locator("#ref-program-" + scenario.program).click();
       // The historical record is in Mansfield. Resolve the spring campus
       // explicitly, leaving the original MNS record untouched in both exports.

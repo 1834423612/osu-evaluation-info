@@ -168,7 +168,11 @@ test("both languages provide named choices, a single selection per group, and cl
       ...domains.map((key) => (key === "writing" ? "confident" : "normal")),
       "0",
     ]);
-    for (const example of ["MATH 1151, STAT", "COMM, PSYCH"]) {
+    const hints =
+      locale === "en"
+        ? ["Subject or course code", "Subject name or code"]
+        : ["学科或课程代码", "学科名称或代码"];
+    for (const example of hints) {
       const [field] = find(tree, "placeholder", example);
       assert.ok(field.attribs.id);
       assert.equal(find(tree, "for", field.attribs.id).length, 1);

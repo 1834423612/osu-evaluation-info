@@ -263,9 +263,7 @@ async function exercise(width, locale, limit) {
       timeout: 60000,
     });
     await button(t("Balance semesters", "多学期排课")).click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill(scenario.code);
+    await page.locator("[data-program-search]").fill(scenario.code);
     await page.locator("#ref-program-" + scenario.program).click();
     const preview = button(t("Preview schedule", "生成排课预览"));
     await preview.waitFor();

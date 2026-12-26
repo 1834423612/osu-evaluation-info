@@ -33,6 +33,13 @@ import {
   type StudyForm,
 } from "@/lib/planning/study-settings";
 import type { Plan } from "@/lib/planning/model";
+import {
+  transitionOrigin,
+  explorationTerms,
+  type ExplorationStart,
+} from "@/lib/planning/program-stage";
+import { explorationDirectory as exploration } from "@/lib/planning/exploration-fields";
+import { FieldLinks, fieldLabel } from "./exploration-hub";
 import { invalidPaceCodes, StudyPace, type PaceSettings } from "./study-pace";
 import { StudyRouteWarning } from "./study-route-warning";
 import { SeasonMark } from "./semester-visuals";
@@ -464,6 +471,13 @@ export function StudySettings({
     civicExempt: t("Civic literacy exemption cleared.", "公民素养豁免已清除。"),
   };
   const { program } = tree;
+  const origin = transitionOrigin(plan);
+  const nursing = program.code === "NURSING-BS";
+  const expCode =
+    origin?.stage === "exploration" ? origin.code : v.exploration?.code;
+  const finalExp =
+    v.exploration &&
+    explorationTerms(v.exploration.start, v.exploration.role).at(-1);
   const policy = degreePolicy(program, {
     entry: v.entry,
     graduation: v.graduation,
@@ -1001,6 +1015,114 @@ export function StudySettings({
                 />
                 {t("Program and admission", "专业与录取")}
               </h3>
+              {(expCode || v.exploration) && (
+                <div className="grid min-w-0 gap-2 rounded-xl bg-[#f1eefb] p-3 text-[#494172]">
+                  <strong className="flex flex-wrap items-center gap-1.5 text-control">
+                    <Iconify iconify="lucide:compass" size={17} />
+                    {expCode} → {program.code}
+                  </strong>
+                  <FieldLinks code={program.code} locale={locale} />
+                  <div className={grid}>
+                    {!origin && v.exploration && (
+                      <Choose
+                        label={t(
+                          "EXP area for this scenario",
+                          "本次试排的探索方向",
+                        )}
+                        disabled={active}
+                        value={v.exploration.code}
+                        options={exploration.tracks.map(
+                          (x) =>
+                            [
+                              x.code,
+                              fieldLabel(x.code, locale) + " · " + x.code,
+                            ] as Pair,
+                        )}
+                        onChange={(code) =>
+                          update({ exploration: { ...v.exploration!, code } })
+                        }
+                      />
+                    )}
+                    <Choose
+                      label={t("Entered EXP as", "进入 EXP 时的身份")}
+                      disabled={active}
+                      value={v.exploration?.role ?? ""}
+                      options={[
+                        ["", t("Show all timelines", "对比全部期限")],
+                        ["firstYear", t("First-year student", "普通新生")],
+                        [
+                          "honorsOrAthlete",
+                          t("First-year honors or athlete", "荣誉或校队新生"),
+                        ],
+                        [
+                          "change",
+                          t(
+                            "Campus, college or major change",
+                            "转校区、转学或转专业进入",
+                          ),
+                        ],
+                      ]}
+                      onChange={(role) =>
+                        update({
+                          exploration: role
+                            ? {
+                                code: expCode ?? "EXPLORING",
+                                start: v.exploration?.start ?? v.entry,
+                                role: role as ExplorationStart,
+                              }
+                            : undefined,
+                        })
+                      }
+                    />
+                    {v.exploration && (
+                      <Choose
+                        label={t("First EXP term", "开始探索的学期")}
+                        disabled={active}
+                        value={v.exploration.start}
+                        options={terms(
+                          dates.entry.filter(
+                            (date) => date >= v.entry && date <= v.graduation,
+                          ),
+                        )}
+                        onChange={(start) =>
+                          update({ exploration: { ...v.exploration!, start } })
+                        }
+                      />
+                    )}
+                  </div>
+                  <span className="text-meta" role="status">
+                    {finalExp
+                      ? t("Last EXP term · ", "探索最后一学期 · ") +
+                        label(finalExp)
+                      : t(
+                          "Count from entry to EXP. Summers do not count.",
+                          "从进入 EXP 时算起，暑期不计。",
+                        )}
+                  </span>
+                </div>
+              )}
+              {!origin && !v.exploration && (
+                <button
+                  type="button"
+                  className="inline-flex min-h-10 w-fit cursor-pointer items-center gap-1 text-control text-[#494172] underline underline-offset-4"
+                  disabled={active}
+                  onClick={() =>
+                    update({
+                      exploration: {
+                        code: exploration.tracks[0].code,
+                        role: "firstYear",
+                        start: v.entry,
+                      },
+                    })
+                  }
+                >
+                  <Iconify iconify="lucide:compass" size={16} />
+                  {t(
+                    "Plan from University Exploration",
+                    "从 EXP 探索阶段开始规划",
+                  )}
+                </button>
+              )}
               <div className={grid}>
                 <Choose
                   label={t("Application path", "申请身份")}
@@ -1021,28 +1143,56 @@ export function StudySettings({
                     update({ entryPath: value as StudyForm["entryPath"] })
                   }
                 />
+                {!nursing && (
+                  <Choose
+                    label={t("College admission", "学院录取时间")}
+                    value={v.admission}
+                    options={[
+                      ["pending", t("Not sure yet", "还不确定")],
+                      ["admitted", t("Already admitted", "已经录取")],
+                      ...terms(dates.periods),
+                    ]}
+                    disabled={active}
+                    onChange={(admission) => update({ admission })}
+                  />
+                )}
                 <Choose
-                  label={t("College admission", "学院录取时间")}
-                  value={v.admission}
-                  options={[
-                    ["pending", t("Not sure yet", "还不确定")],
-                    ["admitted", t("Already admitted", "已经录取")],
-                    ...terms(dates.periods),
-                  ]}
-                  disabled={active}
-                  onChange={(admission) => update({ admission })}
-                />
-                <Choose
-                  label={t("Specialization takes effect", "专业方向生效时间")}
-                  help={t(
-                    "Choose the first term your program officially recognizes your specialization for restricted courses, or leave it unconfirmed if you don't know yet.",
-                    "这是学院从哪个学期开始正式承认你的专业方向，决定何时能选仅向该方向开放的课。",
-                  )}
-                  value={v.specialization ?? "pending"}
+                  label={
+                    nursing
+                      ? t("Target BSN intake", "目标 BSN 录取学期")
+                      : t("Specialization takes effect", "专业方向生效时间")
+                  }
+                  help={
+                    nursing
+                      ? t(
+                          "Plan prerequisites first. An autumn target is a scenario only. Only an official Nursing record establishes admission.",
+                          "先排申请先修课。目标秋季仅用于试算，正式护理录取以学籍记录为准。",
+                        )
+                      : t(
+                          "Choose the first term your program officially recognizes your specialization for restricted courses, or leave it unconfirmed if you don't know yet.",
+                          "这是学院从哪个学期开始正式承认你的专业方向，决定何时能选仅向该方向开放的课。",
+                        )
+                  }
+                  value={
+                    nursing && !v.specialization?.endsWith("8")
+                      ? "pending"
+                      : (v.specialization ?? "pending")
+                  }
                   options={[
                     ["pending", t("Not yet confirmed", "尚未确认")],
-                    ["admitted", t("Already effective", "已经生效")],
-                    ...terms(dates.periods),
+                    ...(!nursing
+                      ? [
+                          [
+                            "admitted",
+                            t("Already effective", "已经生效"),
+                          ] as Pair,
+                        ]
+                      : []),
+                    ...terms(
+                      dates.periods.filter(
+                        (term) => !nursing || term.endsWith("8"),
+                      ),
+                    ),
                   ]}
                   disabled={active}
                   onChange={(specialization) => update({ specialization })}

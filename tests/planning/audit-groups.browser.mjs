@@ -316,9 +316,10 @@ try {
       0,
       "no restore control for a hidden GE",
     );
-    await page
-      .getByRole("button", { name: /Requirements to arrange|待安排的学业要求/ })
-      .click();
+    const arrange = page.getByRole("button", {
+      name: /Requirements to arrange|待安排的学业要求/,
+    });
+    await arrange.click();
     const dialog = page.getByRole("dialog", {
       name: /Requirements to arrange|待安排的学业要求/,
     });
@@ -331,16 +332,23 @@ try {
       1,
     );
     await page.keyboard.press("Escape");
-    const civic = page.waitForRequest((request) => {
-      const u = new URL(request.url());
-      return (
-        u.origin === base &&
-        u.pathname.startsWith("/api/catalog") &&
-        u.searchParams.get("class-attribute-value") === "Civic Literacy"
-      );
-    });
+    await dialog.waitFor({ state: "hidden" });
+    // Imported audits request category options when the student opens a
+    // requirement. Suggested only prefetches categories for manual plans.
+    await arrange.click();
+    await Promise.all([
+      page.waitForRequest((request) => {
+        const u = new URL(request.url());
+        return (
+          u.origin === base &&
+          u.pathname.startsWith("/api/catalog") &&
+          u.searchParams.get("class-attribute-value") === "Civic Literacy"
+        );
+      }),
+      dialog.getByRole("button", { name: /Civic Literacy/ }).click(),
+    ]);
+    await dialog.waitFor({ state: "hidden" });
     await view(t("Suggested", "推荐课程")).click();
-    await civic;
     const pick = page.getByRole("combobox", {
       name: t("Planning program", "规划专业"),
     });

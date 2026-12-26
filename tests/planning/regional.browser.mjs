@@ -226,9 +226,7 @@ async function run(browser, width, locale, withSelection) {
       timeout: 80000,
     });
     await progress.click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill("INFOSYS-BS");
+    await page.locator("[data-program-search]").fill("INFOSYS-BS");
     await page.locator("#ref-program-918").click();
     await preview.waitFor();
     await assertRoute();
@@ -301,9 +299,9 @@ async function run(browser, width, locale, withSelection) {
     await assertChoice(allowFrom, autumn);
     const workload = summary(page, /Workload and interests|偏科、学习负担/);
     await workload.click();
-    const challenge = page.getByPlaceholder("MATH 1151, STAT");
+    const challenge = page.locator('[data-subject-search="challenge"]');
     await challenge.fill("MATH, STAT, ACCTMIS, BUSOBA, CSE, PRIVATEPACE");
-    const interests = page.getByPlaceholder("COMM, PSYCH");
+    const interests = page.locator('[data-subject-search="interest"]');
     await interests.fill("PRIVATEGOAL");
     const limits = page.getByRole("radiogroup", {
       name: /Challenging course limit|每学期吃力课程上限/,

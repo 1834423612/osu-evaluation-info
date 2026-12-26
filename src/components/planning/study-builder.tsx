@@ -31,6 +31,7 @@ import {
   type SaveStudyPlan,
 } from "@/lib/planning/study-session";
 import { StudySettings } from "./study-settings";
+import { transitionBlock } from "@/lib/planning/transition-policy";
 import {
   StudyConflict,
   adjustStudy,
@@ -152,6 +153,13 @@ export function StudyBuilder({
     optionId,
   });
   const recorded = recordedHours(plan, start);
+  const blockedTransfer = transitionBlock(
+    plan,
+    tree.program,
+    !!form.exploration ||
+      form.entryPath === "current_osu" ||
+      form.entryPath === "external_transfer",
+  );
   const {
     request,
     plan: effectivePlan,
@@ -163,9 +171,11 @@ export function StudyBuilder({
       resolveStudyCampuses(
         plan,
         form,
-        studyRequest(tree, form, parsePace(pace), recorded),
+        blockedTransfer
+          ? null
+          : studyRequest(tree, form, parsePace(pace), recorded),
       ),
-    [plan, form, tree, pace, recorded],
+    [plan, form, tree, pace, recorded, blockedTransfer],
   );
   const [publishedOnly, setPublishedOnly] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
@@ -1198,6 +1208,18 @@ export function StudyBuilder({
             setEditingField(false);
         }}
       >
+        {blockedTransfer === "entry_unavailable" && (
+          <p
+            data-entry-block=""
+            role="status"
+            className="rounded-xl bg-warning-soft p-3 text-control text-warning"
+          >
+            {t(
+              "Biomedical Science accepts incoming first-year students only. Select another major for a change or transfer.",
+              "生物医学科学仅在首次入学时招生。转专业或转学生请返回选择其他目标。",
+            )}
+          </p>
+        )}
         <StudySettings
           scope={scope}
           collapsed={compact}

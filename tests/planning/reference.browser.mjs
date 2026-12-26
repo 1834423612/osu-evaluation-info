@@ -237,9 +237,7 @@ try {
     const programs = page.getByRole("region", {
       name: t("Program requirements", "专业与项目要求"),
     });
-    const search = programs.getByPlaceholder(
-      "Information Systems, INFOSYS-BS, AU2022",
-    );
+    const search = programs.locator("[data-program-search]");
     await search.waitFor({ timeout: 50000 });
     await programs.getByText(/784\s*\/\s*784/).waitFor();
     await capture("library", search);
@@ -304,7 +302,9 @@ try {
       .locator("summary")
       .filter({ hasText: /Workload and interests|偏科、学习负担/ })
       .click();
-    await programs.getByPlaceholder("MATH 1151, STAT").fill("MATH, STAT");
+    await programs
+      .locator('[data-subject-search="challenge"]')
+      .fill("MATH, STAT");
     await programs.locator('input[max="30"]').fill("15");
     await programs
       .getByRole("radiogroup", {

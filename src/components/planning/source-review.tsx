@@ -426,7 +426,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                         "项目代码（请勿输入姓名）",
                       )}
                       <input
-                        placeholder="CIS"
+                        placeholder={t("Program code", "项目代码")}
                         value={p.code ?? ""}
                         onChange={(e) =>
                           editProgram(p.id, {

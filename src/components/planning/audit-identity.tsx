@@ -7,6 +7,7 @@ import {
   programRole,
 } from "@/lib/planning/audit-groups";
 import type { Plan } from "@/lib/planning/model";
+import { programStage } from "@/lib/planning/program-stage";
 import { semesterLabel } from "@/lib/planning/workspace";
 
 type Program = Plan["programs"][number];
@@ -28,16 +29,49 @@ function roleFor(plan: Plan, p: Program) {
     : programRole(plan, p);
 }
 
-export function AuditRole({ plan, program, locale }: Identity) {
-  const role = roleFor(plan, program);
+const stages = {
+  exploration: ["Exploring majors", "探索阶段", "lucide:compass"],
+  pre: ["Pre-major", "预专业阶段", "lucide:sprout"],
+  undecided: ["Undecided", "专业待定", "lucide:compass"],
+} as const;
+
+function identity(plan: Plan, p: Program, locale: Locale) {
+  const role = roleFor(plan, p);
+  const stage = programStage(p);
   const [en, zh, icon] = labels[role];
+  const source = text(locale, en, zh);
+  if (stage === "other") return { role, stage, icon, label: source };
+  const [name, cn, symbol] = stages[stage];
+  const label = text(locale, name, cn);
+  return {
+    role,
+    stage,
+    icon: symbol,
+    label:
+      role !== "declared"
+        ? source + " · " + label
+        : label +
+          (stage === "pre"
+            ? text(locale, " · Separate admission", " · 需另行转入正式专业")
+            : text(locale, " · Choose a major", " · 需选择毕业专业")),
+  };
+}
+
+export function AuditRole({ plan, program, locale }: Identity) {
+  const { role, stage, icon, label } = identity(plan, program, locale);
   return (
     <span
       data-audit-role={role}
-      className="inline-flex shrink-0 items-center gap-1 text-meta font-medium text-muted-foreground data-[audit-role=declared]:text-teal-800 data-[audit-role=intended]:text-indigo-800"
+      data-program-stage={stage}
+      className={
+        "inline-flex max-w-full min-w-0 items-center gap-1 text-meta font-medium " +
+        (stage === "other"
+          ? "text-muted-foreground data-[audit-role=declared]:text-teal-800 data-[audit-role=intended]:text-indigo-800"
+          : "rounded-md bg-[#e5efff] px-2 py-1 text-[#285183] data-[program-stage=pre]:bg-[#fcf0d4] data-[program-stage=pre]:text-[#735116]")
+      }
     >
-      <Iconify iconify={icon} size={15} />
-      {text(locale, en, zh)}
+      <Iconify iconify={icon} size={15} className="shrink-0" />
+      {label}
     </span>
   );
 }
@@ -56,12 +90,12 @@ export function auditChoice(
   locale: Locale,
   includeReport = false,
 ) {
-  const [en, zh] = labels[roleFor(plan, p)];
+  const { label } = identity(plan, p, locale);
   const mode = plan.documents.find((d) => d.id === p.documentId)?.auditMode;
   const catalog = programCatalog(plan, p);
   return [
     auditName(p, locale),
-    text(locale, en, zh),
+    label,
     p.reference?.label ?? p.appliedVersion,
     p.reference && "#" + p.reference.versionId,
     catalog && semesterLabel(catalog, locale),

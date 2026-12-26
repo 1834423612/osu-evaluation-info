@@ -108,9 +108,7 @@ try {
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Balance semesters").click();
-  await page
-    .getByPlaceholder(/Information Systems, INFOSYS/)
-    .fill("INFOSYS-BS");
+  await page.locator("[data-program-search]").fill("INFOSYS-BS");
   await page.locator("#ref-program-918").click();
   await button("Preview schedule").click();
   const overview = page.locator("[data-study-overview]");

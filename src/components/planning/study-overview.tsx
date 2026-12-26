@@ -9,6 +9,7 @@ import { periodLabel } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
 import type { ReactNode } from "react";
 import { areas } from "./degree-checklist";
+import { hasOfficialProgram } from "@/lib/planning/program-stage";
 
 export function StudyOverview({
   input,
@@ -58,6 +59,40 @@ export function StudyOverview({
           </span>
         </div>
         <CreditBreakdown ledger={ledger} locale={locale} goal={b.goal} />
+      </section>
+    );
+  }
+  if (
+    ["NUR-PRE", "NURSING-BS"].includes(input.tree.program.code) &&
+    !hasOfficialProgram(input.plan, "NURSING-BS") &&
+    !preview.picks.some((p) => p.conditional && /^NURSING /.test(p.code))
+  ) {
+    return (
+      <section
+        data-study-overview="preparation"
+        className="grid min-w-0 content-center gap-2 bg-[#eaf4f0] px-4 py-3 text-[#174943]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="m-0 flex items-center gap-1.5 text-control font-semibold">
+            <Iconify iconify="lucide:book-open" size={18} />
+            {t("Preparation · projected subtotal", "申请准备 · 预估学分小计")}
+          </h4>
+          <CreditBreakdown ledger={ledger} locale={locale} goal={b.goal} />
+        </div>
+        <div className="flex flex-wrap items-baseline gap-2 tabular-nums">
+          <strong className="text-3xl">
+            {ledger.projected ?? ledger.subtotal}
+          </strong>
+          <span className="text-control">
+            {t("credits", "学分")} · {t("Earned", "已修")} {ledger.earned}
+          </span>
+        </div>
+        <p className="m-0 text-meta">
+          {t(
+            "30 credits required for entry. The three-year BSN sequence follows admission.",
+            "入读需满 30 学分。录取后另有三年护理专业课。",
+          )}
+        </p>
       </section>
     );
   }

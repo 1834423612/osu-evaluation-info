@@ -54,6 +54,7 @@ export function StudyCourseRow({
   hours,
   observed,
   proposal,
+  transition,
   locks,
   history = proposal?.history,
   offeringHistory = proposal?.offeringHistory,
@@ -80,6 +81,7 @@ export function StudyCourseRow({
   hours?: number | null;
   observed?: string;
   proposal?: Proposal;
+  transition?: "preparation" | "admission";
   locks?: ("term" | "place" | "campus" | "pool")[];
   history?: Proposal["history"];
   offeringHistory?: Proposal["offeringHistory"];
@@ -110,11 +112,15 @@ export function StudyCourseRow({
         t(hours === 1 ? " credit" : " credits", " 学分");
   const state =
     status ??
-    (forecast
-      ? t("Forecast", "预测开课")
-      : p?.conditional
-        ? t("Eligibility check", "需核对资格")
-        : t("Published", "官方已发布"));
+    (transition === "preparation"
+      ? t("Local preparation", "本校准备课")
+      : transition === "admission"
+        ? t("After admission", "录取后可修")
+        : forecast
+          ? t("Forecast", "预测开课")
+          : p?.conditional
+            ? t("Eligibility check", "需核对资格")
+            : t("Published", "官方已发布"));
   const notes = [...new Set(p?.review ?? [])];
   const rules = [
     ...new Set(
@@ -223,7 +229,7 @@ export function StudyCourseRow({
                             : "lucide:bookmark"
                     }
                   />
-                  {forecast && !status ? (
+                  {forecast && !status && !transition ? (
                     <span className="sr-only">{state}</span>
                   ) : (
                     state
@@ -329,15 +335,25 @@ export function StudyCourseRow({
               )}
               {p?.conditional && (
                 <p className="m-0">
-                  {p.code === "EXP 1100.01"
+                  {transition === "admission"
                     ? t(
-                        "The Exploration survey requires permission. Check that your college accepts it.",
-                        "Exploration 新生课需许可，请确认学院接受该替代课程。",
+                        "This term assumes admission to the target program and completion of its prerequisites. The enrollment decision is separate.",
+                        "按届时已转入目标专业且通过先修课试排。仍需按学院流程申请。",
                       )
-                    : t(
-                        "This draft assumes earlier courses are passed. Check eligibility before registering.",
-                        "暂按先前课程均顺利修完安排。注册前请核对修读资格。",
-                      )}
+                    : transition === "preparation"
+                      ? t(
+                          "This campus offers preparation courses. Plan a move to a degree campus to finish the program.",
+                          "当前校区可以修准备课程。完成学位还需安排转到开设该专业的校区。",
+                        )
+                      : p.code === "EXP 1100.01"
+                        ? t(
+                            "The Exploration survey requires permission. Check that your college accepts it.",
+                            "Exploration 新生课需许可，请确认学院接受该替代课程。",
+                          )
+                        : t(
+                            "This draft assumes earlier courses are passed. Check eligibility before registering.",
+                            "暂按先前课程均顺利修完安排。注册前请核对修读资格。",
+                          )}
                 </p>
               )}
               {load && <p className="m-0">{load}</p>}

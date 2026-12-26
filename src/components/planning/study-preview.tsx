@@ -31,6 +31,7 @@ import { StudyReviewPanel, type ReviewJump } from "./study-review-panel";
 import { studyFeatures } from "@/lib/planning/study-features";
 import { StudyExplanation } from "./study-explanation";
 import { StudyOverview } from "./study-overview";
+import { TransitionPreview } from "./transition-preview";
 import { DegreeChecklist, areas } from "./degree-checklist";
 import { CampusReview } from "./campus-review";
 import { studyRelevance } from "@/lib/planning/study-relevance";
@@ -660,7 +661,11 @@ export function StudyPreview({
             icon: "lucide:calendar-days",
             body: (
               <>
-                {" "}
+                <TransitionPreview
+                  input={input}
+                  preview={preview}
+                  locale={locale}
+                />
                 <div
                   className={
                     "grid min-w-0 overflow-hidden rounded-xl border border-border bg-card " +
@@ -1190,11 +1195,27 @@ export function StudyPreview({
                                     home={home}
                                     course={course}
                                     source={historySource(at)}
+                                    transition={
+                                      p.conditional &&
+                                      p.review.includes(tree.program.code)
+                                        ? preview.gaps.some(
+                                            (g) =>
+                                              g.kind === "campus" &&
+                                              g.path === "0",
+                                          )
+                                          ? "preparation"
+                                          : "admission"
+                                        : undefined
+                                    }
                                     proposal={{
                                       ...p,
-                                      review: p.review.map((note) =>
-                                        reviewText(note, locale),
-                                      ),
+                                      review: p.review
+                                        .filter(
+                                          (note) => note !== tree.program.code,
+                                        )
+                                        .map((note) =>
+                                          reviewText(note, locale),
+                                        ),
                                     }}
                                     title={course?.title}
                                     hours={p.credits ?? p.estimatedHours}

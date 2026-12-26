@@ -235,6 +235,7 @@ export function RequirementMap({
                 renderOption={(id) => {
                   const p = options.find((p) => p.id === id);
                   if (!p) return null;
+                  const version = p.reference?.label ?? p.appliedVersion;
                   return (
                     <span className="min-w-0 wrap-anywhere">
                       {auditName(p, locale)}
@@ -243,8 +244,13 @@ export function RequirementMap({
                         className="mt-0.5 flex flex-wrap items-center gap-x-2 text-meta text-muted-foreground"
                       >
                         <AuditRole plan={plan} program={p} locale={locale} />
-                        {p.reference?.label ?? p.appliedVersion}
-                        {p.catalogTerm && semesterLabel(p.catalogTerm, locale)}
+                        {version && <span>{version}</span>}
+                        {p.catalogTerm && (
+                          <span>
+                            {t("Catalog", "目录")}{" "}
+                            {semesterLabel(p.catalogTerm, locale)}
+                          </span>
+                        )}
                       </span>
                     </span>
                   );
