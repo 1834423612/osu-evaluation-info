@@ -7,6 +7,8 @@ import type { CollegeEntryNote } from "./college-entry.ts";
 import { homeFor } from "./study-campus.ts";
 
 export type EntryEvidence = {
+  osuHours?: number;
+  combinedGpa?: number;
   /** Total recognized non-exam coursework, including eligible transfer credit. */
   courseHours?: number;
   examHours?: number;
@@ -57,7 +59,7 @@ export function evaluateEntry(e: EntryEvidence = {}, policy = snapshot) {
   };
 }
 
-function localDay(asOf?: string) {
+export function localDay(asOf?: string) {
   if (
     !asOf ||
     !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/.test(

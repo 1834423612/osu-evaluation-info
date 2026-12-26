@@ -1,4 +1,9 @@
 import { studyGoalSchema, type Plan } from "./model.ts";
+import {
+  transitionOrigin,
+  programStage,
+  explorationTerms,
+} from "./program-stage.ts";
 import { allowedCampuses, visitingDraft } from "./study-campus.ts";
 import { placedCatalogEvidence } from "./schedule.ts";
 import { academicRows, pinnedCampuses } from "./academic-evidence.ts";
@@ -26,7 +31,11 @@ import type { Pace } from "./study-preferences.ts";
 
 export type StudyForm = Pick<
   StudyOptions,
-  "entryPath" | "specialization" | "visitMode" | "offeringHistory"
+  | "entryPath"
+  | "specialization"
+  | "visitMode"
+  | "offeringHistory"
+  | "exploration"
 > & {
   campusChoices?: Record<string, Campus>;
   entry: string;
@@ -181,6 +190,7 @@ export function initialStudy(
   }
   return {
     ...dates,
+    ...(transitionOrigin(plan) && { entryPath: "current_osu" as const }),
     summer: false,
     move: "",
     regional: [],
@@ -249,6 +259,8 @@ export function updateDates(
     else next.start = next.entry;
   }
   if (next.start !== v.start) next.earned = "";
+  if (next.exploration && next.exploration.start < next.entry)
+    next.exploration = { ...next.exploration, start: next.entry };
   if (next.entry !== v.entry) next.target = "";
   if (v.incompleteCredits?.length)
     next.incompleteCredits = v.incompleteCredits.filter(
@@ -262,6 +274,8 @@ export function updateDates(
   )
     next.graduation = defaultGraduation(next.entry, next.start);
   const periods = guideTerms(next.start, next.graduation, next.summer);
+  if (next.exploration && next.exploration.start > next.graduation)
+    delete next.exploration;
   if (next.admission !== "admitted" && !periods.includes(next.admission))
     next.admission = "pending";
   if (
@@ -350,6 +364,11 @@ export function studyRequest(
     !preferences ||
     !periods.length ||
     !validPeriod(v.entry) ||
+    (v.exploration &&
+      (v.exploration.start < v.entry ||
+        v.exploration.start > v.graduation ||
+        programStage(v.exploration) !== "exploration" ||
+        !explorationTerms(v.exploration.start, v.exploration.role).length)) ||
     v.entry > v.start ||
     invalidCreditFields(v, recorded).length > 0 ||
     !referenceCampuses.includes(v.campus) ||
@@ -413,6 +432,7 @@ export function studyRequest(
     count: periods.length,
     entryAsOf: asOf.toISOString(),
     ...(v.entryPath && { entryPath: v.entryPath }),
+    ...(v.exploration && { exploration: v.exploration }),
     ...(policy.bachelor && { specialization: v.specialization ?? "pending" }),
     ...(v.visitMode &&
       v.campus !== "COL" &&
@@ -501,6 +521,7 @@ export function savedStudyGoal(
     campusApproved: !!d.campusApproved,
     admission: d.admission,
     entryPath: options.entryPath,
+    exploration: options.exploration,
     specialization: options.specialization,
     visitMode: move > options.start ? options.visitMode : undefined,
     education: d.education,

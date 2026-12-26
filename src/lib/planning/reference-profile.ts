@@ -1,4 +1,5 @@
 import { departmentSurveys } from "./agriculture-credits.ts";
+import { transitionBlock, transitionPolicy } from "./transition-policy.ts";
 import { allowsExperiment } from "./study-event.ts";
 import { studyIntent } from "./study-intent.ts";
 import { degreeCreditKey } from "./degree-overlap.ts";
@@ -89,6 +90,11 @@ import { gradeIssue } from "./reference-grades.ts";
 import type { SeasonHistory } from "./study-season-history.ts";
 
 export type StudyOptions = {
+  exploration?: {
+    code: string;
+    start: string;
+    role: import("./program-stage.ts").ExplorationStart;
+  };
   offeringHistory?: boolean;
   entryAsOf?: string;
   entryEvidence?: import("./entry-applicability.ts").EntryEvidence;
@@ -376,6 +382,15 @@ function isSurvey(title: string) {
 
 export function prepareStudy(input: StudyInput) {
   const { plan, tree, catalog, options } = input;
+  const blocked = transitionBlock(
+    plan,
+    tree.program,
+    !!options.exploration ||
+      options.entryPath === "external_transfer" ||
+      options.entryPath === "current_osu",
+  );
+  if (blocked) throw Error(blocked);
+  const transition = transitionPolicy(input);
   const program = tree.program,
     version = tree.version;
   if (
@@ -507,6 +522,8 @@ export function prepareStudy(input: StudyInput) {
   const observationsByCode = new Map<string, (typeof observations)[number]>();
   const checks: StudyIssue[] = [...projection.checks],
     gaps: StudyIssue[] = [];
+  if (transition.pendingNursing)
+    checks.push({ path: "", kind: "condition", title: "BSN · NURSING-BS" });
   for (const conflict of conflicts) {
     const [title, term] = conflict.split("|");
     const at = periods.indexOf(semesterCatalogCode(term));
@@ -602,6 +619,7 @@ export function prepareStudy(input: StudyInput) {
   // A saved draft may have been created under a different admission date
   // or Honors setting. Keep its workload, but never infer eligibility.
   function eligibleInTerm(code: string, row: TermOffering, term: string) {
+    if (!transition.permits(code, row, term)) return false;
     if (!options.honors && /\dH$/.test(code)) return false;
     // Program-only catalog restrictions concern the declared specialization.
     // Admission to a college alone never authenticates that declaration.
@@ -624,10 +642,15 @@ export function prepareStudy(input: StudyInput) {
       !admission ||
       admission === "admitted" ||
       !(admission === "pending" ? row.term === term : term < admission) ||
-      !row.rules.some((rule) =>
-        /(?:admission to|enroll(?:ed|ment) in|open only to|not open to pre-business).*?(?:major|program|students)/i.test(
-          rule.text,
-        ),
+      !row.rules.some(
+        (rule) =>
+          rule.kind !== "exclusion" &&
+          !/\bnot (?:open|available) to students enrolled|;\s*or\b/i.test(
+            rule.text,
+          ) &&
+          /(?:admission to|enroll(?:ed|ment) in|open only to|not open to pre-business).*?(?:major|program|students)/i.test(
+            rule.text,
+          ),
       )
     );
   }
@@ -796,11 +819,12 @@ export function prepareStudy(input: StudyInput) {
       routeConflict ||
       unknownVariant ||
       (planned &&
-        course.userStatus !== "registered" &&
         !!code &&
         !!termCode &&
         !!evidence &&
-        !eligibleInTerm(code, evidence, termCode));
+        (course.userStatus !== "registered"
+          ? !eligibleInTerm(code, evidence, termCode)
+          : !transition.permits(code, evidence, termCode)));
     if (restricted && !routeConflict && code)
       gaps.push({ path: "", kind: "condition", title: code, detail: term });
     if (reservation && !restricted) {
@@ -1088,10 +1112,13 @@ export function prepareStudy(input: StudyInput) {
       gaps.push({ path: "", title: t, kind: "capacity" });
     }
   }
-  const invalidCampus =
+  const missingDegreeCampus =
     !!program.campuses.length &&
     !periods.some((t) => program.campuses.includes(index.home(t)));
-  if (invalidCampus) {
+  const localPreparation =
+    missingDegreeCampus && transition.preparation && !!options.degree;
+  const invalidCampus = missingDegreeCampus && !localPreparation;
+  if (missingDegreeCampus) {
     gaps.push({
       path: "0",
       title: program.title,
@@ -1347,6 +1374,40 @@ export function prepareStudy(input: StudyInput) {
     term: string,
   ) {
     const req = constraints(code, group?.seminar ?? row, term);
+    // The Mansfield catalog expresses the biology requirement in hours
+    // rather than course numbers. Preserve its review and order the BSN
+    // biology choice before this course, including in forecast terms.
+    if (
+      transition.priority.has(code) &&
+      row.rules.some(
+        (r) =>
+          r.kind === "prerequisite" &&
+          /3 sem cr hrs in Biological Sciences/i.test(r.text),
+      )
+    ) {
+      const alternatives = [...eligible].filter(
+        (c) =>
+          c.startsWith("BIOLOGY ") &&
+          transition.priority.has(c) &&
+          ((estimates.get(c)?.hours ?? 0) >= 3 ||
+            (!existing.has(c) &&
+              offerings.has(c) &&
+              [...offerings.get(c)!.values()].every(
+                (o) => (exactHours(o) ?? 0) >= 3,
+              ))),
+      );
+      if (alternatives.length)
+        req.depends.push({
+          op: "any",
+          args: alternatives.map((c) => ({
+            op: "course",
+            code: c,
+            order: "before",
+          })),
+        });
+    }
+    if (localPreparation || transition.conditional(code, row))
+      req.review.push(program.code);
     if (group) {
       const other = constraints(group.placement.code, group.placement, term);
       req.depends.push(...other.depends);
@@ -1440,6 +1501,11 @@ export function prepareStudy(input: StudyInput) {
       const goal = options.degree;
       const allowed = index.candidates(code, term).filter((r) => {
         if (
+          localPreparation &&
+          (r.campus !== index.home(term) || transition.conditional(code, r))
+        )
+          return false;
+        if (
           !goal &&
           program.campuses.length &&
           !program.campuses.includes(r.campus)
@@ -1503,7 +1569,7 @@ export function prepareStudy(input: StudyInput) {
           ...(beforeCreditOf?.length && { beforeCreditOf }),
           ...(introductory || code === "GENED 1201"
             ? { introductory: true, timingCost: 35000 * at }
-            : {}),
+            : { timingCost: transition.intakeCost(code, term, at) }),
           observedTerm,
           campus: row.campus,
           projected: term !== observedTerm,

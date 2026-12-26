@@ -1,3 +1,5 @@
+import { programSteps } from "./transition-programs.ts";
+import { transitionNotes } from "./transition-guidance.ts";
 import {
   fisherEvidence,
   majorEvidence,
@@ -287,12 +289,17 @@ export function entryGuidance(
   preview: StudyPlan,
   locale: Locale,
 ) {
-  return classifyEntry(
+  const groups = classifyEntry(
     collegeEntry(input, preview, locale),
     input,
     preview,
     locale,
   );
+  groups.relevantNow.unshift(
+    ...transitionNotes(input, preview, locale),
+    ...programSteps(input, preview, locale),
+  );
+  return groups;
 }
 /** V2 and the displayed review omit unrelated routes. V1 keeps its original order. */
 export function relevantEntry(

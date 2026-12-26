@@ -1,5 +1,6 @@
 import { finalGrades, reportedGrades } from "./final-grades.ts";
 import { z } from "zod";
+import exploration from "./exploration-snapshot.json" with { type: "json" };
 import { academicTitle } from "./academic-text.ts";
 import {
   calendarSchema,
@@ -29,6 +30,13 @@ const source = z.enum([
 const auditMode = z.enum(["official", "planned", "unknown"]);
 const pdfOrigin = z.enum(["export", "browser-print"]);
 const studyTerm = z.string().regex(/^1[0-8]\d[248]$/);
+export const explorationStartSchema = z.object({
+  start: studyTerm,
+  role: z.enum(["firstYear", "honorsOrAthlete", "change"]),
+  code: z
+    .string()
+    .refine((code) => exploration.tracks.some((t) => t.code === code)),
+});
 const branchPath = z.string().regex(/^0(?:\.\d{6}){0,15}$/);
 const regionalCampus = z.enum(["MNS", "LMA", "MRN", "NWK", "WST"]);
 // Private scenario defaults only, scoped by the attached reference identity.
@@ -45,6 +53,7 @@ export const studyGoalSchema = z
     regionalFrom: studyTerm.or(z.literal("")),
     campusApproved: z.boolean(),
     admission: studyTerm.or(z.enum(["admitted", "pending"])),
+    exploration: explorationStartSchema.optional(),
     specialization: studyTerm.or(z.enum(["admitted", "pending"])).optional(),
     entryPath: z
       .enum(["current_osu", "external_transfer", "unknown"])
@@ -81,6 +90,12 @@ export const studyGoalSchema = z
     legacyTarget: z.number().positive().lt(1).optional(),
   })
   .strip()
+  .refine(
+    (goal) =>
+      !goal.exploration ||
+      (goal.exploration.start >= goal.entry &&
+        goal.exploration.start <= goal.graduation),
+  )
   .refine(
     (goal) => goal.target === undefined || goal.legacyTarget === undefined,
   );

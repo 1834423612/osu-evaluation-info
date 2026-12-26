@@ -1,6 +1,6 @@
 import { studyAddress } from "./study-view-keys.ts";
 import { parseCourseView } from "../preferences/course-views.ts";
-import type { Plan } from "./model.ts";
+import { explorationStartSchema, type Plan } from "./model.ts";
 import type { RefTree } from "./reference-model.ts";
 import type { StudyPlan } from "./reference-solver.ts";
 import type { StudyForm } from "./study-settings.ts";
@@ -21,41 +21,51 @@ const optionId = z
   .string()
   .regex(/^-?\d+--?\d+-\d+$/)
   .max(48);
-const formFields: z.ZodType<StudyForm> = z.object({
-  entry: period,
-  start: period,
-  graduation: period,
-  summer: z.boolean(),
-  campus,
-  move: z.union([period, z.literal("")]),
-  regional: z.array(campus),
-  campusChoices: z.record(period, campus).optional(),
-  regionalFrom: z.union([period, z.literal("")]),
-  campusApproved: z.boolean(),
-  admission: period.or(z.enum(["pending", "admitted"])),
-  entryPath: z.enum(["current_osu", "external_transfer", "unknown"]).optional(),
-  specialization: period.or(z.enum(["pending", "admitted"])).optional(),
-  visitMode: z.enum(["strict", "compare", "no_col", "no_travel"]).optional(),
-  education: z.enum(["auto", "new", "legacy"]),
-  tracks: z.record(z.string(), z.string()),
-  language: z.string(),
-  theme: z.string(),
-  connection: z.boolean(),
-  entryReady: z.boolean(),
-  recentEarthScience: z.boolean(),
-  civicExempt: z.boolean(),
-  complete: z.boolean(),
-  forecast: z.boolean(),
-  offeringHistory: z.boolean().optional(),
-  honors: z.boolean(),
-  earned: z.string(),
-  target: z.string(),
-  limit: z.string(),
-  preferredLimit: z.string().optional(),
-  incompleteCredits: z
-    .array(z.enum(["earned", "target", "limit", "preferredLimit"]))
-    .optional(),
-});
+const formFields: z.ZodType<StudyForm> = z
+  .object({
+    entry: period,
+    start: period,
+    graduation: period,
+    summer: z.boolean(),
+    campus,
+    move: z.union([period, z.literal("")]),
+    regional: z.array(campus),
+    campusChoices: z.record(period, campus).optional(),
+    regionalFrom: z.union([period, z.literal("")]),
+    campusApproved: z.boolean(),
+    admission: period.or(z.enum(["pending", "admitted"])),
+    exploration: explorationStartSchema.optional(),
+    entryPath: z
+      .enum(["current_osu", "external_transfer", "unknown"])
+      .optional(),
+    specialization: period.or(z.enum(["pending", "admitted"])).optional(),
+    visitMode: z.enum(["strict", "compare", "no_col", "no_travel"]).optional(),
+    education: z.enum(["auto", "new", "legacy"]),
+    tracks: z.record(z.string(), z.string()),
+    language: z.string(),
+    theme: z.string(),
+    connection: z.boolean(),
+    entryReady: z.boolean(),
+    recentEarthScience: z.boolean(),
+    civicExempt: z.boolean(),
+    complete: z.boolean(),
+    forecast: z.boolean(),
+    offeringHistory: z.boolean().optional(),
+    honors: z.boolean(),
+    earned: z.string(),
+    target: z.string(),
+    limit: z.string(),
+    preferredLimit: z.string().optional(),
+    incompleteCredits: z
+      .array(z.enum(["earned", "target", "limit", "preferredLimit"]))
+      .optional(),
+  })
+  .refine(
+    (goal) =>
+      !goal.exploration ||
+      (goal.exploration.start >= goal.entry &&
+        goal.exploration.start <= goal.graduation),
+  );
 const inputs = z.object({
   optionId: optionId.optional(),
   adjustments: z
@@ -417,6 +427,7 @@ function restore(item: Saved | undefined, plan: Plan): StudyDraft | null {
   };
   delete form.campusChoices;
   delete form.entryPath;
+  delete form.exploration;
   delete form.specialization;
   if (form.visitMode === "compare") delete form.visitMode;
   if (form.incompleteCredits)

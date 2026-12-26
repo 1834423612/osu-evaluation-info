@@ -1,4 +1,6 @@
 import { validatesLocks } from "./study-adjustments.ts";
+import { nursingWindow, nursingAutumnBound } from "./nursing-entry.ts";
+import { transitionClock } from "./transition-policy.ts";
 import {
   seasonPolicy,
   seasonThrough,
@@ -186,6 +188,11 @@ export function studyOptionIdentity(input: StudyInput) {
   return studyChoicesStamp([
     options,
     applicationWindow(options.degree?.admission, entryAsOf),
+    ...(input.tree.program.code === "NURSING-BS" ||
+    input.tree.program.code === "NUR-PRE"
+      ? [nursingWindow(entryAsOf), nursingAutumnBound(entryAsOf)]
+      : []),
+    transitionClock(input),
     seasonThrough(input),
   ]);
 }
@@ -602,12 +609,14 @@ function tentativeCodes(
       .map((r) => r.code),
   );
   const campuses = profile.projection.tree.program.campuses;
+  const target = profile.projection.tree.program.code;
   for (const code of pending) uncertain.add(code);
   const items = problem.variables.flatMap((v) => {
     const s = selection[v.code];
     if (!s) return [];
     if (
       profile.index.awaitingTransfer(profile.periods[s.at]) ||
+      s.review.includes(target) ||
       s.practicum ||
       s.projected ||
       v.supplemental ||
@@ -630,6 +639,8 @@ function tentativeCodes(
   const locked = (problem.locked ?? []).filter(
     (l) => profile.observationsByCode.get(l.code)?.course.status === "planned",
   );
+  for (const { code, slot } of locked)
+    if (slot.review.includes(target)) uncertain.add(code);
   const chain = [
     ...items,
     ...locked.map(({ code, slot }) => ({
@@ -1492,6 +1503,7 @@ function finalizeCandidate(
       credits: picked.projected ? null : picked.amount / scale,
       campus: picked.campus,
       ...((picked.practicum ||
+        picked.review.includes(input.tree.program.code) ||
         isBreadth(path) ||
         profile.projection.provisional.has(path)) && { conditional: true }),
       ...(picked.projected && { estimatedHours: picked.amount / scale }),

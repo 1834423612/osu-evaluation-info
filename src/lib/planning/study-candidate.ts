@@ -28,6 +28,9 @@ export function assignmentKey(picks: Proposal[]) {
         p.estimatedHours ?? null,
         p.observedTerm,
         !!p.conditional,
+        // Bind bare program identifiers used for conditional admission.
+        // Raw catalog wording does not belong in the assignment witness.
+        (p.review ?? []).filter((m) => /^[A-Z][A-Z0-9-]{1,29}$/.test(m)).sort(),
         [...p.prerequisites].sort(),
       ])
       .sort(),
@@ -48,7 +51,7 @@ export type StudyWitness = {
     width: number;
   }[];
 };
-export const policyVersion = "2";
+export const policyVersion = "4";
 
 // Keep the established placement objective as the last comparison for
 // otherwise equivalent routes. Do not add unnecessary classes solely to shrink a shortfall.

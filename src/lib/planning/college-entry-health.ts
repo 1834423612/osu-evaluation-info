@@ -118,8 +118,8 @@ function nursingEntry(code: string) {
           "https://nursing.osu.edu/academics/undergraduate/pre-nursing",
           "Traditional BSN priority consideration",
           "传统 BSN 优先审核",
-          "Current students need 12 college credits and a 3.2 OSU GPA to change to pre-nursing. Declare by the first Friday of spring for priority. Columbus students use the change form, regional students contact their advisor.",
-          "在校生转入护理预专业须修满 12 个大学学分且 OSU GPA 达 3.2。要获优先审核，须在春季学期首个周五前完成申报。Columbus 学生填转专业表，分校生联系顾问。",
+          "The college lists 12 college credits and a 3.2 OSU GPA. EXP specifies 12 OSU credits for Columbus changes. Check transfer hours with advising. For priority, declare by the first Friday of spring. Regional students contact their local advisor.",
+          "学院列出 12 个大学学分和 OSU GPA 3.2，EXP 对主校转入列出 12 个 OSU 学分。涉及转学分请核实。春季首个周五前申报可获优先审核，分校生联系当地顾问。",
         ),
         rule(
           "bsn",

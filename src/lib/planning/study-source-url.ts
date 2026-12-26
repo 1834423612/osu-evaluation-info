@@ -1,4 +1,6 @@
 import entry from "./college-entry-snapshot.json" with { type: "json" };
+import exploration from "./exploration-snapshot.json" with { type: "json" };
+import { programSources } from "./transition-programs.ts";
 import { publicUrl } from "./curriculum.ts";
 
 export const catalogSource = "https://classes.osu.edu/";
@@ -6,6 +8,8 @@ export const catalogSource = "https://classes.osu.edu/";
 const registered = new Set<string>([
   catalogSource,
   ...Object.values(entry.urls),
+  exploration.urls.timeline,
+  ...programSources,
   "https://advising.engineering.osu.edu/current-students/applying-your-major",
   "https://advising.engineering.osu.edu/enroll-engineering-program",
   "https://art.osu.edu/ugrad-studies/portfolio",
