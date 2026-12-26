@@ -214,16 +214,17 @@ def run_reference(archive, scratch):
         run(*psql, "-f", "verify.psql")
         fingerprint = [*psql, "-At", "-f", HERE / "reference_fingerprint.sql"]
         before = run(*fingerprint, capture=True)
+        print("Before replay:", before, flush=True)
         again = run(*psql, "-f", "import.psql", capture=True)
         print(again)
         check(again.splitlines().count("INSERT 0 0") == 3, "Second import changed rows")
         run(*psql, "-f", "tools/synthetic_test.sql")
         after = run(*fingerprint, capture=True)
+        print("After replay and synthetic rollback:", after, flush=True)
         check(
             before == after and after.rstrip().endswith("t|t"),
             "Synthetic rollback mismatch",
         )
-        print(after)
         run(*psql, "-f", HERE / "verify-reference.psql")
     finally:
         if (data / "postmaster.pid").exists():
