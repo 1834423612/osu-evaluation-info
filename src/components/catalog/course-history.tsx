@@ -11,7 +11,11 @@ import type { CatalogCourse } from "@/lib/catalog/types";
 import type { HistoryCampus, HistoryDetail } from "@/lib/history/offerings";
 import { fetchCourseHistory } from "@/lib/history/offerings-client";
 import { text, type Locale } from "@/lib/i18n";
-import { historyKey, useCourseHistory } from "./history-preview";
+import {
+  hasHistoryConflict,
+  historyKey,
+  useCourseHistory,
+} from "./history-preview";
 import { observationLabel, termKey } from "./history-sources";
 import { HistoryObservationView } from "./history-observation";
 
@@ -135,7 +139,7 @@ function RecordReader({
         </Button>
       </div>
     );
-  const conflict = result.identity === "conflict";
+  const conflict = hasHistoryConflict(result);
   return (
     <>
       {conflict || !result.observations.length ? (
@@ -147,8 +151,8 @@ function RecordReader({
           <Iconify iconify="lucide:search-x" size={26} />
           {conflict
             ? t(
-                "Several identities match this code. Check the course and career before comparing records.",
-                "这个课号对应多个身份，请先核实课程与学生类型。",
+                "Course identities conflict. Check the course code and academic career before comparing records.",
+                "课程身份有冲突，请先核实课号与学生类型。",
               )
             : t(
                 "No matching records here. Try another campus. Missing records do not confirm cancellation.",

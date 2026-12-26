@@ -295,7 +295,12 @@ export async function readOfferingHistory(
     codes,
     query.campus,
     Number(query.from ?? 1002),
-    Number(query.through ?? 1998),
+    // Apply the exclusive card cutoff to the live identity and conflict
+    // lookups as well as the facts, including in the cache key.
+    Math.min(
+      Number(query.through ?? 1998),
+      query.latestBefore ? Number(query.latestBefore) - 1 : 1998,
+    ),
   ];
   const client = await pool.connect();
   try {

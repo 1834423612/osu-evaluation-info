@@ -37,6 +37,13 @@ export function historyKey(course: CatalogCourse) {
   };
 }
 
+export function hasHistoryConflict(course: HistoryCourse) {
+  return (
+    course.identity === "conflict" ||
+    course.missingReason === "identity_conflict"
+  );
+}
+
 type Request<T extends HistoryObservation> = (
   campus: HistoryCampus,
   code: string,
@@ -91,7 +98,7 @@ export function HistoryPreview({
     course.termCode,
   );
   const latest =
-    record && record !== "unavailable" && record.identity !== "conflict"
+    record && record !== "unavailable" && !hasHistoryConflict(record)
       ? record.observations
           .filter(
             (entry) =>
@@ -126,7 +133,7 @@ export function HistoryPreview({
           <span className="font-normal text-muted-foreground">
             {record === "unavailable"
               ? t("Unavailable", "暂不可用")
-              : record.identity === "conflict"
+              : hasHistoryConflict(record)
                 ? t("Check identity", "身份待核")
                 : t("No earlier records", "未见往年记录")}
           </span>

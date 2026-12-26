@@ -67,6 +67,12 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     // match must not make that class a positive planner observation.
     await sql("UPDATE section SET disputed=true");
     assert.deepEqual(await load(), []);
+    const before = async (latestBefore) =>
+      (await readOfferingHistory(pool, { ...req, detail: false, latestBefore }))
+        .courses[0];
+    assert.equal((await before("1272")).missingReason, "identity_conflict");
+    assert.equal((await before("1268")).missingReason, "no_observations");
+    assert.equal((await before("1272")).missingReason, "identity_conflict");
     await sql(
       "INSERT INTO published_sections VALUES (1268,'010103','MNS','TEST','0110.02H','21','3','UGRD',false,'1268','00000000-0000-0000-0000-000000000001')",
     );

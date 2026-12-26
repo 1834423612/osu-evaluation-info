@@ -34,6 +34,7 @@ await runHistoryScreens(
     const slow = Promise.withResolvers(),
       sent = Promise.withResolvers();
     const reads = [];
+    let disputedOnly = false;
     await page.route("**/api/catalog/history", async (route) => {
       const { campus, codes, detail, excludeInferred } = route
         .request()
@@ -76,11 +77,23 @@ await runHistoryScreens(
         json: {
           version: "synthetic-v2",
           campus,
-          courses: codes.map((code) => ({
-            code,
-            identity: "matched",
-            observations,
-          })),
+          courses: codes.map((code) =>
+            disputedOnly
+              ? {
+                  code,
+                  identity: "unknown",
+                  missingReason: "identity_conflict",
+                  observations: [],
+                }
+              : {
+                  code,
+                  identity: "matched",
+                  missingReason: observations.length
+                    ? undefined
+                    : "no_observations",
+                  observations,
+                },
+          ),
         },
       });
     });
@@ -113,6 +126,10 @@ await runHistoryScreens(
     });
     await strict.click();
     await history.locator("[data-history-empty]").waitFor();
+    assert.match(
+      await history.innerText(),
+      /No matching records|未查到匹配记录/,
+    );
     await strict.click();
     await history.locator('[data-observed-term="1202"]').waitFor();
     const campus = t("History campus", "历史校区");
@@ -137,5 +154,24 @@ await runHistoryScreens(
     await page
       .locator('[data-tab-value="sections"][aria-selected="true"]')
       .waitFor();
+
+    // A disputed class number can leave a code without a verified identity.
+    // The reason must reach both the summary and the expanded view.
+    disputedOnly = true;
+    await page.goto(origin, { waitUntil: "domcontentloaded", timeout: 60000 });
+    const trigger = card.locator("[data-history-open]");
+    await trigger.getByText(/Check identity|身份待核/).waitFor();
+    assert.doesNotMatch(
+      await trigger.innerText(),
+      /No earlier records|未见往年记录/,
+    );
+    assert.equal(await card.locator("[data-history-latest]").count(), 0);
+    await trigger.click();
+    const notice = history.locator('[data-history-empty][role="status"]');
+    await notice.waitFor();
+    assert.match(await notice.innerText(), /identit.*conflict|身份.*冲突/i);
+    assert.doesNotMatch(await notice.innerText(), /another campus|切换校区/);
+    assert.equal(await history.locator("[data-history-map]").count(), 0);
+    await capture("identity-conflict");
   },
 );
