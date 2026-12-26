@@ -149,6 +149,17 @@ try {
     page.on("dialog", (d) => d.accept());
     page.setDefaultTimeout(12000);
     const button = (name) => page.getByRole("button", { name, exact: true });
+    const expectPreference = async (key, value) => {
+      assert.equal(new URL(page.url()).searchParams.get(key), value);
+      assert.equal(
+        await page.evaluate(
+          (name) => localStorage.getItem("course-atlas:view:" + name + ":v1"),
+          key,
+        ),
+        value,
+      );
+    };
+    const comparePlan = () => button(t("Compare & save", "对比与另存"));
     // Radix dispatches the return-focus event on the next task after unmount.
     // Keep the exact original trigger, including when more than one Details button exists.
     const expectReturnFocus = async (opener) => {
@@ -402,6 +413,7 @@ try {
         .getByRole("button", { name: t("Sections & notes", "分区与批注") })
         .click();
       assert.deepEqual(await visibleSections(plannedPreview), ["1268", "1272"]);
+      await expectPreference("listReader", "sections");
       assert.equal(
         await plannedPreview.getByText("MATH 1151", { exact: true }).count(),
         1,
@@ -437,8 +449,16 @@ try {
       assert.deepEqual(savedCourses[0].areas, ["F2"]);
       assert.doesNotMatch(JSON.stringify(savedCourses), /Pearson|SSLE|3\.7/);
       assert.equal(savedCourses[0].note, "Start here");
+      // The preview selection survives saving and reopening, while the
+      // author's default presentation remains unchanged in the database.
+      await comparePlan().waitFor();
+      assert.deepEqual(await visibleSections(page), ["1268", "1272"]);
+      await comparePlan().click();
+      await expectPreference("listReader", "plan");
+      await page.reload();
       await page.locator("[data-study-tools] #overview").waitFor();
       await button(t("Sections & notes", "分区与批注")).click();
+      await expectPreference("listReader", "sections");
       assert.deepEqual(await visibleSections(page), ["1268", "1272"]);
 
       // A pre-existing mixed list stays readable and editable without copying
@@ -458,6 +478,7 @@ try {
       assert.equal((await readList(db, me, mixedRow.id)).itemCount, 2);
       assert.deepEqual(await visibleSections(published), ["1272", "custom"]);
       await button(t("Show notes", "显示批注")).click();
+      await expectPreference("listNotes", "visible");
       await published.getByText("Carry me").waitFor();
       const filter = published.getByLabel(t("Search this list", "课单内搜索"), {
         exact: true,
@@ -532,7 +553,29 @@ try {
       assert.equal(moved.note, "Carry me");
       assert.equal(moved.score, 4);
       assert.equal(moved.origin.classNumber, "12345");
+      const sortCourses = page.getByRole("combobox", {
+        name: t("Sort courses", "课程排序"),
+        exact: true,
+      });
+      const courseRows = published.locator('[data-list-section="1272"] li h3');
+      assert.deepEqual(await courseRows.allTextContents(), [
+        "STAT 4193",
+        "MATH 1151",
+      ]);
+      await sortCourses.click();
+      await page.locator('[role=option][data-choice-value="code"]').click();
+      await expectPreference("listOrder", "code");
+      assert.deepEqual(await courseRows.allTextContents(), [
+        "MATH 1151",
+        "STAT 4193",
+      ]);
       await page.reload();
+      await published.getByText("Carry me", { exact: true }).waitFor();
+      assert.deepEqual(await courseRows.allTextContents(), [
+        "MATH 1151",
+        "STAT 4193",
+      ]);
+      assert.equal(await sortCourses.innerText(), t("Course code", "课程代码"));
       await button(t("Edit list", "编辑课单")).click();
       await studio
         .getByLabel(t("Move MATH 1151 to group", "移动 MATH 1151 至分区"), {
@@ -609,6 +652,10 @@ try {
       await page.locator("[data-study-reader]").waitFor();
       await page.reload();
       const authored = page.locator("[data-study-reader]");
+      await comparePlan().waitFor();
+      assert.ok((await visibleSections(authored)).length > 1);
+      await comparePlan().click();
+      await expectPreference("listReader", "plan");
       await authored.locator("[data-study-tools] #overview").waitFor();
       await authored
         .locator("[data-study-tools] #overview")
@@ -702,15 +749,41 @@ try {
         (await readList(db, me, id)).content.groups[0].items[0].note,
         "Read chapter 1",
       );
-      await button(t("Show notes", "显示批注")).click();
-      await page.getByText("Read chapter 1", { exact: true }).waitFor();
-      await page
-        .getByRole("combobox", { name: t("Catalog semester", "查课学期") })
-        .click();
+      const chapter = page.getByText("Read chapter 1", { exact: true });
+      const hideNotes = button(t("Hide notes", "隐藏批注"));
+      const showNotes = button(t("Show notes", "显示批注"));
+      await chapter.waitFor();
+      assert.equal(await hideNotes.getAttribute("aria-pressed"), "true");
+      assert.equal(await sortCourses.innerText(), t("Course code", "课程代码"));
+      await hideNotes.click();
+      await expectPreference("listNotes", "hidden");
+      await chapter.waitFor({ state: "hidden" });
+      await page.reload();
+      await showNotes.waitFor();
+      assert.equal(await showNotes.getAttribute("aria-pressed"), "false");
+      assert.equal(await chapter.count(), 0);
+      await showNotes.click();
+      await expectPreference("listNotes", "visible");
+      await chapter.waitFor();
+      // Reopen without any URL preferences. A restored note is still visible,
+      // and an explicitly selected sort remains independent of the semester.
+      const cleanList = origin + "/lists/" + id;
+      await page.goto(cleanList);
+      await chapter.waitFor();
+      assert.equal(await hideNotes.getAttribute("aria-pressed"), "true");
+      assert.equal(await sortCourses.innerText(), t("Course code", "课程代码"));
+      const readerTerm = page.getByRole("combobox", {
+        name: t("Catalog semester", "查课学期"),
+      });
+      const originalTerms = t("Original terms", "原始学期");
+      assert.equal(await readerTerm.innerText(), originalTerms);
+      await readerTerm.click();
       await page
         .getByRole("option", { name: /Spring|春季/ })
         .first()
         .click();
+      assert.match(await readerTerm.innerText(), /Spring|春季/);
+      assert.equal(page.url(), cleanList);
       const details = button(t("Details", "详情")).first();
       const detailOpener = await details.elementHandle();
       await details.press("Enter");
@@ -745,6 +818,12 @@ try {
       await coursePanel.waitFor({ state: "hidden" });
       await expectReturnFocus(detailOpener);
       await page.getByText("Read chapter 1", { exact: true }).waitFor();
+      await page.reload();
+      await chapter.waitFor();
+      assert.equal(await readerTerm.innerText(), originalTerms);
+      assert.equal(await sortCourses.innerText(), t("Course code", "课程代码"));
+      assert.equal(await hideNotes.getAttribute("aria-pressed"), "true");
+      await shot("reading-preferences");
       const original = await as("other", { action: "create", ...base });
       const branch = await as(me, {
         action: "fork",
