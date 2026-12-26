@@ -9,6 +9,7 @@
 参见[历史运维](catalog/history.md)与[独立复验](../../tests/history/README.md)。本机使用 Node 24、Python 3.11+、psycopg 3 及复验指南中的依赖。将 `WORK` 设在仓库外。前三条由 `pnpm test` 和 `pnpm test:python` 覆盖，含 tests/history/test_import.py 和 tests/history/test_enrich_bulletin.py。其余需单跑。
 
 ```sh
+node --test tests/catalog/term-context.test.mjs
 node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tests/history/observation.test.mjs
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
 python3 -m unittest discover -s tests/history -p 'test_*.py'
@@ -27,8 +28,16 @@ node tests/history/planning.browser.mjs
 node tests/history/plan-settings.browser.mjs
 node tests/history/review-design.browser.mjs
 node tests/history/visual.browser.mjs
+node tests/history/grades.browser.mjs
+node --test tests/evaluations/rating-palette.test.mjs
+node tests/evaluations/rating-palette.browser.mjs
+node --test tests/preferences/course-views.test.mjs tests/history/selection.test.mjs
+node tests/preferences/course-views.browser.mjs
+node tests/planning/study-workspace.browser.mjs
 node tests/history/fallback.browser.mjs
 ```
+
+校历边界按美国东部时间核对考试结束日、假期及开课日。成绩场景区分缺失值与明确的零，检查来源、样本和多期截止点，对比按记录汇总与近期加权。切换时须保留课程卡、弹窗、焦点和滚动位置，不得重新搜索。评分场景核对来源色、档位、零值以及深浅色下的键盘提示文字对比度。排课场景使用 release02，检查手机与桌面首屏负荷、学分、导出和设置的键盘操作，以及重开时的布局。
 
 独立 PostgreSQL 18 测试创建新库，核对评价生效、目录发布、权限撤销、重复导入、回滚和恢复。PostgreSQL 16 独立对照要求原始完整 ZIP。没有已复核的标题数据时省略 `TITLES` 参数。回测使用核验后的解压目录和可选发布日期清单。性能测试使用已导入的开发库，先停止开发服务。
 

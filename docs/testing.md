@@ -9,6 +9,7 @@ The offline tests tests/history/test_bulletin_editions.py and tests/history/test
 See [history operations](catalog/history.md) and the [independent replay](../tests/history/README.md). Run local commands with Node 24, Python 3.11+, psycopg 3 and the test dependencies in that guide. Set `WORK` outside the checkout. The first three commands are covered by `pnpm test` and `pnpm test:python`, including tests/history/test_import.py and tests/history/test_enrich_bulletin.py. Run the rest separately.
 
 ```sh
+node --test tests/catalog/term-context.test.mjs
 node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tests/history/observation.test.mjs
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
 python3 -m unittest discover -s tests/history -p 'test_*.py'
@@ -27,8 +28,16 @@ node tests/history/planning.browser.mjs
 node tests/history/plan-settings.browser.mjs
 node tests/history/review-design.browser.mjs
 node tests/history/visual.browser.mjs
+node tests/history/grades.browser.mjs
+node --test tests/evaluations/rating-palette.test.mjs
+node tests/evaluations/rating-palette.browser.mjs
+node --test tests/preferences/course-views.test.mjs tests/history/selection.test.mjs
+node tests/preferences/course-views.browser.mjs
+node tests/planning/study-workspace.browser.mjs
 node tests/history/fallback.browser.mjs
 ```
+
+Calendar cases cover the end of finals, the break and the first class in Eastern time. Grade cases separate blanks from zeroes, validate the series cutoff, compare pooled and time-weighted marks and confirm a mode change preserves focus, scroll and the mounted card without a search request. Rating cases check source and band colors, zero counts and keyboard tooltip contrast in both themes. The release02 workspace test checks the initial load chart, credit subtotal, keyboard access to exports and settings, and reopening on desktop and phone.
 
 The isolated PostgreSQL 18 tests create fresh databases. They check active evaluations, publication membership, lost permissions, repeated imports, rollback and restoration. The independent PostgreSQL 16 oracle requires the original full ZIP. Omit the optional `TITLES` argument without a reviewed artifact. For the holdout, use the verified extracted folder and optional evidence date manifest. Benchmark the imported sandbox with the server stopped.
 
