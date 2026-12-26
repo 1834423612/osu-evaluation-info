@@ -14,6 +14,7 @@ node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tes
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
 python3 -m unittest discover -s tests/history -p 'test_*.py'
 node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
+node --test tests/history/review.test.mjs tests/history/review.pg18.mjs
 python3 tests/history/deltas.pg18.py
 python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"
 PATH="$PG16_BIN:$PATH" python3 tests/history/verify_reference.py "$HISTORY_ZIP"
@@ -24,6 +25,7 @@ export BASE_URL=http://127.0.0.1:3000
 node --test tests/history/api.http.mjs
 node tests/history/course.browser.mjs
 node tests/history/edge.browser.mjs
+node tests/history/review.browser.mjs
 node tests/history/planning.browser.mjs
 node tests/history/plan-settings.browser.mjs
 node tests/history/review-design.browser.mjs
@@ -40,6 +42,8 @@ node tests/history/fallback.browser.mjs
 校历边界按美国东部时间核对考试结束日、假期及开课日。成绩场景区分缺失值与明确的零，检查来源、样本和多期截止点，对比按记录汇总与近期加权。切换时须保留课程卡、弹窗、焦点和滚动位置，不得重新搜索。评分场景核对来源色、档位、零值以及深浅色下的键盘提示文字对比度。排课场景使用 release02，检查手机与桌面首屏负荷、学分、导出和设置的键盘操作，以及重开时的布局。
 
 独立 PostgreSQL 18 测试创建新库，核对评价生效、目录发布、权限撤销、重复导入、回滚和恢复。PostgreSQL 16 独立对照要求原始完整 ZIP。没有已复核的标题数据时省略 `TITLES` 参数。回测使用核验后的解压目录和可选发布日期清单。性能测试使用已导入的开发库，先停止开发服务。
+
+复核测试在一次性 PG18 环境核对批量原子性、证据失效、撤回和只读降级。复核浏览器测试使用合成管理员与模拟班次，不会提交真实复核决定。
 
 HTTP 和 Chromium 测试前用 `pnpm dev` 启动开发服务。完整规划场景使用 release02 参考模式。tests/history/session.browser.mjs 覆盖中英文手机和桌面，tests/history/methodology.browser.mjs 从课程流程检查鸣谢和链接。必要时将 `PLAYWRIGHT_MODULE` 指向本地 Playwright 模块。边界用例用合成数据，课程和规划流程检查真实响应、焦点、失败恢复和本地保存重开。测试阻断外部跳转、遥测和账户写入。
 

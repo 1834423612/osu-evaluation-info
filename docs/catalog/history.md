@@ -38,6 +38,18 @@ A fresh comparison after successful import should show zero new titles. Never us
 
 Autumn and the following spring use the same printed edition. Summer, unresolved headings, ambiguous levels, inconsistent campus editions, disputed sections and conflicting live titles stay for review. Subject matching accepts literal headings or a one-to-one subject mapping in that edition's regional schedules. Enrollment and grade keys can receive an annual title when the full number and indexed text agree. Schedule-backed rows retain their stricter row, document and edition requirements. A revised release, missing document, conflicting anchor or different target can require a new comparison.
 
+## Reviewing conflicting classes
+
+Administrators can open **Manage → Course history review** (`/admin/history`) or use the review link on a course. Search either spelling, term or class number. The queue compares history imports to published sections and active evaluations by term and class number. Status counts overlap the filters for types of difference.
+
+1. Choose **Compare** and check the original source. Treat identifiers as strings. A spreadsheet may display `7000.10` as `7000.1`.
+2. In **Trailing zeros**, select verified classes or the current page (up to 50). Choose **Restore history** and record a reason. Only evaluation discrepancies limited to fractional zero padding on an otherwise identical class, campus, term and subject qualify. Missing citations, inferred terms, cancellations, ambiguous claims and competing course codes block restoration.
+3. Use **Investigate** or **Keep hidden** for subject changes, different integers or missing suffixes such as `.01`. Correct confirmed errors upstream and reimport. Use **Return to pending** to undo a decision. The comparison shows the last five events. Concurrent edits invalidate the whole submission. Changes to source evidence invalidate previous decisions. If a live-only discrepancy disappears, the class leaves the queue and normal display rules resume. The log remains intact. Holds recorded at import remain in force.
+
+Decisions only affect history displays. Original files, evaluations and planning eligibility stay intact. Verified offerings of one course share a labeled campus and course code view without pooling their multi-term grades. Unresolved course identity conflicts remain isolated.
+
+Preview `pnpm user-data:migrate` in the intended namespace and back up before using `--apply`. Restart older development sandboxes with `pnpm dev`. Without a review table, administrators can inspect the queue read-only and disputed classes stay hidden. Keep the event log when rolling back the application.
+
 ## Reading a history
 
 Search results show the latest earlier term. Open **Past terms** and select a campus, year and season for counts, provenance and released grades. The year grid marks gaps separately from zero enrollment. The methodology page collects source policies and release windows. Course conditions link to the documents that contributed to the estimate.

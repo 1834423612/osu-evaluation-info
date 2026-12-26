@@ -14,6 +14,7 @@ node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tes
 node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
 python3 -m unittest discover -s tests/history -p 'test_*.py'
 node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
+node --test tests/history/review.test.mjs tests/history/review.pg18.mjs
 python3 tests/history/deltas.pg18.py
 python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"
 PATH="$PG16_BIN:$PATH" python3 tests/history/verify_reference.py "$HISTORY_ZIP"
@@ -24,6 +25,7 @@ export BASE_URL=http://127.0.0.1:3000
 node --test tests/history/api.http.mjs
 node tests/history/course.browser.mjs
 node tests/history/edge.browser.mjs
+node tests/history/review.browser.mjs
 node tests/history/planning.browser.mjs
 node tests/history/plan-settings.browser.mjs
 node tests/history/review-design.browser.mjs
@@ -40,6 +42,8 @@ node tests/history/fallback.browser.mjs
 Calendar cases cover the end of finals, the break and the first class in Eastern time. Grade cases separate blanks from zeroes, validate the series cutoff, compare pooled and time-weighted marks and confirm a mode change preserves focus, scroll and the mounted card without a search request. Rating cases check source and band colors, zero counts and keyboard tooltip contrast in both themes. The release02 workspace test checks the initial load chart, credit subtotal, keyboard access to exports and settings, and reopening on desktop and phone.
 
 The isolated PostgreSQL 18 tests create fresh databases. They check active evaluations, publication membership, lost permissions, repeated imports, rollback and restoration. The independent PostgreSQL 16 oracle requires the original full ZIP. Omit the optional `TITLES` argument without a reviewed artifact. For the holdout, use the verified extracted folder and optional evidence date manifest. Benchmark the imported sandbox with the server stopped.
+
+The review suite checks atomic decisions, changed evidence, undo and read-only fallback on disposable PG18. Browser review uses synthetic administrator and class fixtures and saves no real decisions.
 
 Start the sandbox with `pnpm dev` before testing HTTP and Chromium. Use the release02 reference mode for the full planning scenario. tests/history/session.browser.mjs runs English and Simplified Chinese on phone and desktop. tests/history/methodology.browser.mjs checks credit and links from the course flow. Set `PLAYWRIGHT_MODULE` to a local Playwright module if needed. The edge case uses synthetic data. The course and planning flows check real responses, focus, error recovery and local save/reopen. The harness blocks external navigation, telemetry and account writes.
 
