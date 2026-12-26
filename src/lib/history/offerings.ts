@@ -54,8 +54,20 @@ export type HistoryDetail = HistoryObservation & {
   originalTerm: string | null;
   locators: string[];
 };
+export type GradeSummary = {
+  term: string;
+  sections: number;
+  reported: number;
+  bands: Record<"A" | "B" | "C" | "D" | "E", number | null>;
+  withdrawals: number | null;
+  includesW: boolean;
+  other: number | null;
+  otherLabels: string[];
+  sources: string[];
+};
 export type HistoryCourse<T extends HistoryObservation = HistoryObservation> = {
   code: string;
+  gradeSummary?: GradeSummary;
   identity: "matched" | "unknown" | "conflict";
   coverage?: { terms: number; first: string; last: string };
   missingReason?:

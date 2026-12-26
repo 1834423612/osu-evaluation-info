@@ -1,5 +1,5 @@
-// Bounded course lookups. Only a single-course detail request fetches
-// histograms. No expansion of marks or accumulation of live seat counts.
+// Only detail requests return full histograms. Cards need grouped counts
+// from at most one prior term per course. Never expand individual marks.
 const requested = `WITH wanted AS MATERIALIZED (
  SELECT split_part(code,' ',1) subject, split_part(code,' ',2) catalog
  FROM unnest($1::text[]) code
@@ -50,7 +50,20 @@ export function stockSql(schema: string) {
  OR count(DISTINCT (l.course_id,l.offering,l.career)) FILTER (WHERE l.in_catalog)>1`
   );
 }
-export function factsSql(schema: string, detail: boolean) {
+export function factsSql(schema: string, detail: boolean, card = false) {
+  const previousGrades = card
+    ? `,
+ latest_release AS (
+ SELECT subject,catalog,max(strm) strm FROM hits
+ WHERE grade_doc IS NOT NULL AND original_strm IS NULL GROUP BY 1,2
+ ), released AS (
+ SELECT h.subject,h.catalog,h.strm,sum(h.grade_total)::int total,
+ jsonb_agg(jsonb_build_array(d.labels,h.counts)) bins
+ FROM hits h JOIN latest_release r USING(subject,catalog,strm)
+ JOIN ${schema}.source d ON d.doc=h.grade_doc
+ WHERE h.original_strm IS NULL GROUP BY 1,2,3
+ )`
+    : "";
   return (
     requested +
     `,
@@ -87,8 +100,8 @@ export function factsSql(schema: string, detail: boolean) {
  SELECT subject||' '||catalog code,strm::text term,campus,subject,catalog,strm,
  sections,listed,pos,zeros,graded,inferred,grade,schedule,e.url eari
  ${detail ? ",scheduled,places,total,original,locators,bins,enrolled_sections,enrollment,e.capacity,basis,row_no" : ""}
- FROM groups g FULL JOIN eari e USING(campus,subject,catalog,strm))
- SELECT b.* ${detail ? ",t.title,t.url bulletin,t.locator title_locator,t.companion->>'url' campus_url,t.companion->>'locator' campus_locator" : ""}
- FROM combined b ${detail ? `LEFT JOIN ${schema}.title t USING(campus,subject,catalog,strm)` : ""}`
+ FROM groups g FULL JOIN eari e USING(campus,subject,catalog,strm))${previousGrades}
+ SELECT b.* ${card ? ",r.total,r.bins" : ""} ${detail ? ",t.title,t.url bulletin,t.locator title_locator,t.companion->>'url' campus_url,t.companion->>'locator' campus_locator" : ""}
+ FROM combined b ${card ? "LEFT JOIN released r USING(subject,catalog,strm)" : ""} ${detail ? `LEFT JOIN ${schema}.title t USING(campus,subject,catalog,strm)` : ""}`
   );
 }

@@ -51,6 +51,47 @@ test("bounded public inputs and duplicate course keys", async () => {
   assert.ok(summary[0].term < "1268");
   assert.ok(!("marks" in summary[0]));
 });
+test("compact results keep the grade term, campus and publication scope separate", async () => {
+  const batch = (campus, latestBefore) =>
+    read({
+      campus,
+      latestBefore,
+      codes: [code, "MATH 1151", "NODATA 1000"],
+    });
+  const [business, math, missing] = (await batch("COL", "1272")).courses;
+  assert.ok(
+    math.gradeSummary,
+    "a prior release is available even when the last offering has no grades",
+  );
+  assert.equal(math.gradeSummary.term, "1264");
+  assert.equal(math.gradeSummary.reported, 71);
+  assert.equal(math.gradeSummary.withdrawals, 12);
+  assert.equal(business.gradeSummary.withdrawals, 4);
+  assert.equal(business.gradeSummary.reported, 59);
+  assert.equal(missing.gradeSummary, undefined);
+  assert.equal(math.observations.length, 1);
+  assert.ok(!("marks" in math.observations[0]));
+  assert.ok(!("marks" in math.gradeSummary));
+  assert.match(
+    math.gradeSummary.sources[0],
+    /grades\.llc\/schools\/osu\/requests\//,
+  );
+  const older = (await batch("COL", "1262")).courses[1].gradeSummary;
+  assert.equal(older.term, "1258");
+  assert.equal(older.withdrawals, null);
+  assert.equal(older.includesW, false);
+  const region = (await batch("MNS", "1264")).courses[1].gradeSummary;
+  assert.equal(region.term, "1262");
+  assert.equal(region.reported, 18);
+  assert.equal(region.includesW, true);
+  assert.equal(region.withdrawals, null);
+  const allTerms = await read({
+    campus: "COL",
+    codes: [code],
+    through: "1272",
+  });
+  assert.equal(allTerms.courses[0].gradeSummary, undefined);
+});
 test("eight autumn records with distinct grade, enrollment and schedule evidence", async () => {
   const [m, c] = await Promise.all([
     read(query),

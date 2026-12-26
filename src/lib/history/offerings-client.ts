@@ -1,15 +1,55 @@
 import type {
+  GradeSummary,
   HistoryCampus,
   HistoryCourse,
   HistoryDetail,
   HistoryQuery,
   OfferingHistory,
 } from "./offerings.ts";
+import { otherGradeLabels } from "./grade-labels.ts";
+import { safeHistoryUrl } from "./source-link.ts";
 
 type Options = Pick<
   HistoryQuery,
   "from" | "through" | "excludeInferred" | "career" | "latestBefore"
 >;
+// A stale server can omit this extension. A malformed extension must not
+// suppress the working term browser or publish an inconsistent percentage.
+function validSummary(data: GradeSummary, query: HistoryQuery) {
+  if (
+    !data ||
+    !query.latestBefore ||
+    typeof data.term !== "string" ||
+    !/^1\d{2}[248]$/.test(data.term) ||
+    data.term >= query.latestBefore ||
+    (query.from && data.term < query.from) ||
+    (query.through && data.term > query.through) ||
+    !Number.isSafeInteger(data.sections) ||
+    data.sections < 1 ||
+    !Number.isSafeInteger(data.reported) ||
+    data.reported < 10 * data.sections ||
+    !Array.isArray(data.sources) ||
+    !data.sources.length ||
+    !data.sources.every(
+      (url) => typeof url === "string" && safeHistoryUrl("grade", url),
+    ) ||
+    typeof data.includesW !== "boolean" ||
+    (!data.includesW && data.withdrawals !== null) ||
+    !Array.isArray(data.otherLabels) ||
+    !data.otherLabels.every((key) =>
+      otherGradeLabels.some((label) => label === key),
+    ) ||
+    !data.bands ||
+    Object.keys(data.bands).length !== 5
+  )
+    return false;
+  const { A, B, C, D, E } = data.bands;
+  const counts = [A, B, C, D, E, data.withdrawals, data.other];
+  return (
+    counts.every((n) => n === null || (Number.isSafeInteger(n) && n >= 0)) &&
+    counts.reduce<number>((sum, n) => sum + (n ?? 0), 0) === data.reported
+  );
+}
 export async function fetchOfferingHistory(
   query: HistoryQuery,
   signal?: AbortSignal,
@@ -40,6 +80,13 @@ export async function fetchOfferingHistory(
     )
   )
     throw Error("history_invalid");
+  for (const row of result.courses) {
+    if (
+      row.gradeSummary !== undefined &&
+      !validSummary(row.gradeSummary, query)
+    )
+      delete row.gradeSummary;
+  }
   return result;
 }
 
@@ -62,7 +109,9 @@ type Waiter = {
   resolve: (x: HistoryCourse) => void;
   reject: (e: unknown) => void;
 };
-const queue = new Map<string, Waiter[]>();
+// The grade control and past-term action can subscribe to the same course.
+// Group them before applying the server limit so they share one snapshot.
+const queue = new Map<string, Map<string, Waiter[]>>();
 async function send(
   campus: HistoryCampus,
   options: Options | undefined,
@@ -107,15 +156,18 @@ export function fetchCourseSummary(
   return new Promise((resolve, reject) => {
     let waiting = queue.get(key);
     if (!waiting) {
-      const batch: Waiter[] = [];
+      const batch = new Map<string, Waiter[]>();
       waiting = batch;
       queue.set(key, batch);
       queueMicrotask(() => {
         queue.delete(key);
-        for (let i = 0; i < batch.length; i += 200)
-          void send(campus, options, batch.slice(i, i + 200));
+        const groups = Array.from(batch.values());
+        for (let i = 0; i < groups.length; i += 200)
+          void send(campus, options, groups.slice(i, i + 200).flat());
       });
     }
-    waiting.push({ code, signal, resolve, reject });
+    const listeners = waiting.get(code) ?? [];
+    listeners.push({ code, signal, resolve, reject });
+    waiting.set(code, listeners);
   });
 }

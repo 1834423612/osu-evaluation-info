@@ -20,6 +20,21 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     // A single plan may span multiple campuses, each fetched separately.
     // Mirror the evaluation importer's atomic activation and run completion.
     const initial = await readOfferingHistory(pool, req);
+    // A dev server can outlive a checkout update. Older local generations
+    // have the history facts and ingest journal but not the new marker view.
+    await sql(
+      "ALTER VIEW osu_history_dev.evaluation_head RENAME TO saved_head",
+    );
+    const legacy = await readOfferingHistory(pool, req);
+    assert.deepEqual(legacy, initial);
+    assert.equal(
+      (
+        await sql(
+          "SELECT to_regclass('osu_history_dev.evaluation_head') AS view",
+        )
+      ).rows[0].view,
+      null,
+    );
     const [{ code }] = (
       await sql(`SELECT subject||' '||catalog code FROM osu_history_dev.active_evaluations
         WHERE strm=1248 AND campus='COL' ORDER BY code LIMIT 1`)
@@ -51,6 +66,10 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
       ),
     );
     assert.notEqual(after.version, initial.version);
+    await sql(
+      "ALTER VIEW osu_history_dev.saved_head RENAME TO evaluation_head",
+    );
+    assert.deepEqual(await readOfferingHistory(pool, other), after);
     assert.equal((await readOfferingHistory(pool, req)).version, after.version);
     // Started first, but not yet visible while the later import publishes.
     await sql(`INSERT INTO osu_eval.ingest_run(source_dataset_id,file_name,file_sha256,status)
@@ -79,6 +98,13 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
  ALTER VIEW active_evaluations RENAME TO original_active;
  CREATE TABLE active_evaluations AS TABLE original_active WITH NO DATA;`);
     assert.equal((await load())[0].marks.E, 0);
+    const report = async (latestBefore = "1272") =>
+      (await readOfferingHistory(pool, { ...req, detail: false, latestBefore }))
+        .courses[0].gradeSummary;
+    assert.equal((await report()).reported, 10);
+    assert.equal((await report()).bands.E, 0);
+    assert.equal(await report("1268"), undefined);
+    assert.equal(await report("1258"), undefined);
     await sql(
       "INSERT INTO active_evaluations VALUES (1268,'010101','MNS','TEST','0110.02H')",
     );
@@ -89,6 +115,11 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
  VALUES(1268,'010102','MNS','TEST','0110.02H',2,12,ARRAY[10,2],ARRAY[3],1);
  UPDATE publication SET revision=revision+1`);
     const partial = (await load())[0];
+    assert.equal(
+      await report(),
+      undefined,
+      "a contested term must not become a summary",
+    );
     assert.equal(partial.reportedTotal, 12);
     assert.equal(partial.conflictedSections, 1);
     await sql(
@@ -101,6 +132,15 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     );
     assert.equal((await load())[0].catalogSections, 1);
     await sql(
+      "INSERT INTO published_sections VALUES (1268,'010103','MNS','TEST','0110.02H','22','3','UGRD',false,'1268','00000000-0000-0000-0000-000000000001')",
+    );
+    assert.equal(
+      await report(),
+      undefined,
+      "multiple same-term identities cannot share a summary",
+    );
+    await sql("DELETE FROM published_sections WHERE class_number='010103'");
+    await sql(
       "UPDATE published_sections SET last_seen_run='00000000-0000-0000-0000-000000000002'",
     );
     assert.equal((await load())[0].catalogSections, 0);
@@ -109,6 +149,11 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     );
     await sql("UPDATE published_sections SET cancelled=true");
     assert.equal((await load())[0].evidence, "cancelled");
+    assert.equal(
+      await report(),
+      undefined,
+      "a cancelled term must not become a summary",
+    );
     await sql("UPDATE published_sections SET catalog='0110'");
     assert.ok(!(await load()).some((r) => r.marks));
     await sql("DELETE FROM published_sections");
@@ -160,6 +205,10 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
       "RESET ROLE; DELETE FROM section; UPDATE publication SET revision=2",
     );
     assert.deepEqual(await load(), []);
+    await sql(
+      "ALTER TABLE osu_history_dev.publication RENAME TO missing_publication",
+    );
+    await assert.rejects(load, (e) => e.code === "42P01");
   } finally {
     await pool.end();
     await sb.stop();

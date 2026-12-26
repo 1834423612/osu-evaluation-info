@@ -4,7 +4,9 @@ import { domainSchema } from "../user-data/namespace.ts";
 import { latest } from "../planning/reference-offerings.ts";
 import { safeHistoryUrl } from "./source-link.ts";
 import { factsSql, stockSql } from "./history-sql.ts";
+import { summarizeGrades } from "./grade-summary.ts";
 import type {
+  GradeSummary,
   HistoryCourse,
   HistoryDetail,
   HistoryObservation,
@@ -184,6 +186,7 @@ function forCourse(
   code: string,
   entries: HistoryObservation[],
   stock: Stock[],
+  summary?: GradeSummary,
 ): HistoryCourse {
   const identity = q.identities?.find((i) => i.code === code);
   const catalog = stock.filter((r) => r.kind === "catalog");
@@ -259,6 +262,16 @@ function forCourse(
   return {
     code,
     identity: matched ? "matched" : "unknown",
+    // The card describes one printed code, campus and release term. Different
+    // offering IDs in other terms are never pooled. Same-term collisions and
+    // cross-career conflicts were rejected above, just as for the detail view.
+    ...(summary &&
+    q.latestBefore &&
+    summary.term < q.latestBefore &&
+    !disputed.has(summary.term) &&
+    terms.get(summary.term)?.evidence !== "cancelled"
+      ? { gradeSummary: summary }
+      : {}),
     coverage: observations.length
       ? {
           terms: observations.length,
@@ -278,7 +291,10 @@ function forCourse(
 // Only public package projections are cached, scoped to the database pool
 // and publication. Current archive heads and active evaluations are read
 // every time under the same snapshot, including on a package cache hit.
-type Projection = Map<string, HistoryObservation[]>;
+type Projection = Map<
+  string,
+  { entries: HistoryObservation[]; summary?: GradeSummary }
+>;
 const cache = new WeakMap<
   Pool,
   Map<string, { data: Projection; size: number }>
@@ -305,14 +321,34 @@ export async function readOfferingHistory(
   const client = await pool.connect();
   try {
     signal?.throwIfAborted();
-    await client.query(
-      "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout='3500ms'; SET LOCAL lock_timeout='500ms'",
+    // Probe alongside BEGIN, without adding a round trip to the hot path.
+    const probe =
+      schema === "osu_history_dev"
+        ? `; SELECT current_user='waho_local'
+        AND inet_server_addr()='127.0.0.1'::inet
+        AND to_regclass('osu_history_dev.evaluation_head') IS NULL AS legacy`
+        : "";
+    const begin = await client.query(
+      "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout='3500ms'; SET LOCAL lock_timeout='500ms'" +
+        probe,
     );
     if (query.publication) {
       const expected = await latest(client);
       if (!expected?.complete || expected.run_id !== query.publication)
         throw Error("history_stale");
     }
+    // A running local sandbox may predate the marker view. Keep its database
+    // and imported facts intact, deriving the identical head in this snapshot.
+    // Never bypass a revoked view, a missing history domain or production ACLs.
+    const legacySandbox =
+      schema === "osu_history_dev" &&
+      Array.isArray(begin) &&
+      begin.at(-1)?.rows[0]?.legacy === true;
+    const evaluationHead = legacySandbox
+      ? `(SELECT count(*) completed_runs, max(id) newest_id,
+           extract(epoch FROM max(completed_at)) last_completion
+           FROM osu_eval.ingest_run WHERE status='completed')`
+      : `${schema}.evaluation_head`;
     // A warm projection must pass exactly the same relation checks as
     // a cache miss. These subqueries check ACLs without reading any rows.
     const {
@@ -320,7 +356,7 @@ export async function readOfferingHistory(
     } = await client.query(`SELECT revision,
    EXISTS(SELECT FROM ${schema}.source,${schema}.enrollment,${schema}.title WHERE false) acl,
    (SELECT max(published_at) FROM ${schema}.batch WHERE rolled_back_at IS NULL) last,
-   (SELECT row_to_json(e) FROM ${schema}.evaluation_head e) evaluations,
+   (SELECT row_to_json(e) FROM ${evaluationHead} e) evaluations,
    (SELECT string_agg(run_id::text,',' ORDER BY term_code) FROM osu_catalog.term_archives) catalog
    FROM ${schema}.publication WHERE schema_version=1`);
     const version = createHash("sha256")
@@ -350,6 +386,7 @@ export async function readOfferingHistory(
       version,
       args,
       !!query.detail,
+      !!query.latestBefore,
       query.career,
       query.asOf,
       query.publication,
@@ -363,19 +400,34 @@ export async function readOfferingHistory(
     const data: Projection = hit ?? new Map();
     if (!hit) {
       const { rows } = await client.query<Fact>(
-        factsSql(schema, !!query.detail),
+        factsSql(schema, !!query.detail, !!query.latestBefore),
         [...args, !!query.excludeInferred, !!query.identities, conflicts],
       );
       for (const row of rows) {
-        if (!data.has(row.code)) data.set(row.code, []);
-        data.get(row.code)!.push(project(row, !!query.detail));
+        if (!data.has(row.code)) data.set(row.code, { entries: [] });
+        const group = data.get(row.code)!;
+        group.entries.push(project(row, !!query.detail));
+        if (
+          query.latestBefore &&
+          row.bins &&
+          row.total &&
+          row.grade &&
+          !row.inferred
+        ) {
+          group.summary = summarizeGrades(
+            row.term,
+            row.grade,
+            row.bins,
+            row.total,
+          );
+        }
       }
     }
     signal?.throwIfAborted();
     await client.query("COMMIT");
     signal?.throwIfAborted();
     const size = Array.from(data.values()).reduce(
-      (n, group) => n + group.length,
+      (n, group) => n + group.entries.length,
       0,
     );
     if (!hit && size <= maxObservations) {
@@ -398,8 +450,9 @@ export async function readOfferingHistory(
         forCourse(
           query,
           code,
-          data.get(code) ?? [],
+          data.get(code)?.entries ?? [],
           rows.filter((r) => r.code === code),
+          data.get(code)?.summary,
         ),
       ),
     };
