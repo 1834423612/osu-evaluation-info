@@ -11,10 +11,11 @@ import {
   type CompletionImpact,
 } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
-import { SeasonMark } from "./semester-visuals";
+import { SeasonMark, SubjectMark } from "./semester-visuals";
 import { PlanningEvidence } from "./planning-evidence";
 import type { RiskTools } from "./use-study-risk";
 import { HistorySummary } from "./study-course-history";
+import { SeasonalEvidence } from "./seasonal-evidence";
 import { RiskActions } from "./study-risk-actions";
 import { runTimingWorker } from "./study-worker-client";
 
@@ -125,17 +126,17 @@ export function StudyTiming(props: Props) {
           type="button"
           variant="outline"
           data-study-timing=""
-          className="h-auto min-h-12 w-full min-w-0 flex-wrap justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-3 text-left whitespace-normal hover:bg-muted max-sm:h-auto max-sm:py-3"
+          className="h-auto min-h-12 w-full min-w-0 flex-wrap justify-between gap-x-4 gap-y-2 rounded-xl px-3 py-3 text-left whitespace-normal hover:bg-muted max-sm:h-auto max-sm:py-3"
         >
           <span className="inline-flex items-center gap-2 text-card-title font-semibold">
             <Iconify
               iconify="lucide:calendar-clock"
-              className="size-5 text-primary"
+              className="size-5 text-[#155e55]"
             />
             {title}
           </span>
           {first && when && (
-            <span className="order-last flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1.5 text-control font-normal wrap-anywhere tabular-nums @min-[760px]/ref:order-none @min-[760px]/ref:flex-1 @min-[760px]/ref:basis-auto">
+            <span className="order-last flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1.5 text-control font-normal wrap-anywhere tabular-nums @min-[760px]/ref:order-none @min-[760px]/ref:flex-1 @min-[760px]/ref:basis-auto @min-[760px]/ref:border-s @min-[760px]/ref:border-border @min-[760px]/ref:ps-4">
               <span className="inline-flex items-center gap-1.5">
                 <SeasonMark term={when} size={26} />
                 {t("Suggested", "建议")} {termLabel(when, locale)}
@@ -144,7 +145,7 @@ export function StudyTiming(props: Props) {
               <TimingLimit row={first} locale={locale} />
             </span>
           )}
-          <span className="inline-flex items-center gap-1 text-control font-medium text-primary">
+          <span className="inline-flex items-center gap-1 text-control font-medium text-[#155e55]">
             {first ? t("Compare", "对比学期") : t("Routes", "查看路线")}
             <Iconify iconify="lucide:chevron-right" size={16} />
           </span>
@@ -206,7 +207,7 @@ function TimingRows({
         ) ?? [],
       ).find((button) => button.dataset.studyDefer === requested);
       target?.focus({ preventScroll: true });
-      target?.closest("li")?.scrollIntoView({ block: "center" });
+      target?.scrollIntoView({ block: "center" });
     });
     return () => cancelAnimationFrame(frame);
   }, [focusOnOpen]);
@@ -246,19 +247,27 @@ function TimingRows({
   // when empty groups are omitted and unplaced courses appear at the end.
   const groups = [...preview.terms.map((r) => r.term), undefined];
   const seasons = new Map(
-    [...preview.picks, ...(preview.reservations ?? [])].map((p) => [
-      p.code,
-      p.history,
-    ]),
+    [...preview.picks, ...(preview.reservations ?? [])].map((p) => [p.code, p]),
   );
   function seasonalEvidence(code: string) {
-    const evidence = seasons.get(code);
-    return evidence ? (
-      <HistorySummary evidence={evidence} locale={locale} />
-    ) : null;
+    const choice = seasons.get(code);
+    return (
+      <>
+        {choice?.history && (
+          <HistorySummary evidence={choice.history} locale={locale} />
+        )}
+        {choice?.offeringHistory && (
+          <SeasonalEvidence
+            evidence={choice.offeringHistory}
+            campus={choice.campus ?? input.catalog.campus}
+            locale={locale}
+          />
+        )}
+      </>
+    );
   }
   return (
-    <div className="grid gap-2" ref={list}>
+    <div className="grid min-w-0 gap-4" ref={list}>
       {groups.map((when, index) => {
         const items = rows.filter((row) => picked.get(row.code) === when);
         const extra = Array.from(picked).filter(
@@ -298,10 +307,11 @@ function TimingRows({
             <ul className="m-0 list-none divide-y divide-border p-0">
               {tools &&
                 extra.map(([code, term]) => (
-                  <li key={code} className="grid min-w-0 gap-2 px-1 py-3">
-                    <strong className="text-card-title font-semibold">
+                  <li key={code} className="grid min-w-0 gap-3 py-4">
+                    <h4 className="m-0 flex items-center gap-2 text-course-title font-semibold tabular-nums">
+                      <SubjectMark subject={code} size={32} />
                       {code}
-                    </strong>
+                    </h4>
                     {seasonalEvidence(code)}
                     <RiskActions
                       {...{ tools, code, term, locale }}
@@ -313,11 +323,12 @@ function TimingRows({
                 const { code } = row;
                 const check = result?.code === code ? result : null;
                 return (
-                  <li key={code} className="grid min-w-0 gap-2 px-1 py-3">
+                  <li key={code} className="grid min-w-0 gap-3 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong className="text-card-title font-semibold tabular-nums">
+                      <h4 className="m-0 flex min-w-0 items-center gap-2 text-course-title font-semibold wrap-anywhere tabular-nums">
+                        <SubjectMark subject={code} size={32} />
                         {code}
-                      </strong>
+                      </h4>
                       <TimingLimit row={row} locale={locale} />
                     </div>
                     <TimingWindow row={row} locale={locale} />
@@ -337,7 +348,7 @@ function TimingRows({
                         type="button"
                         data-study-route-estimate={code}
                         disabled={active}
-                        className="h-auto min-h-11 w-full justify-start text-left whitespace-normal hover:text-primary max-sm:h-auto"
+                        className="h-auto min-h-11 w-full justify-start text-left whitespace-normal hover:text-[#155e55] max-sm:h-auto"
                         onClick={() => void compare(code, index)}
                       >
                         <Iconify
@@ -346,7 +357,7 @@ function TimingRows({
                               ? "lucide:x"
                               : "lucide:git-compare-arrows"
                           }
-                          className="text-primary"
+                          className="text-[#155e55]"
                         />
                         {pending === code
                           ? t("Cancel comparison", "取消对比")
@@ -387,7 +398,7 @@ function TimingWindow({ row, locale }: { row: RouteTiming; locale: Locale }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const together = row.sameTerm.filter((c) => c !== row.code);
   return (
-    <div className="grid gap-1.5 text-meta text-muted-foreground tabular-nums">
+    <div className="grid min-w-0 gap-2 text-meta text-muted-foreground tabular-nums">
       {row.strictCycle ? (
         <p className="m-0 text-warning">
           {t(
@@ -397,34 +408,48 @@ function TimingWindow({ row, locale }: { row: RouteTiming; locale: Locale }) {
           {row.sameTerm.join(", ")}
         </p>
       ) : row.earliest && row.earliest === row.latest ? (
-        <span>
+        <span className="flex flex-wrap items-center justify-between gap-x-2 rounded-md bg-warning-soft px-2 py-2 text-warning">
           {t("Only candidate on this route", "当前路线唯一候选学期")}{" "}
           <strong className="font-medium text-foreground">
             {termLabel(row.earliest, locale)}
           </strong>
         </span>
       ) : row.earliest && row.latest ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>
-            {t("Earliest", "最早")}{" "}
-            <strong className="font-medium text-foreground">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-1.5 rounded-lg bg-muted/60 px-2.5 py-2">
+          <span className="grid min-w-0 gap-0.5">
+            {t("Earliest", "最早")}
+            <strong className="font-semibold text-foreground">
               {termLabel(row.earliest, locale)}
             </strong>
           </span>
-          <span>
-            {t("Last candidate", "最后候选期")}{" "}
-            <strong className="font-medium text-foreground">
+          <span className="grid min-w-0 gap-0.5 text-center">
+            {!!row.slack && (
+              <span>
+                {t(
+                  `${row.slack} ${row.slack === 1 ? "term" : "terms"} apart`,
+                  `相隔 ${row.slack} 个学期`,
+                )}
+              </span>
+            )}
+            <span
+              className="flex items-center text-muted-foreground"
+              aria-hidden="true"
+            >
+              <span className="size-1.5 rounded-full bg-current" />
+              <span className="grow border-t border-dashed border-current" />
+              <Iconify
+                iconify="lucide:chevron-right"
+                size={12}
+                className="-ms-1.5 shrink-0"
+              />
+            </span>
+          </span>
+          <span className="grid min-w-0 gap-0.5 text-right">
+            {t("Last candidate", "最后候选期")}
+            <strong className="font-semibold text-foreground">
               {termLabel(row.latest, locale)}
             </strong>
           </span>
-          {!!row.slack && (
-            <span>
-              {t(
-                `${row.slack} ${row.slack === 1 ? "term" : "terms"} apart`,
-                `相隔 ${row.slack} 个学期`,
-              )}
-            </span>
-          )}
         </div>
       ) : (
         <p className="m-0 text-warning">
@@ -456,13 +481,15 @@ function TimingWindow({ row, locale }: { row: RouteTiming; locale: Locale }) {
             size={16}
             className="shrink-0 text-[#245777]"
           />
-          <span>
+          <span className="grid min-w-0 gap-1">
             {t("Later on this route ", "当前路线的后续课 ")}
-            <strong className="font-medium text-foreground">
-              {row.unlocks.map((code, i) => (
-                <span key={code} className="inline-block">
+            <strong className="flex flex-wrap gap-1.5 font-medium text-foreground">
+              {row.unlocks.map((code) => (
+                <span
+                  key={code}
+                  className="inline-block rounded-sm bg-[#e9f2fa] px-1.5 py-0.5 text-[#245777]"
+                >
                   {code}
-                  {i < row.unlocks.length - 1 ? ",\u00a0" : ""}
                 </span>
               ))}
             </strong>

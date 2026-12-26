@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/search-field";
 import { StudySubjectBrowser } from "./study-subject-browser";
+import { SubjectMark } from "./semester-visuals";
 import { text, type Locale } from "@/lib/i18n";
 import {
   paceCodes,
@@ -140,7 +141,7 @@ export function StudySubjectPicker({
                 "可搜学科、代码或课号，尽量错开这些课。",
               );
   return (
-    <div className="grid min-w-0 gap-2 rounded-lg border border-border bg-card px-3 pt-1 pb-3">
+    <div className="grid min-w-0 gap-2 border-b border-border pb-4 last:border-0 last:pb-0">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1">
         <label
           htmlFor={id}
@@ -150,9 +151,7 @@ export function StudySubjectPicker({
             iconify={subjectsOnly ? "lucide:compass" : "lucide:layers"}
             size={18}
             className={
-              subjectsOnly
-                ? "shrink-0 text-teal-700"
-                : "shrink-0 text-amber-800"
+              subjectsOnly ? "shrink-0 text-success" : "shrink-0 text-warning"
             }
           />
           {label}
@@ -190,8 +189,8 @@ export function StudySubjectPicker({
               variant="secondary"
               className={
                 subjectsOnly
-                  ? "h-auto min-h-11 max-w-full border border-teal-200 bg-teal-50 py-1 text-teal-950 hover:bg-teal-100"
-                  : "h-auto min-h-11 max-w-full border border-amber-200 bg-amber-50 py-1 text-amber-950 hover:bg-amber-100"
+                  ? "h-auto min-h-11 max-w-full gap-1.5 border border-success/25 bg-success-soft py-1 text-success hover:border-success hover:bg-success-soft"
+                  : "h-auto min-h-11 max-w-full gap-1.5 border border-warning/25 bg-warning-soft py-1 text-warning hover:border-warning hover:bg-warning-soft"
               }
               aria-label={
                 t("Remove ", "移除 ") + code + " · " + subjectLabel(code)
@@ -204,7 +203,7 @@ export function StudySubjectPicker({
                 input.current?.focus({ preventScroll: true });
               }}
             >
-              <span className="font-semibold">{code}</span>
+              <span className="font-semibold tabular-nums">{code}</span>
               {subjectLabel(code) !== code && (
                 <span className="min-w-0 truncate text-meta">
                   {subjectLabel(code)}
@@ -226,7 +225,7 @@ export function StudySubjectPicker({
           id={id}
           role="combobox"
           appearance="field"
-          className="ps-9 max-sm:ps-9"
+          className="min-h-11 bg-card ps-9 max-sm:ps-9"
           autoComplete="off"
           maxLength={2049}
           value={query}
@@ -285,10 +284,11 @@ export function StudySubjectPicker({
                 role="option"
                 aria-selected={i === active}
                 ref={i === active ? highlighted : undefined}
-                className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 px-3 py-2 text-control hover:bg-muted aria-selected:bg-accent"
+                className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 px-3 py-2 text-control hover:bg-muted aria-selected:bg-[#e8f4f0]"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(code)}
               >
+                <SubjectMark subject={code} size={26} />
                 <strong className="font-semibold tabular-nums">{code}</strong>
                 <span className="min-w-0 flex-auto text-meta wrap-anywhere text-muted-foreground">
                   {subjectName(code.split(" ")[0], locale)}
@@ -310,15 +310,20 @@ export function StudySubjectPicker({
               aria-label={
                 t("Add ", "添加 ") + subjectLabel(code) + " · " + code
               }
-              className="h-auto min-h-11 max-w-full gap-1 py-1 text-meta font-normal"
+              className="h-auto min-h-11 max-w-full gap-1.5 bg-card px-2 py-1 text-meta font-normal hover:border-[#165c59]"
               onClick={() =>
                 Array.isArray(parsed)
                   ? commit([...parsed, code])
                   : edit([...selected, code], query)
               }
             >
-              <Iconify iconify="lucide:plus" size={14} />
+              <SubjectMark subject={code} size={24} />
               <span className="truncate">{subjectLabel(code)}</span>
+              <Iconify
+                iconify="lucide:plus"
+                size={14}
+                className="text-muted-foreground"
+              />
             </Button>
           ))}
         </div>

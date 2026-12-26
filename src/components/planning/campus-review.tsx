@@ -37,7 +37,7 @@ const sources = {
     "https://registrar.osu.edu/student-hub/course-enrollment-information/multi-campus-students/",
 };
 const disclosure =
-  "min-h-11 cursor-pointer rounded-sm py-3 text-meta font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary";
+  "min-h-11 cursor-pointer rounded-sm py-3 text-meta font-medium text-[#155e55] hover:underline focus-visible:outline-2 focus-visible:outline-primary";
 
 function Source({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -334,7 +334,7 @@ function ChangeGuidance({
             <Iconify
               iconify="lucide:route"
               size={18}
-              className="shrink-0 text-primary"
+              className="shrink-0 text-[#155e55]"
             />
             {move.term
               ? t("Before moving to Columbus in ", "转到哥伦布前 · ") +
@@ -786,7 +786,7 @@ function Results({
       data-campus-group={id}
       className="group/campus border-t border-border"
     >
-      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-sm py-3 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-sm py-3 hover:text-[#155e55] focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
         <span
           className={
             "inline-grid size-8 shrink-0 place-items-center rounded-md " + tint
@@ -846,49 +846,51 @@ export function CampusReview({
   const published = requirements.filter(
     (row) => row.current.state === "published",
   );
+  const breakdown = [
+    [t("Published", "目录已确认"), published.length, "bg-success"],
+    [t("Forecast", "同季预测"), projected.length, "bg-[#8d7bab]"],
+    [t("To check", "待核对"), problems.length, "bg-[#cf963f]"],
+  ] as const;
   const stayIssues = requirements.filter((row) => concern(row.stay));
   const issues = selected.filter(concern);
   const others = selected.filter((row) => !concern(row));
   return (
     <WorkspacePanel
       aria-label={t("Campus review", "校区可行性检查")}
-      className="@container/campus grid min-w-0 gap-3 rounded-lg border border-border bg-card p-3 text-control wrap-anywhere @min-[600px]/ref:p-4"
+      className="@container/campus grid min-w-0 gap-4 rounded-xl border border-border bg-card p-3 text-control wrap-anywhere @min-[600px]/ref:p-4"
     >
       <SectionHeading className="mb-0">
         {t("Campus review", "校区可行性检查")}
       </SectionHeading>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
+      <ol className="m-0 flex min-w-0 list-none flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted/60 p-3 text-control tabular-nums">
         {phases.map((p, i) => (
-          <span
+          <li
             key={p.terms[0]}
-            className="inline-flex min-w-0 items-start gap-2"
+            className="inline-flex min-w-0 items-center gap-2 font-medium"
           >
             <Iconify
               iconify={i ? "lucide:arrow-right" : "lucide:map-pin"}
-              size={16}
-              className="mt-0.5 shrink-0"
+              size={18}
+              className="shrink-0 text-[#155e55]"
             />
             {phase(p)}
-          </span>
+          </li>
         ))}
-      </div>
+      </ol>
       <div
         className={
-          "grid min-w-0 gap-2 " +
+          "grid min-w-0 gap-x-6 gap-y-3 " +
           (routes.length > 1 ? "@min-[670px]/campus:grid-cols-2" : "")
         }
       >
         {routes.map(([code, route]) => (
-          <div
-            key={code}
-            className={
-              "grid min-w-0 content-start gap-1 rounded-md px-3 pt-3 " +
-              (route.state === "listed"
-                ? "bg-success-soft text-success"
-                : "bg-warning-soft text-warning")
-            }
-          >
-            <h3 className="m-0 flex items-start gap-2 text-control font-semibold">
+          <div key={code} className="grid min-w-0 content-start gap-1">
+            <h3
+              className={
+                "m-0 flex items-start gap-2 text-card-title font-semibold " +
+                (route.state === "listed" ? "text-success" : "text-warning")
+              }
+            >
               <Iconify
                 iconify={
                   route.state === "listed"
@@ -900,7 +902,7 @@ export function CampusReview({
               />
               {campus(code)} · {routeLabel(route.state, locale)}
             </h3>
-            <p className="m-0 max-w-prose text-meta leading-relaxed">
+            <p className="m-0 max-w-prose text-control leading-relaxed text-muted-foreground">
               {t(route.note, route.noteZh)}
             </p>
             <Source href={route.source}>
@@ -933,7 +935,44 @@ export function CampusReview({
         locale={locale}
         review={review}
       />
-      <div>
+      <div className="min-w-0">
+        {!!requirements.length && (
+          <div className="grid min-w-0 gap-2 border-t border-border py-4">
+            <h3 className="m-0 flex flex-wrap items-baseline justify-between gap-2 text-card-title font-semibold">
+              {t("Course requirements by source", "课程要求的开课依据")}
+              <span className="text-meta font-normal text-muted-foreground tabular-nums">
+                {t(
+                  requirements.length === 1
+                    ? "1 requirement"
+                    : requirements.length + " requirements",
+                  requirements.length + " 项要求",
+                )}
+              </span>
+            </h3>
+            <div
+              className="flex h-2.5 overflow-hidden rounded-sm"
+              aria-hidden="true"
+            >
+              {breakdown.map(([label, count, bar]) => (
+                <span key={label} className={bar} style={{ flex: count }} />
+              ))}
+            </div>
+            <dl className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-meta tabular-nums">
+              {breakdown.map(([label, count, bar]) => (
+                <div key={label} className="inline-flex items-center gap-1.5">
+                  <dt className="inline-flex items-center gap-1.5 text-muted-foreground">
+                    <span
+                      className={"size-2 rounded-sm " + bar}
+                      aria-hidden="true"
+                    />
+                    {label}
+                  </dt>
+                  <dd className="m-0 font-semibold">{count}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
         <Results
           id="issues"
           tone="check"

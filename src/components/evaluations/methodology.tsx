@@ -62,17 +62,23 @@ export function Methodology() {
                     ))}
                   </ul>
                 ) : null}
-                {section.link ? (
+                {section.links?.map((link) => (
                   <a
-                    className="mt-2 inline-flex items-center gap-[5px] text-meta text-primary underline [text-underline-offset:3px]"
-                    href={section.link.href}
+                    key={link.href}
+                    className="flex min-h-11 w-fit max-w-full items-center gap-1 text-control text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
+                    href={link.href}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    {section.link.label}
-                    <Iconify iconify="lucide:arrow-up-right" size={13} />
+                    {link.label}
+                    <Iconify
+                      iconify="lucide:arrow-up-right"
+                      size={13}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                   </a>
-                ) : null}
+                ))}
               </section>
             ))}
           </article>

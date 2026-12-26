@@ -7,7 +7,7 @@ import type { StudyAssessment, Finding } from "@/lib/planning/study-assessment";
 import { periodLabel, type StudyPlan } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
 import { useRiskActivity, type RiskTools } from "./use-study-risk";
-import { eventLabel, riskOutcome } from "./study-risk-actions";
+import { eventLabel, RiskOutcome } from "./study-risk-actions";
 import { StudyRiskList } from "./study-risk-list";
 
 import {
@@ -27,6 +27,14 @@ const limitNames = {
   catalog_partial: ["Incomplete catalog", "目录不完整"],
   missing_evidence: ["Missing evidence", "资料不全"],
 } as const;
+const groupIcons: Record<Group, string> = {
+  entry: "lucide:badge-check",
+  offerings: "lucide:book-open",
+  campus: "lucide:building2",
+  degree: "lucide:graduation-cap",
+  meetings: "lucide:calendar-days",
+  search: "lucide:search",
+};
 function termLabel(value: string, locale: Locale) {
   return semesterLabel(periodLabel(value), locale);
 }
@@ -146,6 +154,8 @@ export function StudyReviewPanel({
     return t(en, zh);
   };
   const blocked = model.coverage === "invalid";
+  const verified =
+    model.coverage === "covered" && model.certainty === "verified_in_scope";
   const openFromShortcut = () => {
     setTerm("");
     setCritical(false);
@@ -154,102 +164,147 @@ export function StudyReviewPanel({
   };
   return (
     <section
-      className="grid min-w-0 scroll-mt-[calc(var(--app-header-height)+8rem)] gap-1 text-control wrap-anywhere"
+      className="@container/review min-w-0 scroll-mt-[calc(var(--app-header-height)+8rem)] rounded-xl border border-border bg-card text-control wrap-anywhere"
       data-study-assessment={model.coverage}
       aria-labelledby={id + "-title"}
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h4
-          id={id + "-title"}
-          aria-live="polite"
-          className="m-0 flex min-w-0 flex-1 basis-64 items-start gap-2 text-section-title font-semibold text-balance"
-        >
-          <Iconify
-            iconify={blocked ? "lucide:triangle-alert" : "lucide:list-checks"}
-            className={
-              blocked
-                ? "mt-1 shrink-0 text-destructive"
-                : "mt-1 shrink-0 text-primary"
-            }
-            size={20}
-          />
-          {conclusion(model, locale)}
-        </h4>
-        <Button
-          variant="outline"
-          className="min-h-11 max-w-full whitespace-normal"
-          data-review-toggle=""
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-          type="button"
-        >
-          {open
-            ? t("Hide checks", "收起核对项")
-            : t("Review issues", "查看核对项")}{" "}
-          · {counts.distinctIssues}
-          <Iconify
-            iconify={open ? "lucide:chevron-up" : "lucide:chevron-down"}
-            size={16}
-          />
-        </Button>
-      </div>
-      <button
-        type="button"
-        aria-controls={id}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex min-h-11 min-w-0 cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md py-2 text-left text-muted-foreground tabular-nums hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      <div
+        className={
+          open
+            ? "min-w-0"
+            : "grid min-w-0 has-[ul>li]:@min-[800px]/review:grid-cols-[minmax(17rem,2fr)_minmax(0,3fr)]"
+        }
       >
-        <span>
-          {t(
-            counts.flaggedCourses === 1
-              ? "1 course to check"
-              : counts.flaggedCourses + " courses to check",
-            counts.flaggedCourses + " 门课需核实",
-          )}
-        </span>
-        {counts.checks > 0 && (
-          <span>
-            {t(
-              counts.checks === 1
-                ? "1 rule check"
-                : counts.checks + " rule checks",
-              counts.checks + " 条条件检查",
-            )}
-          </span>
+        <div
+          className={
+            "flex min-w-0 flex-col justify-center gap-2 p-3 @min-[640px]/review:p-4 " +
+            (blocked
+              ? "rounded-xl bg-accent/60"
+              : verified
+                ? "rounded-xl bg-success-soft/60"
+                : "rounded-xl bg-muted/50")
+          }
+        >
+          <h4
+            id={id + "-title"}
+            aria-live="polite"
+            className="m-0 flex min-w-0 items-start gap-2.5 text-section-title font-semibold text-balance"
+          >
+            <Iconify
+              iconify={
+                blocked
+                  ? "lucide:triangle-alert"
+                  : verified
+                    ? "lucide:circle-check"
+                    : "lucide:list-checks"
+              }
+              className={
+                blocked
+                  ? "mt-1 shrink-0 text-destructive"
+                  : verified
+                    ? "mt-1 shrink-0 text-success"
+                    : "mt-1 shrink-0 text-[#155e55]"
+              }
+              size={20}
+            />
+            {conclusion(model, locale)}
+          </h4>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <button
+              type="button"
+              aria-controls={id}
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              className="@container/summary flex min-h-11 min-w-0 flex-1 basis-96 cursor-pointer flex-wrap items-baseline gap-y-2 rounded-md py-1 text-left text-meta text-muted-foreground tabular-nums hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <span className="flex w-full max-w-md items-start gap-2 @min-[440px]/summary:gap-4">
+                <span className="flex min-w-0 flex-[1.25] flex-col text-pretty @min-[440px]/summary:flex-row @min-[440px]/summary:items-baseline @min-[440px]/summary:gap-1.5">
+                  <strong className="text-section-title font-semibold text-foreground">
+                    {counts.flaggedCourses}
+                  </strong>
+                  {t(
+                    counts.flaggedCourses === 1
+                      ? "course to check"
+                      : "courses to check",
+                    "门课需核实",
+                  )}
+                </span>
+                {counts.checks > 0 && (
+                  <span className="flex min-w-0 flex-1 flex-col text-pretty @min-[440px]/summary:flex-row @min-[440px]/summary:items-baseline @min-[440px]/summary:gap-1.5">
+                    <strong className="text-section-title font-semibold text-foreground">
+                      {counts.checks}
+                    </strong>
+                    {t(
+                      counts.checks === 1 ? "rule check" : "rule checks",
+                      "条条件检查",
+                    )}
+                  </span>
+                )}
+                {!!counts.gaps && (
+                  <span className="flex min-w-0 flex-1 flex-col text-pretty @min-[440px]/summary:flex-row @min-[440px]/summary:items-baseline @min-[440px]/summary:gap-1.5">
+                    <strong className="text-section-title font-semibold text-warning">
+                      {counts.gaps}
+                    </strong>
+                    {t("unresolved", "项待解决")}
+                  </span>
+                )}
+              </span>
+              {(bounded || flags.length > 0) && (
+                <span className="flex basis-full items-start gap-1.5 text-warning">
+                  <Iconify
+                    iconify="lucide:circle-alert"
+                    className="mt-0.5 shrink-0"
+                    size={14}
+                  />
+                  <span>
+                    {[
+                      ...(bounded ? [t("Search incomplete", "搜索受限")] : []),
+                      ...flags,
+                    ].join(" · ")}
+                  </span>
+                </span>
+              )}
+            </button>
+            <Button
+              variant="outline"
+              className="min-h-11 max-w-full gap-2 whitespace-normal text-[#155e55] max-sm:w-full"
+              data-review-toggle=""
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen(!open)}
+              type="button"
+            >
+              {open
+                ? t("Hide checks", "收起核对项")
+                : t("Review issues", "查看核对项")}
+              <span className="rounded-sm bg-[#e5f3ef] px-1.5 py-0.5 text-meta font-semibold tabular-nums">
+                {counts.distinctIssues}
+              </span>
+              <Iconify
+                iconify={open ? "lucide:chevron-up" : "lucide:chevron-down"}
+                size={16}
+              />
+            </Button>
+          </div>
+        </div>
+        {!open && (
+          <StudyRiskList
+            {...{ model, preview, locale, jump, show, tools }}
+            review={openFromShortcut}
+          />
         )}
-        {!!counts.gaps && (
-          <span>
-            {t(counts.gaps + " unresolved", counts.gaps + " 项待解决")}
-          </span>
-        )}
-        {bounded && (
-          <strong className="font-medium text-warning">
-            {t("Search incomplete", "搜索受限")}
-          </strong>
-        )}
-        {flags.length > 0 && (
-          <span className="text-warning">{flags.join(" · ")}</span>
-        )}
-      </button>
-      {!open && (
-        <StudyRiskList
-          {...{ model, preview, locale, jump, show, tools }}
-          review={openFromShortcut}
-        />
-      )}
+      </div>
       <div
         id={id}
         hidden={!open}
         data-review-center=""
         tabIndex={-1}
-        className="min-w-0 scroll-mt-[calc(var(--app-header-height)+8rem)] border-t border-border focus-visible:outline-2 focus-visible:outline-ring"
+        className="min-w-0 scroll-mt-[calc(var(--app-header-height)+8rem)] rounded-b-xl border-t border-border px-3 pb-2 focus-visible:outline-2 focus-visible:outline-ring @min-[640px]/review:px-4"
       >
-        <div className="flex flex-wrap items-center gap-2 py-2">
+        <div className="flex flex-wrap items-center gap-2 py-3">
           <Button
             type="button"
-            className="min-h-11 max-w-full whitespace-normal"
+            className="min-h-11 max-w-full whitespace-normal aria-pressed:border-[#155e55]/40 aria-pressed:bg-[#e5f3ef] aria-pressed:text-[#155e55]"
             data-review-critical=""
             variant={critical ? "secondary" : "outline"}
             aria-pressed={critical}
@@ -274,7 +329,7 @@ export function StudyReviewPanel({
           </select>
           <span
             role="status"
-            className="text-meta text-muted-foreground tabular-nums"
+            className="ms-auto text-meta text-muted-foreground tabular-nums"
           >
             {visible.length} / {findings.length}
           </span>
@@ -285,30 +340,42 @@ export function StudyReviewPanel({
           </p>
         )}
         {impacts.length > 0 && (
-          <section className="border-t border-border py-2">
-            <h5 className="m-0 py-1 font-semibold">
-              {t("Course timing checks", "课程时机试算")} · {impacts.length}
+          <section className="mb-2">
+            <h5 className="m-0 flex items-center gap-2 rounded-md bg-secondary px-3 py-2 text-card-title font-semibold">
+              <Iconify iconify="lucide:calendar-clock" size={18} />
+              {t("Course timing checks", "课程时机试算")}{" "}
+              <span className="ms-auto text-meta tabular-nums">
+                {impacts.length}
+              </span>
             </h5>
-            {impacts.map((r) => (
-              <button
-                key={[r.course, r.term, r.event, r.destinationTerm].join("/")}
-                type="button"
-                data-review-risk-term={r.term}
-                onClick={(event) =>
-                  jump("timing", event.currentTarget, r.course)
-                }
-                className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-x-3 rounded-md py-1 text-left text-meta hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <span className="font-medium text-primary">
-                  {r.course} · {termLabel(r.term, locale)}
-                </span>
-                {eventLabel(r.event, locale)}
-                {r.destinationTerm &&
-                  " " + termLabel(r.destinationTerm, locale)}
-                {" · "}
-                {riskOutcome(r, locale)}
-              </button>
-            ))}
+            <div className="divide-y divide-border/70">
+              {impacts.map((r) => (
+                <button
+                  key={[r.course, r.term, r.event, r.destinationTerm].join("/")}
+                  type="button"
+                  data-review-risk-term={r.term}
+                  onClick={(event) =>
+                    jump("timing", event.currentTarget, r.course)
+                  }
+                  className="grid min-h-11 w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-2 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @min-[680px]/review:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto]"
+                >
+                  <span className="font-semibold tabular-nums">
+                    {r.course} · {termLabel(r.term, locale)}
+                  </span>
+                  <span className="col-start-1 text-meta text-muted-foreground @min-[680px]/review:col-auto">
+                    {eventLabel(r.event, locale)}
+                    {r.destinationTerm &&
+                      " " + termLabel(r.destinationTerm, locale)}
+                  </span>
+                  <RiskOutcome row={r} locale={locale} />
+                  <Iconify
+                    iconify="lucide:chevron-right"
+                    className="col-start-2 row-span-3 row-start-1 text-[#155e55] @min-[680px]/review:col-auto @min-[680px]/review:row-auto"
+                    size={16}
+                  />
+                </button>
+              ))}
+            </div>
           </section>
         )}
         {!visible.length && !impacts.length && (
@@ -319,31 +386,40 @@ export function StudyReviewPanel({
         {(Object.keys(sections) as Group[]).map((group) => {
           const list = visible.filter((f) => reasons[f.code][0] === group);
           if (!list.length) return null;
-          // Preserve every independent finding in the count. Combine identical
-          // prompts without a term or course into a single visible row.
+          // Show identical checks together without mixing terms, severities
+          // or multi-course conflicts. Counts still include every finding.
           const rowsByReason = Map.groupBy(list, (f) =>
-            f.courses.length || f.terms.length ? f.id : f.code + f.severity,
+            f.courses.length > 1
+              ? f.id
+              : JSON.stringify([f.code, f.severity, f.terms, f.courses.length]),
           );
           return (
-            <section key={group} className="border-t border-border py-2">
-              <h5 className="m-0 py-1 font-semibold">
-                {t(sections[group][0], sections[group][1])} · {list.length}
+            <section key={group} className="pb-2">
+              <h5 className="m-0 flex items-center gap-2 rounded-md bg-secondary px-3 py-2 text-card-title font-semibold">
+                <Iconify iconify={groupIcons[group]} size={18} />
+                {t(sections[group][0], sections[group][1])}{" "}
+                <span className="ms-auto text-meta tabular-nums">
+                  {list.length}
+                </span>
               </h5>
-              <ul className="m-0 grid divide-y divide-border">
+              <ul className="m-0 grid min-w-0 list-none divide-y divide-border/70 p-0">
                 {Array.from(rowsByReason.values(), (grouped) => {
                   const [f] = grouped;
+                  const courses = new Set(
+                    grouped.flatMap((finding) => finding.courses),
+                  );
                   const rows = model.ledger.occurrences.filter(
                     (c) =>
-                      f.courses.includes(c.code) &&
+                      courses.has(c.code) &&
                       (!f.terms.length || f.terms.includes(c.term)) &&
                       (!term || term === c.term),
                   );
                   return (
                     <li
                       key={f.id}
-                      className="grid min-w-0 items-center gap-x-2 py-1.5 @min-[620px]/ref:grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)]"
+                      className="grid min-w-0 items-center gap-x-4 gap-y-1 px-2 py-2 @min-[620px]/review:grid-cols-[minmax(10rem,2fr)_minmax(0,3fr)]"
                     >
-                      <div>
+                      <div className="font-medium">
                         {f.severity === "block" && (
                           <strong className="text-destructive">
                             {t("Blocked", "冲突")} ·{" "}
@@ -359,13 +435,13 @@ export function StudyReviewPanel({
                           </span>
                         )}
                       </div>
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 empty:hidden">
                         {rows.map((r) => (
                           <button
                             type="button"
                             key={r.term + "-" + r.position}
                             data-review-course={r.code}
-                            className="min-h-11 cursor-pointer rounded-md px-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                            className="inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1.5 text-left font-medium text-[#155e55] tabular-nums hover:bg-[#e5f3ef] focus-visible:outline-2 focus-visible:outline-ring"
                             onClick={(event) =>
                               jump(r.term, event.currentTarget, r.code)
                             }
@@ -373,19 +449,26 @@ export function StudyReviewPanel({
                             {r.code}
                             {!f.terms.length &&
                               " · " + termLabel(r.term, locale)}
+                            <Iconify
+                              iconify="lucide:arrow-down-right"
+                              size={14}
+                              className="shrink-0"
+                            />
                           </button>
                         ))}
-                        {f.courses
+                        {Array.from(courses)
                           .filter((code) => !rows.some((c) => c.code === code))
                           .map((c) => (
-                            <span key={c} className="text-muted-foreground">
+                            <span
+                              key={c}
+                              className="rounded-sm bg-muted px-2 py-1 text-meta tabular-nums"
+                            >
                               {c}
                             </span>
                           ))}
-                        {!f.courses.length &&
-                          f.code === "search_incomplete" && (
-                            <span>{flags.join(" · ")}</span>
-                          )}
+                        {!courses.size && f.code === "search_incomplete" && (
+                          <span>{flags.join(" · ")}</span>
+                        )}
                       </div>
                     </li>
                   );

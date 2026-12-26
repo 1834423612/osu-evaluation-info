@@ -1,4 +1,16 @@
 import { studyFeatures } from "./study-features.ts";
+import type {
+  HistoryObservation,
+  HistoryQuery,
+  OfferingHistory,
+} from "../history/offerings.ts";
+import { safeHistoryUrl } from "../history/source-link.ts";
+import {
+  historyYears,
+  seasonThrough,
+  type SeasonHistory,
+  type SeasonRow,
+} from "./study-season-history.ts";
 import {
   refCodeParts,
   referenceCampuses,
@@ -438,6 +450,279 @@ export async function loadStudyHistory(
     return { state: "unavailable", version: "", pages: [] };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+// Use the semesters in the released workbooks. The title of request
+// c995479e omits its earlier worksheets (SU2019 through AU2021).
+const gradeTerms = new Map([
+  ["2cf72a17", "1252"],
+  ["b857eb39", "1254"],
+  ["71e861cb", "1258"],
+  ["36e4d3bb", "1262"],
+  ["43eeb95c", "1264"],
+]);
+function gradeCovers(url: string, term: string) {
+  const request = url.slice(-8);
+  return request === "c995479e"
+    ? term >= "1194" && term <= "1248"
+    : gradeTerms.get(request) === term;
+}
+
+// The upload directory is not the semester. These Lima reports have no
+// term label in the file name, so match their verified paths exactly.
+const limaReports = new Map([
+  ["/media/411", "1142"],
+  ["/media/409", "1148"],
+  ["/media/396", "1192"],
+  ["/media/394", "1198"],
+  ["/media/389", "1214"],
+  ["/media/384", "1224"],
+  ["/media/1519", "1254"],
+  ["/sites/default/files/documents/2026/08/15th%20Day%20Report.pdf", "1264"],
+]);
+function scheduleCovers(url: string, campus: Campus, term: string) {
+  const { hostname, pathname } = new URL(url);
+  const year = term.slice(1, 3);
+  if (hostname === "lima.osu.edu") {
+    if (campus !== "LMA") return false;
+    const known = limaReports.get(pathname);
+    if (known) return known === term;
+    const name = decodeURIComponent(
+      pathname.slice(pathname.lastIndexOf("/") + 1),
+    );
+    const label = term[3] === "2" ? "SP" : term[3] === "4" ? "SU" : "AU";
+    const semester =
+      term[3] === "2" ? "Spring" : term[3] === "4" ? "Summer" : "Autumn";
+    return (
+      name === "15Reg" + semester + "20" + year + ".pdf" ||
+      name.match(/(?:SP|SU|AU)[_ ]?\d\d/)?.[0].replace(/[_ ]/, "") ===
+        label + year
+    );
+  }
+  const quarter = term[3] === "2" ? "2" : term[3] === "4" ? "3" : "4";
+  const prefix = "/" + campus + "/_Flat/" + campus;
+  return (
+    pathname === prefix + "20" + year + quarter + ".html" ||
+    (campus === "MRN" &&
+      term === "1228" &&
+      pathname === prefix + "Full2022.html")
+  );
+}
+
+function datedSources(
+  { term, evidence, sources }: HistoryObservation,
+  campus: Campus,
+  through: string,
+) {
+  if (!/^1\d{2}[248]$/.test(term)) return;
+  const links = sources.flatMap(({ kind, url: raw }) => {
+    const url = safeHistoryUrl(kind, raw);
+    if (!url) return [];
+    if (kind === "eari") {
+      const report = new URL(url).searchParams.get("strm");
+      if (
+        campus !== "COL" ||
+        !report ||
+        report > through ||
+        (report !== term && Number(report) !== Number(term) + 10)
+      )
+        return [];
+    } else if (kind === "schedule") {
+      if (!scheduleCovers(url, campus, term)) return [];
+    } else if (
+      kind !== "grade" ||
+      !gradeCovers(url, term) ||
+      !["grade_observed", "grade_and_enrolled"].includes(evidence)
+    )
+      return [];
+    return [{ kind, url }];
+  });
+  const grade = links.some((s) => s.kind === "grade");
+  const registered = links.some(
+    (s) => s.kind === (campus === "COL" ? "eari" : "schedule"),
+  );
+  if (evidence === "grade_observed" && !grade) return;
+  if (evidence === "grade_and_enrolled" && !grade && !registered) return;
+  if (evidence === "enrolled" && !registered) return;
+  if (evidence === "schedule_only" && !links.some((s) => s.kind === "schedule"))
+    return;
+  return links;
+}
+
+/** Only explicit options from the public degree reference may cross this
+ * boundary. Never derive requests from personal selections, edits or locks. */
+export async function loadSeasonHistory(
+  input: StudyInput,
+  signal: AbortSignal,
+  fetchBatch: (
+    q: HistoryQuery,
+    signal: AbortSignal,
+  ) => Promise<OfferingHistory>,
+): Promise<SeasonHistory | undefined> {
+  signal.throwIfAborted();
+  const { options, tree, catalog } = input;
+  if (
+    !options.forecast ||
+    !options.offeringHistory ||
+    !studyFeatures.historyEvidence
+  )
+    return;
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 4000);
+  try {
+    const end = planningHorizon(
+      options.start,
+      options.count,
+      options.summer,
+    ).at(-1)!;
+    if (catalog.terms.some((term) => term >= end)) return;
+    const through = seasonThrough(input);
+    const career = referenceCareerKey(tree.program);
+    requireCatalog(through && career && catalog.publication);
+    const from = String(
+      Math.max(
+        1002,
+        Number(through) - 10 * historyYears + (through.endsWith("2") ? 2 : 4),
+      ),
+    );
+    const eligible = new Set(tree.nodes.flatMap((n) => n.options));
+    const queries: HistoryQuery[] = [];
+    for (const batch of [catalog, ...(input.catalogs ?? [])]) {
+      requireCatalog(
+        batch.status === "published" &&
+          batch.publication === catalog.publication &&
+          batch.programId === tree.program.id &&
+          batch.versionId === tree.version.id &&
+          batch.edition === tree.edition,
+      );
+      const ids = new Map<string, TermOffering | null>();
+      for (const row of batch.offerings) {
+        if (
+          !eligible.has(row.code) ||
+          !refCodeParts(row.code) ||
+          row.campus !== batch.campus ||
+          !catalog.terms.includes(row.term)
+        )
+          continue;
+        const old = ids.get(row.code);
+        if (
+          old === null ||
+          row.career !== referenceCareers[career] ||
+          !/^\d+$/.test(row.courseId) ||
+          !/^\d+$/.test(row.offering) ||
+          (old &&
+            (old.courseId !== row.courseId ||
+              old.offering !== row.offering ||
+              old.term === row.term))
+        )
+          ids.set(row.code, null);
+        else if (row.verifiedRules && row.status === "fixed")
+          ids.set(row.code, row);
+      }
+      const candidates = [...ids.values()]
+        .flatMap((row) =>
+          row
+            ? [
+                {
+                  code: row.code,
+                  courseId: row.courseId,
+                  offering: row.offering,
+                },
+              ]
+            : [],
+        )
+        .sort((a, b) => a.code.localeCompare(b.code, "en"));
+      for (let offset = 0; offset < candidates.length; offset += 200) {
+        const identities = candidates.slice(offset, offset + 200);
+        queries.push({
+          campus: batch.campus,
+          publication: catalog.publication,
+          career,
+          from,
+          through,
+          excludeInferred: true,
+          codes: identities.map((i) => i.code),
+          identities,
+        });
+      }
+    }
+    if (!queries.length)
+      return {
+        state: "ready",
+        publication: catalog.publication,
+        version: "empty",
+        through,
+        rows: [],
+      };
+    const pending = AbortSignal.any([signal, stop.signal]);
+    let version = "";
+    const rows = await batches(queries, async (query) => {
+      pending.throwIfAborted();
+      const result = await fetchBatch(query, pending);
+      pending.throwIfAborted();
+      requireCatalog(
+        result.campus === query.campus &&
+          result.version &&
+          (!version || result.version === version),
+      );
+      version = result.version;
+      const ids = new Map(query.identities!.map((i) => [i.code, i]));
+      const data: SeasonRow[] = [];
+      for (const course of result.courses) {
+        const identity = ids.get(course.code);
+        requireCatalog(identity && ids.delete(course.code));
+        if (course.identity !== "matched") continue;
+        for (const {
+          term,
+          evidence,
+          inferred,
+          sources,
+        } of course.observations) {
+          requireCatalog(term >= from && term <= through);
+          if (
+            inferred ||
+            ![
+              "grade_observed",
+              "grade_and_enrolled",
+              "enrolled",
+              "schedule_only",
+            ].includes(evidence)
+          )
+            continue;
+          const accepted = datedSources(
+            { term, evidence, inferred, sources },
+            query.campus,
+            through,
+          );
+          if (!accepted) continue;
+          data.push({
+            ...identity,
+            campus: query.campus,
+            career,
+            term,
+            evidence,
+            inferred,
+            sources: accepted,
+          });
+        }
+      }
+      requireCatalog(!ids.size);
+      return data;
+    });
+    return {
+      state: "ready",
+      publication: catalog.publication,
+      version,
+      through,
+      rows: rows.flat(),
+    };
+  } catch {
+    signal.throwIfAborted();
+    return { state: "unavailable" };
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
   }
 }
 

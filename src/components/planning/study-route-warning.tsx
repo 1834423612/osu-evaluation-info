@@ -16,6 +16,8 @@ import {
 } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
+import { CampusIcon } from "@/components/ui/campus-label";
+import { SeasonMark } from "./semester-visuals";
 
 type Props = { plan: Plan; locale: Locale } & (
   | { route: StudyRoute; edit?: undefined }
@@ -59,13 +61,21 @@ export function StudyRouteWarning(props: Props) {
   return (
     <section
       data-study-route-warning=""
-      className="my-1 grid min-w-0 gap-2 rounded-lg border border-border bg-background p-3 text-meta"
+      className="my-1 grid min-w-0 gap-2 rounded-lg bg-muted p-3 text-meta"
     >
       <h4 className="m-0 flex items-center gap-2 text-control font-semibold">
         <Iconify
-          iconify="lucide:map-pin"
+          iconify={
+            pending || courses.length
+              ? "lucide:alert-triangle"
+              : "lucide:check-circle2"
+          }
           size={17}
-          className="shrink-0 text-primary"
+          className={
+            pending || courses.length
+              ? "shrink-0 text-warning"
+              : "shrink-0 text-success"
+          }
         />
         {periods.length && !props.edit
           ? t("Different term campuses", "学期校区与路线不同")
@@ -92,7 +102,7 @@ export function StudyRouteWarning(props: Props) {
                 type="button"
                 variant="link"
                 size="sm"
-                className="min-h-10 px-1"
+                className="min-h-11 px-1 text-[#165c59]"
                 onClick={() => choose("board")}
               >
                 {t("Use board for all", "全部按学期板")}
@@ -101,7 +111,7 @@ export function StudyRouteWarning(props: Props) {
                 type="button"
                 variant="link"
                 size="sm"
-                className="min-h-10 px-1"
+                className="min-h-11 px-1 text-[#165c59]"
                 onClick={() => choose("expected")}
               >
                 {t("Use route for all", "全部按排课路线")}
@@ -116,9 +126,12 @@ export function StudyRouteWarning(props: Props) {
           data-study-term={term}
           role="group"
           aria-label={when(term)}
-          className="grid min-w-0 items-center gap-1.5 border-t border-border pt-2 @min-[620px]/ref:grid-cols-[6.5rem_1fr]"
+          className="grid min-w-0 items-center gap-2 border-t border-border pt-2 @min-[620px]/ref:grid-cols-[minmax(8rem,auto)_1fr]"
         >
-          <span className="font-medium">{when(term)}</span>
+          <span className="flex items-center gap-1.5 font-medium tabular-nums">
+            <SeasonMark term={term} size={24} />
+            {when(term)}
+          </span>
           <div className="grid min-w-0 grid-cols-2 gap-1.5">
             {(["board", "route"] as const).map((side) => {
               const campus = side === "board" ? board : expected;
@@ -137,13 +150,14 @@ export function StudyRouteWarning(props: Props) {
                   onClick={() =>
                     choose(side === "board" ? "board" : "expected", term)
                   }
-                  className="h-auto min-h-12 min-w-0 flex-col gap-0 px-1 py-1 font-medium whitespace-normal aria-pressed:border-teal-600 aria-pressed:bg-teal-50 aria-pressed:text-teal-900"
+                  className="h-auto min-h-12 min-w-0 flex-col gap-0.5 bg-card px-1 py-2 font-medium whitespace-normal aria-pressed:border-success aria-pressed:bg-success-soft aria-pressed:text-success"
                 >
                   <span className="flex items-center gap-1 text-meta font-normal">
                     {active && <Iconify iconify="lucide:check" size={14} />}
                     {source}
                   </span>
-                  <span className="max-w-full wrap-anywhere">
+                  <span className="inline-flex max-w-full items-center gap-1 wrap-anywhere">
+                    <CampusIcon value={campus} />
                     {site(campus)}
                   </span>
                 </Button>
@@ -168,7 +182,7 @@ export function StudyRouteWarning(props: Props) {
         <Button
           type="button"
           variant="link"
-          className="h-auto min-h-10 w-fit max-w-full justify-start px-0 text-start whitespace-normal"
+          className="h-auto min-h-11 w-fit max-w-full justify-start px-0 text-start whitespace-normal text-[#165c59]"
           onClick={() => props.edit?.(next)}
         >
           {t("Align the whole route", "调整整条路线")} ·{" "}
@@ -187,8 +201,12 @@ export function StudyRouteWarning(props: Props) {
               key={term + i}
               className="flex flex-wrap items-center justify-between gap-1 border-t border-border pt-2"
             >
-              <span>
-                {when(term)} · {course} · {site(board)}
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
+                <SeasonMark term={term} size={24} />
+                {when(term)}
+                <strong className="font-semibold">{course}</strong>
+                <CampusIcon value={board} />
+                {site(board)}
               </span>
               {props.edit && expected === "COL" && board !== "COL" && (
                 <Button

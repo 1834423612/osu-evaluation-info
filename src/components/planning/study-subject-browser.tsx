@@ -7,6 +7,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
 import { preferenceOptions, subjectName } from "@/lib/planning/study-subjects";
+import { SubjectMark } from "./semester-visuals";
 
 // The browser's filter must never become a workload preference. Changes to
 // individual rows take effect immediately, including when dismissed by Escape.
@@ -57,7 +58,7 @@ export function StudySubjectBrowser({
         variant="ghost"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="h-auto min-h-11 shrink-0 gap-1.5 px-1.5 text-meta font-medium text-primary hover:bg-accent hover:text-primary"
+        className="h-auto min-h-11 shrink-0 gap-1.5 px-1.5 text-meta font-medium text-[#165c59] hover:bg-[#e8f4f0] hover:text-[#165c59]"
         onClick={() => {
           setFilter("");
           setFocused("");
@@ -96,7 +97,7 @@ export function StudySubjectBrowser({
                 "Subject code or name",
                 "输入学科代码或中英文名称",
               )}
-              className="ps-9 max-sm:ps-9"
+              className="min-h-11 bg-card ps-9 max-sm:ps-9"
               value={filter}
               maxLength={128}
               autoComplete="off"
@@ -162,10 +163,10 @@ export function StudySubjectBrowser({
                   aria-disabled={unavailable}
                   tabIndex={code === cursor ? 0 : -1}
                   className={
-                    "grid min-h-12 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 px-3 py-2 text-start text-control hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary enabled:cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground sm:grid-cols-[7rem_minmax(0,1fr)_auto] " +
+                    "grid min-h-12 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-3 py-2 text-start text-control hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary enabled:cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground sm:grid-cols-[auto_7rem_minmax(0,1fr)_auto] " +
                     (subjectsOnly
-                      ? "aria-pressed:bg-teal-50 aria-pressed:text-teal-950"
-                      : "aria-pressed:bg-amber-50 aria-pressed:text-amber-950")
+                      ? "aria-pressed:bg-success-soft aria-pressed:text-success"
+                      : "aria-pressed:bg-warning-soft aria-pressed:text-warning")
                   }
                   onFocus={() => setFocused(code)}
                   onClick={() => {
@@ -191,10 +192,13 @@ export function StudySubjectBrowser({
                     }
                   }}
                 >
+                  <span className="grid max-sm:row-span-2">
+                    <SubjectMark subject={code} size={30} />
+                  </span>
                   <strong className="font-semibold wrap-anywhere">
                     {code}
                   </strong>
-                  <span className="min-w-0 wrap-anywhere max-sm:col-start-1 max-sm:row-start-2 max-sm:text-meta">
+                  <span className="min-w-0 wrap-anywhere max-sm:col-start-2 max-sm:row-start-2 max-sm:text-meta">
                     {name === code
                       ? t("From this program", "来自当前项目")
                       : name}
@@ -210,11 +214,11 @@ export function StudySubjectBrowser({
                     iconify={chosen ? "lucide:check-circle2" : "lucide:plus"}
                     size={19}
                     className={
-                      "max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1 " +
+                      "max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1 " +
                       (chosen
                         ? subjectsOnly
-                          ? "text-teal-700"
-                          : "text-amber-800"
+                          ? "text-success"
+                          : "text-warning"
                         : unavailable
                           ? "invisible"
                           : "text-muted-foreground")

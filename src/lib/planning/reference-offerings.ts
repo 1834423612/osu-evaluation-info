@@ -171,6 +171,7 @@ export async function latest(client: Pick<PoolClient, "query">) {
      SELECT v.run_id,v.published_at,s.terms,(s.expected_sections=s.fetched_hits AND s.fetched_hits>0) complete
        FROM osu_catalog.snapshot_versions v JOIN osu_catalog.sync_runs s ON s.id=v.run_id
        WHERE s.status='complete' AND s.completed_at IS NOT NULL AND v.published_at IS NOT NULL
+         AND v.published_at<=transaction_timestamp()
        ORDER BY v.published_at DESC,v.run_id DESC LIMIT 1`);
   return pub.rows[0];
 }

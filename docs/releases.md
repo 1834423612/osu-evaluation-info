@@ -82,6 +82,21 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.13.0) | 2026-12-24 | `v2.13.0` | Campus choices and resumable degree planning |
 | [v2.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.14.0) | 2026-12-25 | `v2.14.0` | Course choices and cross-campus degree plans |
 | [v2.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.15.0) | 2026-12-25 | `v2.15.0` | Compare degree plans and check enrollment conditions |
+| [v2.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.16.0) | 2026-12-25 | `v2.16.0` | Course history and semester planning |
+
+## v2.16.0 — Course history and semester planning
+
+Browse past sections, enrollment and published grade distributions across six campuses from summer 2012 to autumn 2026. Select a term to compare counts and follow the original sources. Missing observations stay unknown.
+
+Jump to a semester from the workload chart and review campus changes, alternatives and remaining degree requirements. Opt in to use same-campus seasonal history to break ties between eligible forecasts. The usual planning rules still apply when history is off or unavailable.
+
+The December 25, 2026 audit covers annual bulletins from 2012–13 through 2026–27 and early regional editions. Recover course numbers joined to titles in the PDF and check historical names against the printed edition and page. The current catalog still governs sections, seats and credits.
+
+### Deployment and rollback
+
+Follow [history operations](catalog/history.md) to back up and migrate the separate `osu_history` schema, verify read permissions, then preview, import and check the data. Undo the latest title batch before reversing the base import. Existing personal plans remain compatible.
+
+[v2.15.0 → v2.16.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.15.0...v2.16.0)
 
 ## v2.15.0 — Compare degree plans and check enrollment conditions
 

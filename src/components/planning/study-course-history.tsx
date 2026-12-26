@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Iconify } from "@/components/ui/icons";
 import { PlanningEvidence } from "./planning-evidence";
 import type { StudyInput, StudyPlan } from "@/lib/planning/reference-solver";
 import { refCodeParts } from "@/lib/planning/reference-model";
@@ -73,7 +74,14 @@ export function HistorySummary(props: Props) {
             .join(" · ")}
         </span>
       )}
-      <span>{summary(props)}</span>
+      <span className="inline-flex min-w-0 items-start gap-1.5">
+        <Iconify
+          iconify="lucide:history"
+          size={14}
+          className="mt-0.5 shrink-0"
+        />
+        <span>{summary(props)}</span>
+      </span>
     </span>
   );
 }
@@ -93,28 +101,38 @@ export function HistoryRecord({
   return (
     <div data-history-record="" className="grid min-w-0 scroll-mt-4 gap-2">
       <HistorySummary {...{ evidence, locale }} />
-      <dl className="m-0 grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-3">
+      <dl className="m-0 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-1.5">
         {evidence.observations.map(({ term, state }) => {
           const date = source?.terms.find((r) => r.term === term)?.publishedAt;
           return (
             <div
               key={term}
               data-history-state={state}
-              className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 rounded-md bg-muted px-2.5 py-2 text-meta sm:grid"
+              className={
+                "grid min-w-0 content-start gap-1 rounded-md px-1.5 py-2 text-center text-meta wrap-anywhere " +
+                (state === "offered"
+                  ? "bg-success-soft text-success"
+                  : state === "ambiguous"
+                    ? "bg-warning-soft text-warning"
+                    : "bg-muted text-foreground")
+              }
             >
-              <dt className="font-medium tabular-nums">
+              <dt className="font-semibold tabular-nums">
                 {localizedTermCode(term, locale)}
               </dt>
-              <dd
-                className={
-                  "m-0 font-semibold " +
-                  (state === "offered"
-                    ? "text-success"
-                    : state === "absent"
-                      ? "text-foreground"
-                      : "text-warning")
-                }
-              >
+              <dd className="m-0 grid justify-items-center gap-1 font-medium">
+                <Iconify
+                  iconify={
+                    state === "offered"
+                      ? "lucide:circle-check"
+                      : state === "absent"
+                        ? "lucide:circle-minus"
+                        : state === "ambiguous"
+                          ? "lucide:circle-alert"
+                          : "lucide:circle-help"
+                  }
+                  size={20}
+                />
                 {labels[state]}
               </dd>
               {date && (
@@ -176,10 +194,16 @@ export function HistoryGaps({ input, preview, locale }: GapProps) {
       trigger={
         <button
           type="button"
-          className="text-link min-h-11 cursor-pointer text-left text-control font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-md py-1 text-left text-control font-medium text-[#155e55] hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           data-history-verify=""
         >
+          <Iconify iconify="lucide:history" size={17} className="shrink-0" />
           {title} · {codes.length}
+          <Iconify
+            iconify="lucide:chevron-right"
+            size={16}
+            className="shrink-0"
+          />
         </button>
       }
     >
@@ -220,12 +244,17 @@ function GapLookup({
         </select>
       </label>
       <a
-        className="text-link inline-flex min-h-11 items-center text-control underline underline-offset-4"
+        className="inline-flex min-h-11 w-fit max-w-full items-center gap-1 rounded-md text-control font-medium text-[#155e55] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         href="https://classes.osu.edu/"
         target="_blank"
         rel="noreferrer"
       >
-        {t("Verify with OSU class search", "前往 OSU 官方查询开课情况")} ↗
+        {t("Verify with OSU class search", "前往 OSU 官方查询开课情况")}{" "}
+        <Iconify
+          iconify="lucide:arrow-up-right"
+          size={15}
+          className="shrink-0"
+        />
       </a>
       {pages.map((page) => (
         <section

@@ -4,7 +4,8 @@ import type { StudyAssessment, Finding } from "@/lib/planning/study-assessment";
 import { periodLabel, type StudyPlan } from "@/lib/planning/reference-solver";
 import { semesterLabel } from "@/lib/planning/workspace";
 import { useRiskActivity, type RiskTools } from "./use-study-risk";
-import { riskOutcome } from "./study-risk-actions";
+import { RiskOutcome } from "./study-risk-actions";
+import { SubjectMark } from "./semester-visuals";
 import type { ReviewJump } from "./study-review-panel";
 
 export function StudyRiskList({
@@ -70,7 +71,7 @@ export function StudyRiskList({
   );
   if (!actions.length && !timing && !tools?.enabled) return null;
   const style =
-    "flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-1.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
+    "flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 py-2.5 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @min-[540px]/risks:gap-3 @min-[540px]/risks:px-2";
   return (
     <div
       data-risk-state={
@@ -82,7 +83,7 @@ export function StudyRiskList({
               ? "loading"
               : "idle"
       }
-      className="grid min-w-0"
+      className="@container/risks grid min-w-0 content-center px-2 py-1.5 @min-[640px]/review:px-3"
     >
       {!blocked && tools?.enabled && !risks.length && (
         <div
@@ -101,7 +102,7 @@ export function StudyRiskList({
             <button
               type="button"
               disabled={!!pending}
-              className="min-h-11 cursor-pointer px-2 font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring"
+              className="min-h-11 cursor-pointer px-2 font-medium text-[#155e55] focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() => void tools.run(undefined, true)}
             >
               {t("Run check", "重新试算")}
@@ -109,7 +110,7 @@ export function StudyRiskList({
           )}
         </div>
       )}
-      <ul className="m-0 grid min-w-0 divide-y divide-border border-t border-border">
+      <ul className="m-0 grid min-w-0 list-none divide-y divide-border/70 p-0 empty:hidden">
         {!blocked &&
           risks.map((risk, index) => (
             <li
@@ -124,43 +125,59 @@ export function StudyRiskList({
                   jump("timing", event.currentTarget, risk.course)
                 }
               >
-                <span className="min-w-0">
-                  <strong className="font-semibold">{risk.course}</strong> ·{" "}
-                  {label(risk.term)}
-                  {!risk.affected.length && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      ·{" "}
-                      {risk.candidateTerms.length
-                        ? t(
-                            risk.candidateTerms.length === 1
-                              ? "1 candidate term"
-                              : risk.candidateTerms.length + " candidate terms",
-                            "候选 " + risk.candidateTerms.length + " 期",
-                          )
-                        : t("Check availability", "需核实开课")}
+                <span className="hidden @min-[400px]/risks:contents">
+                  <SubjectMark subject={risk.course} size={34} />
+                </span>
+                <span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1 @min-[540px]/risks:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                      <strong className="text-control font-semibold">
+                        {risk.course}
+                      </strong>
+                      <span className="text-meta text-muted-foreground">
+                        {label(risk.term)}
+                      </span>
                     </span>
-                  )}
-                  {!!risk.affected.length && (
+                    {!risk.affected.length && (
+                      <span className="text-meta text-muted-foreground">
+                        {risk.candidateTerms.length
+                          ? t(
+                              risk.candidateTerms.length === 1
+                                ? "1 candidate term"
+                                : risk.candidateTerms.length +
+                                    " candidate terms",
+                              "候选 " + risk.candidateTerms.length + " 期",
+                            )
+                          : t("Check availability", "需核实开课")}
+                      </span>
+                    )}
+                    {!!risk.affected.length && (
+                      <span className="inline-flex items-start gap-1 text-meta text-muted-foreground">
+                        <Iconify
+                          iconify="lucide:git-branch"
+                          size={14}
+                          className="mt-0.5 shrink-0"
+                        />
+                        {t(
+                          (risk.conditionalChain ? "On this route · " : "") +
+                            risk.affected.length +
+                            " downstream",
+                          (risk.conditionalChain ? "按当前选课路径 · " : "") +
+                            "影响 " +
+                            risk.affected.length +
+                            " 门后续课",
+                        )}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex min-w-0 flex-wrap items-start gap-x-1.5 gap-y-0.5 text-meta @min-[540px]/risks:grid">
                     <span className="text-muted-foreground">
-                      {" "}
-                      ·{" "}
-                      {t(
-                        (risk.conditionalChain ? "On this route · " : "") +
-                          risk.affected.length +
-                          " downstream",
-                        (risk.conditionalChain ? "按当前选课路径 · " : "") +
-                          "影响 " +
-                          risk.affected.length +
-                          " 门后续课",
-                      )}
+                      {t("If missed", "若错过")}
                     </span>
-                  )}
-                  <span className="block text-meta text-muted-foreground">
-                    {t("If missed", "若错过")} · {riskOutcome(risk, locale)}
+                    <RiskOutcome row={risk} locale={locale} />
                   </span>
                 </span>
-                <span className="inline-flex shrink-0 items-center gap-1 text-meta font-medium text-primary">
+                <span className="inline-flex shrink-0 items-center gap-1 text-meta font-medium whitespace-nowrap text-[#155e55]">
                   {t("Compare", "试算")}
                   <Iconify iconify="lucide:chevron-right" size={16} />
                 </span>
@@ -177,7 +194,7 @@ export function StudyRiskList({
                 jump("timing", event.currentTarget, timing.code)
               }
             >
-              <span>
+              <span className="min-w-0 flex-1">
                 <strong className="font-semibold">{timing.code}</strong> ·{" "}
                 {label(at)} ·{" "}
                 <span className="text-muted-foreground">
@@ -187,7 +204,7 @@ export function StudyRiskList({
                   )}
                 </span>
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary">
+              <span className="inline-flex shrink-0 items-center gap-1 text-meta font-medium whitespace-nowrap text-[#155e55]">
                 {t("Compare", "试算")}
                 <Iconify iconify="lucide:chevron-right" size={16} />
               </span>
@@ -211,10 +228,29 @@ export function StudyRiskList({
                   row ? jump(row.term, event.currentTarget, row.code) : review()
                 }
               >
-                <span>
-                  {code && <strong className="font-semibold">{code} · </strong>}
-                  {at && label(at) + " · "}
-                  {show(f)}
+                <Iconify
+                  iconify={
+                    f.severity === "block"
+                      ? "lucide:triangle-alert"
+                      : "lucide:circle-help"
+                  }
+                  size={18}
+                  className={
+                    f.severity === "block"
+                      ? "shrink-0 text-destructive"
+                      : "shrink-0 text-warning"
+                  }
+                />
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="flex flex-wrap items-baseline gap-x-2 tabular-nums empty:hidden">
+                    {code && <strong className="font-semibold">{code}</strong>}
+                    {at && (
+                      <span className="text-meta text-muted-foreground">
+                        {label(at)}
+                      </span>
+                    )}
+                  </span>
+                  <span>{show(f)}</span>
                 </span>
                 <Iconify
                   iconify="lucide:chevron-right"

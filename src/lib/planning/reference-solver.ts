@@ -1,4 +1,9 @@
 import { validatesLocks } from "./study-adjustments.ts";
+import {
+  seasonPolicy,
+  seasonalSwap,
+  type SeasonSupport,
+} from "./study-season-history.ts";
 import { fillStudySlots, finishReplay, replayChoices } from "./study-replay.ts";
 import {
   combineChoices,
@@ -107,6 +112,7 @@ export {
 } from "./reference-profile.ts";
 export type { StudyIssue } from "./reference-needs.ts";
 export type Proposal = {
+  offeringHistory?: SeasonSupport;
   history?: import("./study-offering-evidence.ts").OfferingEvidence;
   conditional?: boolean;
   campus?: Campus;
@@ -182,6 +188,9 @@ export function studySnapshot(input: StudyInput) {
     policyVersion,
     input.experiment,
     input.history,
+    ...(input.options.offeringHistory
+      ? [seasonPolicy, input.offeringHistory]
+      : []),
     ...(input.sequence?.enabled ? [sequenceEvidence(input)] : []),
     studyPlanStamp(input.plan),
   ]);
@@ -731,6 +740,13 @@ function searchRoutes(
     nodes -= Math.floor(nodes / 8);
   let selected: Ranked | undefined;
   let incumbent: StudyPlan | undefined;
+  const tied: {
+    candidate: Ranked;
+    batch: typeof batch;
+    plan: StudyPlan;
+    width: number;
+    identity: string;
+  }[] = [];
   let tie = "";
   const retained = new Map<string, { plan: StudyPlan; rank: number[] }>();
   const snapshot = studySnapshot(input);
@@ -867,6 +883,15 @@ function searchRoutes(
         const order = search.rankVector
           ? compareRank(vector, search.rankVector)
           : -1;
+        if (batch.profile.index.seasonal && order <= 0) {
+          if (order < 0) tied.length = 0;
+          if (
+            !plan.blockedByExisting &&
+            !plan.gaps.length &&
+            plan.picks.some((p) => p.offeringHistory)
+          )
+            tied.push({ candidate, batch, plan, width, identity });
+        }
         if (
           !selected ||
           order < 0 ||
@@ -908,6 +933,24 @@ function searchRoutes(
       break;
     width = maxWidth;
     batch = studyProblems(input, { width });
+  }
+  // Rank only finalized proposals at the original optimum. No evidence
+  // changes the frontier, its budget, or the set of admissible slots.
+  let decision: ReturnType<typeof seasonalSwap>;
+  if (selected && incumbent && tied.length) {
+    const original = selected;
+    for (const candidate of tied.sort((a, b) =>
+      a.identity < b.identity ? -1 : a.identity > b.identity ? 1 : 0,
+    )) {
+      if (score(candidate.candidate, original) !== 0) continue;
+      const change = seasonalSwap(incumbent, candidate.plan);
+      if (!change || (decision && decision.improvement >= change.improvement))
+        continue;
+      decision = change;
+      selected = candidate.candidate;
+      selectedBatch = candidate.batch;
+      search.width = candidate.width;
+    }
   }
   if (batch.limited) limited.add("route");
   if (batch.blockedByExisting || !full(selected))
@@ -970,13 +1013,13 @@ function searchRoutes(
         },
       });
     }
-  return { selected, batch: selectedBatch, search, report, snapshot };
+  return { selected, batch: selectedBatch, search, report, snapshot, decision };
 }
 export function solveReference(
   input: StudyInput,
   options: RouteBudget = {},
 ): StudyPlan {
-  const { batch, selected, search, report, snapshot } = searchRoutes(
+  const { batch, selected, search, report, snapshot, decision } = searchRoutes(
     input,
     options,
   );
@@ -1008,7 +1051,16 @@ export function solveReference(
     options.deadline,
     batch.choices,
   );
-  return refineSchedule(input, batch, filled, options);
+  const result = refineSchedule(input, batch, filled, options);
+  if (decision) {
+    const pick = result.picks.find((p) => p.code === decision.code);
+    if (pick?.offeringHistory)
+      pick.offeringHistory = {
+        ...pick.offeringHistory,
+        alternative: decision.alternative,
+      };
+  }
+  return result;
 }
 // Save only into a new in-memory plan, never into the user's active copy.
 function projectedInput(input: StudyInput, plan: StudyPlan, profile: Prepared) {
@@ -1395,19 +1447,26 @@ function finalizeCandidate(
     const { prerequisites, demands } = paths(code);
     if (picked.practicum) practice.set(picked.at, picked.practicum);
     if (picked.projected) projectionLoad[picked.at] += picked.amount;
+    const term = profile.periods[picked.at];
+    const campus = picked.campus ?? input.catalog.campus;
+    const history =
+      picked.projected && input.history?.state === "ready"
+        ? profile.index.history.summary(code, term, campus)
+        : undefined;
+    const offeringHistory =
+      picked.projected &&
+      profile.index.seasonal?.(
+        profile.index.at(code, picked.observedTerm, campus),
+        term,
+        history,
+      );
     picks.push({
       code,
       path,
-      term: profile.periods[picked.at],
+      term,
       observedTerm: picked.observedTerm,
-      ...(input.history?.state === "ready" &&
-        picked.projected && {
-          history: profile.index.history.summary(
-            code,
-            profile.periods[picked.at],
-            picked.campus ?? input.catalog.campus,
-          ),
-        }),
+      ...(input.history?.state === "ready" && picked.projected && { history }),
+      ...(offeringHistory && { offeringHistory }),
       credits: picked.projected ? null : picked.amount / scale,
       campus: picked.campus,
       ...((picked.practicum ||

@@ -604,6 +604,7 @@ export async function adjustStudy(
       input.catalogs?.map((c) => [c.campus, c.publication]),
       input.catalog.publication,
       input.history?.version,
+      input.offeringHistory,
       studyPlanStamp(input.plan),
       original === input.plan ? null : studyPlanStamp(original),
       edits,

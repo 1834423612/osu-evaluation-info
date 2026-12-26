@@ -44,6 +44,7 @@ const formFields: z.ZodType<StudyForm> = z.object({
   civicExempt: z.boolean(),
   complete: z.boolean(),
   forecast: z.boolean(),
+  offeringHistory: z.boolean().optional(),
   honors: z.boolean(),
   earned: z.string(),
   target: z.string(),

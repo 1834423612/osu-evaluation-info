@@ -156,40 +156,67 @@ function Issues({
   heading: string;
 }) {
   if (!items.length) return null;
+  // A shared explanation applies only when all the per-item details agree.
+  const groups = Map.groupBy(items, (i) =>
+    JSON.stringify([i.kind, i.detail, i.options, i.distribution]),
+  );
   const list = (
     <ul
       className={
         open
-          ? "grid max-h-80 divide-y divide-slate-200 overflow-auto text-control"
-          : "grid divide-y divide-slate-200 text-control"
+          ? "grid max-h-80 divide-y divide-border overflow-auto text-control"
+          : "grid divide-y divide-border text-control"
       }
     >
-      {items.map((i, k) => (
-        <li key={k} className="grid gap-0.5 py-2 wrap-anywhere">
-          <strong className="font-medium">{i.title}</strong>
-          <span className="text-meta text-muted-foreground">
-            {issueText(i, locale)}
-            {!!i.options?.length && (
-              <span className="block">
-                {text(locale, "Other options to check", "待查备选课")} ·{" "}
-                {i.options.join(", ")}
-              </span>
-            )}
-            {!!i.distribution?.codes.length && (
-              <span className="block">
-                {text(locale, "Counts here", "计入此项")} ·{" "}
-                {i.distribution.codes.join(", ")}
-              </span>
-            )}
-            {i.detail && " · " + reviewText(i.detail, locale)}
-          </span>
-        </li>
-      ))}
+      {Array.from(groups, ([key, list]) => {
+        const i = list[0];
+        return (
+          <li
+            data-gap-group={i.kind}
+            key={key}
+            className="grid gap-2 py-3 wrap-anywhere"
+          >
+            <span className="text-control font-medium">
+              {issueText(i, locale)}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {list.map((item, index) => (
+                <strong
+                  key={index}
+                  className="rounded-md bg-[#f2efeb] px-2 py-1 text-meta font-semibold"
+                >
+                  {item.title}
+                </strong>
+              ))}
+            </div>
+            <span className="text-meta text-muted-foreground empty:hidden">
+              {!!i.options?.length && (
+                <span className="block">
+                  {text(locale, "Other options to check", "待查备选课")} ·{" "}
+                  {i.options.join(", ")}
+                </span>
+              )}
+              {!!i.distribution?.codes.length && (
+                <span className="block">
+                  {text(locale, "Counts here", "计入此项")} ·{" "}
+                  {i.distribution.codes.join(", ")}
+                </span>
+              )}
+              {i.detail && reviewText(i.detail, locale)}
+            </span>
+          </li>
+        );
+      })}
     </ul>
   );
   return open ? (
-    <section className="min-w-0 rounded-xl border border-slate-200 bg-white px-3">
-      <h4 className="py-3 text-control font-medium">
+    <section className="min-w-0 rounded-xl border border-border bg-card px-3">
+      <h4 className="flex items-center gap-2 border-b border-border py-3 text-card-title font-semibold">
+        <Iconify
+          iconify="lucide:clipboard-list"
+          className="shrink-0 text-[#915411]"
+          size={19}
+        />
         {heading} · {items.length}
       </h4>
       {list}
@@ -406,23 +433,26 @@ export function StudyPreview({
     credits(n) + t(credits(n) === 1 ? " credit" : " credits", " 学分");
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-muted-foreground">
-        <span className="font-medium text-foreground">
-          {tree.program.code} ·{" "}
-          {options.adjustments?.length ? t("Edited · ", "编辑中 · ") : null}
-          {(options.degree || options.campusPlan) && (
-            <>
-              {t("Entered ", "入学 ")}
-              {term((options.degree ?? options.campusPlan)!.entry)} ·{" "}
-            </>
-          )}
-          {campus}
-          {changes?.map(({ home, terms }) => (
-            <span key={terms[0]}>
-              {" "}
-              → {localizedCampus(home, locale)} ({term(terms[0])})
-            </span>
-          ))}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-[#f2efeb] px-3 py-2 text-meta wrap-anywhere text-muted-foreground">
+        <span className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-1 text-control font-semibold text-[#15504b]">
+          <Iconify iconify="lucide:route" size={18} className="mr-1" />
+          <span>
+            {tree.program.code} ·{" "}
+            {options.adjustments?.length ? t("Edited · ", "编辑中 · ") : null}
+            {(options.degree || options.campusPlan) && (
+              <>
+                {t("Entered ", "入学 ")}
+                {term((options.degree ?? options.campusPlan)!.entry)} ·{" "}
+              </>
+            )}
+            {campus}
+            {changes?.map(({ home, terms }) => (
+              <span key={terms[0]}>
+                {" "}
+                → {localizedCampus(home, locale)} ({term(terms[0])})
+              </span>
+            ))}
+          </span>
         </span>
         <span>
           {t("Audit version ", "审核版本 ")}
@@ -461,6 +491,18 @@ export function StudyPreview({
           )}
         </p>
       )}
+      {input.offeringHistory?.state === "unavailable" && (
+        <p
+          data-seasonal-outage=""
+          role="status"
+          className="rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed text-warning"
+        >
+          {t(
+            "Past grades, enrollment and schedules are temporarily unavailable. Standard planning still works. Run the preview again to retry.",
+            "历年成绩、注册和排课记录暂不可用，已按原有规则排课。重新生成预览可重试。",
+          )}
+        </p>
+      )}
       {input.history?.state === "unavailable" && (
         <div
           data-study-history-outage=""
@@ -474,8 +516,8 @@ export function StudyPreview({
           />
           <span>
             {t(
-              "Historical records are temporarily unavailable. Forecasts use only the latest matching season. Run the preview again to check for updates.",
-              "历史资料暂不可用。当前仅按最近同季记录预测，稍后可重新生成预览。",
+              "Catalog historical records are temporarily unavailable. The forecast uses the latest matching season. Try the preview again later.",
+              "课程目录的历史资料暂不可用，已按最近同季目录预测。稍后可重新生成预览。",
             )}
           </span>
         </div>
@@ -568,15 +610,17 @@ export function StudyPreview({
         </div>
       )}
       <div className="grid gap-2 text-control" role="status">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+        <div className="flex flex-wrap gap-2 tabular-nums [&_strong]:text-card-title [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span]:rounded-lg [&>span]:px-3 [&>span]:py-2">
           {count > 0 && (
-            <span>
+            <span className="bg-[#e8f4f0] text-[#165c59]">
+              <Iconify iconify="lucide:calendar-days" size={17} />
               <strong className="text-[#195c4c]">{count}</strong>{" "}
               {t("ready to add", "门可直接加入")}
             </span>
           )}
           {preview.picks.length > count && (
-            <span>
+            <span className="bg-[#fff0d8] text-[#784508]">
+              <Iconify iconify="lucide:calendar-clock" size={17} />
               <strong>{preview.picks.length - count}</strong>{" "}
               {options.degree || options.campusPlan
                 ? t(
@@ -586,7 +630,8 @@ export function StudyPreview({
                 : t("forecast only", "门仅作预测参考")}
             </span>
           )}
-          <span>
+          <span className="bg-[#ebf0fa] text-[#284d75]">
+            <Iconify iconify="lucide:bookmark" size={17} />
             <strong>{preview.matched.length}</strong>{" "}
             {t("already on record", "门在方案中")}
           </span>
@@ -611,7 +656,7 @@ export function StudyPreview({
       {(showCampuses || !!preview.degree?.length) && (
         <nav
           aria-label={t("Preview sections", "预览内容")}
-          className="flex flex-wrap items-center gap-x-2 gap-y-1 border-y border-border py-1 text-control"
+          className="flex flex-wrap items-center gap-1 rounded-xl bg-[#f1eee9] p-1 text-control"
         >
           {[
             ...(preview.terms.length
@@ -640,7 +685,7 @@ export function StudyPreview({
               type="button"
               key={key}
               aria-controls={id + key}
-              className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 font-medium text-[#195c4c] hover:bg-[#e4f3ed] focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 flex-auto items-center justify-center gap-2 rounded-lg bg-card px-2 font-semibold text-[#165c59] hover:bg-[#e4f3ed] focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() => jump(key)}
             >
               <Iconify iconify={icon} size={16} />
@@ -864,8 +909,8 @@ export function StudyPreview({
               </span>
             </div>
           </div>
-          <div className="grid min-w-0 grid-cols-1 items-start gap-3 bg-slate-50 p-2 @min-[790px]/ref:grid-cols-2 @min-[790px]/ref:[&>section:last-child:nth-child(odd)]:col-span-2">
-            {preview.terms.map((row) => {
+          <div className="grid min-w-0 grid-cols-1 items-start gap-4 bg-[#f4f2ed] p-1.5 @min-[600px]/ref:p-4 @min-[790px]/ref:grid-cols-2 @min-[790px]/ref:[&>section:last-child:nth-child(odd)]:col-span-2">
+            {preview.terms.map((row, index) => {
               const workload = row.load + (row.reservedHours ?? 0);
               const visit = visits.find(
                 (r) => r.term === row.term && r.visitCount,
@@ -892,40 +937,133 @@ export function StudyPreview({
                   key={row.term}
                   id={id + row.term}
                   tabIndex={-1}
-                  className="@container/term grid min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] content-start gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-xs focus:outline-2 focus:-outline-offset-2 focus:outline-ring"
+                  data-term-index={index}
+                  className="@container/term grid min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] content-start gap-2.5 rounded-xl border border-border bg-card p-2 focus:outline-2 focus:-outline-offset-2 focus:outline-[#287970] @min-[600px]/ref:p-3"
                   aria-label={term(row.term)}
                 >
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h4 className="mr-auto flex flex-wrap items-center gap-2 text-card-title font-semibold text-slate-900">
-                      <SeasonMark term={row.term} />
-                      {term(row.term)}
-                      <span className="text-meta font-normal text-muted-foreground">
+                  <header
+                    className={
+                      "-mx-2 -mt-2 grid gap-2 rounded-t-xl p-3 @min-[600px]/ref:-mx-3 @min-[600px]/ref:-mt-3 @min-[600px]/ref:p-4 " +
+                      (row.term.endsWith("8")
+                        ? "bg-[#faebdc] text-[#763e1b]"
+                        : row.term.endsWith("4")
+                          ? "bg-[#e3effa] text-[#214f78]"
+                          : "bg-[#deeee8] text-[#164947]")
+                    }
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
+                      <h4 className="flex min-w-0 flex-1 items-center gap-2 text-card-title leading-tight font-semibold text-current @min-[380px]/term:text-section-title">
+                        <SeasonMark term={row.term} size={32} />
+                        <span>
+                          {term(row.term)}
+                          <span className="sr-only">
+                            {" "}
+                            · {localizedCampus(home, locale)}
+                          </span>
+                        </span>
+                      </h4>
+                      <div className="flex items-center gap-0.5 rounded-lg bg-white/65 p-0.5">
+                        {(["previous", "load", "next"] as const).map(
+                          (action) => {
+                            const adjacent =
+                              preview.terms[
+                                index + (action === "previous" ? -1 : 1)
+                              ];
+                            const back = action === "load";
+                            const target = back ? row : adjacent;
+                            const label =
+                              (back
+                                ? t("Return to term load", "返回学期负荷")
+                                : action === "previous"
+                                  ? t("Previous term", "上一学期")
+                                  : t("Next term", "下一学期")) +
+                              (target ? " · " + term(target.term) : "");
+                            return (
+                              <button
+                                key={action}
+                                type="button"
+                                disabled={!target}
+                                data-term-jump={action}
+                                aria-label={label}
+                                title={label}
+                                aria-controls={
+                                  back
+                                    ? id + "terms"
+                                    : target
+                                      ? id + target.term
+                                      : undefined
+                                }
+                                className="grid size-9 cursor-pointer place-items-center rounded-md hover:bg-white focus-visible:outline-2 focus-visible:outline-current disabled:cursor-default disabled:opacity-35 @min-[380px]/term:size-10"
+                                onClick={() => {
+                                  if (!back) return jump(target.term);
+                                  const source = document
+                                    .getElementById(id + "terms")
+                                    ?.querySelectorAll<HTMLButtonElement>(
+                                      '[role="group"] > button',
+                                    )[index];
+                                  source?.focus({ preventScroll: true });
+                                  source?.scrollIntoView({ block: "center" });
+                                }}
+                              >
+                                <Iconify
+                                  size={18}
+                                  iconify={
+                                    back
+                                      ? "lucide:chart-column"
+                                      : action === "previous"
+                                        ? "lucide:chevron-left"
+                                        : "lucide:chevron-right"
+                                  }
+                                />
+                              </button>
+                            );
+                          },
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+                      <span className="inline-flex items-center gap-1 font-medium">
+                        <Iconify iconify="lucide:map-pin" size={15} />
                         {localizedCampus(home, locale)}
                       </span>
                       {estimated && (
-                        <span className="text-meta font-normal text-amber-800">
+                        <span className="inline-flex items-center gap-1">
+                          <Iconify iconify="lucide:calendar-clock" size={15} />
                           {t("Unpublished", "未发布")}
                         </span>
                       )}
-                    </h4>
-                    {row.heavy > 0 && (
-                      <span className="text-meta text-[#774912]">
-                        {t("Demanding ", "吃力课程 ")}
-                        {row.heavy}
+                      {row.heavy > 0 && (
+                        <span className="text-meta text-[#774912]">
+                          {t("Demanding ", "吃力课程 ")}
+                          {row.heavy}
+                        </span>
+                      )}
+                      <span
+                        data-floating-obstacle
+                        className="ml-auto text-control font-semibold tabular-nums"
+                      >
+                        {row.blocked
+                          ? t("Kept unchanged", "保持原状")
+                          : workload > row.knownCredits ||
+                              (estimated && items.length)
+                            ? t("Est. load ", "预估负荷 ") + credits(workload)
+                            : creditLabel(row.knownCredits)}
                       </span>
-                    )}
-                    <span
-                      data-floating-obstacle
-                      className="text-meta font-medium tabular-nums"
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="flex h-1.5 overflow-hidden rounded-full bg-white/90"
                     >
-                      {row.blocked
-                        ? t("Kept unchanged", "保持原状")
-                        : workload > row.knownCredits ||
-                            (estimated && items.length)
-                          ? t("Est. load ", "预估负荷 ") + credits(workload)
-                          : creditLabel(row.knownCredits)}
-                    </span>
-                  </div>
+                      <span
+                        className="bg-[#397a69]"
+                        style={{ width: known + "%" }}
+                      />
+                      <span
+                        className="bg-[#b77c30]"
+                        style={{ width: extra + "%" }}
+                      />
+                    </div>
+                  </header>
                   {visit && (
                     <div
                       data-term-campuses=""
@@ -983,26 +1121,13 @@ export function StudyPreview({
                       )}
                     </p>
                   )}
-                  <div
-                    className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                    aria-hidden="true"
-                  >
-                    <div
-                      className="h-full bg-[#428575]"
-                      style={{ width: known + "%" }}
-                    />
-                    <div
-                      className="h-full bg-[#ce9f60]"
-                      style={{ width: extra + "%" }}
-                    />
-                  </div>
                   <TermTiming
                     preview={preview}
                     term={row.term}
                     locale={locale}
                   />
                   {row.practicum && (
-                    <p className="m-0 border-s-2 border-amber-600 bg-amber-50 px-2 py-1.5 text-meta leading-relaxed text-amber-950">
+                    <p className="m-0 rounded-lg bg-amber-50 px-2 py-1.5 text-meta leading-relaxed text-amber-950">
                       <strong>{row.practicum.code}</strong>
                       {" · "}
                       {t(
@@ -1102,6 +1227,7 @@ export function StudyPreview({
                                 reserved?.observedTerm ?? offering?.term
                               }
                               history={reserved?.history}
+                              offeringHistory={reserved?.offeringHistory}
                               source={historySource(at)}
                               course={offering}
                               status={status}
@@ -1123,7 +1249,7 @@ export function StudyPreview({
                       {t("Suggested", "本次建议")} · {items.length}
                     </h5>
                   )}
-                  <div className="grid min-w-0 items-start gap-2 @min-[760px]/term:grid-cols-2">
+                  <div className="grid min-w-0 items-start gap-2.5 @min-[760px]/term:grid-cols-2">
                     {items.map((p) => {
                       const at = p.campus ?? home;
                       const course =

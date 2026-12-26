@@ -1,0 +1,265 @@
+import type {
+  HistoryObservation,
+  HistorySource,
+} from "../history/offerings.ts";
+import {
+  referenceCareerKey,
+  referenceCareers,
+  type Campus,
+  type ReferenceCareer,
+  type TermOffering,
+} from "./reference-model.ts";
+import type { StudyInput } from "./reference-profile.ts";
+import type { Proposal, StudyPlan } from "./reference-solver.ts";
+import type { OfferingEvidence } from "./study-offering-evidence.ts";
+import { assignmentKey } from "./study-candidate.ts";
+
+// Five same-season observations. Integer weights halve each calendar year,
+// even across missing years. One strong report beats two equally recent
+// timetable listings. Neither counts nor letter grades enter this policy.
+export const seasonPolicy = "same-season-1";
+const weights = [16, 8, 4, 2, 1];
+export const historyYears = weights.length;
+export type SeasonRow = HistoryObservation &
+  Pick<TermOffering, "campus" | "code" | "courseId" | "offering"> & {
+    career: ReferenceCareer;
+  };
+export type SeasonHistory =
+  | {
+      state: "ready";
+      version: string;
+      publication: string;
+      through: string;
+      rows: SeasonRow[];
+    }
+  | { state: "unavailable" };
+export type SeasonSupport = {
+  season: "SP" | "SU" | "AU";
+  latest: string;
+  years: number[];
+  strongYears: number[];
+  scheduleYears: number[];
+  sources: HistorySource[];
+  score: number;
+  risk: "schedule_only" | "limited" | "repeated";
+  alternative?: {
+    code: string;
+    term: string;
+    campus: Campus;
+    score: number;
+    sources?: HistorySource[];
+  };
+};
+
+export function seasonThrough(input: StudyInput) {
+  const stamp = input.options.entryAsOf ?? input.catalog.publishedAt;
+  const date = new Date(stamp ?? "");
+  const published = input.catalog.terms.toSorted().at(-1);
+  if (!published || !Number.isFinite(date.getTime())) return;
+  const month = date.getUTCMonth();
+  const current =
+    "1" +
+    String(date.getUTCFullYear()).slice(-2) +
+    (month < 4 ? "2" : month < 7 ? "4" : "8");
+  return published < current ? published : current;
+}
+
+export function seasonalSupport(
+  through: string,
+  target: string,
+  rows: HistoryObservation[],
+  catalog?: OfferingEvidence,
+): SeasonSupport | undefined {
+  if (
+    !/^1\d{2}[248]$/.test(target) ||
+    !/^1\d{2}[248]$/.test(through) ||
+    target <= through
+  )
+    return;
+  const season = target[3];
+  const anchor = Number(through.slice(1, 3)) - Number(season > through[3]);
+  const votes = new Map<string, number>();
+  const sources = new Map<string, HistorySource>();
+  for (const { term, evidence, inferred, sources: links } of rows) {
+    if (
+      inferred ||
+      !/^1\d{2}[248]$/.test(term) ||
+      term > through ||
+      term[3] !== season
+    )
+      continue;
+    const age = anchor - Number(term.slice(1, 3));
+    if (age < 0 || age >= historyYears) continue;
+    // The archive's existing recency term already scores a known observation.
+    if (
+      catalog?.observations.some(
+        (r) => r.term === term && r.state !== "unknown",
+      )
+    )
+      continue;
+    const strength =
+      evidence === "schedule_only"
+        ? 1
+        : ["grade_and_enrolled", "grade_observed", "enrolled"].includes(
+              evidence,
+            )
+          ? 3
+          : 0;
+    if (!strength) continue;
+    votes.set(term, Math.max(strength, votes.get(term) ?? 0));
+    for (const { kind, url } of links) {
+      if (kind === "grade" || kind === "eari" || kind === "schedule")
+        sources.set(kind + "|" + url, { kind, url });
+    }
+  }
+  const terms = [...votes.keys()].sort();
+  const latest = terms.at(-1);
+  if (!latest) return;
+  const year = (term: string) => 2000 + Number(term.slice(1, 3));
+  const strongYears = terms.filter((t) => votes.get(t) === 3).map(year);
+  return {
+    season: season === "2" ? "SP" : season === "4" ? "SU" : "AU",
+    latest,
+    years: terms.map(year),
+    strongYears,
+    scheduleYears: terms.filter((t) => votes.get(t) === 1).map(year),
+    score: terms.reduce(
+      (sum, t) => sum + votes.get(t)! * weights[anchor - Number(t.slice(1, 3))],
+      0,
+    ),
+    risk: !strongYears.length
+      ? "schedule_only"
+      : strongYears.length === 1
+        ? "limited"
+        : "repeated",
+    sources: [...sources]
+      .sort(([a], [b]) => a.localeCompare(b, "en"))
+      .map(([, source]) => source),
+  };
+}
+
+export function seasonLookup(input: StudyInput) {
+  const { offeringHistory: h, options, catalog, tree } = input;
+  if (
+    !options.forecast ||
+    !options.offeringHistory ||
+    h?.state !== "ready" ||
+    !h.version ||
+    !h.rows.length ||
+    h.publication !== catalog.publication ||
+    h.through !== seasonThrough(input)
+  )
+    return;
+  const career = referenceCareerKey(tree.program);
+  if (!career) return;
+  const key = (
+    r: Pick<TermOffering, "campus" | "code" | "courseId" | "offering">,
+  ) => [r.campus, r.code, r.courseId, r.offering].join("|");
+  const groups = new Map<string, SeasonRow[]>();
+  for (const row of h.rows) {
+    if (row.career !== career) continue;
+    const id = key(row);
+    const group = groups.get(id) ?? [];
+    group.push(row);
+    groups.set(id, group);
+  }
+  const seen = new Map<string, string>();
+  // Printed codes can span multiple careers or identities. An ambiguous
+  // catalog anchor may not inherit the history of another identity.
+  for (const batch of [catalog, ...(input.catalogs ?? [])]) {
+    for (const row of batch.offerings) {
+      const id = row.campus + "|" + row.code;
+      const value = key(row);
+      const prior = seen.get(id);
+      seen.set(
+        id,
+        row.career !== referenceCareers[career] ||
+          (prior !== undefined && prior !== value)
+          ? ""
+          : value,
+      );
+    }
+  }
+  const cache = new Map<string, SeasonSupport | undefined>();
+  return (
+    row: TermOffering | null | undefined,
+    term: string,
+    existing?: OfferingEvidence,
+  ) => {
+    if (
+      !row ||
+      !row.verifiedRules ||
+      row.status !== "fixed" ||
+      !catalog.terms.includes(row.term) ||
+      catalog.terms.some((t) => t >= term) ||
+      row.term[3] !== term[3]
+    )
+      return;
+    const id = key(row);
+    if (!groups.has(id) || seen.get(row.campus + "|" + row.code) !== id) return;
+    const k = id + "|" + term[3];
+    if (!cache.has(k))
+      cache.set(k, seasonalSupport(h.through, term, groups.get(id)!, existing));
+    return cache.get(k);
+  };
+}
+
+// A single interchangeable forecast elective. Comparing against the original
+// winner (never a previously modified plan) prevents cascading substitutions.
+export function seasonalSwap(baseline: StudyPlan, alternative: StudyPlan) {
+  if (
+    baseline.blockedByExisting ||
+    alternative.blockedByExisting ||
+    baseline.gaps.length ||
+    alternative.gaps.length ||
+    baseline.scenarioOnly ||
+    alternative.scenarioOnly ||
+    baseline.budget?.remaining ||
+    alternative.budget?.remaining ||
+    baseline.picks.length !== alternative.picks.length
+  )
+    return;
+  const different = (a: Proposal[], b: Proposal[]) => {
+    const codes = new Set(b.map((p) => p.code));
+    return a.filter((p) => !codes.has(p.code));
+  };
+  const before = different(baseline.picks, alternative.picks);
+  const after = different(alternative.picks, baseline.picks);
+  if (before.length !== 1 || after.length !== 1) return;
+  const [old] = before,
+    [next] = after;
+  const oldScore = old.offeringHistory?.score ?? 0;
+  if (
+    !next.offeringHistory ||
+    next.offeringHistory.score <= oldScore ||
+    !old.campus ||
+    old.campus !== next.campus ||
+    old.path !== next.path ||
+    old.term !== next.term ||
+    old.credits !== null ||
+    next.credits !== null ||
+    old.estimatedHours !== next.estimatedHours ||
+    old.conditional !== next.conditional ||
+    old.heavy !== next.heavy ||
+    old.review.length ||
+    next.review.length ||
+    assignmentKey(baseline.picks.filter((p) => p !== old)) !==
+      assignmentKey(alternative.picks.filter((p) => p !== next)) ||
+    JSON.stringify(baseline.checks) !== JSON.stringify(alternative.checks) ||
+    JSON.stringify(baseline.terms) !== JSON.stringify(alternative.terms) ||
+    JSON.stringify(baseline.budget) !== JSON.stringify(alternative.budget) ||
+    JSON.stringify(baseline.degree) !== JSON.stringify(alternative.degree)
+  )
+    return;
+  return {
+    code: next.code,
+    improvement: next.offeringHistory.score - oldScore,
+    alternative: {
+      code: old.code,
+      term: old.term,
+      campus: old.campus,
+      score: oldScore,
+      ...(old.offeringHistory && { sources: old.offeringHistory.sources }),
+    },
+  };
+}

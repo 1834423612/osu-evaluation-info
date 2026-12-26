@@ -4,6 +4,8 @@ English · [简体中文](../zh-CN/catalog/operations.md)
 
 Run commands from the repository root. Database credentials come from `DATABASE_URL` or `.env.local`.
 
+See [public offering history](history.md) for a separate import, verification, retention and rollback procedure.
+
 ## Explicit schema migrations
 
 ```sh

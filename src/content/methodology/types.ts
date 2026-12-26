@@ -10,6 +10,6 @@ export type MethodologyCopy = {
     title: string;
     paragraphs: string[];
     facts?: string[];
-    link?: { label: string; href: string };
+    links?: { label: string; href: string }[];
   }[];
 };

@@ -9,7 +9,11 @@ import { CourseSaveButton } from "@/components/saved/course-save-button";
 import { PageShare } from "@/components/sharing/page-share";
 import { SearchMatch } from "./search-match";
 import { useEffect, useId, useRef } from "react";
-import { CourseDetailWorkspace } from "./course-detail-workspace";
+import {
+  CourseDetailWorkspace,
+  type DetailTab,
+} from "./course-detail-workspace";
+import { HistoryPreview } from "./history-preview";
 import { recordHistory } from "@/lib/history/store";
 import { useSearchParams } from "next/navigation";
 import { Iconify } from "@/components/ui/icons";
@@ -78,7 +82,9 @@ export function CourseCard({
       ? "syllabus"
       : searchParams.get("detailTab") === "ratings"
         ? "ratings"
-        : "sections";
+        : searchParams.get("detailTab") === "history"
+          ? "history"
+          : "sections";
   const focusSectionValue = searchParams.get("focusSection");
   const focusSection =
     isSelected &&
@@ -126,6 +132,39 @@ export function CourseCard({
   useEffect(() => {
     if (!isSelected) {
       historyOpen.current = false;
+      // Back can remount the result list, detaching the original opener.
+      // The mobile drawer may still own focus until its exit completes.
+      if (
+        window.history.state?.historyReturnTo === course.id &&
+        !new URLSearchParams(location.search).has("course")
+      ) {
+        let frame: number;
+        const restore = () => {
+          if (
+            window.history.state?.historyReturnTo !== course.id ||
+            new URLSearchParams(location.search).has("course")
+          )
+            return;
+          if (
+            document.querySelector(".course-detail-drawer,.course-detail-panel")
+          ) {
+            frame = requestAnimationFrame(restore);
+            return;
+          }
+          const trigger = document.querySelector<HTMLElement>(
+            '[data-history-open="' + CSS.escape(course.id) + '"]',
+          );
+          if (!trigger) return;
+          if (document.activeElement === document.body) trigger.focus();
+          if (document.activeElement === trigger)
+            trigger.scrollIntoView({ block: "nearest" });
+          const state = { ...window.history.state };
+          delete state.historyReturnTo;
+          window.history.replaceState(state, "");
+        };
+        frame = requestAnimationFrame(restore);
+        return () => cancelAnimationFrame(frame);
+      }
       return;
     }
     if (historyOpen.current) return;
@@ -188,13 +227,22 @@ export function CourseCard({
     else window.history.replaceState(nextState, "", url);
   }
   async function openTab(
-    next: "sections" | "ratings" | "syllabus",
+    next: DetailTab,
     keepOpen = false,
     source?: "official" | "rmp",
     selectedClass?: string,
   ) {
     if (!tab && document.activeElement instanceof HTMLElement)
       detailOpener.current = document.activeElement;
+    if (
+      !tab &&
+      next === "history" &&
+      detailOpener.current?.hasAttribute("data-history-open")
+    )
+      window.history.replaceState(
+        { ...window.history.state, historyReturnTo: course.id },
+        "",
+      );
     const nextTab = keepOpen || tab !== next ? next : null;
     if (!nextTab) {
       closeDetails();
@@ -438,6 +486,14 @@ export function CourseCard({
                     />
                     {text(locale, "Syllabus", "教学大纲")}
                   </Button>
+                  {showSearchMatch && (
+                    <HistoryPreview
+                      key={course.id}
+                      course={course}
+                      locale={locale}
+                      open={() => void openTab("history", true)}
+                    />
+                  )}
                 </div>
                 <div className="col-span-full mt-2 [&:empty]:hidden">
                   <CourseFees course={current} locale={locale} compact />

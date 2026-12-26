@@ -67,7 +67,8 @@ const SyllabusPanel = dynamic(
   },
 );
 
-export type DetailTab = "sections" | "ratings" | "syllabus";
+const CourseHistory = dynamic(() => import("./course-history"));
+export type DetailTab = "sections" | "ratings" | "syllabus" | "history";
 type CourseDetailWorkspaceProps = {
   seatChecks: ReturnType<typeof useSectionAvailability>;
   detailSource: CourseDetailState["source"];
@@ -147,6 +148,12 @@ function DetailWorkspaceView({
       labels: text(locale, "Syllabus", "教学大纲"),
       short: text(locale, "Syllabus", "教学大纲"),
     },
+    {
+      key: "history",
+      icon: "lucide:history",
+      labels: text(locale, "History and grades", "历年记录与成绩"),
+      short: text(locale, "History", "历年记录"),
+    },
   ];
   const evaluation = (
     <EvaluationPanel
@@ -186,7 +193,7 @@ function DetailWorkspaceView({
       >
         <div className="dw-nav-shell detail-tabs-row sticky top-0 z-10 flex min-h-12 items-center justify-center border-y border-[var(--dw-line)] bg-[var(--dw-surface)] px-2">
           <RadixTabs.List
-            className="dw-main-tabs detail-tabs flex w-full min-w-0 items-center justify-center gap-0.5 @min-[31rem]/details:w-auto @min-[31rem]/details:gap-4"
+            className="dw-main-tabs detail-tabs flex w-full min-w-0 items-center justify-center gap-0.5 @min-[36rem]/details:w-auto @min-[36rem]/details:gap-4"
             aria-label={text(locale, "Course details", "课程详情")}
           >
             {navigation.map(({ key, icon, labels, short }) => (
@@ -196,7 +203,7 @@ function DetailWorkspaceView({
                 aria-label={labels}
                 data-slot="tabs-trigger"
                 data-tab-value={key}
-                className="dw-main-tab relative inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-meta! font-medium! whitespace-nowrap text-muted-foreground transition-colors after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 hover:text-foreground focus-visible:outline-offset-[-2px]! focus-visible:outline-ring! data-[state=active]:font-bold! data-[state=active]:text-primary data-[state=active]:after:bg-primary @min-[31rem]/details:flex-none @min-[31rem]/details:gap-2 @min-[31rem]/details:px-4 @min-[31rem]/details:text-control! @max-[22rem]/details:[&_svg]:hidden"
+                className="dw-main-tab relative inline-flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1 px-1 text-meta! font-medium! whitespace-nowrap text-muted-foreground transition-colors after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 hover:text-foreground focus-visible:outline-offset-[-2px]! focus-visible:outline-ring! data-[state=active]:font-bold! data-[state=active]:text-primary data-[state=active]:after:bg-primary @min-[36rem]/details:flex-none @min-[36rem]/details:gap-2 @min-[36rem]/details:px-4 @min-[36rem]/details:text-control! @max-[27rem]/details:[&_svg]:hidden"
               >
                 <Iconify iconify={icon} size={16} aria-hidden="true" />
                 <span>{short}</span>
@@ -418,6 +425,20 @@ function DetailWorkspaceView({
             course={current}
             locale={locale}
             focusClassNumber={focusSection}
+          />
+        </TabsContent>
+        <TabsContent
+          className="dw-tab-content min-w-0 wrap-anywhere"
+          value="history"
+        >
+          <CourseHistory
+            course={current}
+            locale={locale}
+            onCatalog={() => onTabChange("sections")}
+            onEvaluations={() => {
+              setRatingSource("official");
+              onTabChange("ratings");
+            }}
           />
         </TabsContent>
       </Tabs>
