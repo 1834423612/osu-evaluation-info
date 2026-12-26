@@ -61,6 +61,52 @@ await runHistoryScreens(
       .filter({ has: page.locator("[data-seasonal-choice]") })
       .first();
     await suggested.waitFor({ timeout: 45000 });
+    const overview = page.locator("[data-study-overview]");
+    await overview.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await capture("credits");
+    const navigator = page.getByRole("group", {
+      name: t("Jump to a semester", "跳转到学期"),
+    });
+    const terms = navigator.getByRole("button");
+    const semester = (index) =>
+      page.locator("[data-term-index='" + index + "']");
+    const focused = async (control) =>
+      assert(await control.evaluate((el) => el === document.activeElement));
+    await terms.nth(1).press("Enter");
+    await semester(1).waitFor({ timeout: 4000 });
+    await focused(semester(1));
+    await capture("term");
+    const move = (index, action) =>
+      semester(index).locator('[data-term-jump="' + action + '"]');
+    assert(await move(0, "previous").isDisabled());
+    assert(await move((await terms.count()) - 1, "next").isDisabled());
+    await move(1, "previous").press("Space");
+    await focused(semester(0));
+    await move(0, "next").press("Enter");
+    await focused(semester(1));
+    await move(1, "load").press("Enter");
+    await focused(terms.nth(1));
+    assert.equal(
+      await page.locator("[data-term-index]").count(),
+      await terms.count(),
+    );
+    assert.equal(
+      await page.locator("[data-study-course] [data-history-sources]").count(),
+      0,
+    );
+    assert.equal(
+      await page.locator('[data-study-course] a[href*="grades.llc"]').count(),
+      0,
+    );
+    assert(
+      await suggested
+        .locator("[data-course-title]")
+        .evaluate(
+          (el) =>
+            el.clientWidth >
+            el.closest("[data-study-course]").clientWidth * 0.75,
+        ),
+    );
     await suggested.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await capture("preview");
     const details = suggested.locator("[data-course-evidence]");
@@ -78,6 +124,14 @@ await runHistoryScreens(
     );
     const credits = why.locator("[data-history-sources]");
     assert(await credits.locator("a").count());
+    assert(
+      await credits
+        .locator("a")
+        .evaluateAll((links) =>
+          links.every((el) => el.getBoundingClientRect().height >= 24),
+        ),
+    );
+    await why.locator("[data-seasonal-timeline] ol li").first().waitFor();
     if ((await credits.innerText()).includes("Grades LLC")) {
       assert.match(await credits.innerText(), /The Ohio State University/);
       assert(
@@ -88,6 +142,9 @@ await runHistoryScreens(
     }
     await why.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await capture("evidence");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("evidence-dark");
+    await page.emulateMedia({ colorScheme: "light" });
     await page.keyboard.press("Escape");
     await why.waitFor({ state: "hidden" });
     const timing = page
@@ -100,7 +157,11 @@ await runHistoryScreens(
       .first();
     await risk.waitFor();
     await risk.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await risk.locator("[data-seasonal-timeline] ol li").first().waitFor();
     await capture("risk");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await capture("risk-dark");
+    await page.emulateMedia({ colorScheme: "light" });
     await page.keyboard.press("Escape");
     await risk.waitFor({ state: "hidden" });
 

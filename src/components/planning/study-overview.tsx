@@ -28,9 +28,10 @@ export function StudyOverview({
     return (
       <section
         data-study-overview="blocked"
-        className="grid gap-2 rounded-lg border border-border bg-card p-4 text-control"
+        className="grid gap-3 rounded-xl border border-[#e9cfa4] bg-[#fff6e7] p-4 text-control text-[#693e0d]"
       >
-        <h4 className="m-0 text-card-title font-semibold">
+        <h4 className="m-0 flex items-center gap-2 text-card-title font-semibold">
+          <Iconify iconify="lucide:calendar-clock" size={21} />
           {t("Schedule incomplete", "排课尚未完成")}
         </h4>
         <p className="m-0 leading-relaxed">
@@ -97,191 +98,210 @@ export function StudyOverview({
   return (
     <section
       data-study-overview=""
-      className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-3 @min-[600px]/ref:p-4"
+      className="grid min-w-0 grid-cols-1 items-start gap-3 rounded-xl border border-border bg-card p-2 @min-[850px]/ref:grid-cols-[1fr_1.13fr] @min-[850px]/ref:gap-x-5"
     >
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h4 className="m-0 text-card-title font-semibold">
-          {t(
-            "Projected credits through your last term",
-            "截至最后一学期的预估学分",
-          )}
-        </h4>
-        <span className="text-control tabular-nums">
-          <strong className="text-section-title text-primary">
-            {ledger.projected ?? t("Unknown", "待核对")}
-          </strong>{" "}
-          / {b.goal}
-          <span className="ml-2 text-meta text-muted-foreground">
-            {input.options.degree.target
-              ? t("Your target", "自定目标")
-              : target.verified
-                ? t("Program target", "专业参考目标")
-                : t("Estimated target", "估算目标")}
-          </span>
-        </span>
-      </div>
-      {verifiedProjection && (
-        <>
-          <div
-            className="flex h-2 gap-px overflow-hidden rounded-sm"
-            aria-hidden="true"
-          >
-            {entries.map(
-              ([label, n], i) =>
-                n > 0 && (
-                  <span
-                    key={label}
-                    className={
-                      [
-                        "bg-[#236650]",
-                        ...(ledger.unverifiedPrior ? ["bg-warning"] : []),
-                        "bg-[#569d88]",
-                        "bg-[#527da2]",
-                        "bg-[#dab577]",
-                      ][i]
-                    }
-                    style={{ flex: n }}
-                  />
-                ),
-            )}
-            {b.remaining > 0 && (
-              <span className="bg-muted" style={{ flex: b.remaining }} />
-            )}
-          </div>
-          <dl className="m-0 grid grid-cols-2 gap-3 @min-[610px]/ref:grid-cols-4">
-            {entries.map(([label, n], i) => (
-              <div
-                key={label}
-                className="flex flex-wrap items-baseline gap-x-2"
-              >
-                <dt className="flex items-center gap-1.5 text-meta text-muted-foreground">
-                  <span
-                    aria-hidden="true"
-                    className={
-                      "size-2 shrink-0 rounded-sm " +
-                      [
-                        "bg-[#236650]",
-                        ...(ledger.unverifiedPrior ? ["bg-warning"] : []),
-                        "bg-[#569d88]",
-                        "bg-[#527da2]",
-                        "bg-[#dab577]",
-                      ][i]
-                    }
-                  />
-                  {label}
-                </dt>
-                <dd className="m-0 text-control font-semibold tabular-nums">
-                  {n}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </>
-      )}
-      <CreditBreakdown ledger={ledger} locale={locale} goal={b.goal} />
-      {b.paused && (
-        <p className="m-0 rounded-md bg-warning-soft px-3 py-2 text-control leading-relaxed font-medium text-warning">
-          {b.paused === "columbus-required"
-            ? t(
-                "This degree requires coursework in Columbus. Choose a move term to plan those courses.",
-                "该专业有课程须到哥伦布校区修读。选择转校学期后，可继续安排这些课程。",
-              )
-            : b.paused === "not-listed"
-              ? t(
-                  "The final campus does not list this degree. Confirm a completion route with the college.",
-                  "最后就读的校区未列出该学位，请先向学院确认可行的毕业路径。",
-                )
-              : b.paused === "regional-gaps"
-                ? t(
-                    "This plan has gaps in required courses. Check the campus list below before adding electives.",
-                    "此校区的方案还有必修课未能排入。请先核对下方的校区课程清单。",
-                  )
-                : t(
-                    "No matching major courses could be placed.",
-                    "目前无法安排匹配的专业课程。",
-                  )}{" "}
-          {t("Extra electives are on hold.", "已暂停用普通选修补足学分。")}
-        </p>
-      )}
-      {unresolved.length > 0 && (
-        <p className="m-0 text-control leading-relaxed text-amber-900">
-          <strong className="font-semibold">
-            {t("Unresolved program items", "专业要求尚待解决")} ·{" "}
-            {unresolved.length}
-          </strong>{" "}
-          {[...new Set(unresolved.map((g) => g.title))]
-            .slice(0, 3)
-            .join(locale === "zh" ? "、" : ", ")}
-          {unresolved.length > 3 ? "…" : ""}
-        </p>
-      )}
-      {reserve > 0 && (
-        <p className="m-0 text-control leading-relaxed text-amber-900">
-          {t(
-            "There is space for " +
-              reserve +
-              " field hours. The credit total excludes them until registration is confirmed.",
-            "已为实习预留 " +
-              reserve +
-              " 学分的负荷。实际注册学分待确认，暂未计入总数。",
-          )}
-        </p>
-      )}
-      {verifiedProjection &&
-        (open > 0 ? (
-          <p className="m-0 text-control leading-relaxed font-medium text-amber-900">
+      <div className="grid min-w-0 content-start gap-3 rounded-xl bg-[#e8f4f0] px-3 pt-4 pb-1 text-[#164947] @min-[600px]/ref:px-5 @min-[850px]/ref:self-stretch">
+        <div className="grid min-w-0 gap-1">
+          <h4 className="m-0 flex items-center gap-2 text-card-title font-semibold">
+            <Iconify
+              iconify="lucide:graduation-cap"
+              className="shrink-0"
+              size={21}
+            />
             {t(
-              "Even at the limit, the plan is " +
-                open +
-                " credits short. Allow at least " +
-                extra +
-                " more term" +
-                (extra === 1 ? "" : "s") +
-                (input.options.summer ? "." : " or add summers."),
-              "即使排满可用学期仍差 " +
-                open +
-                " 学分。按当前上限至少再留 " +
-                extra +
-                " 个学期" +
-                (input.options.summer ? "。" : "，也可以尝试加入暑期。"),
+              "Projected credits through your last term",
+              "截至最后一学期的预估学分",
+            )}
+          </h4>
+          <span className="text-control tabular-nums">
+            <strong className="text-page-title font-semibold">
+              {ledger.projected ?? t("Unknown", "待核对")}
+            </strong>{" "}
+            / {b.goal}
+            <span className="ml-2 text-meta text-[#395d57]">
+              {input.options.degree.target
+                ? t("Your target", "自定目标")
+                : target.verified
+                  ? t("Program target", "专业参考目标")
+                  : t("Estimated target", "估算目标")}
+            </span>
+          </span>
+        </div>
+        {verifiedProjection && (
+          <>
+            <div
+              className="flex h-3 gap-0.5 overflow-hidden rounded-sm"
+              aria-hidden="true"
+            >
+              {entries.map(
+                ([label, n], i) =>
+                  n > 0 && (
+                    <span
+                      key={label}
+                      className={
+                        [
+                          "bg-[#236650]",
+                          ...(ledger.unverifiedPrior ? ["bg-warning"] : []),
+                          "bg-[#569d88]",
+                          "bg-[#527da2]",
+                          "bg-[#dab577]",
+                        ][i]
+                      }
+                      style={{ flex: n }}
+                    />
+                  ),
+              )}
+              {b.remaining > 0 && (
+                <span className="bg-white" style={{ flex: b.remaining }} />
+              )}
+            </div>
+            <dl className="m-0 grid min-w-0 grid-cols-1 gap-x-5 @min-[530px]/ref:grid-cols-2 @min-[850px]/ref:grid-cols-1 @min-[1050px]/ref:grid-cols-2">
+              {entries.map(([label, n], i) => (
+                <div
+                  key={label}
+                  className="flex items-baseline justify-between gap-x-2 border-b border-[#164947]/15 py-1.5"
+                >
+                  <dt className="flex items-center gap-1.5 text-meta text-[#395d57]">
+                    <span
+                      aria-hidden="true"
+                      className={
+                        "size-2 shrink-0 rounded-sm " +
+                        [
+                          "bg-[#236650]",
+                          ...(ledger.unverifiedPrior ? ["bg-warning"] : []),
+                          "bg-[#569d88]",
+                          "bg-[#527da2]",
+                          "bg-[#dab577]",
+                        ][i]
+                      }
+                    />
+                    {label}
+                  </dt>
+                  <dd className="m-0 text-card-title font-semibold tabular-nums">
+                    {n}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+        <CreditBreakdown ledger={ledger} locale={locale} goal={b.goal} />
+      </div>
+      <div className="grid min-w-0 content-start gap-2.5 px-1 py-2 @min-[600px]/ref:pr-3">
+        {b.paused && (
+          <div className="flex gap-2 rounded-lg bg-warning-soft p-3 text-control leading-relaxed font-medium text-warning">
+            <Iconify
+              iconify="lucide:map-pin"
+              className="mt-0.5 shrink-0"
+              size={18}
+            />
+            <p className="m-0">
+              {b.paused === "columbus-required"
+                ? t(
+                    "This degree requires coursework in Columbus. Choose a move term to plan those courses.",
+                    "该专业有课程须到哥伦布校区修读。选择转校学期后，可继续安排这些课程。",
+                  )
+                : b.paused === "not-listed"
+                  ? t(
+                      "The final campus does not list this degree. Confirm a completion route with the college.",
+                      "最后就读的校区未列出该学位，请先向学院确认可行的毕业路径。",
+                    )
+                  : b.paused === "regional-gaps"
+                    ? t(
+                        "This plan has gaps in required courses. Check the campus list below before adding electives.",
+                        "此校区的方案还有必修课未能排入。请先核对下方的校区课程清单。",
+                      )
+                    : t(
+                        "No matching major courses could be placed.",
+                        "目前无法安排匹配的专业课程。",
+                      )}{" "}
+              {t("Extra electives are on hold.", "已暂停用普通选修补足学分。")}
+            </p>
+          </div>
+        )}
+        {unresolved.length > 0 && (
+          <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-control leading-relaxed">
+            <strong className="inline-flex items-center gap-1.5 font-semibold">
+              <Iconify iconify="lucide:list-checks" size={17} />
+              {t("Unresolved program items", "专业要求尚待解决")} ·{" "}
+              {unresolved.length}
+            </strong>{" "}
+            {[...new Set(unresolved.map((g) => g.title))]
+              .slice(0, 3)
+              .join(locale === "zh" ? "、" : ", ")}
+            {unresolved.length > 3 ? "…" : ""}
+          </p>
+        )}
+        {reserve > 0 && (
+          <p className="m-0 text-control leading-relaxed text-amber-900">
+            {t(
+              "There is space for " +
+                reserve +
+                " field hours. The credit total excludes them until registration is confirmed.",
+              "已为实习预留 " +
+                reserve +
+                " 学分的负荷。实际注册学分待确认，暂未计入总数。",
             )}
           </p>
-        ) : (
-          b.remaining > reserve && (
-            <p className="m-0 text-control font-medium text-amber-900">
+        )}
+        {verifiedProjection &&
+          (open > 0 ? (
+            <p className="m-0 text-control leading-relaxed font-medium text-amber-900">
               {t(
-                b.remaining +
-                  " credits still needed. Check unmet requirements before adding electives.",
-                "预计还差 " +
-                  b.remaining +
-                  " 学分。先查看未满足的要求，再补选修课。",
+                "Even at the limit, the plan is " +
+                  open +
+                  " credits short. Allow at least " +
+                  extra +
+                  " more term" +
+                  (extra === 1 ? "" : "s") +
+                  (input.options.summer ? "." : " or add summers."),
+                "即使排满可用学期仍差 " +
+                  open +
+                  " 学分。按当前上限至少再留 " +
+                  extra +
+                  " 个学期" +
+                  (input.options.summer ? "。" : "，也可以尝试加入暑期。"),
               )}
             </p>
-          )
-        ))}
-      {degree.length > 0 && (
-        <p className="m-0 text-control leading-relaxed">
-          <strong className="font-semibold">
-            {t("Still to check", "仍需核对")}
-          </strong>
-          {" · "}
-          {degree
-            .map((r) => (areas[r.key] ? t(...areas[r.key]) : r.key))
-            .join(locale === "zh" ? "、" : ", ")}
-        </p>
-      )}
-      <p className="m-0 text-meta leading-relaxed text-muted-foreground">
-        {t(
-          "Assumes planned courses are passed, including tentative ones. Check how credits apply to your degree in BDP.",
-          "总量假设在修、计划和预测课程都能通过。哪些学分能用于毕业还需在 BDP 中确认。",
+          ) : (
+            b.remaining > reserve && (
+              <p className="m-0 text-control font-medium text-amber-900">
+                {t(
+                  b.remaining +
+                    " credits still needed. Check unmet requirements before adding electives.",
+                  "预计还差 " +
+                    b.remaining +
+                    " 学分。先查看未满足的要求，再补选修课。",
+                )}
+              </p>
+            )
+          ))}
+        {degree.length > 0 && (
+          <p className="m-0 text-control leading-relaxed">
+            <strong className="font-semibold">
+              {t("Still to check", "仍需核对")}
+            </strong>
+            {" · "}
+            {degree
+              .map((r) => (areas[r.key] ? t(...areas[r.key]) : r.key))
+              .join(locale === "zh" ? "、" : ", ")}
+          </p>
         )}
-        {b.breadth > 0 &&
-          t(
-            " Includes " + b.breadth + " optional elective credits.",
-            "其中含 " + b.breadth + " 学分的选修建议。",
+        <p className="m-0 border-t border-border pt-2 text-meta leading-relaxed text-muted-foreground">
+          {t(
+            "Assumes planned courses are passed, including tentative ones. Check how credits apply to your degree in BDP.",
+            "总量假设在修、计划和预测课程都能通过。哪些学分能用于毕业还需在 BDP 中确认。",
           )}
-      </p>
-      <CollegeHourReview input={input} preview={preview} locale={locale} />
+          {b.breadth > 0 &&
+            t(
+              " Includes " + b.breadth + " optional elective credits.",
+              "其中含 " + b.breadth + " 学分的选修建议。",
+            )}
+        </p>
+      </div>
+      <div className="col-span-full min-w-0 empty:hidden">
+        <CollegeHourReview input={input} preview={preview} locale={locale} />
+      </div>
     </section>
   );
 }
@@ -323,7 +343,7 @@ function CreditBreakdown({
           type="button"
           data-credit-ledger=""
           variant="ghost"
-          className="h-auto min-h-11 max-w-full justify-self-start px-0 text-left whitespace-normal text-primary"
+          className="h-auto min-h-11 max-w-full justify-self-start px-0 text-left whitespace-normal text-[#165c59] hover:bg-transparent hover:underline"
         >
           <Iconify iconify="lucide:list-checks" size={16} />
           {label}

@@ -226,6 +226,33 @@ function rendered(f, locale = "en", p = solveReference(f)) {
   };
 }
 
+test("identical gap explanations share one reason and retain every requirement", () => {
+  for (const locale of ["en", "zh"]) {
+    const f = input();
+    const p = solveReference(f);
+    p.gaps = [a, b].map((title, i) => ({
+      kind: "unavailable",
+      title,
+      path: "0/" + i,
+    }));
+    p.gaps.push({
+      kind: "unavailable",
+      title: "Distinct option",
+      path: "0/2",
+      options: ["TEST 4000"],
+    });
+    const { doc } = rendered(f, locale, p);
+    const groups = DomUtils.findAll(
+      (el) => el.attribs?.["data-gap-group"] === "unavailable",
+      doc.children,
+    );
+    assert.equal(groups.length, 2);
+    assert(words(groups[0]).includes(a) && words(groups[0]).includes(b));
+    assert(!words(groups[0]).includes("TEST 4000"));
+    assert(words(groups[1]).includes("TEST 4000"));
+  }
+});
+
 for (const [home, proof] of [
   ["COL", true],
   ["MNS", true],
