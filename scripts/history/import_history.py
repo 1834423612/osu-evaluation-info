@@ -288,17 +288,17 @@ def execute(db, args, schema, root, manifest):
     counts = compare(db, schema, args.approve_prior)
     added = titles(db, schema, args)
     title_artifact = args.titles_sha256 if args.titles else None
-    summary = dict(
-        links=links,
-        facts=counts,
+    metadata = dict(
         new_titles=added,
         title_artifact=title_artifact,
         aliases={"CLASSICS": "CLAS"} if legacy else {},
     )
+    summary = dict(links=links, facts=counts, **metadata)
     print(json.dumps(summary), flush=True)
     if args.report:
         with args.report.open("x", encoding="utf8") as report:
-            json.dump({**summary, **breakdown(db)}, report)
+            # Legacy readers expect the links and facts rows at the top level.
+            json.dump({"summary": summary, **metadata, **breakdown(db)}, report)
     if any(v["conflict"] for v in counts.values()):
         raise ValueError("field conflict, no changes published")
     changed = added or any(

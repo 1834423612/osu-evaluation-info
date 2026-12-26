@@ -1,12 +1,61 @@
 """Offline checks do not require database credentials or a real package."""
 
 import hashlib
+import json
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
+from scripts.history import package
 from scripts.history.package import package_root, validate_source, legacy_subject
+
+
+class Report(unittest.TestCase):
+    def test_conflicts_keep_summary_and_legacy_rows(self):
+        rows = {
+            "links": [{"campus": "COL", "decision": "matched", "n": 2}],
+            "facts": [{"campus": "COL", "action": "conflict", "sections": 1}],
+        }
+        changes, reconcile = Mock(), Mock()
+        changes.breakdown.return_value = rows
+        changes.compare.return_value = {"section": {"conflict": 1}}
+        reconcile.reuse.return_value = {"matched": 2}
+        modules = {
+            "package": package,
+            "changes": changes,
+            "reconcile": reconcile,
+            "psycopg.types.json": Mock(),
+        }
+        with (
+            patch.dict("sys.modules", modules),
+            tempfile.TemporaryDirectory() as temp,
+            redirect_stdout(StringIO()) as output,
+        ):
+            from scripts.history import import_history
+
+            args = SimpleNamespace(
+                action="dry-run",
+                batch="v1-regional",
+                approve_prior=False,
+                titles=None,
+                report=Path(temp, "report.json"),
+            )
+            with self.assertRaisesRegex(ValueError, "field conflict"):
+                import_history.execute(None, args, "unused", None, None)
+            report = json.loads(args.report.read_text())
+            summary = json.loads(output.getvalue())
+            for key, value in rows.items():
+                self.assertEqual(report[key], value)
+            for key in ("new_titles", "title_artifact", "aliases"):
+                self.assertEqual(report[key], summary[key])
+            self.assertEqual(report["summary"], summary)
+            self.assertEqual(summary["links"], reconcile.reuse.return_value)
+            self.assertEqual(summary["facts"], changes.compare.return_value)
 
 
 class Package(unittest.TestCase):
