@@ -203,7 +203,9 @@ await runHistoryScreens(
       console.log("grade badge", mode, contrast, palette);
       assert.equal(
         await cue.innerText(),
-        await header.locator('[data-grade-signal="low"]').innerText(),
+        await header
+          .locator('[data-grade-summary] [data-grade-signal="low"]')
+          .innerText(),
       );
       assert.match(await cue.innerText(), /D\/E/);
       assert.match(await mark("A").innerText(), /12\s+23\.1%/);

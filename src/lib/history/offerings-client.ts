@@ -81,11 +81,30 @@ export async function fetchOfferingHistory(
   )
     throw Error("history_invalid");
   for (const row of result.courses) {
+    const series = row.gradeSeries;
     if (
       row.gradeSummary !== undefined &&
       !validSummary(row.gradeSummary, query)
     )
       delete row.gradeSummary;
+
+    // Series is an optional enhancement. The first release must agree
+    // with the card and every subsequent term must be strictly earlier.
+    if (
+      series !== undefined &&
+      (!row.gradeSummary ||
+        row.identity === "conflict" ||
+        !Array.isArray(series) ||
+        series.length < 2 ||
+        !series.every(
+          (release, i) =>
+            validSummary(release, query) &&
+            (i === 0
+              ? JSON.stringify(release) === JSON.stringify(row.gradeSummary)
+              : release.term < series[i - 1].term),
+        ))
+    )
+      delete row.gradeSeries;
   }
   return result;
 }

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { overallGrades } from "../../src/lib/history/overall-grades.ts";
 import { gradeSignal, groupMarks } from "../../src/lib/history/grade-signal.ts";
 import { summarizeGrades } from "../../src/lib/history/grade-summary.ts";
 import { gradeMeaning } from "../../src/lib/history/grade-labels.ts";
@@ -293,6 +294,114 @@ test("an optional summary with a bad source, total or term cannot replace a vali
     const course = await get("1268");
     assert.equal(course.gradeSummary, undefined);
     assert.equal(course.observations[0].term, "1264");
+  }
+});
+test("overall shares weight by published A–E volume and actual elapsed seasons", () => {
+  const release = (term, a, e, w) =>
+    summarizeGrades(
+      term,
+      ["https://foia.grades.llc/schools/osu/requests/36e4d3bb"],
+      [
+        [
+          ["A", "E", "W"],
+          [a, e, w],
+        ],
+      ],
+      a + e + w,
+    );
+  const recent = release("1264", 40, 0, 11);
+  const old = release("1234", 0, 80, 0);
+  const oldest = release("1204", 0, 40, 0);
+  const noLetters = release("1252", 0, 0, 100);
+  assert.equal(overallGrades([recent], "decay"), null);
+  assert.equal(overallGrades([recent, noLetters], "decay"), null);
+  assert.equal(overallGrades([recent, recent], "decay"), null);
+  const series = [recent, noLetters, old, oldest];
+  const weighted = overallGrades(series, "decay");
+  assert.deepEqual(weighted.bands, { A: 40, B: null, C: null, D: null, E: 50 });
+  assert.equal(weighted.signal.letters, 90);
+  assert.equal(weighted.signal.kind, "low");
+  assert.equal(weighted.n, 160);
+  assert.deepEqual(
+    weighted.releases.map((r) => r.term),
+    ["1264", "1234", "1204"],
+  );
+  assert.equal(overallGrades(series, "pooled").signal.letters, 160);
+  assert.equal(overallGrades(series, "pooled").bands.E, 120);
+  assert.equal(old.bands.E, 80, "no mutation of cached summaries");
+  const winter = overallGrades(
+    [release("1262", 30, 0, 0), release("1258", 0, 30, 0)],
+    "decay",
+  );
+  assert.ok(Math.abs(winter.bands.E - 30 * 2 ** (-1 / 9)) < 1e-9);
+  assert.equal(
+    overallGrades(
+      [release("1262", 60, 0, 30), release("1258", 40, 0, 30)],
+      "decay",
+    ).signal.kind,
+    "mixed",
+  );
+  assert.equal(
+    overallGrades(
+      [release("1262", 10, 0, 0), release("1258", 10, 0, 0)],
+      "pooled",
+    ).signal.kind,
+    "small",
+  );
+});
+test("a bad series cannot poison a valid single-term card", async (t) => {
+  const code = "MATH 1151";
+  const latest = summarizeGrades(
+    "1264",
+    ["https://foia.grades.llc/schools/osu/requests/43eeb95c"],
+    [
+      [
+        ["A", "D"],
+        [40, 10],
+      ],
+    ],
+    50,
+  );
+  const prior = { ...latest, term: "1258" };
+  let gradeSeries;
+  t.mock.method(globalThis, "fetch", () =>
+    Response.json({
+      campus: "COL",
+      version: "v",
+      courses: [
+        {
+          code,
+          observations: [],
+          identity: "unknown",
+          gradeSummary: latest,
+          gradeSeries,
+        },
+      ],
+    }),
+  );
+  const get = () =>
+    fetchCourseSummary("COL", code, undefined, {
+      latestBefore: "1268",
+      from: "1242",
+    });
+  gradeSeries = [latest, prior];
+  assert.deepEqual((await get()).gradeSeries, gradeSeries);
+  for (gradeSeries of [
+    true,
+    [],
+    [latest],
+    [prior, latest],
+    [latest, latest],
+    [latest, null],
+    [{ ...latest, bands: { ...latest.bands, A: 41, D: 9 } }, prior],
+    [latest, { ...prior, term: "1268" }],
+    [latest, { ...prior, term: "1238" }],
+    [latest, { ...prior, reported: 49 }],
+    [latest, { ...prior, sources: ["javascript:alert(1)"] }],
+  ]) {
+    const row = await get();
+    assert.equal(row.gradeSeries, undefined);
+    assert.deepEqual(row.gradeSummary, latest);
   }
 });
 test("transport failure, missing rows or wrong campus never read as absence", async (t) => {

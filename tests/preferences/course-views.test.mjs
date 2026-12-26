@@ -16,7 +16,7 @@ test("only presentation keys may change without invalidating the study resume ad
   assert.equal(
     studyAddress(
       address +
-        "&studyPane=schedule&studyFormat=png&studyChecks=open&planView=map",
+        "&studyPane=schedule&studyFormat=png&studyChecks=open&planView=map&gradeMode=pooled",
     ),
     address,
   );
@@ -94,6 +94,7 @@ test("Displayed views are independent and cannot persist selected semesters, tea
     syllabusTranslation: "replace",
     syllabusZoom: "125",
     historyView: "bars",
+    gradeMode: "pooled",
     listLayout: "rows",
     listOrder: "rated",
     listNotes: "hidden",
@@ -134,6 +135,7 @@ test("Displayed views are independent and cannot persist selected semesters, tea
   assert.equal(records.size, Object.keys(selections).length);
   assert.deepEqual([...COURSE_DETAIL_VIEW_PARAMS].sort(), [
     "courseSurvey",
+    "gradeMode",
     "instructorSurvey",
     "sectionFilters",
     "syllabusCompare",

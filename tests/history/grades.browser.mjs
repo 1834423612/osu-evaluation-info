@@ -5,7 +5,13 @@ await runHistoryScreens(
   "grade-summary",
   async ({ page, origin, t, capture, width }) => {
     const requests = [];
+    let searches = 0;
     page.on("request", (req) => {
+      if (
+        req.isNavigationRequest() ||
+        new URL(req.url()).pathname === "/api/catalog/search"
+      )
+        searches++;
       if (new URL(req.url()).pathname === "/api/catalog/history")
         requests.push(req.postDataJSON());
     });
@@ -113,6 +119,80 @@ await runHistoryScreens(
       await page.waitForFunction(() =>
         document.activeElement?.matches("[data-grade-summary]"),
       );
+    const all = page
+      .locator('.course-card [data-grade-overall="MATH 1151"]')
+      .first();
+    assert.equal(await all.count(), 1);
+    const panel = page.locator("[data-overall-panel]");
+    const initialReads = requests.length;
+    assert.equal(await all.getAttribute("data-grade-mode"), "decay");
+    const openAll = async () => {
+      await all.click();
+      await panel.waitFor();
+      assert.ok((await panel.locator("[data-grade-period]").count()) > 1);
+    };
+    await openAll();
+    const terms = await panel
+      .locator("[data-grade-period]")
+      .evaluateAll((rows) => rows.map((row) => row.dataset.gradePeriod));
+    assert.equal(terms[0], "1264");
+    assert.deepEqual(terms, [...new Set(terms)].sort().reverse());
+    const percentages = () =>
+      panel
+        .locator("[data-grade-band]")
+        .evaluateAll((rows) =>
+          rows.map((row) => row.lastElementChild.textContent),
+        );
+    const weighted = await percentages();
+    await capture("weighted");
+    const pooled = panel.getByRole("button", {
+      name: t("All grades equally", "按记录汇总"),
+    });
+    await pooled.focus();
+    const before = await panel.evaluateHandle((el) => ({
+      panel: el,
+      trigger: document.querySelector(".course-card [data-grade-overall]"),
+      root: document.querySelector(".course-card"),
+      y: window.scrollY,
+    }));
+    const searchCount = searches;
+    await pooled.press("Enter");
+    assert.notDeepEqual(await percentages(), weighted);
+    assert.equal(new URL(page.url()).searchParams.get("gradeMode"), "pooled");
+    assert.equal(await all.getAttribute("data-grade-mode"), "pooled");
+    assert.equal(requests.length, initialReads);
+    assert.match(await panel.innerText(), /A–E/);
+    await capture("pooled");
+    assert.ok(
+      await before.evaluate(
+        ({ panel, root, trigger, y }) =>
+          panel.isConnected &&
+          root.isConnected &&
+          trigger.isConnected &&
+          Math.abs(y - window.scrollY) <= 1 &&
+          panel.contains(document.activeElement),
+      ),
+      "a display preference must keep the same course, popup, focus and scroll position",
+    );
+    await before.dispose();
+    assert.equal(
+      searches,
+      searchCount,
+      "a grade view must not trigger search or navigation",
+    );
+    await panel.locator("summary").click();
+    assert.ok(await panel.locator("[data-grade-period] a").first().isVisible());
+    await panel.locator("summary").click();
+    await close(panel);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await all.waitFor();
+    assert.equal(await all.getAttribute("data-grade-mode"), "pooled");
+    await openAll();
+    await panel
+      .getByRole("button", { name: t("Recent weighted", "近期加权") })
+      .click();
+    assert.deepEqual(await percentages(), weighted);
+    await close(panel);
     await page.locator(".course-card [data-history-open]").first().click();
     await page.locator("[data-offering-history]").waitFor();
     const nested = page.locator(

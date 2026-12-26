@@ -15,6 +15,7 @@ export const studyViewChoices = {
 // key, particularly the incoming plan, tool and semester, in the resume check.
 export function studyAddress(search: string) {
   const params = new URLSearchParams(search);
+  params.delete("gradeMode");
   for (const name of Object.keys(studyViewChoices)) params.delete(name);
   const query = params.toString();
   return query ? "?" + query : "";

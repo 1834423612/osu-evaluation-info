@@ -5,10 +5,11 @@ import { text, type Locale } from "@/lib/i18n";
 export function describeGrade(
   { kind, count, letters }: GradeSignal,
   locale: Locale,
+  weighted = false,
 ) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const ratio = count + "/" + letters;
   const share = count === null ? "" : Math.round((100 * count) / letters) + "%";
+  const ratio = weighted ? share : count + "/" + letters;
   switch (kind) {
     case "high":
       return {
@@ -32,7 +33,7 @@ export function describeGrade(
           color: "light-dark(#be0c3a,#ff91a6)",
         },
         explanation: t(
-          "D+, D and E make up " + ratio + " grades (≥15%).",
+          "D+, D and E · " + ratio + " (≥15%).",
           "低分较多 · D+、D、E 共 " + ratio + "（≥15%）",
         ),
       };
@@ -54,7 +55,12 @@ export function describeGrade(
         label: t("Small sample", "样本少"),
         icon: "lucide:info",
         classes: "bg-muted text-muted-foreground",
-        explanation: t("Fewer than 30 A–E marks.", "A–E 成绩不足 30 条。"),
+        explanation: weighted
+          ? t(
+              "Less than 30 A–E marks after weighting.",
+              "加权后 A–E 成绩不足 30 条。",
+            )
+          : t("Fewer than 30 A–E marks.", "A–E 成绩不足 30 条。"),
       };
     case "mixed":
       return {
@@ -75,7 +81,7 @@ export function describeGrade(
           color: "light-dark(#164eba,#92c9ff)",
         },
         explanation: t(
-          "A and B bands · " + ratio + " grades, including + and −.",
+          "A and B bands · " + ratio + ", including + and −.",
           "A、B 两档共 " + ratio + "，包含加减号。",
         ),
       };
@@ -88,12 +94,14 @@ export function GradeCue({
   signal,
   locale,
   explain = false,
+  weighted = false,
 }: {
   signal: GradeSignal;
   locale: Locale;
   explain?: boolean;
+  weighted?: boolean;
 }) {
-  const cue = describeGrade(signal, locale);
+  const cue = describeGrade(signal, locale, weighted);
   if (!cue) return null;
   const badge = (
     <span

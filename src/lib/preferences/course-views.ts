@@ -7,6 +7,7 @@ const choices = {
   detailTab: ["sections", "ratings", "syllabus", "history"],
   ratingSource: ["official", "rmp"],
   historyView: ["list", "bars"],
+  gradeMode: ["decay", "pooled"],
   historyGlossary: ["open", "closed"],
   sectionFilters: ["closed", "open"],
   courseSurvey: ["SEI", "SSLE"],
@@ -36,8 +37,10 @@ export const DETAIL_VIEWS_BY_TAB = {
     "syllabusZoom",
   ],
 } as const satisfies Record<string, readonly CourseViewKey[]>;
-export const COURSE_DETAIL_VIEW_PARAMS =
-  Object.values(DETAIL_VIEWS_BY_TAB).flat();
+export const COURSE_DETAIL_VIEW_PARAMS = [
+  ...Object.values(DETAIL_VIEWS_BY_TAB).flat(),
+  "gradeMode",
+] as const;
 
 function storageKey(key: CourseViewKey) {
   return `course-atlas:view:${key}:v1`;
