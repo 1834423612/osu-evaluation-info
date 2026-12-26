@@ -6,7 +6,9 @@
 
 Start with credits and term loads. Select a bar to reach the schedule and a course to inspect the forecast evidence. **Settings** edits the route and workload. **Export plan** opens a preview before any download. A subtotal counts deduplicated, calculable hours including labeled estimates. Courses with unknown hours are excluded. The target is a reference for planning. The effective specialization term is the first term to which that track's rules apply.
 
-The browser remembers explicit choices of planning view, settings or schedule, check filters, alternative views and export format. Valid link parameters take priority. These display preferences exclude term filters, student information, acknowledgments and solver output. Restoring the preview runs a fresh calculation.
+Schedule settings stay above the preview. **Preview schedule** and **View results** take you to the term loads. Reopening the planner or editing a setting recalculates the preview in place and keeps your focus in the form.
+
+The browser remembers your planning view, last choice of settings or results, check filters, alternative views and export format. Choosing results highlights the shortcut without changing the order of the page. Valid link parameters take priority. These display preferences exclude term filters, student information, acknowledgments and solver output.
 
 Existing courses with missing hours use the exact fixed credits for their term, campus, academic career and full course code. Recorded enrollment hours take precedence. Development sandboxes with the release02 reference also check unique, verified matches for courses omitted from the sample catalog. These unit values can fill a workload gap without adding sections or changing saved records. Historical offerings and draft estimates cannot confirm current credits.
 
