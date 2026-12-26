@@ -516,8 +516,8 @@ export function StudyPreview({
           />
           <span>
             {t(
-              "Catalog archives are temporarily unavailable. The latest matching catalog season still supplies the forecast. Run the preview again to check for updates.",
-              "历史目录暂不可用，仍可按最近同季目录预测。稍后可重新生成预览。",
+              "Catalog historical records are temporarily unavailable. The forecast uses the latest matching season. Try the preview again later.",
+              "课程目录的历史资料暂不可用，已按最近同季目录预测。稍后可重新生成预览。",
             )}
           </span>
         </div>
@@ -613,7 +613,7 @@ export function StudyPreview({
         <div className="flex flex-wrap gap-2 tabular-nums [&_strong]:text-card-title [&>span]:flex [&>span]:items-center [&>span]:gap-2 [&>span]:rounded-lg [&>span]:px-3 [&>span]:py-2">
           {count > 0 && (
             <span className="bg-[#e8f4f0] text-[#165c59]">
-              <Iconify iconify="lucide:calendar-check" size={17} />
+              <Iconify iconify="lucide:calendar-days" size={17} />
               <strong className="text-[#195c4c]">{count}</strong>{" "}
               {t("ready to add", "门可直接加入")}
             </span>
