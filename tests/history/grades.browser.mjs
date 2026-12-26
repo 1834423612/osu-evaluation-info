@@ -26,6 +26,17 @@ await runHistoryScreens(
     await trigger.scrollIntoViewIfNeeded();
     assert.match(await trigger.innerText(), /SU2026/);
     assert.match(await trigger.innerText(), /71/);
+    assert.match(await trigger.innerText(), /D\/E\s*23%/);
+    assert.match(await trigger.getAttribute("aria-label"), /D\/E.*23%/);
+    assert.ok(
+      await trigger.locator('[data-grade-signal="low"] svg').isVisible(),
+    );
+    const colors = await trigger
+      .locator("[data-grade-strip] > span")
+      .evaluateAll((spans) =>
+        spans.map((s) => getComputedStyle(s).backgroundColor),
+      );
+    assert.equal(new Set(colors).size, 5);
     assert.equal(
       requests.filter(
         (q) => q.latestBefore === "1272" && q.codes.includes("MATH 1151"),
@@ -41,6 +52,16 @@ await runHistoryScreens(
     const content = page.locator('[data-grade-release="1264"]');
     await content.waitFor();
     assert.match(await content.innerText(), /W[^\d]+12/);
+    assert.match(await content.innerText(), /12\s*\/\s*52/);
+    assert.match(await content.innerText(), /15%/);
+    assert.deepEqual(
+      await content
+        .locator("[data-grade-band] dd[aria-hidden] > div")
+        .evaluateAll((bars) =>
+          bars.map((s) => getComputedStyle(s).backgroundColor),
+        ),
+      colors,
+    );
     const citation = content.locator('a[href*="grades.llc"]');
     assert.equal(await citation.getAttribute("target"), "_blank");
     assert.match(await citation.getAttribute("rel"), /noreferrer/);
@@ -78,14 +99,14 @@ await runHistoryScreens(
     assert.equal(page.url(), url);
     assert.ok(!requests.some((q) => q.detail));
     await capture("release");
-    const close = async () => {
+    const close = async (panel = content) => {
       if (width < 600)
         await page
           .getByRole("button", { name: t("Close", "关闭"), exact: true })
           .last()
           .tap();
       else await page.keyboard.press("Escape");
-      await content.waitFor({ state: "detached" });
+      await panel.waitFor({ state: "detached" });
     };
     await close();
     if (width >= 600)
@@ -111,5 +132,33 @@ await runHistoryScreens(
     );
     assert.doesNotMatch(await previous.innerText(), /W\s+0/);
     await capture("older-scope");
+    await close(previous);
+    const compare = async (code, campus, kind) => {
+      await page.goto(
+        origin +
+          "/?term=1272&campus=" +
+          campus +
+          "&filters=1&q=" +
+          encodeURIComponent(code),
+        { waitUntil: "domcontentloaded" },
+      );
+      const button = page
+        .locator('.course-card [data-grade-summary="' + code + '"]')
+        .first();
+      await button.waitFor();
+      await button.scrollIntoViewIfNeeded();
+      const cue = button.locator("[data-grade-signal]");
+      assert.equal(await cue.getAttribute("data-grade-signal"), kind);
+      await capture(kind);
+      return cue;
+    };
+    assert.match(
+      await (await compare("ECON 2002.01", "col", "high")).innerText(),
+      /79%/,
+    );
+    assert.doesNotMatch(
+      await (await compare("MATH 1151", "mns", "small")).innerText(),
+      /%/,
+    );
   },
 );

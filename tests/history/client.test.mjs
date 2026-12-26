@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { gradeSignal, groupMarks } from "../../src/lib/history/grade-signal.ts";
 import { summarizeGrades } from "../../src/lib/history/grade-summary.ts";
 import { gradeMeaning } from "../../src/lib/history/grade-labels.ts";
 import assert from "node:assert/strict";
@@ -54,6 +55,39 @@ test("both languages distinguish the full set of published grade labels", () => 
   assert.match(gradeMeaning("IX", "zh"), /延期/);
   assert.match(gradeMeaning("No Grade", "zh"), /未/);
 });
+test("grade cues use eligible letters only and never soften a large D/E share", () => {
+  const check = (marks, reported, expected) => {
+    const { kind, count, letters } = gradeSignal(
+      groupMarks(marks),
+      reported,
+      marks.W,
+    );
+    assert.deepEqual([kind, count, letters], expected);
+  };
+  check({ A: 29 }, 29, ["small", null, 29]);
+  check({ A: 30, E: null }, 30, ["high", 30, 30]);
+  check({ A: 26, "A-": 4, "B+": 8, C: 2 }, 40, ["high", 30, 40]);
+  check({ A: 29, "B-": 9, C: 2 }, 40, ["typical", 38, 40]);
+  check({ A: 30, B: 7, C: 3 }, 40, ["typical", 37, 40]);
+  check({ A: 38, C: 2, W: 5 }, 45, ["withdrawals", 5, 40]);
+  check({ A: 90, EN: 10 }, 100, ["mixed", null, 90]);
+  check({ A: 91, EN: 9 }, 100, ["high", 91, 91]);
+  check({ A: 34, "D+": 1, D: 2, E: 3 }, 40, ["low", 6, 40]);
+  check({ A: 35, E: 5 }, 40, ["typical", 35, 40]);
+  check({ A: 12, B: 14, C: 14, D: 8, E: 4, W: 12, EN: 7 }, 71, ["low", 12, 52]);
+  check({ D: 17, E: 3, W: 11 }, 31, ["small", null, 20]);
+  check({ W: 30, S: 30, EN: 18 }, 78, ["none", null, 0]);
+  check({ A: 35 }, null, ["none", null, 35]);
+  check({ A: 35 }, 34, ["none", null, 35]);
+  assert.deepEqual(groupMarks({ A: null, B: 0, "C+": 4, EN: 6 }), {
+    A: null,
+    B: 0,
+    C: 4,
+    D: null,
+    E: null,
+  });
+});
+
 test("grouped mark counts keep A–E, W, mixed labels and missing cells distinct", () => {
   const url = "https://foia.grades.llc/schools/osu/requests/43eeb95c";
   const summary = summarizeGrades(

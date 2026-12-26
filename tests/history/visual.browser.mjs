@@ -114,6 +114,7 @@ await runHistoryScreens(
       el.evaluate((n) => n.scrollIntoView({ block: "center" }));
     const backgrounds = new Set();
     const selectedFills = new Set();
+    const cueFills = new Set();
     for (const mode of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: mode });
       await page.waitForFunction(
@@ -162,6 +163,49 @@ await runHistoryScreens(
           .locator("[data-grade-bar]")
           .evaluate((n) => getComputedStyle(n).backgroundColor);
       assert.notEqual(await color("A"), await color("E"));
+      const palette = await Promise.all(["A", "B", "C", "D", "E"].map(color));
+      assert.equal(new Set(palette).size, 5);
+      for (const fill of palette) {
+        const rgb = fill.match(/\d+/g).map(Number);
+        assert.ok(
+          Math.max(...rgb) - Math.min(...rgb) >= 120,
+          "distinct chroma: " + fill,
+        );
+      }
+      const cue = pane.locator(
+        '[data-history-distribution] [data-grade-signal="low"]',
+      );
+      assert.ok(await cue.isVisible());
+      const contrast = await cue.evaluate((node) => {
+        const tone = (value) =>
+          value
+            .match(/\d+/g)
+            .map(Number)
+            .reduce((total, component, i) => {
+              const c = component / 255;
+              return (
+                total +
+                [0.2126, 0.7152, 0.0722][i] *
+                  (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+              );
+            }, 0.05);
+        const { color, backgroundColor } = getComputedStyle(node);
+        return [
+          backgroundColor,
+          Math.max(
+            tone(color) / tone(backgroundColor),
+            tone(backgroundColor) / tone(color),
+          ),
+        ];
+      });
+      cueFills.add(contrast[0]);
+      assert.ok(contrast[1] >= 4.5, "legible grade badge");
+      console.log("grade badge", mode, contrast, palette);
+      assert.equal(
+        await cue.innerText(),
+        await header.locator('[data-grade-signal="low"]').innerText(),
+      );
+      assert.match(await cue.innerText(), /D\/E/);
       assert.match(await mark("A").innerText(), /12\s+23\.1%/);
       assert.doesNotMatch(await mark("W").innerText(), /%/);
       const definitions = pane.locator("[data-mark-definitions]");
@@ -198,6 +242,7 @@ await runHistoryScreens(
       2,
       "The selected semester must adapt to both palettes",
     );
+    assert.equal(cueFills.size, 2, "grade badge must adapt to both palettes");
     await page.emulateMedia({ colorScheme: "light" });
     const view = (key) => pane.locator('[data-grade-view="' + key + '"]');
     const selectView = async (key) => {

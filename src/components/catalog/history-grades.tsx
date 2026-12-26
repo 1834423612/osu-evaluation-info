@@ -2,7 +2,9 @@ import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { HistoryChart } from "@/lib/history/selection";
-import { gradeColor } from "@/lib/history/grade-colors";
+import { gradeColor, gradeFill } from "@/lib/history/grade-colors";
+import { gradeSignal, groupMarks } from "@/lib/history/grade-signal";
+import { GradeCue } from "./grade-cue";
 import { gradeMeaning, gradePolicyUrl } from "@/lib/history/grade-labels";
 import type { HistoryDetail } from "@/lib/history/offerings";
 import { text, type Locale } from "@/lib/i18n";
@@ -35,7 +37,7 @@ function LetterGrades({ grades, bars }: { grades: Grade[]; bars: boolean }) {
       <dl className="grid min-w-0">
         {grades.map(({ label, count, share }) => {
           const width = share === null ? 0 : share / maximum;
-          const color = gradeColor(label);
+          const color = gradeColor(label, true);
           return (
             <div
               key={label}
@@ -54,7 +56,7 @@ function LetterGrades({ grades, bars }: { grades: Grade[]; bars: boolean }) {
                   className={
                     bars
                       ? "relative mr-1 flex h-full items-center border-x border-[var(--dw-line)] before:absolute before:inset-y-0 before:left-1/2 before:border-l before:border-dashed before:border-[var(--dw-line)]"
-                      : "mr-1 h-1.5 rounded-xs bg-[var(--dw-surface)]"
+                      : "mr-1 h-2 rounded-xs bg-[var(--dw-surface)]"
                   }
                 >
                   {share !== null && (
@@ -65,7 +67,7 @@ function LetterGrades({ grades, bars }: { grades: Grade[]; bars: boolean }) {
                         (bars ? "h-5 w-full rounded-r-sm" : "h-full rounded-xs")
                       }
                       style={{
-                        backgroundColor: color,
+                        ...gradeFill(label),
                         transform: "scaleX(" + width + ")",
                       }}
                     />
@@ -116,6 +118,7 @@ export function Distribution({
   const other = Object.keys(marks).filter((label) => !letters.includes(label));
   const title = t("Grade distribution", "成绩分布");
   const chart = !!grades.length && denominator !== null;
+  const signal = gradeSignal(groupMarks(marks), row.reportedTotal, marks.W);
   return (
     <section
       data-history-distribution=""
@@ -178,6 +181,9 @@ export function Distribution({
             </TabsList>
           )}
         </div>
+        {chart && signal.letters === denominator && (
+          <GradeCue signal={signal} locale={locale} explain />
+        )}
         {chart ? (
           <>
             <TabsContent value="list">

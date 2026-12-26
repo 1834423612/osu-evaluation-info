@@ -2,19 +2,7 @@ import type { GradeSummary } from "./offerings.ts";
 import { safeHistoryUrl } from "./source-link.ts";
 import { otherGradeLabels } from "./grade-labels.ts";
 
-const bands = new Map<string, keyof GradeSummary["bands"]>([
-  ["A", "A"],
-  ["A-", "A"],
-  ["B+", "B"],
-  ["B", "B"],
-  ["B-", "B"],
-  ["C+", "C"],
-  ["C", "C"],
-  ["C-", "C"],
-  ["D+", "D"],
-  ["D", "D"],
-  ["E", "E"],
-]);
+import { gradeBand } from "./grade-signal.ts";
 
 // A publication reports marks, not people or an enrollment denominator. Never
 // coerce a missing label or a blank cell to zero, or map EN to an E.
@@ -57,7 +45,7 @@ export function summarizeGrades(
       if (n === null) continue;
       if (!Number.isSafeInteger(n) || n < 0) return;
       sectionTotal += n;
-      const group = bands.get(label);
+      const group = gradeBand(label);
       if (group) result.bands[group] = (result.bands[group] ?? 0) + n;
       else if (label === "W")
         result.withdrawals = (result.withdrawals ?? 0) + n;

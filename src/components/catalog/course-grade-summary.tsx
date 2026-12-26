@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { useDialogLayer } from "@/components/ui/dialog-layer";
 import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import { gradeColor } from "@/lib/history/grade-colors";
+import { gradeFill } from "@/lib/history/grade-colors";
+import { gradeSignal } from "@/lib/history/grade-signal";
+import { GradeCue, describeGrade } from "./grade-cue";
 import { gradeMeaning, gradePolicyUrl } from "@/lib/history/grade-labels";
 import type { GradeSummary, HistoryCampus } from "@/lib/history/offerings";
 import { fetchCourseSummary } from "@/lib/history/offerings-client";
@@ -129,9 +131,11 @@ function ReleaseButton({
     key,
     label: labels[key as keyof typeof labels],
     count,
-    color: gradeColor(key),
+    fill: gradeFill(key),
   }));
-  const letters = groups.reduce((n, g) => n + (g.count ?? 0), 0);
+  const signal = gradeSignal(data.bands, data.reported, data.withdrawals);
+  const letters = signal.letters;
+  const cue = describeGrade(signal, locale);
   const absent = t("No count", "未列数字");
   const unavailable = t("Not included", "未提供");
   return (
@@ -142,31 +146,41 @@ function ReleaseButton({
           size="xs"
           variant="ghost"
           className="relative z-[1] h-auto min-h-8 max-w-full flex-wrap gap-x-1.5 px-1.5 text-meta font-medium text-foreground tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
-          aria-label={[code, site, title, term, reported].join(" · ")}
+          aria-label={[
+            code,
+            site,
+            title,
+            term,
+            reported,
+            cue?.label,
+            cue?.explanation,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           data-grade-summary={code}
         >
-          <span className="font-semibold">{t("Grades", "成绩")}</span>
+          <span className="font-semibold @max-[26rem]/details:sr-only">
+            {t("Grades", "成绩")}
+          </span>
           <span className="text-muted-foreground">{term}</span>
           {letters > 0 && (
             <span
               aria-hidden
-              className="inline-flex h-2.5 w-12 overflow-hidden rounded-sm"
+              data-grade-strip=""
+              className="inline-flex h-3 w-14 items-stretch overflow-hidden rounded-sm @max-[26rem]/details:w-12"
             >
               {groups.map((g) =>
                 g.count ? (
-                  <span
-                    key={g.key}
-                    style={{ flexGrow: g.count, backgroundColor: g.color }}
-                  />
+                  <span key={g.key} style={{ flexGrow: g.count, ...g.fill }} />
                 ) : null,
               )}
             </span>
           )}
-          <span>
-            {data.reported}
-            {t(" marks", " 条")}
+          <span className="inline-flex items-center gap-0.5">
+            <GradeCue signal={signal} locale={locale} />
+            <span className={cue ? "sr-only" : undefined}>{reported}</span>
+            <Iconify iconify="lucide:chevron-right" size={13} aria-hidden />
           </span>
-          <Iconify iconify="lucide:chevron-right" size={13} aria-hidden />
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -206,6 +220,11 @@ function ReleaseButton({
               </Button>
             </Popover.Close>
           </div>
+          {cue && (
+            <div className="mt-3">
+              <GradeCue signal={signal} locale={locale} explain />
+            </div>
+          )}
           <p className="mt-3 text-meta font-medium">
             {letters
               ? t(
@@ -216,7 +235,7 @@ function ReleaseButton({
           </p>
           {letters > 0 && (
             <dl className="mt-2 grid grid-cols-[auto_minmax(1.5rem,1fr)_auto_auto] items-center gap-x-2 gap-y-1 text-meta tabular-nums">
-              {groups.map(({ key, label, count, color }) => (
+              {groups.map(({ key, label, count, fill }) => (
                 <div
                   className="col-span-full grid grid-cols-subgrid items-center"
                   key={key}
@@ -231,14 +250,14 @@ function ReleaseButton({
                   ) : (
                     <>
                       <dd
-                        className="h-2 overflow-hidden rounded-sm bg-muted"
+                        className="h-2.5 overflow-hidden rounded-sm bg-muted"
                         aria-hidden
                       >
                         <div
                           className="h-full rounded-sm"
                           style={{
                             width: (100 * count) / letters + "%",
-                            backgroundColor: color,
+                            ...fill,
                           }}
                         />
                       </dd>
