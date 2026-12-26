@@ -6,11 +6,17 @@
 
 The browser remembers the selected plan for each account. Explicit plan and term links take priority. The main plan opens if the selection is absent or has been deleted.
 
-With at least two plans, start a transfer from the current plan, year or semester. Pick the destination and review the preview. The source remains intact. The main plan can be either the source or the destination.
+Transfer from a plan, year or semester to another plan. Check the destination before continuing. The main plan works in either direction. The source is kept by default.
 
 - **Entire plan** replaces the destination contents, including BDP records and the saved timetable. The destination identity, other plans and personal calendars remain. Download a backup and confirm the replacement. Unsaved experiments and cached previews stay behind.
 - **Schedule only** merges planned courses, applicable section choices, alternative groups and simulation preferences. Existing records, BDP and grades at the destination remain. Narrow the scope to a year or term to copy just those courses into their original semesters.
-- **Review skipped items** for duplicates, campus conflicts and incomplete groups. If another tab changes a plan, refresh the preview. Undo is available until the next edit.
+- **Remove after transfer** requires confirmation. Remove only courses that actually transferred or clear the whole source, including items left behind. The main plan keeps its entry. Check duplicates, campus conflicts and incomplete groups. Refresh the preview if another tab changed either plan.
+
+### Recover a plan
+
+Use Undo within 12 seconds of deleting or transferring. The trash remains available from the plan menu after closing the drawer. Restoring as a copy protects later edits.
+
+The trash is local to the browser and account. It holds up to seven days, eight entries or 1.2 million characters, whichever limit applies first. Clearing site data removes it. If storage is unavailable, recovery lasts only on this page. Download a backup for long-term or cross-device use.
 
 ## Compare timetables
 
@@ -20,13 +26,17 @@ Smart suggestions exclude missing dates, stale seat data and full waitlists. Use
 
 ## Resume a preview
 
-Switch between the schedule, checks, comparisons, campus, degree, sections and saving. Use the arrow keys, Home and End to move between tabs. Choose a load column to open its pair of semesters and focus that term. The URL fields `studyTab` and `studyPage` contain only a view and an ordinal position.
+The program directory starts unfiltered and highlights school records and programs already in the plan. Each plan remembers its chosen program and settings. The plus button after the suggested subjects opens the full list. After a preview, the route stays visible. Choose Edit settings to reopen the form and Collapse to hide the fields while keeping their values.
 
-On return or reload in the same tab, the browser first refreshes the catalog and offering evidence. It can reuse a result if the board, options, campuses, evidence and version still match. Editing inputs clears stale results. Generating again forces a new search. Temporary storage excludes source reports, acknowledgments and seat checks. If storage fails the planner can recompute. Saving requires fresh validation.
+Swipe the sticky toolbar or use its side button to switch between plan and schedule tools. The six views stay on one row. On small screens swipe the row or use arrows, Home and End to reveal the selected view. On a phone, tap the dates in the pinned bar to jump to any semester, even from the last course. Use either set of arrows to page through pairs of terms. The menu shows the selected semester, campus and load. The load shortcut shows the visible dates, such as SP27–AU27. Tap a load column to focus that term. Swipe across a plan name to switch tools or tap to open the menu. The URL fields `studyTab` and `studyPage` store a view and ordinal position. Open Save schedule at the bottom to review changes and see submission progress.
+
+On return or reload in the same tab, the browser first refreshes the catalog and offering evidence. It can reuse a result if the board, options, campuses, evidence and version still match. Editing inputs clears stale results. Previewing the same inputs again reuses the schedule. A change in the application window or seasonal cutoff refreshes it. Signing out clears the account results. Temporary storage excludes source reports, acknowledgments and seat checks. If storage fails the planner can recompute. Saving requires fresh validation.
 
 ## Export for yourself or an advisor
 
-Open export from the semester board or academic preview. The file language affects the preview and download independently of the site. Choose PDF, PNG or JSON and inspect the preview before downloading.
+Export saved schedule uses courses in your plan. Export recommendations uses the current preview. Each opens in PDF. Switch to PNG or JSON, choose the file language and review before downloading. Files show `osu-course.kjch.net` and use local timestamps such as `_20261223102033.pdf`.
+
+Missing names are matched in the browser against public lists for a campus and term. Future courses may show a title from an earlier matching season with the term marked. Unresolved names or campuses remain unknown. Importable backups and calendar files put the domain and timestamp in the file name to preserve their data format.
 
 - Opt into the full schedule to include completed courses in their original semesters, covering the known years from entry through graduation. This choice resets at each opening. Missing dates are never guessed.
 - PDF text is searchable. PNG saves the selected page. Transfer and college instructions appear on separate pages. Estimated and unknown hours are marked separately.
@@ -35,6 +45,20 @@ Open export from the semester board or academic preview. The file language affec
 ## Design references and applications
 
 These product patterns informed interface decisions. University rules govern enrollment.
+
+### Interaction references
+
+| Task | Product and pattern | Application |
+| --- | --- | --- |
+| Pull and scroll | [Apple Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets) · [WWDC · UIKit](https://developer.apple.com/videos/play/wwdc2021/10063/) · [Android Bottom sheets](https://developer.android.com/develop/ui/compose/components/bottom-sheets) · [Android Drag](https://developer.android.com/develop/ui/compose/touch-input/pointer-input/drag-swipe-fling) · [Apple Scroll views](https://developer.apple.com/design/human-interface-guidelines/scroll-views) | Expand a compact sheet first. On the way back, scroll to the top before shrinking or dismissing it. |
+| Sticky controls | [Apple Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) · [Android Pager](https://developer.android.com/develop/ui/compose/layouts/pager) · [Android App bars](https://developer.android.com/develop/ui/compose/components/app-bars) · [Apple Motion](https://developer.apple.com/design/human-interface-guidelines/motion) · [AWS Pagination](https://cloudscape.design/components/pagination/) | Keep one toolbar pinned, track a slow swipe, and offer a button and reduced motion. |
+| Views | [Apple Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars) · [Android Tabs](https://developer.android.com/develop/ui/compose/components/tabs) · [IBM Tabs](https://carbondesignsystem.com/components/tabs/usage/) · [AWS Tabs](https://cloudscape.design/components/tabs/) · [Windows TabView](https://learn.microsoft.com/en-us/windows/apps/design/controls/tab-view) | Use tabs for peer views. Put the save action in a separate footer. |
+| Settings | [Android Search](https://developer.android.com/develop/ui/compose/components/search-bar) · [IBM Search](https://carbondesignsystem.com/components/search/usage/) · [IBM Accordion](https://carbondesignsystem.com/components/accordion/usage/) · [AWS Expandable section](https://cloudscape.design/components/expandable-section/) · [AWS Cards](https://cloudscape.design/components/cards/) · [Windows Expander](https://learn.microsoft.com/en-us/windows/apps/design/controls/expander) | Pin recorded programs, leave search open and fold the settings once a schedule is ready. |
+| Save | [Apple Progress](https://developer.apple.com/design/human-interface-guidelines/progress-indicators) · [Android Progress](https://developer.android.com/develop/ui/compose/components/progress) · [IBM Inline loading](https://carbondesignsystem.com/components/inline-loading/usage/) · [Windows Progress](https://learn.microsoft.com/en-us/windows/apps/design/controls/progress-controls) | Show the pending operation at the action and prevent a duplicate submission. |
+| Recovery | [Apple Undo](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo) · [Android Snackbar](https://developer.android.com/develop/ui/compose/components/snackbar) · [IBM Notification](https://carbondesignsystem.com/components/notification/usage/) · [Drive Trash](https://support.google.com/drive/answer/2375102?hl=en) · [Notion Restore](https://www.notion.com/help/duplicate-delete-and-restore-content) · [GitHub Restore](https://docs.github.com/en/repositories/creating-and-managing-repositories/restoring-a-deleted-repository) | Pair brief undo with longer recovery. Protect subsequent edits on restore. |
+| Export | [IBM Buttons](https://carbondesignsystem.com/components/button/usage/) · [AWS Segmented control](https://cloudscape.design/components/segmented-control/) · [Google Docs Download](https://support.google.com/docs/answer/49114?hl=en) · [Google Docs Print](https://support.google.com/docs/answer/143346?hl=en) | Name the source on each button. Preview the exact format and page before saving. |
+
+### Schedule and comparison references
 
 | Product feature | Planner application |
 | --- | --- |

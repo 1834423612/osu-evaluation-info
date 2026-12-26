@@ -8,11 +8,15 @@
 
 ```sh
 node --test tests/planning/plan-transfer.test.mjs tests/planning/simulation-smart.test.mjs tests/planning/semester-export.test.mjs tests/planning/study-recovery.test.mjs
+node --test tests/planning/program-directory.test.mjs tests/gestures/drawer-dismiss.test.mjs
+node tests/gestures/drawer.browser.mjs "$BASE_URL"
 node tests/planning/plan-transfer.browser.mjs "$BASE_URL"
 PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/simulation.browser.mjs
 ```
 
 核对双向整份替换、保留 BDP、局部迁移、存储不足、并发修改和撤回。用独立的穷举结果对照小规模搜索。用模拟余位数据检查候补队列显示。在下文的导出套件中，保持网站语言不变并切换导出语言，勾选已修课程，解析实际下载的 PDF、PNG 和 JSON。独立 PDF 套件使用未导入参考库的合成开发环境。
+
+用真实触摸事件验证慢拖、取消、展开、内容滚动、退回和关闭。切换两份资料并刷新，核对项目和表单隔离。迁移后检查倒计时、抽屉外恢复、存储失败和过期。阻塞保存请求检查等待状态。解析下载文件核对课程、校区、时间戳和网站域名。
 
 ## 公开开课历史
 
@@ -328,8 +332,11 @@ node tests/planning/simulated-examples.browser.mjs
 node tests/planning/study-settings.browser.mjs
 node tests/planning/study-width.browser.mjs
 node tests/planning/study-recovery.browser.mjs
+node tests/planning/study-retention.browser.mjs
 PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 ```
+
+留存测试仅使用本机临时账号和拦截的认证响应。推进时钟并延迟登录，检查刷新、跳转和再次预览不会启动求解，修改学分上限只会求解一次，退出登录后清除对应结果。
 
 自选调整测试会改变目录中的候选课、最低学分和分校路线，再核对排课及另存结果。预览恢复浏览器测试还会在隔离浏览器中确认 PDF、PNG 和 JSON 先预览再下载。学院来源测试使用离线样例。每周只读工作流运行 `node scripts/planning/college-entry.mjs` 对比 OSU 官网，抓取失败或快照变化时需核对。详见[学院录取与注册手续](planning/college-entry.md)。
 

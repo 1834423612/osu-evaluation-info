@@ -8,11 +8,15 @@ Use a loopback DEV server and fresh browser profiles for [plan transfers, smart 
 
 ```sh
 node --test tests/planning/plan-transfer.test.mjs tests/planning/simulation-smart.test.mjs tests/planning/semester-export.test.mjs tests/planning/study-recovery.test.mjs
+node --test tests/planning/program-directory.test.mjs tests/gestures/drawer-dismiss.test.mjs
+node tests/gestures/drawer.browser.mjs "$BASE_URL"
 node tests/planning/plan-transfer.browser.mjs "$BASE_URL"
 PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/simulation.browser.mjs
 ```
 
 Test replacement in both directions, retained BDP records, partial copies, quota failures, concurrent edits and undo. Compare small searches against the independent exhaustive oracle. Check real seat and queue status labels with synthetic responses. In the export suites below, check both languages without changing the site language, opt into older coursework, and parse the downloaded PDF, PNG and JSON. Use the no-dump synthetic database for the standalone PDF suite.
+
+Exercise touch tracking, cancellation, expansion, content scrolling, collapse and dismissal. Reload two plans and check program and form isolation. Check the undo countdown, recovery after closing the drawer, quota failures and expiry. Hold a save request to check pending feedback. Inspect the downloaded courses, campuses, timestamps and site domain.
 
 ## Public offering history
 
@@ -328,8 +332,11 @@ node tests/planning/simulated-examples.browser.mjs
 node tests/planning/study-settings.browser.mjs
 node tests/planning/study-width.browser.mjs
 node tests/planning/study-recovery.browser.mjs
+node tests/planning/study-retention.browser.mjs
 PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 ```
+
+The retention test uses a temporary profile and intercepted sign-in responses. It advances the clock and delays authentication, checks that reloads, navigation and repeat previews add no solves, verifies one solve after a credit limit change, then checks cleanup after sign-out.
 
 The adjustment tests vary catalog membership, credit floors and regional routes. They verify the selected set after solving and on copy. The recovery browser test also checks the PDF, PNG and JSON previews before each download in an isolated browser. The college source tests use offline fixtures. The read-only weekly workflow runs `node scripts/planning/college-entry.mjs` against official OSU pages. A failed fetch or changed snapshot needs review. See [college entry](planning/college-entry.md).
 
