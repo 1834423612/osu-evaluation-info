@@ -2,6 +2,35 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Public offering history
+
+See [history operations](catalog/history.md) and the [independent replay](../tests/history/README.md). Run local commands with Node 24, Python 3.11+, psycopg 3 and the test dependencies in that guide. Set `WORK` outside the checkout. The first three commands are covered by `pnpm test` and `pnpm test:python`, including tests/history/test_import.py and tests/history/test_enrich_bulletin.py. Run the rest separately.
+
+```sh
+node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tests/history/observation.test.mjs
+node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
+python3 -m unittest tests.history.test_import tests.history.test_enrich_bulletin
+node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
+python3 tests/history/deltas.pg18.py
+python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"
+PATH="$PG16_BIN:$PATH" python3 tests/history/verify_reference.py "$HISTORY_ZIP"
+node scripts/planning/history-backtest.mjs --seasonal "$HISTORY_DIR" "$RELEASE_DATES"
+node tests/history/performance.pg18.mjs --local
+export HISTORY_SCREENSHOT_DIR="$WORK/screens"
+export BASE_URL=http://127.0.0.1:3000
+node --test tests/history/api.http.mjs
+node tests/history/course.browser.mjs
+node tests/history/edge.browser.mjs
+node tests/history/planning.browser.mjs
+node tests/history/fallback.browser.mjs
+```
+
+The isolated PostgreSQL 18 tests create fresh databases. They check active evaluations, publication membership, lost permissions, repeated imports, rollback and restoration. The independent PostgreSQL 16 oracle requires the original full ZIP. Omit the optional `TITLES` argument without a reviewed artifact. For the holdout, use the verified extracted folder and optional evidence date manifest. Benchmark the imported sandbox with the server stopped.
+
+Start the sandbox with `pnpm dev` before testing HTTP and Chromium. Use the release02 reference mode for the full planning scenario. tests/history/session.browser.mjs runs English and Simplified Chinese on phone and desktop. tests/history/methodology.browser.mjs checks credit and links from the course flow. Set `PLAYWRIGHT_MODULE` to a local Playwright module if needed. The edge case uses synthetic data. The course and planning flows check real responses, focus, error recovery and local save/reopen. The harness blocks external navigation, telemetry and account writes.
+
+Run the fallback scenario separately on the default synthetic sandbox. It simulates a failing evidence endpoint and checks recovery without discarding the plan.
+
 ## Planning search and evidence checks
 
 Use Node 24, Python with the project packages and a clean external report directory. Export PLANNING_ORTOOLS_PYTHON as the absolute path to Python with OR-Tools. Put PostgreSQL 18 tools including pg_dump and pg_restore on PATH. The strict check requires a non-root account and a free local port for an isolated temporary cluster. It fails on missing suites, skips, empty results and absent S, R or M case identifiers. The [knowledge audit](planning/knowledge.md) checks its separate K cases. The browser command requires a running local dev site and Playwright with Chromium as described below. It uses synthetic local history and mocked catalog responses.

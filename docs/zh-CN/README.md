@@ -27,6 +27,7 @@
 
 ## 课程目录
 
+- [历史开课、成绩与恢复](catalog/history.md)
 - [课程更新记录](catalog/changes.md)
 - [OSU 历史课号与转换数据集](catalog/quarter-semester.md)
 - [课号转换归档的存储性能对比](catalog/course-conversion-storage-benchmark.md)

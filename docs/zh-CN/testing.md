@@ -2,6 +2,35 @@
 
 [English](../testing.md) · 简体中文
 
+## 公开开课历史
+
+参见[历史运维](catalog/history.md)与[独立复验](../../tests/history/README.md)。本机使用 Node 24、Python 3.11+、psycopg 3 及复验指南中的依赖。将 `WORK` 设在仓库外。前三条由 `pnpm test` 和 `pnpm test:python` 覆盖，含 tests/history/test_import.py 和 tests/history/test_enrich_bulletin.py。其余需单跑。
+
+```sh
+node --test tests/history/client.test.mjs tests/history/source-link.test.mjs tests/history/observation.test.mjs
+node --test tests/planning/history-holdout.test.mjs tests/planning/offering-history.test.mjs
+python3 -m unittest tests.history.test_import tests.history.test_enrich_bulletin
+node --test tests/history/cache.pg18.mjs tests/history/stock.pg18.mjs
+python3 tests/history/deltas.pg18.py
+python3 tests/history/recovery.pg18.py "$HISTORY_ZIP" "$TITLES"
+PATH="$PG16_BIN:$PATH" python3 tests/history/verify_reference.py "$HISTORY_ZIP"
+node scripts/planning/history-backtest.mjs --seasonal "$HISTORY_DIR" "$RELEASE_DATES"
+node tests/history/performance.pg18.mjs --local
+export HISTORY_SCREENSHOT_DIR="$WORK/screens"
+export BASE_URL=http://127.0.0.1:3000
+node --test tests/history/api.http.mjs
+node tests/history/course.browser.mjs
+node tests/history/edge.browser.mjs
+node tests/history/planning.browser.mjs
+node tests/history/fallback.browser.mjs
+```
+
+独立 PostgreSQL 18 测试创建新库，核对评价生效、目录发布、权限撤销、重复导入、回滚和恢复。PostgreSQL 16 独立对照要求原始完整 ZIP。没有已复核的标题数据时省略 `TITLES` 参数。回测使用核验后的解压目录和可选发布日期清单。性能测试使用已导入的开发库，先停止开发服务。
+
+HTTP 和 Chromium 测试前用 `pnpm dev` 启动开发服务。完整规划场景使用 release02 参考模式。tests/history/session.browser.mjs 覆盖中英文手机和桌面，tests/history/methodology.browser.mjs 从课程流程检查鸣谢和链接。必要时将 `PLAYWRIGHT_MODULE` 指向本地 Playwright 模块。边界用例用合成数据，课程和规划流程检查真实响应、焦点、失败恢复和本地保存重开。测试阻断外部跳转、遥测和账户写入。
+
+降级场景单独使用默认合成开发库。它模拟证据接口故障，检查恢复后仍能保留原计划。
+
 ## 排课搜索与学术证据验证
 
 准备 Node 24、安装项目依赖的 Python 和库外空报告目录。将 PLANNING_ORTOOLS_PYTHON 导出为已安装 OR-Tools 的 Python 绝对路径，把含 pg_dump 和 pg_restore 的 PostgreSQL 18 工具放入 PATH。严格验证使用非 root 账号和空闲本地端口启动隔离临时数据库。套件缺失、跳过、零用例或缺少 S、R、M 编号都会失败。K 系列由[知识库审计](planning/knowledge.md)单独检查。浏览器命令需要下文所述的本地开发站、Playwright 和 Chromium，使用合成本地记录与模拟目录响应。
