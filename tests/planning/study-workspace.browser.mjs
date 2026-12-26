@@ -53,7 +53,9 @@ await runHistoryScreens(
           credits: top("[data-study-overview]"),
           load: top("[data-floating-obstacle][role=group]"),
           first: top("[data-term-index='0']"),
-          check: top("[data-study-assessment]"),
+          check:
+            document.querySelector("[data-study-assessment]")?.getClientRects()
+              .length ?? 0,
           settings: top("[data-plan-settings]"),
           download: top("[data-study-export]"),
           height: innerHeight,
@@ -68,12 +70,29 @@ await runHistoryScreens(
         p.credits < p.first && p.first < p.height,
         "show the first term immediately",
       );
-      assert.ok(p.first < p.check);
+      assert.equal(p.check, 0, "inactive panels take no space");
       assert.ok(p.settings < p.download, "settings stay ahead of the schedule");
       assert.ok(p.load >= 0, "term load is visible after explicit navigation");
     };
     await capture("first");
     await check();
+    const tab = (name) => page.locator('[data-study-tab="' + name + '"]');
+    const terms = page.locator("[data-term-index]:visible");
+    assert.ok((await terms.count()) <= 2);
+    await tab("terms").press("ArrowRight");
+    await page
+      .locator('[data-study-tab="checks"][aria-selected="true"]:focus')
+      .waitFor();
+    await page.locator("[data-study-assessment]").waitFor();
+    assert.equal(await terms.count(), 0);
+    await capture("checks");
+    await tab("checks").press("Home");
+    await page.locator('[data-study-tab="terms"]:focus').waitFor();
+    const bars = page.locator("[data-floating-obstacle][role=group] > button");
+    await bars.nth(2).press("Enter");
+    await page.locator('[data-term-index="2"]:focus').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("studyPage"), "3");
+    await bars.first().click();
     await page.locator("[data-credit-ledger]").press("Enter");
     await page.getByRole("dialog").waitFor();
     await capture("ledger");
@@ -106,6 +125,8 @@ await runHistoryScreens(
     assert.equal(params().get("studyPane"), "schedule");
     // Stop the catalog response so the editor can receive focus while the
     // automatic preview is pending. Don't scroll to the result to mask jumps.
+    await tab("checks").click();
+    assert.equal(params().get("studyTab"), "checks");
     const catalog = /\/api\/planning\/reference\?view=catalog&/;
     const gate = Promise.withResolvers();
     const hold = async (route) => {
@@ -131,8 +152,11 @@ await runHistoryScreens(
     } finally {
       gate.resolve();
     }
-    await page.locator("[data-study-restored]").waitFor({ timeout: 60000 });
-    await overview.waitFor({ timeout: 60000 });
+    await page
+      .locator("[data-study-restored][data-study-reused]")
+      .waitFor({ timeout: 60000 });
+    assert.equal(await tab("checks").getAttribute("aria-selected"), "true");
+    assert.ok(!(await overview.isVisible()));
     await page.unroute(catalog, hold);
     const restored = await position();
     console.log("auto restore", { loading, restored });
@@ -147,11 +171,23 @@ await runHistoryScreens(
     );
     assert.equal(restored.scroll, loading.scroll);
     assert.ok(restored.focused);
+    await tab("terms").click();
+    await maxLoad.focus();
     const previousLimit = await maxLoad.inputValue();
     await maxLoad.fill(previousLimit === "14" ? "15" : "14");
     await overview.waitFor({ state: "hidden" });
+    assert.equal(
+      await page.evaluate(
+        () =>
+          Object.keys(sessionStorage).filter((k) =>
+            k.startsWith("course-atlas:study-result:"),
+          ).length,
+      ),
+      0,
+    );
     const editing = await position();
     await overview.waitFor({ timeout: 60000 });
+    assert.equal(await page.locator("[data-study-reused]").count(), 0);
     const updated = await position();
     assert.ok(updated.focused);
     assert.equal(updated.scroll, editing.scroll);

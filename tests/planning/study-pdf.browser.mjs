@@ -13,6 +13,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { studySourceUrl } from "../../src/lib/planning/study-source-url.ts";
 
+import { localizedTermCode } from "../../src/lib/i18n.ts";
+import { reasons } from "../../src/lib/planning/study-finding-copy.ts";
+
 const forbidden =
   /stored-id|private-render-error|private-student-case|private-title-case|private-note-case|private-font-error|course-atlas:private|clinical-record-key|@private\.invalid/i;
 export function leaked(payload) {
@@ -138,7 +141,7 @@ export async function checkStudyPng(file, modal) {
   assert.deepEqual(bytes, Buffer.from(image.split(",")[1], "base64"));
 }
 
-async function validateLinks(pdf, links) {
+async function validateLinks(pdf, links, guidance) {
   let local = 0;
   const official = new Set();
   for (const item of links) {
@@ -164,7 +167,11 @@ async function validateLinks(pdf, links) {
     } else assert.fail("Unexpected link in the plan");
   }
   assert.ok(local > 0, "No document navigation");
-  assert.ok(official.size > 0, "No registered sources in the report");
+  assert.deepEqual(
+    official,
+    new Set(guidance.map((g) => g.source)),
+    "only registered college guidance links may appear",
+  );
   return official;
 }
 
@@ -181,7 +188,7 @@ function courseRows(lines, doc) {
   // Locate actual semester headings, skipping the running footer and route
   // summary. A duplicate code mentioned in an action is not a course row.
   const headings = lines.flatMap((l, index) => {
-    if (l.y < 34 || Math.abs(l.x - 36) > 0.5) return [];
+    if (l.y < 34 || l.y > 750 || Math.abs(l.x - 36) > 0.5) return [];
     const term = doc.terms.find((t) => compact(l.str) === compact(t.label));
     return term ? [{ index, term }] : [];
   });
@@ -192,9 +199,20 @@ function courseRows(lines, doc) {
   const appendix = lines.findIndex(
     (l, i) =>
       i > headings.at(-1).index &&
-      compact(l.str) === (doc.locale === "zh" ? "复核清单" : "Reviewchecklist"),
+      compact(l.str) === (doc.locale === "zh" ? "规划须知" : "Planningnotes"),
   );
   assert.ok(appendix > headings.at(-1).index, "Missing full review appendix");
+  assert(
+    lines[appendix].page > lines[headings.at(-1).index].page,
+    "advising notes must start on a fresh sheet",
+  );
+  assert.doesNotMatch(
+    lines
+      .slice(0, appendix)
+      .map((l) => l.str)
+      .join(" "),
+    /known_hours|estimated_hours|Evidence & source|证据与来源|https?:\/\//,
+  );
   const findings = compact(
     lines
       .slice(appendix)
@@ -205,14 +223,20 @@ function courseRows(lines, doc) {
     [item.code, item.severity].join("/"),
   );
   for (const group of groups.values()) {
-    const { code, severity } = group[0];
-    const collect = (k) => [...new Set(group.flatMap((i) => i[k]))].join(",");
-    const details = compact(
-      [code, severity, collect("terms"), collect("courses")]
-        .filter(Boolean)
-        .join("·"),
-    );
-    assert.ok(findings.includes(details), "Missing grouped finding " + details);
+    const title = reasons[group[0].code][doc.locale === "zh" ? 2 : 1];
+    assert(findings.includes(compact(title)), "Missing finding " + title);
+    for (const item of group) {
+      for (const code of item.courses)
+        assert(
+          findings.includes(compact(code)),
+          "Missing affected course " + code,
+        );
+      for (const term of item.terms)
+        assert(
+          findings.includes(compact(localizedTermCode(term, doc.locale))),
+          "Missing affected term " + term,
+        );
+    }
   }
   for (const risk of doc.risks) {
     const event = {
@@ -224,12 +248,24 @@ function courseRows(lines, doc) {
       removePin: ["Lock removed", "取消锁定"],
     }[risk.event][doc.locale === "zh" ? 1 : 0];
     assert.ok(
-      findings.includes(compact([risk.course, risk.term, event].join("·"))),
-    );
-    assert.ok(
       findings.includes(
-        compact([risk.course, risk.term, risk.event, risk.outcome].join("·")),
+        compact(
+          [risk.course, localizedTermCode(risk.term, doc.locale), event].join(
+            "·",
+          ),
+        ),
       ),
+    );
+    const outcome = {
+      incomplete: ["Unresolved", "尚无结论"],
+      witness_on_time: ["On-time option found", "找到按时完成的方案"],
+      witness_later: ["Later option found", "找到较晚完成的方案"],
+      proved_no_in_horizon: ["No option within this window", "规划期内无解"],
+      not_applicable: ["Does not apply", "不适用"],
+    }[risk.outcome][doc.locale === "zh" ? 1 : 0];
+    assert(
+      findings.includes(compact(outcome)),
+      "Missing scenario result " + outcome,
     );
   }
   for (const [n, { index, term }] of headings.entries()) {
@@ -264,8 +300,14 @@ function courseRows(lines, doc) {
       assert.equal(cells(406, 464), credits, c.code + " hours mismatch");
       assert.equal(
         cells(464, 600),
-        c.evidenceLevel,
-        c.code + " evidence mismatch",
+        compact(
+          {
+            existing: ["Existing", "已有安排"],
+            suggested: ["Suggested", "本次建议"],
+            practicum: ["Practicum", "实习预留"],
+          }[c.source][doc.locale === "zh" ? 1 : 0],
+        ) + (c.needsReview ? "*" : ""),
+        c.code + " status mismatch",
       );
     }
   }
@@ -376,7 +418,7 @@ export async function checkStudyPdf({
         output + "/extracted.json",
         JSON.stringify({ lines, links, info: meta.info }, null, 2),
       );
-    const sources = await validateLinks(pdf, links);
+    const sources = await validateLinks(pdf, links, doc.entryGuidance);
     for (const { source } of doc.entryGuidance)
       if (source)
         assert.ok(sources.has(source), "Missing advising source " + source);
@@ -705,6 +747,128 @@ async function repeatedPreviews(page, t, output) {
   }
 }
 
+async function checkFullSchedule(page, locale, t, output, width) {
+  const modal = page.getByRole("dialog", {
+    name: t("Export preview", "导出预览"),
+  });
+  const changed = locale === "zh" ? "en" : "zh";
+  const choose = (format) =>
+    modal.getByRole("radio", { name: format, exact: true }).click();
+  const download = async (format) => {
+    const save = modal.getByRole("button", {
+      name: t("Download ", "下载 ") + format,
+    });
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      save.click(),
+    ]);
+    assert.equal(await file.failure(), null);
+    assert.ok(file.suggestedFilename().endsWith("." + format.toLowerCase()));
+    return file;
+  };
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  for (const [index, selector] of [
+    "[data-study-export]",
+    "[data-semester-export]",
+  ].entries()) {
+    const trigger = page.locator(selector);
+    await trigger.press("Enter");
+    await modal.waitFor();
+    await choose("JSON");
+    const scope = modal.locator("[data-export-completed]");
+    assert.equal(
+      await scope.isChecked(),
+      false,
+      "completed courses require a fresh opt-in",
+    );
+    const initial = await modal.locator("pre").textContent();
+    assert.doesNotMatch(initial, /PAST 1110/);
+    const uiLanguage = () =>
+      page.evaluate(() => localStorage.getItem("course-atlas:locale:v1"));
+    assert.equal(await uiLanguage(), locale);
+    const language = (value) =>
+      modal.locator('[data-export-language="' + value + '"]');
+    if (index === 0) await language(changed).press("Enter");
+    assert.equal(await language(changed).getAttribute("data-state"), "on");
+    await scope.press("Space");
+    assert(await scope.isChecked());
+    assert.equal(await uiLanguage(), locale);
+    assert.equal(
+      new URL(page.url()).searchParams.get("studyLanguage"),
+      changed,
+    );
+    const contents = await modal.locator("pre").textContent();
+    const document = JSON.parse(contents);
+    assert.equal(document.locale, changed);
+    assert.equal(document.schema, "waho.semester-plan.v1");
+    assert.equal(document.scope, "with-completed");
+    const records = document.terms.flatMap((r) => r.courses);
+    assert.deepEqual(
+      records
+        .filter((c) => c.code === "PAST 1110")
+        .map((c) => [c.status, c.campus, c.credits]),
+      [["completed", "MNS", 3]],
+    );
+    assert.equal(document.terms[0].label, localizedTermCode("1268", changed));
+    assert.equal(document.terms[0].term, "1268");
+    assert.equal(leaked(contents), false);
+    assert.equal(
+      await readFile(await (await download("JSON")).path(), "utf8"),
+      contents,
+    );
+    await choose("PDF");
+    await pdfPage(modal, 1).waitFor({ timeout: 90000 });
+    const pdf = await download("PDF");
+    const bytes = await readFile(await pdf.path());
+    const hash = await page.evaluate(() => window.pdfProbe.pdf.at(-1));
+    assert.equal(hash, digest(bytes));
+    const task = getDocument({
+      data: new Uint8Array(bytes),
+      disableFontFace: true,
+      useSystemFonts: false,
+    });
+    try {
+      const file = await task.promise;
+      const first = (await (await file.getPage(1)).getTextContent()).items
+        .map((i) => i.str)
+        .join(" ");
+      assert.equal(leaked(first), false);
+      assert(
+        first.includes("PAST 1110") &&
+          first.includes(changed === "zh" ? "已修" : "Completed"),
+      );
+      assert.doesNotMatch(first, /known_hours|Evidence & source|证据与来源/);
+    } finally {
+      await task.destroy();
+    }
+    if (output)
+      await page.screenshot({
+        path:
+          output +
+          "/" +
+          locale +
+          "-" +
+          width +
+          "/" +
+          (index ? "semester" : "full") +
+          "-preview.png",
+      });
+    await choose("PNG");
+    await modal.locator("img").first().waitFor();
+    await checkStudyPng(await download("PNG"), modal);
+    assert(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+    await choose("JSON");
+    await page.keyboard.press("Escape");
+    await modal.waitFor({ state: "detached" });
+    await page.locator(selector + ":focus").waitFor();
+  }
+  console.log(
+    "PASS full history + semester files + independent language",
+    locale,
+    width,
+  );
+}
+
 async function synthetic() {
   const { chromium } = await import(
     process.env.PLAYWRIGHT_MODULE ?? "playwright"
@@ -721,6 +885,14 @@ async function synthetic() {
     id: "private-student-case",
     title: "private-title-case",
   });
+  for (const id of ["past-a", "past-b"]) {
+    record({ plan: seed }, "PAST 1110", "completed", "Autumn2026", 3, {
+      id,
+      title: "private-title-case",
+      bdpGrade: "A",
+    });
+    seed.semesters.at(-1).campus = "MNS";
+  }
   seed.schedule.sectionChoices = { Spring2027: { "TEST 9911": ["stored-id"] } };
   const original = planSchema.parse(seed);
   assert.ok(leaked(original), "Private markers are required");
@@ -819,7 +991,16 @@ async function synthetic() {
         .getByPlaceholder(/Information Systems, INFOSYS/)
         .fill(scenario.code);
       await page.locator("#ref-program-" + scenario.program).click();
+      // The historical record is in Mansfield. Resolve the spring campus
+      // explicitly, leaving the original MNS record untouched in both exports.
+      const campus = page.getByRole("combobox", {
+        name: t("Starting campus", "开始排课时的校区"),
+        exact: true,
+      });
+      await campus.click();
+      await page.locator('[data-choice-value="COL"]').click();
       await button(t("Preview schedule", "生成排课预览")).click();
+      await page.locator('[data-study-tab="checks"]').click({ timeout: 60000 });
       await page.locator("[data-study-export]").click({ timeout: 60000 });
       const race = page.getByRole("dialog").locator("pre");
       const frozen = await race.textContent();
@@ -838,6 +1019,7 @@ async function synthetic() {
       await checkCancellation(page, t);
       if (width === 390 && locale === "en")
         await repeatedPreviews(page, t, output);
+      await checkFullSchedule(page, locale, t, output, width);
       assert.deepEqual(errors, []);
       assert.deepEqual(
         await page.evaluate(

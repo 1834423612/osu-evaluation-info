@@ -189,6 +189,9 @@ try {
     assert.ok(labels.length);
     await page.locator("[data-study-saved]").waitFor();
     assert.equal(jobs.length, 1);
+    const switchTab = (name) =>
+      page.locator('[data-study-tab="' + name + '"]').click();
+    await switchTab("checks");
     assert.match(
       await page.locator("[data-study-timing]").innerText(),
       /20\d\d/,
@@ -231,6 +234,7 @@ try {
       document.activeElement?.innerText?.match(/Course timing|课程时机/),
     );
     assert.equal(jobs.length, 1, "Timing check should not replace the preview");
+    await switchTab("save");
     await drafts.waitFor();
     const remembered = await page.evaluate(
       () =>
@@ -247,15 +251,17 @@ try {
     await unchanged();
     const restored = async (state) => {
       await page.locator("[data-study-restored]").waitFor({ timeout: 30000 });
+      await switchTab("terms");
       assert.equal(await jumps.innerText(), labels);
       assert.equal(await route.getAttribute("aria-pressed"), "true");
       assert.match(await campus.innerText(), /Mansfield|曼斯菲尔德/);
+      await switchTab("save");
       assert.ok(await drafts.isVisible());
       assert.ok(!(await ack.isChecked()));
       assert.equal(
         jobs.length,
-        state === "reload" ? 2 : 3,
-        "A fresh solve is required on every return",
+        1,
+        "identical data must reuse the previous preview",
       );
       await unchanged();
       assert.ok(
@@ -307,15 +313,17 @@ try {
       });
       assert.ok(!(await sequence.isChecked()));
       await sequence.check();
+      await switchTab("checks");
       const notice = page.locator("[data-study-sequence]");
       await notice.waitFor({ timeout: 60000 });
       assert.match(await notice.innerText(), /missing or conflicting/);
       assert.equal(knowledgeReads, 1);
+      await switchTab("terms");
       assert.equal(await jumps.innerText(), labels);
       await unchanged();
       assert.equal(
         jobs.length,
-        4,
+        2,
         "Editing the preference recalculates automatically",
       );
       // A sibling tab can hold the settings envelope Web Lock. A reset

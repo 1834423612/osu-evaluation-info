@@ -70,7 +70,7 @@ export function useRiskActivity(
 
 const fresh = (owner: StudyPlan): State => ({
   owner,
-  automatic: [],
+  automatic: owner.risks?.slice(0, 3) ?? [],
   probes: [],
 });
 export type RiskTools = ReturnType<typeof useStudyRisk>;

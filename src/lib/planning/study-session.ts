@@ -8,8 +8,8 @@ import { z } from "zod";
 import { domains } from "./study-preferences.ts";
 import { refCodeParts, referenceCampuses } from "./reference-model.ts";
 
-// Keep settings and explicit choices only. No computed schedule, imported
-// records, credit estimates, or approval to save may cross a reload.
+// Durable settings keep only choices. The short-lived result is isolated in
+// session storage and never supplies an approval or a registration check.
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const campus = z.enum(referenceCampuses);
 const period = z.string().regex(/^1\d{2}[248]$/);
@@ -178,6 +178,44 @@ export function studyPlanStamp(plan: Plan) {
       officialCalendarPresentation: undefined,
     },
   });
+}
+
+const resultPrefix = "course-atlas:study-result:v1:";
+export function resultSlot(scope: string, board: string, tree: RefTree) {
+  return (
+    resultPrefix +
+    studyStamp(scope) +
+    ":" +
+    board +
+    ":" +
+    studyStamp([tree.program.id, tree.version.id, tree.version.treeId])
+  );
+}
+// A semester can change while the degree builder isn't mounted. Inspect only
+// slot names. Do not deserialize results or hash boards with no saved result.
+export function pruneStudyResults(
+  workspace: Plan,
+  account: string | null,
+  storage?: Pick<Storage, "length" | "key" | "removeItem">,
+) {
+  try {
+    const store = storage ?? sessionStorage;
+    const scopes = new Map<string, Plan>();
+    scopes.set(studyStamp(studyScope(account, null)), workspace);
+    for (const item of workspace.scenarios ?? [])
+      scopes.set(studyStamp(studyScope(account, item.id)), item.plan);
+    const stamps = new Map<string, string>();
+    for (let i = store.length - 1; i >= 0; i--) {
+      const key = store.key(i);
+      if (!key?.startsWith(resultPrefix)) continue;
+      const [scope, board] = key.slice(resultPrefix.length).split(":");
+      const plan = scopes.get(scope);
+      if (plan && !stamps.has(scope)) stamps.set(scope, studyPlanStamp(plan));
+      if (!plan || stamps.get(scope) !== board) store.removeItem(key);
+    }
+  } catch {
+    /* A disabled store falls back to a fresh solve. */
+  }
 }
 
 function studySource(plan: Plan) {

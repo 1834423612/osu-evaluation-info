@@ -108,7 +108,7 @@ export function StudyOverview({
     <section
       data-study-overview=""
       data-credit-state={partial ? "subtotal" : "projected"}
-      className="flex min-w-0 flex-col justify-center gap-2 bg-[#eaf4f0] px-4 py-3 text-[#174943] dark:bg-muted dark:text-foreground"
+      className="flex min-w-0 flex-col justify-center gap-2 bg-[#eaf4f0] px-4 py-3 text-[#174943] @max-[580px]/ref:gap-1 @max-[580px]/ref:py-2 dark:bg-muted dark:text-foreground"
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
         <h4 className="m-0 inline-flex items-center gap-1.5 text-control font-semibold">

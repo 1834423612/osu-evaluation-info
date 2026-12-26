@@ -200,20 +200,28 @@ const hooks = registerHooks({
     return { format: "module", source: out.outputText, shortCircuit: true };
   },
 });
+const { PlanningCatalogProvider } = await import(
+  new URL("src/components/planning/course-catalog.tsx", projectBase)
+);
 const { StudyPreview } = await import(
   new URL("src/components/planning/study-preview.tsx", projectBase)
 ).finally(() => hooks.deregister());
 const words = (n) => DomUtils.textContent(n).replace(/\s+/g, " ").trim();
-function rendered(f, locale = "en", p = solveReference(f)) {
+function rendered(f, locale = "en", p = solveReference(f), tab = "terms") {
   const doc = parseDocument(
     renderToStaticMarkup(
-      createElement(StudyPreview, {
-        input: f,
-        preview: p,
-        locale,
-        active: false,
-        onUncap() {},
-      }),
+      createElement(
+        PlanningCatalogProvider,
+        { campus: f.catalog.campus, term: "1268" },
+        createElement(StudyPreview, {
+          input: f,
+          preview: p,
+          navigation: { tab, position: 0, visit() {} },
+          locale,
+          active: false,
+          onUncap() {},
+        }),
+      ),
     ),
   );
   return {
@@ -241,7 +249,7 @@ test("identical gap explanations share one reason and retain every requirement",
       path: "0/2",
       options: ["TEST 4000"],
     });
-    const { doc } = rendered(f, locale, p);
+    const { doc } = rendered(f, locale, p, "checks");
     const groups = DomUtils.findAll(
       (el) => el.attribs?.["data-gap-group"] === "unavailable",
       doc.children,
@@ -366,7 +374,7 @@ for (const locale of ["en", "zh"]) {
           (enabled ? "with opt-in" : "on Columbus alone"),
         () => {
           const f = specifiedCol(pg, enabled),
-            r = rendered(f, locale);
+            r = rendered(f, locale, undefined, "campus");
           const route = campusFeasibility(f, r.p).destination;
           assert.equal(
             route.state,
@@ -465,7 +473,7 @@ for (const locale of ["zh", "en"]) {
       preview.checks.push({ kind: "condition", path: "", title: a, detail });
       preview.gaps.push({ kind: "condition", path: "", title: a, detail });
     }
-    const { content } = rendered(f, locale, preview);
+    const { content } = rendered(f, locale, preview, "checks");
     assert.doesNotMatch(content, /rule_(unknown|unmet|conditional|conflict)/);
     assert.match(content, /相互冲突|conflict/i);
   });
@@ -504,7 +512,7 @@ for (const locale of ["zh", "en"]) {
               homeCampus: "MNS",
             },
           });
-        const { doc } = rendered(f, locale);
+        const { doc } = rendered(f, locale, undefined, "campus");
         const el = DomUtils.findOne(
           (x) => x.attribs?.["data-campus-visit"] === "1268",
           doc.children,
@@ -529,7 +537,7 @@ for (const locale of ["zh", "en"]) {
         assert.match(actual, /许可|approval|permission|批准/i);
         if (count === 1) assert.match(actual, /收费|计费|学费|billing|fees/i);
         f.options.entryEvidence = { osuGpa: 1.99 };
-        const low = rendered(f, locale).doc;
+        const low = rendered(f, locale, undefined, "campus").doc;
         const message = DomUtils.findOne(
           (x) => x.attribs?.["data-visit-reason"] === "gpa_short",
           low.children,

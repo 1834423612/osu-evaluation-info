@@ -82,6 +82,7 @@ test("explicit destinations override an active preview while presentation prefer
   for (const search of [
     "?planView=map&progressView=catalog&studyPane=settings",
     "?studyFormat=json",
+    "?studyTab=checks&studyPage=3&studyLanguage=zh",
     "?planView=bad",
     "?planView=board&planView=official",
   ]) {
@@ -91,6 +92,131 @@ test("explicit destinations override an active preview while presentation prefer
   close();
   assert.equal(activeStudy(scope), false);
 });
+test("editing a board evicts that preview before reopening it, without deleting other plan results", async () => {
+  const { pruneStudyResults, resultSlot, studyPlanStamp } =
+    await import("../../src/lib/planning/study-session.ts");
+  const { createScenario } =
+    await import("../../src/lib/planning/scenarios.ts");
+  const workspace = createScenario(emptyPlan(), "other", "other");
+  const first = resultSlot(
+    studyScope(null, null),
+    studyPlanStamp(workspace),
+    tree,
+  );
+  const second = resultSlot(
+    studyScope(null, "other"),
+    studyPlanStamp(workspace.scenarios[0].plan),
+    tree,
+  );
+  const records = new Map([
+    [first, "a"],
+    [second, "b"],
+    ["unrelated", "c"],
+  ]);
+  const storage = {
+    get length() {
+      return records.size;
+    },
+    key: (i) => [...records.keys()][i],
+    removeItem: (key) => records.delete(key),
+  };
+  pruneStudyResults(workspace, null, storage);
+  assert.equal(records.size, 3);
+  workspace.schedule.campuses = { Spring2027: "NWK" };
+  pruneStudyResults(workspace, null, storage);
+  assert.deepEqual([...records.keys()], [second, "unrelated"]);
+  pruneStudyResults(workspace, "different account", storage);
+  assert.deepEqual([...records.keys()], ["unrelated"]);
+});
+
+test("the tab cache restores a solved preview only for identical inputs and never stores the plan, approvals or section choices", async () => {
+  const { resultCache, resultKey } =
+    await import("../../src/lib/planning/study-result-cache.ts");
+  const { studySnapshot } =
+    await import("../../src/lib/planning/reference-solver.ts");
+  const { records, store, scope } = draftStore();
+  const input = fixture("TEST 1101");
+  input.plan.documents.push({ id: "private-document", source: "manual" });
+  const cache = resultCache(scope, input.tree, "current", store);
+  const key = (i = input, preference = "auto") => resultKey(i, [preference]);
+  assert.equal(
+    resultKey(input, [{ mode: "auto", limit: 15 }]),
+    resultKey(input, [{ limit: 15, mode: "auto" }]),
+  );
+  const preview = {
+    key: studySnapshot(input),
+    publication: input.catalog.publication,
+    picks: [],
+    terms: [],
+    checks: [],
+    gaps: [],
+    matched: [],
+    matches: [],
+  };
+  const save = () =>
+    cache.write(key(), {
+      input,
+      preview,
+      acknowledge: true,
+      sections: { secret: "private-section" },
+    });
+  save();
+  const raw = [...records.values()][0];
+  assert.doesNotMatch(
+    raw,
+    /private-|acknowledge|documents|semesters|catalogs|sections/,
+  );
+  assert.deepEqual(cache.read(key(), input)?.preview, preview);
+  assert.equal(
+    resultCache(
+      studyScope("other", "session"),
+      input.tree,
+      "current",
+      store,
+    ).read(key(), input),
+    null,
+  );
+  for (const change of [
+    (i) => i.options.limit--,
+    (i) => (i.tree.nodes[0].title += "!"),
+    (i) => i.catalog.offerings[0].credits++,
+    (i) => (i.plan.schedule.campuses = { Spring2027: "MNS" }),
+    (i) => (i.history = { version: "new" }),
+    (i) => (i.offeringHistory = { version: "new" }),
+    (i) => (i.sequence = { enabled: false }),
+  ]) {
+    const updated = structuredClone(input);
+    change(updated);
+    save();
+    assert.equal(cache.read(key(updated), updated), null);
+    assert.equal(records.size, 0);
+  }
+  save();
+  assert.equal(cache.read(key(input, "later"), input), null);
+  for (const invalid of ["{", raw.replace('"terms":[]', '"terms":[{}]')]) {
+    save();
+    store.setItem([...records.keys()][0], invalid);
+    assert.equal(cache.read(key(), input), null);
+    assert.equal(records.size, 0);
+  }
+  save();
+  cache.drop();
+  assert.equal(records.size, 0);
+  const broken = resultCache(scope, input.tree, "current", {
+    getItem() {
+      throw Error();
+    },
+    setItem() {
+      throw Error();
+    },
+    removeItem() {
+      throw Error();
+    },
+  });
+  broken.write(key(), { input, preview });
+  assert.equal(broken.read(key(), input), null);
+});
+
 test("schema 3 persists separate term and campus locks and the option ID, never assignments, consent or approval to apply", () => {
   const { records, store, scope, draft } = draftStore();
   assert.equal(
