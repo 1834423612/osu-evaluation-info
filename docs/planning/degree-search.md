@@ -6,7 +6,7 @@
 
 Start with credits and term loads. Select a bar to reach the schedule and a course to inspect the forecast evidence. **Settings** edits the route and workload. **Export plan** opens a preview before any download. A subtotal counts deduplicated, calculable hours including labeled estimates. Courses with unknown hours are excluded. The target is a reference for planning. The effective specialization term is the first term to which that track's rules apply.
 
-Schedule settings stay above the preview. **Preview schedule** and **View results** take you to the term loads. Reopening the planner or editing a setting recalculates the preview in place and keeps your focus in the form.
+Schedule settings stay above the preview. **Preview schedule** opens the load chart. **View results** goes to the active [schedule tab](workspace.md). Editing a setting updates the preview in place without taking focus from the form.
 
 The browser remembers your planning view, last choice of settings or results, check filters, alternative views and export format. Choosing results highlights the shortcut without changing the order of the page. Valid link parameters take priority. These display preferences exclude term filters, student information, acknowledgments and solver output.
 
@@ -111,7 +111,7 @@ For each held-out season, pair adjacent codes in the same subject and campus tha
 
 Compare keeps the selected program, terms, credits, locks, campus route and evidence fixed. The worker normalizes placements, evaluates up to twelve candidates and displays up to three. A different but more demanding elective may be shown without a preference label. Only completed probes count toward a comparison of the tested risk windows. A forced earlier class is shown separately with its campus. A missing result under a limit is inconclusive. Section attendance stays unknown without meeting evidence.
 
-Use term, campus, class or elective locks to try a change. A partial adoption recomputes the entire preview from the merged locks. Undo restores the last valid in-memory preview. Only settings, choices and a placement identifier survive refresh. Reopening recalculates and requires a new confirmation. A conflicting edit from another tab blocks applying the preview. Export the current version before loading the saved settings if needed. The storage fallback verifies revisions before and after writing but lacks atomic cross-tab locking on browsers without Web Locks.
+Use term, campus, class or elective locks to try a change. A partial adoption recomputes the entire preview from the merged locks. Undo restores the last valid in-memory preview. A reload can reuse the result in this tab after checking fresh evidence, settings and the selected plan. Saving requires a new confirmation. A conflicting edit from another tab blocks applying the preview. Export the current version before loading the saved settings if needed. The storage fallback verifies revisions before and after writing but lacks atomic cross-tab locking on browsers without Web Locks.
 
 ### When the target exceeds the available hours
 
@@ -119,4 +119,4 @@ For an empty plan in full-degree mode, a target above the sum of the term limits
 
 ### Exporting a reviewed schedule
 
-Open Export plan to freeze the current findings and course list. Open it again to include any risk checks that arrived later. JSON starts with the detailed v2 document. Choose v1 for earlier readers. Both use the first and last term in the file name and include the schema version. The PDF uses the same v2 projection. It contains searchable text, internal navigation and links to registered public sources. PDF previews are rendered from the exact bytes saved on download. PNG saves the displayed page. Generating these files runs locally. If PDF font loading fails, retry or choose PNG or JSON. A successful export does not authorize applying the plan.
+Open **Export plan** to freeze the current findings and course list. Reopen it to include later risk checks. The usual JSON offers detailed v2 and compatible v1. Include completed courses to use the compact [full schedule](workspace.md) instead. Choose an output language independently of the site. PDF and PNG group courses by term, with notes on separate pages. PDF previews use the bytes saved on download. PNG saves the displayed page. Files are generated locally. If a font fails to load, retry or choose another format. Exporting never authorizes applying a plan.

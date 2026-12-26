@@ -2,6 +2,18 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Planning workspace
+
+Use a loopback DEV server and fresh browser profiles for [plan transfers, smart scheduling and file previews](planning/workspace.md). Set `TRANSFER_SCREENSHOTS` and `PLANNING_SCREENSHOT_DIR` to capture directories outside the repository.
+
+```sh
+node --test tests/planning/plan-transfer.test.mjs tests/planning/simulation-smart.test.mjs tests/planning/semester-export.test.mjs tests/planning/study-recovery.test.mjs
+node tests/planning/plan-transfer.browser.mjs "$BASE_URL"
+PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/simulation.browser.mjs
+```
+
+Test replacement in both directions, retained BDP records, partial copies, quota failures, concurrent edits and undo. Compare small searches against the independent exhaustive oracle. Check real seat and queue status labels with synthetic responses. In the export suites below, check both languages without changing the site language, opt into older coursework, and parse the downloaded PDF, PNG and JSON. Use the no-dump synthetic database for the standalone PDF suite.
+
 ## Public offering history
 
 The offline tests tests/history/test_bulletin_editions.py and tests/history/test_bulletin_audit.py exercise PDF columns, suffixes, edition checks, collisions and title evidence under `pnpm test:python`. They require no external service. Use the separate replay below for real PDFs.
@@ -321,7 +333,7 @@ PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 
 The adjustment tests vary catalog membership, credit floors and regional routes. They verify the selected set after solving and on copy. The recovery browser test also checks the PDF, PNG and JSON previews before each download in an isolated browser. The college source tests use offline fixtures. The read-only weekly workflow runs `node scripts/planning/college-entry.mjs` against official OSU pages. A failed fetch or changed snapshot needs review. See [college entry](planning/college-entry.md).
 
-Unit tests cover PDF campus evidence, conflicting routes, subject suggestions and preview isolation. Browser tests use synthetic PDFs to check individual and bulk confirmations, widths from 320 to 1536 pixels, bilingual tags, course links and recovery. Recovery checks require a fresh solver run after refresh or navigation, retain preferences, reset consent and verify the original after saving a copy. Synthetic catalogs check earlier cross-campus and delayed options without changing the schedule. The cross-campus regression checks that opening the original conflict explanation keeps the same solver result and that a locked section cannot produce a misleading graduation projection. Campus import uses loopback `PLANNING_TEST_BASE_URL` and writes captures to `PLANNING_SCREENSHOT_DIR` or the temporary directory.
+Unit tests cover PDF campus evidence, conflicting routes, subject suggestions and preview isolation. Browser tests use synthetic PDFs to check individual and bulk confirmations, widths from 320 to 1536 pixels, bilingual tags, course links and recovery. Recovery checks count worker calls. Unchanged previews survive a reload or return after fresh evidence checks. Changed inputs invalidate the cached result. The checks also verify preference retention, cleared consent and the original plan after saving a copy. Synthetic catalogs check earlier cross-campus and delayed options without changing the schedule. The cross-campus regression checks that opening the original conflict explanation keeps the same solver result and that a locked section cannot produce a misleading graduation projection. Campus import uses loopback `PLANNING_TEST_BASE_URL` and writes captures to `PLANNING_SCREENSHOT_DIR` or the temporary directory.
 
 Regional tests check missing offerings, a planned campus change, retained location choices and keyboard navigation. Settings tests cover separate dates and clearing dependent values. Tree and example tests cover status, nesting, filtering, keyboard operation and loading failures.
 

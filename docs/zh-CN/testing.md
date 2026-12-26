@@ -2,6 +2,18 @@
 
 [English](../testing.md) · 简体中文
 
+## 规划工作区
+
+在回环地址的 DEV 服务和临时浏览器资料中测试[迁移、模拟排课和文件预览](planning/workspace.md)。将 `TRANSFER_SCREENSHOTS` 和 `PLANNING_SCREENSHOT_DIR` 指向仓库外的截图目录。
+
+```sh
+node --test tests/planning/plan-transfer.test.mjs tests/planning/simulation-smart.test.mjs tests/planning/semester-export.test.mjs tests/planning/study-recovery.test.mjs
+node tests/planning/plan-transfer.browser.mjs "$BASE_URL"
+PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/simulation.browser.mjs
+```
+
+核对双向整份替换、保留 BDP、局部迁移、存储不足、并发修改和撤回。用独立的穷举结果对照小规模搜索。用模拟余位数据检查候补队列显示。在下文的导出套件中，保持网站语言不变并切换导出语言，勾选已修课程，解析实际下载的 PDF、PNG 和 JSON。独立 PDF 套件使用未导入参考库的合成开发环境。
+
 ## 公开开课历史
 
 离线测试 tests/history/test_bulletin_editions.py 与 tests/history/test_bulletin_audit.py 由 `pnpm test:python` 运行，核对 PDF 分栏、课号后缀、版次、冲突和标题依据，不调用外部服务。真实 PDF 使用下方独立复验流程。
@@ -321,7 +333,7 @@ PLANNING_TEST_BASE_URL="$BASE_URL" node tests/planning/report-campus.browser.mjs
 
 自选调整测试会改变目录中的候选课、最低学分和分校路线，再核对排课及另存结果。预览恢复浏览器测试还会在隔离浏览器中确认 PDF、PNG 和 JSON 先预览再下载。学院来源测试使用离线样例。每周只读工作流运行 `node scripts/planning/college-entry.mjs` 对比 OSU 官网，抓取失败或快照变化时需核对。详见[学院录取与注册手续](planning/college-entry.md)。
 
-单测覆盖 PDF 校区来源、学期冲突选择、学科检索和预览隔离。浏览器用合成 PDF 验证手动及批量确认，检查 320 至 1536 像素布局、中英文学科标签、已有课关联和刷新恢复。刷新或切换后验证按当前资料重新排课、偏好保留、最终确认重置、另存后原方案不变。用合成目录检查更早的跨校学期和延后方案，确保提示不改写课表。跨校回归会展开及收起原安排说明，验证不触发重算，再检查锁定班次时不显示错误的毕业学分预测。校区导入使用回环地址 `PLANNING_TEST_BASE_URL`，截图目录可用 `PLANNING_SCREENSHOT_DIR` 指定，默认写入临时目录。
+单测覆盖 PDF 校区来源、学期冲突选择、学科检索和预览隔离。浏览器用合成 PDF 验证手动及批量确认，检查 320 至 1536 像素布局、中英文学科标签、已有课关联和刷新恢复。刷新或切换后统计求解调用次数，验证核对最新依据后能复用相同结果，修改条件则清除旧结果。另查偏好保留、最终确认重置和另存后原方案不变。用合成目录检查更早的跨校学期和延后方案，确保提示不改写课表。跨校回归会展开及收起原安排说明，验证不触发重算，再检查锁定班次时不显示错误的毕业学分预测。校区导入使用回环地址 `PLANNING_TEST_BASE_URL`，截图目录可用 `PLANNING_SCREENSHOT_DIR` 指定，默认写入临时目录。
 
 分校测试检查开课缺口、计划转校、保留单课校区和键盘导航。设置测试检查日期分离和关联值清除。课程树和示例测试检查状态、分级、筛选、键盘操作与加载失败恢复。
 

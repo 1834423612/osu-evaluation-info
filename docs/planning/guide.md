@@ -1,6 +1,6 @@
 # Schedule planning
 
-English · [简体中文](../zh-CN/planning/guide.md)
+English · [简体中文](../zh-CN/planning/guide.md) · [Transfers, scheduling and exports](workspace.md)
 
 ## Plan from your current campus
 
@@ -135,7 +135,7 @@ Choose one day, one week, 30 days or until revoked. Each account may have 20 act
 
 **Export plan** previews the entire PDF, a PNG of the displayed page or structured JSON for another tool. Switch pages to check the schedule before downloading. The JSON includes course choices, forecast terms and campus information. It omits grades and source reports, but can still identify a course history. Check it before sharing. Use **Export backup** to create a restorable copy.
 
-**Resume preview** recomputes from the current board and catalog. Changes and reopening also trigger a fresh calculation after the first run. The browser keeps settings on this device by account, plan and program version, subject to available space. **Reset settings** removes this version’s inputs. Settings exclude schedules, results, source PDFs and final consent and stay out of cloud backups. Recheck manual credits, admission and campuses after changing source reports.
+**Resume preview** checks the board, catalog and offering evidence. If they and your settings still match, the same tab can reuse the previous calculation. Changing the board or settings invalidates it. The browser keeps settings on this device by account, plan and program version, subject to available space. **Reset settings** removes this version’s inputs. Settings exclude schedules, results, source PDFs and final consent and stay out of cloud backups. Recheck manual credits, admission and campuses after changing source reports.
 
 In the gallery, compare [30 AI-designed examples](benchmark.md) with department documents. Review assumptions and catalog dates. Historic numbers, proposals and example rows never mark requirements complete. The [workload preview](reference.md) runs on your device and never submits registration.
 
