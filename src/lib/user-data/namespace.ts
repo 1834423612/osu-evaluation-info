@@ -15,6 +15,9 @@ export function domainSchema(
   table: string,
   env: NodeJS.ProcessEnv = process.env,
 ) {
+  // Public offering evidence never shares a namespace with account data.
+  if (table.startsWith("history_"))
+    return env.NODE_ENV === "production" ? "osu_history" : "osu_history_dev";
   // Explicit namespaces support isolated, disposable integration databases.
   if (env.USER_DATA_SCHEMA) return userDataSchema(env);
   const domain = /^(product_|visitor_context)/.test(table)

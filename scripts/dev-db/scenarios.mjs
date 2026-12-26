@@ -122,6 +122,11 @@ export const scenarios = [
     },
   },
   {
+    seed: "history",
+    routes: "catalog/history",
+    minimum: { "osu_history_dev.publication": 1 },
+  },
+  {
     seed: "discussions",
     routes: "community admin/community feedback admin/feedback",
     minimum: {

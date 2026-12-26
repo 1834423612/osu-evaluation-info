@@ -1,0 +1,492 @@
+"""Exercise the real history CLI on a fresh project sandbox with synthetic inputs only."""
+
+import csv
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import unittest
+
+from pg18_sandbox import connect, launch
+
+HEADERS = {
+    "data/source": "doc kind url sha256 labels filename eari_check",
+    "data/section": (
+        "strm class_number campus subject catalog grade_doc grade_total counts "
+        "source_lines original_strm schedule_doc locator enrolled capacity"
+    ),
+    "data/enrollment": (
+        "campus subject catalog strm doc row_no basis enrolled_sections "
+        "enrollment capacity open_seats"
+    ),
+    "audit/course_term": (
+        "campus subject catalog strm term evidence grade_sections grade_total "
+        "listed_sections schedule_positive overlap eari_sections eari_enrolled"
+    ),
+    "audit/grade_summary": (
+        "campus subject catalog strm grade_doc basis covered_sections reported_total "
+        "letters_ae A A- B+ B B- C+ C C- D+ D E No_Grade EN I IX NEN NP P PA S U UEN W"
+    ),
+}
+LABELS = "{A-,A,B+,B,B-,C+,C,C-,D+,D,E}"
+COUNTS = "{0,9,1,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL}"
+GRADE_DOC = "1000000000000000001"
+SCHEDULE = [
+    "20",
+    "regional",
+    "https://solutions.org.ohio-state.edu/MNS/_Flat/MNS20244.html",
+    "a" * 64,
+    None,
+    None,
+    None,
+]
+EMPTY = [None] * 5
+
+
+def grade(doc):
+    return [
+        doc,
+        "A_E_only",
+        "https://foia.grades.llc/schools/osu/requests/abcdefff",
+        sha256(doc.encode()).hexdigest(),
+        LABELS,
+        "synthetic.xlsx",
+        None,
+    ]
+
+
+def grade_audit(identity, doc):
+    # Source order is A-, A, B+. Summary order is A, A-, B+.
+    return identity + [doc, "A_E_only", 1, 10, 10, 9, 0, 1] + [None] * 20
+
+
+def delivery(*, enrich=False, prior=False, fresh=False):
+    subject, course = ("EXAMPLE", "1100") if fresh else ("TEST", "0100.02H")
+    grade_id = "1000000000000000002" if fresh else GRADE_DOC
+    col = ["COL", subject, course, 1248]
+    mns = ["MNS", subject, course, 1248]
+    term = 1258 if prior else 1248
+    doc = "23" if fresh else "22" if prior else "21"
+    url = (
+        "https://eari.osu.edu/enrollment/queries/PSEnroll4.asp?"
+        f"DPT={subject}&YrQtr={20254 if prior else 20244}&strm={term}"
+    )
+    report = [doc, "eari", url, sha256(url.encode()).hexdigest(), None, None, "equal"]
+    measured = 12 if prior else 11
+    marks = [grade_id, 10, COUNTS, "{2}", None]
+    regional = [grade_id, 10, COUNTS, "{3}", None] if enrich else EMPTY
+    return {
+        "data/source": [SCHEDULE.copy(), grade(grade_id), report],
+        "data/section": [
+            [
+                1248,
+                "00031" if fresh else "00011",
+                *col[:3],
+                *marks,
+                None,
+                None,
+                None,
+                None,
+            ],
+            [
+                1248,
+                "00032" if fresh else "00012",
+                *mns[:3],
+                *regional,
+                "20",
+                "7",
+                None,
+                24,
+            ],
+        ],
+        "data/enrollment": [
+            col
+            + [
+                doc,
+                1,
+                "prior_15_day" if prior else "report_current",
+                1,
+                measured,
+                13,
+                None if prior else 2,
+            ]
+        ],
+        "audit/course_term": [
+            col
+            + ["AU2024", "grade_and_enrolled", 1, 10, None, None, None, 1, measured],
+            mns
+            + [
+                "AU2024",
+                "grade_observed" if enrich else "schedule_only",
+                1 if enrich else None,
+                10 if enrich else None,
+                1,
+                0,
+                int(enrich),
+                None,
+                None,
+            ],
+        ],
+        "audit/grade_summary": [grade_audit(col, grade_id)]
+        + ([grade_audit(mns, grade_id)] if enrich else []),
+    }
+
+
+def regional(legacy):
+    identity = ["MNS", "CLASSICS" if legacy else "CLAS", "1100.02", 1248]
+    grade_fields = EMPTY if legacy else [GRADE_DOC, 10, COUNTS, "{4}", None]
+    return {
+        "data/source": [SCHEDULE.copy()] + ([] if legacy else [grade(GRADE_DOC)]),
+        "data/section": [
+            [1248, "00013", *identity[:3], *grade_fields, "20", "23", None, 20]
+        ],
+        "data/enrollment": [],
+        "audit/course_term": [
+            identity
+            + [
+                "AU2024",
+                "schedule_only" if legacy else "grade_observed",
+                None if legacy else 1,
+                None if legacy else 10,
+                1,
+                0,
+                int(not legacy),
+                None,
+                None,
+            ]
+        ],
+        "audit/grade_summary": [] if legacy else [grade_audit(identity, GRADE_DOC)],
+    }
+
+
+def write_delivery(directory, rows):
+    sums = []
+    for name, fields in HEADERS.items():
+        path = directory / (name + ".csv")
+        path.parent.mkdir(exist_ok=True, parents=True)
+        with path.open("w", newline="", encoding="utf8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(
+                [field.replace("No_Grade", "No Grade") for field in fields.split()]
+            )
+            writer.writerows(rows[name])
+        sums.append(f"{sha256(path.read_bytes()).hexdigest()}  {name}.csv\n")
+    manifest = "".join(sums).encode()
+    (directory / "SHA256SUMS").write_bytes(manifest)
+    return sha256(manifest).hexdigest()
+
+
+class Deltas(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.db = connect()
+        cls.addClassCleanup(cls.db.close)
+        cls.work = Path(os.environ["HISTORY_TEST_ROOT"]) / "delivery"
+        cls.command("migrate")
+        cls.command("apply", "base", delivery())
+
+    @classmethod
+    def command(cls, action, name=None, contents=None, *extra, fail=None):
+        cmd = ["pnpm", "history", action]
+        if name:
+            cmd.extend(["--batch", name])
+        if contents:
+            digest = write_delivery(cls.work, contents)
+            cmd.extend(["--input", str(cls.work), "--sha256", digest])
+        cmd.extend(extra)
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        print(" ".join(map(str, cmd)), "exit", result.returncode, flush=True)
+        output = result.stdout + result.stderr
+        if fail is not None:
+            if not result.returncode or not re.search(fail, output):
+                raise AssertionError(f"Expected failure {fail!r}, got {output}")
+            print(
+                next(
+                    (s for s in output.splitlines() if "History operation failed" in s),
+                    "rejected",
+                )
+            )
+        elif result.returncode:
+            raise AssertionError(output)
+        return output
+
+    def snapshot(self):
+        return {
+            table: self.db.execute(
+                f"SELECT to_jsonb(t) FROM {table} t ORDER BY to_jsonb(t)"
+            ).fetchall()
+            for table in (
+                "source",
+                "section",
+                "enrollment",
+                "title",
+                "publication",
+                "batch",
+                "patch",
+            )
+        }
+
+    def assert_delta(self, output, relation, action, number):
+        summary = next(
+            json.loads(line)
+            for line in output.splitlines()
+            if line.startswith("{") and '"facts"' in line
+        )
+        self.assertEqual(summary["facts"][relation][action], number)
+
+    def test_01_enrichment_rollback_and_unchanged_rerun(self):
+        db = self.db
+        self.assertEqual(
+            db.execute(
+                "SELECT class_number,catalog,grade_doc::text,counts[1:4] "
+                "FROM section WHERE campus='COL'"
+            ).fetchone(),
+            ("00011", "0100.02H", GRADE_DOC, [0, 9, 1, None]),
+        )
+        old = self.snapshot()
+        extra = delivery(enrich=True)
+        self.assert_delta(self.command("dry-run", "add", extra), "section", "enrich", 1)
+        self.assertEqual(old, self.snapshot())
+        self.assert_delta(self.command("apply", "add", extra), "section", "enrich", 1)
+        self.assertEqual(
+            db.execute(
+                "SELECT count(*),count(grade_doc),count(schedule_doc) FROM section"
+            ).fetchone(),
+            (2, 2, 1),
+        )
+        self.command("verify", "base", delivery())
+        self.command("verify", "add", extra)
+        before = self.snapshot()
+        self.assert_delta(
+            self.command("apply", "add", extra), "section", "unchanged", 2
+        )
+        self.command("rollback", "base", fail="latest active")
+        self.assertEqual(before, self.snapshot())
+        self.command("rollback", "add")
+        self.assertEqual(old["section"], self.snapshot()["section"])
+        self.command("verify", "base", delivery())
+
+    def test_02_newer_eari_prior_requires_approval_and_undo(self):
+        new = delivery(prior=True)
+        before = self.snapshot()
+        self.command("apply", "prior", new, fail="conflict")
+        self.assertEqual(before, self.snapshot())
+        self.assert_delta(
+            self.command("apply", "prior", new, "--approve-prior"),
+            "enrollment",
+            "supersede",
+            1,
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT doc::text,basis,enrollment,open_seats FROM enrollment"
+            ).fetchone(),
+            ("22", "prior_15_day", 12, None),
+        )
+        self.command("verify", "prior", new)
+        self.command("rollback", "prior")
+        reverted = self.snapshot()
+        self.assertEqual(reverted["enrollment"], before["enrollment"])
+        self.assertEqual(reverted["source"], before["source"])
+        self.command("verify", "base", delivery())
+
+    def test_03_bad_deliveries_cannot_publish(self):
+        # All candidate keys are new. A generic existing-row conflict cannot mask a broken check.
+        cases = [
+            ("missing", "data/source", 1, None, None, "invalid grades"),
+            ("wrong-campus", "data/section", 1, 2, "NWK", "invalid schedules"),
+            (
+                "wrong-regional-term",
+                "data/source",
+                0,
+                2,
+                SCHEDULE[2].replace("MNS20244", "MNS20284"),
+                "invalid schedules",
+            ),
+            (
+                "wrong-grade-term",
+                "data/source",
+                1,
+                2,
+                "https://foia.grades.llc/schools/osu/requests/43eeb95c",
+                "invalid grades",
+            ),
+            (
+                "wrong-term",
+                "audit/course_term",
+                0,
+                4,
+                "SP2024",
+                "comparison failed: courses",
+            ),
+            ("duplicate", "data/section", 0, None, "duplicate", "23505|duplicate"),
+            (
+                "two-bins",
+                "data/section",
+                0,
+                7,
+                COUNTS.replace("9,1", "8,2"),
+                "comparison failed: grades",
+            ),
+            (
+                "zero-blank",
+                "data/section",
+                0,
+                7,
+                COUNTS.replace("{0,", "{NULL,"),
+                "comparison failed: grades",
+            ),
+            (
+                "duplicate-label",
+                "data/source",
+                1,
+                4,
+                LABELS.replace(",E}", ",A}"),
+                "invalid labels",
+            ),
+            (
+                "wrong-template",
+                "data/source",
+                1,
+                4,
+                LABELS.replace(",E}", ",No Grade}"),
+                "invalid labels",
+            ),
+            (
+                "wrong-department",
+                "data/source",
+                2,
+                2,
+                "https://eari.osu.edu/enrollment/queries/"
+                "PSEnroll4.asp?DPT=OTHER&YrQtr=20244&strm=1248",
+                "invalid reports",
+            ),
+        ]
+        for name, table, index, column, value, reason in cases:
+            with self.subTest(case=name):
+                bad = delivery(fresh=True)
+                if column is not None:
+                    bad[table][index][column] = value
+                elif value == "duplicate":
+                    bad[table].append(bad[table][index])
+                else:
+                    bad[table].pop(index)
+                before = self.snapshot()
+                try:
+                    self.command("apply", name, bad, fail=reason)
+                    self.assertEqual(before, self.snapshot())
+                finally:
+                    if self.db.execute(
+                        "SELECT 1 FROM batch WHERE name=%s AND rolled_back_at IS NULL",
+                        (name,),
+                    ).fetchone():
+                        self.command("rollback", name)
+        self.command("verify", "base", delivery())
+
+    def test_04_legacy_alias_and_v2_upgrade(self):
+        old = regional(True)
+        current = regional(False)
+        self.command("apply", "v1-regional", old)
+        self.command("verify", "v1-regional", old)
+        self.assertEqual(
+            self.db.execute(
+                "SELECT summary->'aliases'->>'CLASSICS' FROM batch WHERE name='v1-regional'"
+            ).fetchone(),
+            ("CLAS",),
+        )
+        self.assertEqual(
+            self.db.execute(
+                "SELECT s.subject,d.kind,d.url,s.locator FROM section s JOIN source d "
+                "ON d.doc=s.schedule_doc WHERE class_number='00013'"
+            ).fetchone(),
+            ("CLAS", "regional", SCHEDULE[2], "23"),
+        )
+        self.assert_delta(
+            self.command("apply", "upgrade", current), "section", "enrich", 1
+        )
+        row = self.db.execute(
+            "SELECT subject,grade_doc::text,schedule_doc::text,locator FROM section "
+            "WHERE class_number='00013'"
+        ).fetchall()
+        self.assertEqual(row, [("CLAS", GRADE_DOC, "20", "23")])
+        self.command("rollback", "upgrade")
+        self.command("verify", "v1-regional", old)
+        self.command("rollback", "v1-regional")
+
+    def test_05_reviewed_title_provenance_and_undo(self):
+        path = self.work.parent / "titles.jsonl"
+        reviewed = dict(
+            campus="MNS",
+            subject="TEST",
+            catalog="0100.02H",
+            strm="1248",
+            edition="2024",
+            title="Example",
+            reason="verified_title",
+            status="enrich",
+            kind="annual",
+            sourceUrl="https://registrar.osu.edu/media/synthetic/sample.pdf",
+            locator="page=4&column=1",
+            sha256="e" * 64,
+            evidenceHash="f" * 64,
+            schedule=[dict(sha256=SCHEDULE[3], row="7", url=SCHEDULE[2])],
+        )
+
+        def flags(record):
+            content = (
+                json.dumps(record) + "\n" + json.dumps({"status": "review"}) + "\n"
+            ).encode()
+            path.write_bytes(content)
+            return [
+                "--titles",
+                str(path),
+                "--titles-sha256",
+                sha256(content).hexdigest(),
+            ]
+
+        before = self.snapshot()
+        self.command(
+            "apply",
+            "links",
+            delivery(),
+            *flags(reviewed | {"campus": "NWK"}),
+            fail="missing schedule",
+        )
+        self.command(
+            "apply",
+            "links",
+            delivery(),
+            *flags(reviewed | {"sourceUrl": "https://bad.invalid/sample.pdf"}),
+            fail="title provenance",
+        )
+        self.assertEqual(before, self.snapshot())
+        self.command("apply", "links", delivery(), *flags(reviewed))
+        self.command("verify", "links", delivery(), *flags(reviewed))
+        self.assertEqual(
+            self.db.execute(
+                "SELECT campus,subject,catalog,title,locator FROM title"
+            ).fetchall(),
+            [("MNS", "TEST", "0100.02H", "Example", "page=4&column=1")],
+        )
+        self.command(
+            "apply",
+            "changed-title",
+            delivery(),
+            *flags(reviewed | {"title": "Changed"}),
+            fail="title conflict",
+        )
+        self.command("rollback", "links")
+        self.assertEqual(before["title"], self.snapshot()["title"])
+        self.command("verify", "base", delivery())
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--inside"]:
+        unittest.main(argv=[sys.argv[0]], verbosity=2)
+    elif len(sys.argv) == 1:
+        sys.exit(launch(__file__))
+    else:
+        raise SystemExit("Run without parameters")

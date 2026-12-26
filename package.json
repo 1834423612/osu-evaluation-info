@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:db": "node scripts/dev-db/prepare.mjs",
+    "history": "node scripts/history/cli.mjs",
     "dev:db:reset": "node scripts/dev-db/prepare.mjs --reset",
     "build": "next build --webpack",
     "start": "next start",
