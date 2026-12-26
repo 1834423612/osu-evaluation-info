@@ -25,6 +25,7 @@ def options():
         choices=[
             "validate",
             "inspect",
+            "compare-bulletins",
             "migrate",
             "dry-run",
             "apply",
@@ -34,6 +35,7 @@ def options():
         ],
     )
     p.add_argument("--output", type=Path)
+    p.add_argument("--editions", type=Path)
     p.add_argument("--input", type=Path)
     p.add_argument("--sha256")
     p.add_argument("--titles", type=Path)
@@ -44,6 +46,10 @@ def options():
     p.add_argument("--target")
     p.add_argument("--approve-prior", action="store_true")
     args = p.parse_args()
+    if args.action == "compare-bulletins" and not (
+        args.editions and args.output and args.input
+    ):
+        p.error("compare-bulletins requires --editions, --output and --input")
     if args.action == "backup" and not args.output:
         p.error("backup requires --output")
     if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", args.batch):
@@ -85,8 +91,11 @@ def connect(args, schema):
         # themselves are materialized in one statement with one MVCC snapshot.
         db.execute(
             "SET TRANSACTION ISOLATION LEVEL READ COMMITTED"
-            + (" READ ONLY" if args.action in ("inspect", "backup") else "")
+            if args.action != "compare-bulletins"
+            else "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
         )
+        if args.action in ("inspect", "backup"):
+            db.execute("SET TRANSACTION READ ONLY")
         db.execute(
             "SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='100s'; SET LOCAL idle_in_transaction_session_timeout='90s'; SET LOCAL search_path=pg_catalog,pg_temp"
         )
@@ -136,38 +145,53 @@ def connect(args, schema):
         raise
 
 
+def reviewed_records(args):
+    # One pass through the reviewed bytes. COPY is rolled back on any mismatch.
+    digest = hashlib.sha256()
+    total = 0
+    with args.titles.open("rb") as stream:
+        while line := stream.readline(262145):
+            total += len(line)
+            if len(line) > 262144 or total > 128 * 1024 * 1024:
+                raise ValueError("title artifact limit")
+            digest.update(line)
+            yield json.loads(line)
+    if digest.hexdigest() != args.titles_sha256:
+        raise ValueError("unreviewed title artifact")
+
+
 def titles(db, schema, args, root):
+    if not args.titles:
+        return 0
+
     from bulletin_proof import TitleProof
     from psycopg.types.json import Jsonb
 
-    if not args.titles:
-        return 0
-    if args.titles.stat().st_size > 16777216:
+    if not re.fullmatch("[a-f0-9]{64}", args.titles_sha256 or ""):
         raise ValueError("unreviewed title artifact")
-    data = args.titles.read_bytes()
-    if len(data) > 16777216 or hashlib.sha256(data).hexdigest() != args.titles_sha256:
-        raise ValueError("unreviewed title artifact")
-    proof = TitleProof(root)
+    proof = TitleProof(root, args.editions)
     db.execute(
         """CREATE TEMP TABLE additions(campus text,subject text,catalog text,strm int,
       title text,url text,digest text,locator text,anchors jsonb,companion jsonb,
       PRIMARY KEY(campus,subject,catalog,strm)) ON COMMIT DROP"""
     )
     with db.cursor().copy("COPY additions FROM STDIN") as dest:
-        for line in data.splitlines():
-            r = json.loads(line)
+        for r in reviewed_records(args):
             if r["status"] != "enrich":
                 continue
+            gap = r["reason"] == "bulletin_gap"
             if (
-                r["reason"] != "verified_title"
-                or not r.get("schedule")
+                (not gap and (r["reason"] != "verified_title" or not r.get("schedule")))
                 or not proof.matches(r)
                 or not (
                     re.fullmatch(
                         r"https://registrar\.osu\.edu/media/[\w-]+/[\w.-]+\.pdf",
                         r["sourceUrl"],
                     )
-                    or (r["campus"] == "LMA" and re.fullmatch(KB_URL, r["sourceUrl"]))
+                    or (
+                        (gap or r["campus"] == "LMA")
+                        and re.fullmatch(KB_URL, r["sourceUrl"])
+                    )
                 )
                 or not re.fullmatch("[a-f0-9]{64}", r["sha256"])
                 or not 0 < len(r["title"]) <= 300
@@ -175,7 +199,7 @@ def titles(db, schema, args, root):
             ):
                 raise ValueError("invalid title provenance")
             companion = None
-            if r.get("secondSourceUrl") or r["campus"] == "LMA":
+            if not gap and (r.get("secondSourceUrl") or r["campus"] == "LMA"):
                 if (
                     r["campus"] != "LMA"
                     or not re.fullmatch(KB_URL, r["secondSourceUrl"])
@@ -201,27 +225,40 @@ def titles(db, schema, args, root):
                     r["sourceUrl"],
                     r["sha256"],
                     r["locator"],
-                    Jsonb(r["schedule"]),
+                    None if gap else Jsonb(r["schedule"]),
                     companion,
                 )
             )
     invalid, added = db.execute(
-        f"""WITH verified AS (
+        f"""WITH published AS MATERIALIZED (
+        SELECT DISTINCT c.campus_code campus,c.subject,c.catalog_number catalog,c.term_code::int strm
+        FROM osu_catalog.course_snapshots c JOIN {schema}.catalog_heads h
+        ON (h.term_code,h.run_id)=(c.term_code,c.last_seen_run)
+        WHERE EXISTS (SELECT 1 FROM additions WHERE anchors IS NULL)
+        ), verified AS (
         SELECT s.campus,s.subject,s.catalog,s.strm,
-          jsonb_agg(jsonb_build_object('url',d.url,'sha256',d.sha256,'row',s.locator)) anchors,
+          jsonb_agg(jsonb_build_object('url',d.url,'sha256',d.sha256,'row',s.locator))
+            FILTER(WHERE d.doc IS NOT NULL) anchors,
+          bool_or(s.grade_doc IS NOT NULL) graded,
           bool_or(l.decision='identity_conflict' OR coalesce(old.disputed,false)) disputed
-        FROM incoming_section s JOIN incoming_source d ON s.schedule_doc=d.doc
+        FROM incoming_section s LEFT JOIN incoming_source d ON s.schedule_doc=d.doc
         JOIN links l ON (s.strm,s.class_number)=(l.strm,l.class_number)
         LEFT JOIN {schema}.section old ON (s.strm,s.class_number)=(old.strm,old.class_number)
         GROUP BY 1,2,3,4)
-        SELECT count(*) FILTER(WHERE v.anchors IS NULL OR
-        NOT (a.anchors @> v.anchors AND v.anchors @> a.anchors)
-        OR jsonb_array_length(v.anchors)<>jsonb_array_length(a.anchors)
+        SELECT count(*) FILTER(WHERE
+        CASE WHEN a.anchors IS NULL THEN
+          v.anchors IS NOT NULL OR NOT (coalesce(v.graded,false) OR e.doc IS NOT NULL)
+          OR (p.title IS NULL AND live.strm IS NOT NULL)
+        ELSE v.anchors IS NULL OR NOT (a.anchors @> v.anchors AND v.anchors @> a.anchors)
+          OR jsonb_array_length(v.anchors)<>jsonb_array_length(a.anchors)
+        END
         OR (p.title IS NULL AND v.disputed)
         OR (p.title IS NOT NULL AND (p.title,p.url,p.digest,p.locator,p.companion)
         IS DISTINCT FROM (a.title,a.url,a.digest,a.locator,a.companion))),
         count(*) FILTER (WHERE p.title IS NULL) FROM additions a
         LEFT JOIN verified v USING(campus,subject,catalog,strm)
+        LEFT JOIN incoming_enrollment e USING(campus,subject,catalog,strm)
+        LEFT JOIN published live USING(campus,subject,catalog,strm)
         LEFT JOIN {schema}.title p USING(campus,subject,catalog,strm)"""
     ).fetchone()
     if invalid:
@@ -284,6 +321,14 @@ def execute(db, args, schema, root, manifest):
     from psycopg.types.json import Jsonb
 
     if args.action == "inspect":
+        return
+    if args.action == "compare-bulletins":
+        from bulletin_audit import inventory, compare as compare_bulletins
+
+        args.output.mkdir(mode=0o700)
+        inventory(db, schema, args.output)
+        db.rollback()
+        compare_bulletins(root, args.editions, args.output)
         return
     if args.action == "backup":
         backup(schema, args.output)

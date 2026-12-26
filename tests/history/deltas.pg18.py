@@ -169,14 +169,15 @@ def write_delivery(directory, rows):
         [2024, 8, "e" * 64, "https://registrar.osu.edu/media/synthetic/sample.pdf"]
     ]
     data["bulletin/bulletin_index"] = [
-        [2024, 4, 1, "Example", "0100.02H", "f" * 64],
-        [2024, 4, 1, "Example", "1100", "f" * 64],
+        [2024, 4, 1, "Example", "0100.02H", "f" * 64, "U"],
+        [2024, 4, 1, "Example", "1100", "f" * 64, "U"],
+        [2024, 6, 2, "Test", "0100.02H", sha256(b"Example\nBody").hexdigest(), "U"],
     ]
     for name, fields in (
         HEADERS
         | {
             "bulletin/bulletin_sources": "academic_start pdf_pages source_sha256 source_url",
-            "bulletin/bulletin_index": "academic_start pdf_page pdf_column subject_heading catalog evidence_hash",
+            "bulletin/bulletin_index": "academic_start pdf_page pdf_column subject_heading catalog evidence_hash level_raw",
         }
     ).items():
         path = directory / (name + ".csv")
@@ -643,6 +644,76 @@ class Deltas(unittest.TestCase):
                 self.command("rollback", "upgrade")
                 self.assertEqual(state()[:2], (None, initially_disputed))
                 self.command("rollback", "v1-regional")
+
+    def test_08_title_gap_requires_a_real_uncontested_observation(self):
+        before = self.snapshot()
+        artifact = self.work.parent / "gap.jsonl"
+        record = dict(
+            status="enrich",
+            reason="bulletin_gap",
+            title="Example",
+            sourceUrl="https://registrar.osu.edu/media/synthetic/sample.pdf",
+            sha256="e" * 64,
+            edition="2024",
+            kind="annual",
+            locator="page=6&column=2",
+            evidenceHash=sha256(b"Example\nBody").hexdigest(),
+            level="U",
+            campus="COL",
+            catalog="0100.02H",
+            strm="1248",
+            subject="TEST",
+            heading="Test",
+            body="Body",
+        )
+
+        def flags(changes):
+            artifact.write_text(json.dumps(record | changes) + "\n")
+            return [
+                "--titles",
+                str(artifact),
+                "--titles-sha256",
+                sha256(artifact.read_bytes()).hexdigest(),
+            ]
+
+        for change in (
+            {"title": "Changed"},
+            {"campus": "NWK"},
+            {"campus": "MNS"},
+            {"catalog": "0100.02"},
+            {"level": "G"},
+            {"heading": "Other"},
+            {"edition": "2025"},
+            {"strm": "1254"},
+        ):
+            self.command(
+                "apply",
+                "gap",
+                delivery(),
+                *flags(change),
+                fail="title provenance|missing schedule",
+            )
+        self.command(
+            "apply",
+            "gap",
+            delivery(),
+            *flags({})[:-1],
+            "0" * 64,
+            fail="unreviewed title artifact",
+        )
+        self.assertEqual(before, self.snapshot())
+        self.command("apply", "gap", delivery(), *flags({}))
+        self.assertEqual(
+            self.db.execute("SELECT campus,title FROM title").fetchall(),
+            [("COL", "Example")],
+        )
+        self.command("verify", "gap", delivery(), *flags({}))
+        replay = self.snapshot()
+        self.command("apply", "gap", delivery(), *flags({}))
+        self.assertEqual(replay, self.snapshot())
+        self.command("rollback", "gap")
+        self.assertEqual(before["title"], self.snapshot()["title"])
+        self.assertEqual(before["section"], self.snapshot()["section"])
 
 
 if __name__ == "__main__":
