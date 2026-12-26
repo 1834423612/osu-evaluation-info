@@ -1,4 +1,5 @@
 import type { PdfLine } from "./parser.ts";
+import { structuredProgramCode } from "./pdf-rows.ts";
 import { academicTitle } from "./academic-text.ts";
 import { gradeOutcome, normalizeReportedGrade } from "./final-grades.ts";
 
@@ -272,7 +273,8 @@ export function compactRows(lines: PdfLine[]): PdfLine[] | null {
     const page = section.page;
     const unmatched = /^Unmatched courses$/i.test(title);
     const major =
-      /\b[A-Z][A-Z0-9]+-(?:BS|BA|PRE|CT|MN)(?: \((?:not )?declared\))?$/.test(
+      !!structuredProgramCode(title) ||
+      /\b[A-Z][A-Z0-9]+-(?:BS|BA|CT|MN)(?: \((?:not )?declared\))?$/.test(
         title,
       );
     if (

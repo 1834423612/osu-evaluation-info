@@ -5,6 +5,7 @@ import {
   isAuditSupplement,
 } from "./audit-groups.ts";
 import type { Plan } from "./model.ts";
+import { programStage } from "./program-stage.ts";
 type Program = Plan["programs"][number];
 export function programKey(plan: Plan, program: Program, byMode = true) {
   if (program.reference) {
@@ -187,11 +188,27 @@ export function progressProgram(
     rows.find((p) => docs.get(p.documentId) === "planned") ??
     rows.find((p) => docs.get(p.documentId) === "official") ??
     rows[0];
-  return (
-    choices.find((p) => p.reference && p.studyGoal) ??
-    preferred(choices.filter((p) => programRole(plan, p) === "declared")) ??
-    preferred(choices)
-  );
+  const saved = choices.find((p) => p.reference && p.studyGoal);
+  const declared = choices.filter((p) => programRole(plan, p) === "declared");
+  // A current pre-major remains a real audit. The working target can be a
+  // separate what-if degree, without moving rules or asserting admission.
+  if (choices.some((p) => programStage(p) !== "other")) {
+    // BDP also prints truncated Information Systems and CIS headings.
+    const degree = (p: Program) =>
+      programStage(p) === "other" &&
+      /^(?:IS|CIS|[A-Z0-9&]+-B[A-Z]{1,8})$/.test(p.code ?? "");
+    const goal = choices.find((p) => p.reference && p.studyGoal && degree(p));
+    const major = preferred(declared.filter(degree));
+    if (goal || major) return goal ?? major;
+    const targets = choices.filter(
+      (p) =>
+        docs.get(p.documentId) === "planned" &&
+        degree(p) &&
+        programRole(plan, p) === "intended",
+    );
+    if (targets.length === 1) return targets[0];
+  }
+  return saved ?? preferred(declared) ?? preferred(choices);
 }
 function headingCodes(rule: Requirement): Requirement["alternatives"] {
   const match =

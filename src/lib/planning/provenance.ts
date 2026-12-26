@@ -1,5 +1,6 @@
 import { reportCourses } from "./report-grades.ts";
 import { auditRequirement } from "./programs.ts";
+import { structuredProgramCode } from "./pdf-rows.ts";
 import { academicTitle } from "./academic-text.ts";
 import type { Plan, PlanCourse } from "./model.ts";
 import type { PdfLine } from "./parser.ts";
@@ -88,7 +89,10 @@ export function addProvenance(
     lines
       .flatMap((l) => l.cells ?? [])
       .filter(
-        (c) => /[A-Z0-9]+-(?:BA|BS|PRE|MN|CT|M2)\b/.test(c.text) && c.font,
+        (c) =>
+          c.font &&
+          (/[A-Z0-9]+-(?:BA|BS|MN|CT|M2)\b/.test(c.text) ||
+            structuredProgramCode(c.text)),
       )
       .map((c) => c.font),
   );
@@ -153,9 +157,10 @@ export function addProvenance(
       continue;
     }
     const academicCode = line.match(
-      /\b([A-Z][A-Z0-9]{1,24}-(?:BA|BS|PRE|MN|CT|M2))\s*(?:\((?:not )?declared\)|Only available in Planned View)?$/,
+      /^(?![A-Z][A-Z&]{1,11}\s+\d{4})(?:[^:]{1,200} - )?([A-Z][A-Z0-9]{1,24}-(?:BA|BS|MN|CT|M2))\s*(?:\((?:not )?declared\)|Only available in Planned View)?$/,
     )?.[1];
     const knownCode =
+      structuredProgramCode(line) ??
       academicCode ??
       (/^Computer (?:and|&) Information Science\s*-\s*(?:BA|BS)\s*-?$/i.test(
         line,

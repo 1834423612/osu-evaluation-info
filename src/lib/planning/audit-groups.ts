@@ -25,7 +25,9 @@ export function isAuditSupplement(program: Program) {
   );
 }
 
-function directRole(plan: Plan, p: Program): ProgramRole {
+/** Evidence from this row and its own document only. Admission checks must
+ * not inherit an assertion from another report through programRole(). */
+export function directRole(plan: Plan, p: Program): ProgramRole {
   if (p.reference) return "reference";
   if (isAuditSupplement(p)) return "supplement";
   if (plan.documents.find((d) => d.id === p.documentId)?.source === "manual")

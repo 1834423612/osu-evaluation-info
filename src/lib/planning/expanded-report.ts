@@ -1,8 +1,9 @@
 import type { PdfLine } from "./parser.ts";
+import { joinsProgram, structuredProgramCode } from "./pdf-rows.ts";
 import { reportCourses } from "./report-grades.ts";
 
 const program =
-  /\b[A-Z][A-Z0-9]{1,24}-(?:BA|BS|PRE|MN|CT|M2)\b|^(?:(?:New |Legacy )?General Education Requirements|General World Language Requirement|Civic Literacy - State|General Graduation Requirements|Additional GE|Non-ASC|Courses Listed)\b/;
+  /\b[A-Z][A-Z0-9]{1,24}-(?:BA|BS|MN|CT|M2)\b|^(?:(?:New |Legacy )?General Education Requirements|General World Language Requirement|Civic Literacy - State|General Graduation Requirements|Additional GE|Non-ASC|Courses Listed)\b/;
 const state =
   /\b(?:TAKEN IN|CURRENTLY TAKING IN|TRANSFERRED|PLANNED FOR)\s+(?:AUTUMN|SPRING|SUMMER)\b/i;
 const item =
@@ -48,15 +49,29 @@ function condition(text: string): PdfLine["conditions"] {
 
 /** Expanded is a tree, not an enrollment table. Keep only affirmative choices
  * from rule blocks. Never turn exclusions or double-count lists into options. */
-export function expandedRows(lines: PdfLine[]): PdfLine[] {
-  const first = lines.findIndex((l) =>
-    l.cells?.some((c) => c.font && program.test(c.text.trim())),
-  );
-  if (first < 0 || !lines.some((l) => /\bCourses Progress\b/i.test(l.text)))
-    return lines;
-  const font = lines[first].cells!.find(
-    (c) => c.font && program.test(c.text.trim()),
-  )!.font;
+export function expandedRows(source: PdfLine[]): PdfLine[] {
+  // Recover the entire heading before choosing the bold font and dropping
+  // the report header, including when the code wraps onto its own line.
+  if (!source.some((l) => /\bCourses Progress\b/i.test(l.text))) return source;
+  const lines: PdfLine[] = [];
+  for (const row of source) {
+    const previous = lines.at(-1);
+    if (previous && joinsProgram(previous, row))
+      lines[lines.length - 1] = {
+        ...previous,
+        text: previous.text + " " + row.text,
+        cells: [...(previous.cells ?? []), ...(row.cells ?? [])],
+      };
+    else lines.push(row);
+  }
+  const heading = (line: PdfLine) =>
+    line.cells?.find((c) => c.font && program.test(c.text.trim())) ??
+    (structuredProgramCode(line.text)
+      ? line.cells?.find((c) => c.font && /[A-Za-z]/.test(c.text))
+      : undefined);
+  const first = lines.findIndex((line) => !!heading(line));
+  if (first < 0) return source;
+  const font = heading(lines[first])!.font;
   const out: PdfLine[] = [];
   let unmatched = false,
     choices = false;
@@ -83,7 +98,7 @@ export function expandedRows(lines: PdfLine[]): PdfLine[] {
     }
     if (!unmatched && title && !/^Placeholder:/i.test(title)) {
       choices = false;
-      if (program.test(title)) {
+      if (program.test(title) || structuredProgramCode(title)) {
         const notice = text.match(
           /Only available in Planned View|\((?:not )?declared\)/i,
         )?.[0];
