@@ -17,6 +17,7 @@ import type {
 } from "@/lib/lists/pathway-schedule";
 import { HostGuide } from "./pathway-evidence";
 import { PathwayPanel } from "./pathway-panel";
+import { CourseGradeSummary } from "@/components/catalog/course-grade-summary";
 
 type Props = {
   annotation?: import("@/lib/lists/model").StudyCourse;
@@ -69,6 +70,16 @@ function CourseRecord({ period, item, locale, data }: Props) {
               "仅有目录记录，需复核本科班次。",
             )}
           </p>
+        )}
+        {!item.transfer && (
+          <div className="mb-2 empty:hidden">
+            <CourseGradeSummary
+              campus={item.evidenceCampus || data.meta.campus}
+              code={code}
+              term={period}
+              locale={locale}
+            />
+          </div>
         )}
         <Button asChild variant="outline" className="min-h-11">
           <Link

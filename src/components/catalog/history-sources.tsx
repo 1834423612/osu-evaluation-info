@@ -1,4 +1,5 @@
 import { requestScope } from "@/content/methodology/releases";
+import { Iconify } from "@/components/ui/icons";
 import type {
   HistorySource,
   HistoryObservation,
@@ -14,7 +15,7 @@ export function observationLabel(
   return {
     grade_and_enrolled: t("Grades and enrollment", "成绩与注册"),
     grade_observed: t("Released grades", "公开成绩"),
-    enrolled: t("Positive enrollment", "正注册"),
+    enrolled: t("Students enrolled", "有学生注册"),
     schedule_only: t("Schedule only", "仅排课"),
     listed_zero: t("Listed with zero enrollment", "排课且零注册"),
     cancelled: t("Cancelled", "已取消"),
@@ -27,6 +28,16 @@ export function observationLabel(
 export function termKey(term: string) {
   const season = term[3] === "8" ? "AU" : term[3] === "4" ? "SU" : "SP";
   return season + "20" + term.slice(1, 3);
+}
+
+export function NewTabIcon() {
+  return (
+    <Iconify
+      iconify="lucide:external-link"
+      className="ml-1 inline-block shrink-0 align-[-0.12em]"
+      size={13}
+    />
+  );
 }
 
 export function HistorySources({
@@ -63,7 +74,7 @@ export function HistorySources({
         </span>
       );
     function caption(href: string, index: number) {
-      if (kind === "grade") return requestScope(href, locale);
+      if (kind === "grade") return label + " · " + requestScope(href, locale);
       if (kind === "bulletin") {
         const name = href.startsWith("https://kb.osu.edu/")
           ? "OSU Knowledge Bank"
@@ -74,7 +85,7 @@ export function HistorySources({
     }
     return (
       <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
-        {kind === "grade" || (kind !== "bulletin" && urls.length > 1) ? (
+        {kind !== "grade" && kind !== "bulletin" && urls.length > 1 ? (
           <span>{label}</span>
         ) : null}
         {urls.map((href, index) => (
@@ -89,11 +100,12 @@ export function HistorySources({
                 ? caption(href, index) + " · " + (index + 1)
                 : caption(href, index)
             }
-            className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-1 font-medium text-current underline decoration-current/40 underline-offset-4 hover:bg-muted hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
+            className="min-h-7 min-w-0 rounded-sm font-medium text-current underline decoration-current/40 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
           >
             {kind === "grade" || kind === "bulletin" || urls.length === 1
               ? caption(href, index)
               : index + 1}
+            <NewTabIcon />
           </a>
         ))}
       </span>
@@ -103,73 +115,78 @@ export function HistorySources({
   return (
     <span
       data-history-sources=""
-      className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta leading-snug wrap-anywhere text-muted-foreground [&_a]:min-h-7 [&_a]:content-center [&_a]:text-current! [&_a]:underline! [&_a]:underline-offset-4 [&_button]:text-current!"
+      className="flex max-w-full min-w-0 flex-wrap items-start gap-2 text-meta leading-relaxed wrap-anywhere text-muted-foreground [&_a]:min-h-7 [&_a]:content-center [&_a]:text-current! [&_a]:underline! [&_a]:underline-offset-4 [&_button]:min-h-7 [&_button]:text-current!"
     >
-      {has("grade") && (
-        <>
-          <span>The Ohio State University ·</span>
-          {links("grade", "Grades LLC")}
-        </>
-      )}
-      {has("eari") && (
-        <>
-          <a
-            href="https://eari.osu.edu/course_enrollment.aspx"
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-sm text-current underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            OSU EARI
-          </a>
-          {links("eari", t("Enrollment report", "注册报表"))}
-        </>
-      )}
-      {has("schedule") &&
-        links("schedule", t("OSU campus schedule", "OSU 分校课表"))}
-      {has("bulletin") &&
-        links("bulletin", t("Course Offerings Bulletin", "年度课程目录"))}
-      {has("catalog") &&
-        (onCatalog ? (
-          <button
-            type="button"
-            onClick={onCatalog}
-            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {t("Catalog sections", "目录班次")}
-          </button>
-        ) : catalogHref ? (
-          <a
-            href={catalogHref}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {t("OSU Catalog", "OSU 课程目录")}
-          </a>
-        ) : (
-          <span>{t("OSU Catalog", "OSU 课程目录")}</span>
-        ))}
-      {has("evaluation") &&
-        (onEvaluations ? (
-          <button
-            type="button"
-            onClick={onEvaluations}
-            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {t("Teaching evaluations", "教学评价")}
-          </button>
-        ) : evaluationsHref ? (
-          <a
-            href={evaluationsHref}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {t("OSU evaluation data", "OSU 教学评价数据")}
-          </a>
-        ) : (
-          <span>{t("OSU evaluations", "OSU 教学评价")}</span>
-        ))}
+      <span className="inline-flex min-h-7 items-center gap-1.5">
+        <Iconify iconify="lucide:info" size={15} />
+        {t("Sources", "来源")}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+        {has("grade") &&
+          links("grade", "The Ohio State University, via Grades LLC")}
+        {has("eari") && (
+          <>
+            <a
+              href="https://eari.osu.edu/course_enrollment.aspx"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-sm text-current underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              OSU EARI
+              <NewTabIcon />
+            </a>
+            {links("eari", t("Enrollment report", "注册报表"))}
+          </>
+        )}
+        {has("schedule") &&
+          links("schedule", t("OSU campus schedule", "OSU 分校课表"))}
+        {has("bulletin") &&
+          links("bulletin", t("Course Offerings Bulletin", "年度课程目录"))}
+        {has("catalog") &&
+          (onCatalog ? (
+            <button
+              type="button"
+              onClick={onCatalog}
+              className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {t("Catalog sections", "目录班次")}
+            </button>
+          ) : catalogHref ? (
+            <a
+              href={catalogHref}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {t("OSU Catalog", "OSU 课程目录")}
+              <NewTabIcon />
+            </a>
+          ) : (
+            <span>{t("OSU Catalog", "OSU 课程目录")}</span>
+          ))}
+        {has("evaluation") &&
+          (onEvaluations ? (
+            <button
+              type="button"
+              onClick={onEvaluations}
+              className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {t("Teaching evaluations", "教学评价")}
+            </button>
+          ) : evaluationsHref ? (
+            <a
+              href={evaluationsHref}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {t("OSU evaluation data", "OSU 教学评价数据")}
+              <NewTabIcon />
+            </a>
+          ) : (
+            <span>{t("OSU evaluations", "OSU 教学评价")}</span>
+          ))}
+      </span>
     </span>
   );
 }

@@ -14,7 +14,14 @@ import {
   type DetailTab,
 } from "./course-detail-workspace";
 import { HistoryPreview } from "./history-preview";
+import { CatalogGradeSummary } from "./course-grade-summary";
 import { recordHistory } from "@/lib/history/store";
+import { clearDetailParams } from "@/lib/preferences/detail-route";
+import { browserStorage } from "@/lib/preferences/browser-storage";
+import {
+  preferredCourseView,
+  saveCourseView,
+} from "@/lib/preferences/course-views";
 import { useSearchParams } from "next/navigation";
 import { Iconify } from "@/components/ui/icons";
 import { useCourseDetails } from "@/hooks/use-course-details";
@@ -172,7 +179,7 @@ export function CourseCard({
     const params = new URLSearchParams({
       q: course.subject + " " + course.catalogNumber,
       course: course.id,
-      detailTab: "sections",
+      detailTab: requestedTab,
       term: course.termCode ?? "",
       campus: (course.campusCode ?? "").toLowerCase(),
     });
@@ -186,6 +193,7 @@ export function CourseCard({
     });
   }, [
     isSelected,
+    requestedTab,
     course.id,
     course.subject,
     course.catalogNumber,
@@ -226,6 +234,10 @@ export function CourseCard({
       window.history.pushState(nextState, "", url);
     else window.history.replaceState(nextState, "", url);
   }
+  function openDetails() {
+    const lastTab = preferredCourseView("detailTab", null, browserStorage);
+    return openTab(lastTab ?? "sections", true);
+  }
   async function openTab(
     next: DetailTab,
     keepOpen = false,
@@ -249,12 +261,21 @@ export function CourseCard({
       return;
     }
     if (tab && nextTab !== tab && !(await confirmDiscard())) return;
+    // A specific class link must still land on Sections, without replacing
+    // the view used when the user opens a card by its title.
+    if (!selectedClass) saveCourseView("detailTab", nextTab, browserStorage);
+    if (source) saveCourseView("ratingSource", source, browserStorage);
     const params = new URLSearchParams(window.location.search);
     const needsHistoryEntry =
       params.get("course") !== course.id ||
       params.get("detailTab") !== nextTab ||
       (source !== undefined &&
         (params.get("ratingSource") ?? "official") !== source);
+    if (
+      params.get("course") !== course.id ||
+      params.get("detailTab") !== nextTab
+    )
+      clearDetailParams(params);
     if (params.get("course") !== course.id) {
       params.delete("ratingSource");
       params.delete("focusSection");
@@ -265,7 +286,13 @@ export function CourseCard({
     if (selectedClass && /^[A-Za-z0-9_-]{1,24}$/.test(selectedClass))
       params.set("focusSection", selectedClass);
     if (nextTab !== "ratings") params.delete("ratingSource");
-    else if (source) params.set("ratingSource", source);
+    else
+      params.set(
+        "ratingSource",
+        source ??
+          preferredCourseView("ratingSource", null, browserStorage) ??
+          "official",
+      );
     if (needsHistoryEntry) updateDetailLocation(params);
     if (error) void loadDetail();
   }
@@ -282,6 +309,7 @@ export function CourseCard({
     const params = new URLSearchParams(window.location.search);
     params.delete("course");
     params.delete("detailTab");
+    clearDetailParams(params);
     params.delete("ratingSource");
     params.delete("ratingInstructor");
     params.delete("focusSection");
@@ -295,6 +323,7 @@ export function CourseCard({
   }
   function setRatingSource(value: string) {
     if (value !== "official" && value !== "rmp") return;
+    saveCourseView("ratingSource", value, browserStorage);
     const params = new URLSearchParams(window.location.search);
     if (
       params.get("course") === course.id &&
@@ -302,6 +331,7 @@ export function CourseCard({
       params.get("ratingSource") === value
     )
       return;
+    if (params.get("detailTab") !== "ratings") clearDetailParams(params);
     params.set("course", course.id);
     params.set("detailTab", "ratings");
     params.set("ratingSource", value);
@@ -353,13 +383,13 @@ export function CourseCard({
           event.currentTarget.contains(selection.anchorNode)
         )
           return;
-        void openTab("sections", true);
+        void openDetails();
       }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          void openTab("sections", true);
+          void openDetails();
         }
       }}
       aria-label={`${course.subject} ${course.catalogNumber}: ${current.title}`}
@@ -405,7 +435,7 @@ export function CourseCard({
                 data-analytics-action="course_open"
                 data-analytics-label="course"
                 data-analytics-value={`${course.subject} ${course.catalogNumber}`}
-                onClick={() => void openTab("sections")}
+                onClick={() => void openDetails()}
                 aria-haspopup="dialog"
                 aria-expanded={Boolean(tab)}
                 aria-controls={tab ? detailId : undefined}
@@ -434,6 +464,9 @@ export function CourseCard({
                   )}
                 </span>
               </p>
+            )}
+            {compactSaved && (
+              <CatalogGradeSummary course={course} locale={locale} />
             )}
             {!compactSaved && (
               <>
@@ -494,6 +527,7 @@ export function CourseCard({
                       open={() => void openTab("history", true)}
                     />
                   )}
+                  <CatalogGradeSummary course={course} locale={locale} />
                 </div>
                 <div className="col-span-full mt-2 [&:empty]:hidden">
                   <CourseFees course={current} locale={locale} compact />

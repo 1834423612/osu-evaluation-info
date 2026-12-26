@@ -86,6 +86,96 @@ const content = (el) => DomUtils.textContent(el);
 for (const locale of ["en", "zh"]) {
   test(
     locale +
+      " · the semester map distinguishes releases from current and upcoming terms over winter break",
+    () => {
+      const rows = [
+        { term: "1272", catalogSections: 2, evidence: "catalog" },
+        { term: "1268", catalogSections: 1, evidence: "catalog" },
+        {
+          term: "1264",
+          gradeSections: 1,
+          marks: { B: 1 },
+          evidence: "grade_observed",
+        },
+        { term: "1262", evidence: "enrolled" },
+        { term: "1258", evidence: "listed_zero" },
+      ];
+      const calendar = (asOf) =>
+        parseDocument(
+          renderToStaticMarkup(
+            createElement(HistoryCalendar, {
+              asOf: new Date(asOf),
+              rows,
+              locale,
+              season: "all",
+              active: rows[2],
+              year: "",
+              count: rows.length,
+            }),
+          ),
+        );
+      const doc = calendar("2026-12-25T17:00:00Z");
+      const cells = DomUtils.findAll(
+        (el) => !!el.attribs?.["data-history-cell"],
+        doc.children,
+      );
+      const cell = (term) =>
+        cells.find((el) => el.attribs["data-history-cell"] === term).attribs;
+      assert.equal(cell("1272")["data-calendar-kind"], "next");
+      assert.match(cell("1272")["aria-label"], /Next term|下学期/);
+      assert.equal(cell("1268")["data-calendar-kind"], "catalog");
+      assert.match(cell("1268").class, /border-dashed/);
+      assert.equal(cell("1264")["data-calendar-kind"], "grades");
+      assert.match(cell("1264")["aria-label"], /Grade distribution|成绩分布/);
+      assert.equal(cell("1262")["data-calendar-kind"], "observed");
+      assert.match(cell("1262")["aria-label"], /Students enrolled|有学生注册/);
+      assert.match(cell("1258")["aria-label"], /zero enrollment|零注册/);
+      const autumn = DomUtils.findOne(
+        (el) => el.attribs?.["data-history-cell"] === "1268",
+        calendar("2026-12-15T17:00:00Z").children,
+      );
+      assert.equal(autumn.attribs["data-calendar-kind"], "current");
+    },
+  );
+  test(
+    locale +
+      " · grade views precede cited sources and keep non-letter outcomes separate",
+    () => {
+      const doc = render({ locators: ["hidden:row-100"] }, locale);
+      const links = DomUtils.findAll((el) => el.name === "a", doc.children);
+      assert.ok(links.length);
+      for (const link of links) {
+        assert.equal(link.attribs.target, "_blank");
+        assert.equal(link.attribs.rel, "noreferrer");
+        assert.ok(DomUtils.findOne((el) => el.name === "svg", link.children));
+      }
+      assert.match(
+        content(doc),
+        /The Ohio State University, via Grades LLC · SU2026/,
+      );
+      assert.ok(
+        content(doc).indexOf("37.5%") < content(doc).indexOf("Grades LLC"),
+      );
+      assert.doesNotMatch(
+        content(doc),
+        /hidden:row|Source rows|来源行号|各来源覆盖范围|Coverage varies by source|Only columns in this release|仅列出该批次/,
+      );
+      const tabs = DomUtils.findAll(
+        (el) => el.attribs?.role === "tab",
+        doc.children,
+      );
+      assert.deepEqual(
+        tabs.map((el) => el.attribs["data-tab-value"]),
+        ["list", "bars"],
+      );
+      assert.equal(tabs[0].attribs["aria-selected"], "true");
+      assert.doesNotMatch(content(mark(doc, "W")), /%/);
+      assert.match(content(mark(doc, "W")), /withdraw|退课/i);
+      assert.doesNotMatch(content(doc), /正注册/);
+    },
+  );
+  test(
+    locale +
       " · two Knowledge Bank editions have distinct visible labels without assuming a campus",
     () => {
       const urls = ["12345678", "87654321"].map(
@@ -166,6 +256,7 @@ for (const locale of ["en", "zh"]) {
             evidence: {
               season: "AU",
               latest: "1268",
+              windowEnd: 2026,
               years: [2024, 2026],
               strongYears: [2024],
               scheduleYears: [2026],
@@ -188,10 +279,12 @@ for (const locale of ["en", "zh"]) {
         (el) => el.name === "li",
         axis.children,
       ).map(content);
-      assert.equal(nodes.length, 3);
-      assert.match(nodes[0], /2024.*(positive enrollment|正注册)/);
-      assert.match(nodes[1], /2025.*(No supporting record|无补充记录)/);
-      assert.match(nodes[2], /2026.*(Schedule only|仅排课)/);
+      assert.equal(nodes.length, 5);
+      assert.match(nodes[0], /2022.*(No additional record|无补充记录)/);
+      assert.match(nodes[1], /2023.*(No additional record|无补充记录)/);
+      assert.match(nodes[2], /2024.*(students enrolled|有学生注册)/);
+      assert.match(nodes[3], /2025.*(No additional record|无补充记录)/);
+      assert.match(nodes[4], /2026.*(Schedule only|仅排课)/);
       assert.match(content(doc), /TEST 1000/);
       assert.match(content(doc), /The Ohio State University/);
       assert.match(content(doc), /Grades LLC/);

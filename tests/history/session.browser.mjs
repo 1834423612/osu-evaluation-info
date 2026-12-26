@@ -108,10 +108,19 @@ export async function runHistoryScreens(name, run) {
           assert.deepEqual(errors, []);
           console.log("PASS", suffix);
         } catch (e) {
-          await page.screenshot({
-            path: join(dir, suffix + "-error.png"),
-            animations: "disabled",
-          });
+          await page
+            .screenshot({
+              path: join(dir, suffix + "-error.png"),
+              animations: "disabled",
+            })
+            .catch((captureError) => {
+              // Preserve the original failing assertion if Chromium itself stalls.
+              console.error(
+                "Failure screenshot unavailable",
+                suffix,
+                captureError.message,
+              );
+            });
           console.error("FAIL", suffix, errors);
           throw e;
         } finally {

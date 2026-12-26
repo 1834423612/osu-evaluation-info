@@ -1,15 +1,52 @@
 import { Fragment, useId, type KeyboardEvent } from "react";
 import { Iconify } from "@/components/ui/icons";
+import { catalogTermPhase } from "@/lib/catalog/term-context";
+import { cn } from "@/lib/utils";
 import type { HistoryDetail } from "@/lib/history/offerings";
 import { localizedTermCode, text, type Locale } from "@/lib/i18n";
-import { termKey } from "./history-sources";
+import { observationLabel, termKey } from "./history-sources";
 
 const seasons = ["SP", "SU", "AU"] as const;
-const tones = [
-  "bg-[var(--dw-green-soft)] text-[var(--dw-green)]",
-  "bg-[var(--dw-amber-soft)] text-[var(--dw-amber)]",
-  "bg-[var(--dw-blue-soft)] text-[var(--dw-blue)]",
-];
+const tones = {
+  grades:
+    "border-solid border-[var(--dw-green)] bg-[var(--dw-green-soft)] text-[var(--dw-green)]",
+  current:
+    "border-2 border-[var(--dw-amber)] bg-[var(--dw-amber-soft)] text-[var(--dw-amber)]",
+  next: "border-2 border-[var(--dw-blue)] bg-[var(--dw-blue-soft)] text-[var(--dw-blue)]",
+  catalog:
+    "border-dashed border-[var(--dw-blue)] bg-[var(--dw-bg)] text-[var(--dw-blue)]",
+  observed: "border-transparent bg-[var(--dw-surface)] text-[var(--dw-muted)]",
+  inactive:
+    "border-dashed border-[var(--dw-line)] bg-[var(--dw-surface)] text-[var(--dw-muted)]",
+};
+type Kind = keyof typeof tones;
+function termKind(row: HistoryDetail, asOf: Date): Kind {
+  if (row.evidence === "cancelled" || row.evidence === "listed_zero")
+    return "inactive";
+  if (row.gradeSections && row.marks && Object.keys(row.marks).length)
+    return "grades";
+  // A course can disappear from the catalog years ago. Its newest recorded
+  // semester alone does not identify the term in session or the one ahead.
+  const phase = catalogTermPhase(row.term, asOf);
+  if (row.catalogSections && (phase === "current" || phase === "next"))
+    return phase;
+  if (row.evidence === "catalog" && !row.evalSections) return "catalog";
+  return "observed";
+}
+function SymbolMark({ kind, hollow }: { kind: Kind; hollow?: boolean }) {
+  if (kind === "inactive") return <Iconify iconify="lucide:minus" size={14} />;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "size-2.5 rounded-full border-2 border-current",
+        (kind === "current" || kind === "next") &&
+          "ring-2 ring-current/40 ring-offset-1 ring-offset-[var(--dw-bg)]",
+        !hollow && kind !== "catalog" && "bg-current",
+      )}
+    />
+  );
+}
 const yearOf = (row: HistoryDetail) => Number(termKey(row.term).slice(2));
 const pageSize = 5;
 
@@ -48,6 +85,7 @@ function move(event: KeyboardEvent<HTMLDivElement>) {
 
 export function HistoryCalendar({
   rows,
+  asOf = new Date(),
   active,
   year,
   season,
@@ -57,6 +95,7 @@ export function HistoryCalendar({
   count,
 }: {
   rows: HistoryDetail[];
+  asOf?: Date;
   active?: HistoryDetail;
   year: string;
   season: string;
@@ -78,6 +117,22 @@ export function HistoryCalendar({
   const newer = rows.findLast((r) => pageOf(r) < page);
   const older = rows.find((r) => pageOf(r) > page);
   const first = rows.find((r) => pageOf(r) === page);
+  const visible = rows.filter((r) => pageOf(r) === page);
+  const cells = new Map(
+    visible.map((entry) => [
+      termKey(entry.term),
+      { entry, kind: termKind(entry, asOf) },
+    ]),
+  );
+  const kinds = new Set([...cells.values()].map(({ kind }) => kind));
+  const legends = {
+    grades: t("Grade distribution", "成绩分布"),
+    current: t("Current term", "本学期"),
+    next: t("Next term", "下学期"),
+    catalog: t("Catalog only", "仅目录"),
+    observed: t("Other records", "其他记录"),
+    inactive: t("Zero or cancelled", "零注册或取消"),
+  };
   const names = [t("Spring", "春季"), t("Summer", "夏季"), t("Autumn", "秋季")];
   function nav(way: "older" | "newer", to?: HistoryDetail) {
     const back = way === "older";
@@ -181,25 +236,31 @@ export function HistoryCalendar({
             </button>
             {years.map((y) => {
               const key = s + y;
-              const entry = rows.find((r) => termKey(r.term) === key);
-              if (!entry)
+              const cell = cells.get(key);
+              if (!cell)
                 return (
                   <span
                     key={key}
                     role="img"
                     data-history-gap=""
                     aria-label={key + " · " + t("No record", "无记录")}
-                    className="grid place-items-center rounded-md bg-[var(--dw-surface)] text-muted-foreground"
+                    className="grid place-items-center rounded-md text-muted-foreground"
                   >
-                    –
+                    <span className="size-1.5 rounded-full bg-[var(--dw-line)]" />
                   </span>
                 );
+              const { entry, kind } = cell;
               const checked = entry === active;
               const filtered = season !== "all" && s !== season;
               const label =
                 localizedTermCode(entry.term, locale) +
                 " · " +
                 key +
+                " · " +
+                legends[kind] +
+                (entry.evidence
+                  ? " · " + observationLabel(entry.evidence, locale)
+                  : "") +
                 (entry.inferred ? t(" · Inferred term", " · 推断学期") : "");
               return (
                 <button
@@ -210,31 +271,29 @@ export function HistoryCalendar({
                   aria-pressed={checked}
                   tabIndex={entry === (active ?? first) ? 0 : -1}
                   data-history-cell={entry.term}
+                  data-calendar-kind={kind}
                   data-calendar-year={y}
                   data-calendar-season={s}
                   className={
-                    "relative grid min-h-9 min-w-0 place-items-center rounded-md transition-colors duration-150 hover:ring-1 hover:ring-[var(--dw-brand)] motion-safe:active:scale-95 " +
+                    "relative grid min-h-9 min-w-0 place-items-center rounded-md border transition-colors duration-150 hover:ring-1 hover:ring-[var(--dw-brand)] motion-safe:active:scale-95 " +
+                    tones[kind] +
                     (checked
-                      ? "bg-[var(--dw-brand)] text-[var(--primary-foreground)]"
-                      : filtered
-                        ? "bg-[var(--dw-surface)] text-muted-foreground"
-                        : tones[index])
+                      ? " ring-2 ring-[var(--dw-brand)] ring-offset-1 ring-offset-[var(--dw-bg)]"
+                      : "") +
+                    (filtered ? " opacity-60 hover:opacity-100" : "")
                   }
                   onClick={() => onTerm(entry)}
                 >
                   {checked ? (
-                    <Iconify
-                      iconify="lucide:check"
-                      strokeWidth={2.5}
-                      size={18}
-                    />
+                    <span className="grid size-5 place-items-center rounded-full bg-[var(--dw-brand)] text-[var(--primary-foreground)]">
+                      <Iconify
+                        iconify="lucide:check"
+                        strokeWidth={2.5}
+                        size={14}
+                      />
+                    </span>
                   ) : (
-                    <span
-                      className={
-                        "size-2.5 rounded-full border-2 border-current " +
-                        (filtered ? "" : "bg-current")
-                      }
-                    />
+                    <SymbolMark kind={kind} hollow={filtered} />
                   )}
                   {entry.inferred && (
                     <span
@@ -250,16 +309,32 @@ export function HistoryCalendar({
           </Fragment>
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2 rounded-full bg-current" />
-          {t("Recorded", "有记录")}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true">–</span>
-          {t("No record", "无记录")}
-        </span>
-        {rows.some((r) => pageOf(r) === page && r.inferred) && (
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta text-muted-foreground">
+        {(Object.keys(legends) as Kind[])
+          .filter((kind) => kinds.has(kind))
+          .map((kind) => (
+            <span key={kind} className="inline-flex items-center gap-1">
+              <span
+                className={
+                  "grid size-5 place-items-center rounded-sm border " +
+                  tones[kind]
+                }
+              >
+                <SymbolMark kind={kind} />
+              </span>
+              {legends[kind]}
+            </span>
+          ))}
+        {visible.length < pageSize * seasons.length && (
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-[var(--dw-line)]"
+            />
+            {t("No record", "无记录")}
+          </span>
+        )}
+        {visible.some((r) => r.inferred) && (
           <span>{t("* Inferred term", "* 推断学期")}</span>
         )}
       </div>

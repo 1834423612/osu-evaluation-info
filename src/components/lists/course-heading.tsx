@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CourseGradeSummary } from "@/components/catalog/course-grade-summary";
 import {
   SeasonMark,
   SubjectMark,
@@ -140,6 +141,14 @@ export function CourseFacts({
           <span className="sr-only">{text(locale, "Section ", "班次 ")}</span>#
           {item.classNumber}
         </span>
+      )}
+      {item.campus && item.term && !item.transfer && (
+        <CourseGradeSummary
+          campus={item.campus}
+          code={item.subject + " " + item.catalogNumber}
+          term={item.term}
+          locale={locale}
+        />
       )}
     </div>
   );

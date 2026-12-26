@@ -76,10 +76,12 @@ import {
   catalogPreferences,
   restoreCatalogPreferences,
 } from "@/lib/catalog/filter-preferences";
+import { clearDetailParams } from "@/lib/preferences/detail-route";
 const PAGE_HISTORY_PARAM = "pageHistory";
 const MAX_SAVED_PAGE_CURSORS = 20;
 function catalogParams(value: string) {
   const params = new URLSearchParams(value);
+  clearDetailParams(params);
   for (const key of [
     "filters",
     "course",
@@ -380,6 +382,7 @@ export function CourseExplorer() {
       const params = new URLSearchParams(query);
       params.delete("cursor");
       params.delete(PAGE_HISTORY_PARAM);
+      clearDetailParams(params);
       params.delete("course");
       params.delete("detailTab");
       params.delete("ratingSource");
@@ -453,6 +456,7 @@ export function CourseExplorer() {
           renderedQuery.current = catalogParams(nextQuery);
           if (nextQuery !== query) {
             const fetchParams = new URLSearchParams(nextQuery);
+            clearDetailParams(fetchParams);
             fetchParams.delete("course");
             fetchParams.delete("detailTab");
             fetchParams.delete("ratingSource");

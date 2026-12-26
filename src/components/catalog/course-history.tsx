@@ -6,6 +6,10 @@ import { CampusSelect } from "@/components/ui/campus-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { HistoryCalendar } from "./history-calendar";
+import {
+  useHistorySelection,
+  type HistorySelection,
+} from "./history-selection";
 import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import type { HistoryCampus, HistoryDetail } from "@/lib/history/offerings";
@@ -16,7 +20,7 @@ import {
   historyKey,
   useCourseHistory,
 } from "./history-preview";
-import { observationLabel, termKey } from "./history-sources";
+import { NewTabIcon, observationLabel, termKey } from "./history-sources";
 import { HistoryObservationView } from "./history-observation";
 
 export default function CourseHistory({
@@ -31,8 +35,12 @@ export default function CourseHistory({
   onEvaluations: () => void;
 }) {
   const { campus: initial, code, career } = historyKey(course);
-  const [campus, setCampus] = useState(initial);
-  const [strict, setStrict] = useState(false);
+  const selection = useHistorySelection(
+    course.id,
+    [code, career, initial, course.termCode].join(":"),
+    initial,
+  );
+  const { campus, strict = false } = selection.pick;
   const [attempt, retry] = useState(0);
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
@@ -60,14 +68,16 @@ export default function CourseHistory({
           aria-label={t("History campus", "历史校区")}
           value={campus ?? ""}
           placeholder={!initial ? t("Select campus", "选择校区") : undefined}
-          onValueChange={(value) => setCampus(value as HistoryCampus)}
+          onValueChange={(value) =>
+            selection.changeCampus(value as HistoryCampus)
+          }
         />
       </div>
 
       {campus && (
         <RecordReader
           key={[campus, code, career, strict, attempt].join(":")}
-          {...{ locale, code, campus, career, strict, setStrict }}
+          {...{ locale, code, campus, career, strict, selection }}
           retry={() => retry((v) => v + 1)}
           onCatalog={campus === initial ? onCatalog : undefined}
           onEvaluations={campus === initial ? onEvaluations : undefined}
@@ -84,7 +94,7 @@ function RecordReader({
   career,
   locale,
   strict,
-  setStrict,
+  selection,
   retry,
   onCatalog,
   onEvaluations,
@@ -95,7 +105,7 @@ function RecordReader({
   career?: string;
   locale: Locale;
   strict: boolean;
-  setStrict: (value: boolean) => void;
+  selection: HistorySelection;
   retry: () => void;
   onCatalog?: () => void;
   onEvaluations?: () => void;
@@ -162,7 +172,15 @@ function RecordReader({
       ) : (
         <TermPicker
           rows={result.observations}
-          {...{ locale, onCatalog, onEvaluations, currentTerm, campus, code }}
+          {...{
+            locale,
+            onCatalog,
+            onEvaluations,
+            currentTerm,
+            campus,
+            code,
+            selection,
+          }}
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 text-meta text-muted-foreground">
@@ -170,7 +188,12 @@ function RecordReader({
           <label className="inline-flex min-h-10 cursor-pointer items-center gap-2">
             <Checkbox
               checked={strict}
-              onCheckedChange={(checked) => setStrict(checked === true)}
+              onCheckedChange={(checked) =>
+                selection.select({
+                  ...selection.pick,
+                  strict: checked === true,
+                })
+              }
             />
             {t("Exclude inferred terms", "排除推断学期的记录")}
           </label>
@@ -183,6 +206,7 @@ function RecordReader({
         >
           <Iconify iconify="lucide:book-open" size={15} />
           {t("Sources and coverage", "来源与覆盖")}
+          <NewTabIcon />
         </a>
       </div>
     </>
@@ -191,6 +215,7 @@ function RecordReader({
 
 function TermPicker({
   rows,
+  selection,
   locale,
   onCatalog,
   onEvaluations,
@@ -199,6 +224,7 @@ function TermPicker({
   code,
 }: {
   rows: HistoryDetail[];
+  selection: HistorySelection;
   locale: Locale;
   onCatalog?: () => void;
   onEvaluations?: () => void;
@@ -207,17 +233,21 @@ function TermPicker({
   code: string;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [year, setYear] = useState("");
-  const [season, setSeason] = useState("all");
-  const [term, setTerm] = useState("");
+  const { pick, remembered, select, chart } = selection;
   const sorted = rows.toSorted((a, b) => b.term.localeCompare(a.term));
   const years = [...new Set(sorted.map((r) => termKey(r.term).slice(2)))];
+  const year = pick.year && years.includes(pick.year) ? pick.year : "";
+  const season = pick.season || "all";
   const matching = sorted.filter(
     (r) =>
       termKey(r.term).endsWith(year) &&
       (season === "all" || termKey(r.term).startsWith(season)),
   );
-  const row = matching.find((r) => r.term === term) ?? matching[0];
+  const row =
+    matching.find((r) => r.term === pick.term) ??
+    matching.find((r) => r.term === remembered?.term) ??
+    matching[0];
+  const choose = (term: string) => select({ ...pick, year, season, term });
   const label = t("Observed term", "观测学期");
   const yearLabel = t("Year", "年份");
   return (
@@ -229,16 +259,17 @@ function TermPicker({
         season={season}
         locale={locale}
         count={matching.length}
-        onSeason={(value) => {
-          setSeason(value);
-          setTerm("");
-        }}
+        onSeason={(value) =>
+          select({ ...pick, year, season: value, term: undefined })
+        }
         onTerm={(entry, resetYear) => {
           const key = termKey(entry.term);
-          if (resetYear) setYear("");
-          else if (year) setYear(key.slice(2));
-          if (season !== "all" && !key.startsWith(season)) setSeason("all");
-          setTerm(entry.term);
+          select({
+            ...pick,
+            year: resetYear || !year ? "" : key.slice(2),
+            season: key.startsWith(season) ? season : "all",
+            term: entry.term,
+          });
         }}
       />
       <div className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] items-start gap-x-3 gap-y-1 text-meta">
@@ -248,10 +279,9 @@ function TermPicker({
             className="min-h-11 w-full justify-between"
             aria-label={yearLabel}
             value={year}
-            onValueChange={(value) => {
-              setYear(value);
-              setTerm("");
-            }}
+            onValueChange={(value) =>
+              select({ ...pick, year: value, season, term: undefined })
+            }
           >
             <option value="">{t("All years", "全部年份")}</option>
             {years.map((y) => (
@@ -268,7 +298,7 @@ function TermPicker({
               className="min-h-11 w-full justify-between [&_[data-season-note]]:hidden @min-[32rem]/details:[&_[data-season-note]]:inline"
               aria-label={label}
               value={row.term}
-              onValueChange={setTerm}
+              onValueChange={choose}
               renderOption={(term) => {
                 const entry = matching.find((entry) => entry.term === term);
                 return entry ? (
@@ -298,6 +328,7 @@ function TermPicker({
       {row ? (
         <HistoryObservationView
           row={row}
+          chart={chart({ ...pick, year, season, term: row.term })}
           locale={locale}
           onCatalog={row.term === currentTerm ? onCatalog : undefined}
           onEvaluations={onEvaluations}

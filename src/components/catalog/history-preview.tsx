@@ -112,18 +112,18 @@ export function HistoryPreview({
       data-history-open={course.id}
       variant="ghost"
       size="xs"
-      className="h-auto min-h-9 max-w-full flex-wrap gap-1.5 rounded-md border border-border bg-background px-2 text-meta font-medium whitespace-normal text-foreground transition-colors hover:border-primary/40"
+      className="h-auto min-h-8 max-w-full flex-wrap gap-x-1.5 gap-y-0.5 px-1 text-meta font-semibold whitespace-normal text-primary"
       aria-haspopup="dialog"
       onClick={open}
     >
-      <Iconify iconify="lucide:history" size={14} aria-hidden="true" />
+      <Iconify className="size-3.5" iconify="lucide:history" size={13} />
       {t("Past terms", "历年记录")}
       {latest ? (
         <span
           data-history-latest={latest.term}
-          className="border-l border-border pl-1.5 font-normal text-foreground"
+          className="border-l border-border pl-1.5 font-normal text-muted-foreground"
         >
-          <strong className="font-semibold tabular-nums">
+          <strong className="font-medium tabular-nums">
             {termKey(latest.term)}
           </strong>
           {latest.inferred && t(" · Inferred term", " · 推断学期")}

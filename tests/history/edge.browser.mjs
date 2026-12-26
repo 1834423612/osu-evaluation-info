@@ -151,9 +151,13 @@ await runHistoryScreens(
     await page.keyboard.press("Escape");
     await history.waitFor({ state: "hidden" });
     await card.locator('[data-analytics-action="course_open"]').click();
+    // The title follows the last selected tab and its last explicit campus.
+    await history.locator('[data-observed-term="1248"]').waitFor();
+    await page.locator('[data-tab-value="sections"]').click();
     await page
       .locator('[data-tab-value="sections"][aria-selected="true"]')
       .waitFor();
+    assert(!new URL(page.url()).searchParams.has("historyCampus"));
 
     // A disputed class number can leave a code without a verified identity.
     // The reason must reach both the summary and the expanded view.

@@ -1,5 +1,6 @@
 "use client";
-import type { ReactNode } from "react";
+import { catalogSourceNote } from "@/lib/catalog/term-context";
+import { Suspense, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { PageShare } from "@/components/sharing/page-share";
 import { CourseSaveButton } from "@/components/saved/course-save-button";
@@ -15,6 +16,7 @@ import { Tabs as RadixTabs } from "radix-ui";
 import { WorkspaceAppearance } from "./workspace-appearance";
 import { Community } from "@/components/community/community";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
 import { EvaluationSourcePicker } from "@/components/evaluations/evaluation-source-picker";
 import { useNestedPanelScroll } from "@/hooks/use-syllabus-scroll";
@@ -24,6 +26,7 @@ import type { EnrollmentWatchInterval } from "@/hooks/use-preferences";
 import { courseAcademicCareerLabel } from "@/lib/catalog/presentation";
 import { localizedCampus, localizedTerm, text, type Locale } from "@/lib/i18n";
 import { CourseFees, CourseIdentityFacts } from "./course-facts";
+import { CatalogGradeSummary } from "./course-grade-summary";
 import { EnrollmentWatchControl } from "./enrollment-watch-control";
 import { SeatWatchPanel } from "./seat-watch-panel";
 import SectionsPanel from "./sections-panel";
@@ -125,6 +128,13 @@ function DetailWorkspaceView({
   onEnrollmentWatchIntervalChange,
 }: CourseDetailWorkspaceProps) {
   const current = seatChecks.course;
+  const sourceNote = catalogSourceNote(
+    current.termCode,
+    detailSource?.mode,
+    detailSource?.snapshotAt,
+    current.archive,
+    locale,
+  );
   const code = `${current.subject} ${current.catalogNumber}`;
   const Title = mobile ? DrawerTitle : SheetTitle;
   const Description = mobile ? DrawerDescription : SheetDescription;
@@ -219,16 +229,20 @@ function DetailWorkspaceView({
             role="region"
             aria-label={text(locale, "Course detail", "课程详情")}
           >
-            {detailSource?.mode === "mirror" ? (
-              <p className="detail-note filter-match-count snapshot-note mb-2! flex items-center gap-1.5 text-meta font-medium text-[var(--dw-amber)]">
-                <Iconify iconify="lucide:history" size={15} />
-                {text(
-                  locale,
-                  `Saved snapshot · ${new Date(detailSource.snapshotAt ?? "").toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`,
-                  `备份资料 · ${new Date(detailSource.snapshotAt ?? "").toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" })}`,
-                )}
+            {sourceNote && (
+              <p
+                data-catalog-source=""
+                className="mb-2 flex min-w-0 items-start gap-1.5 text-meta leading-relaxed text-muted-foreground"
+                role="status"
+              >
+                <Iconify
+                  iconify="lucide:book-open"
+                  size={15}
+                  className="mt-0.5 shrink-0"
+                />
+                <span className="wrap-anywhere">{sourceNote}</span>
               </p>
-            ) : null}
+            )}
             <div className="dw-course-description mb-1">
               <TranslateText
                 text={current.description}
@@ -315,24 +329,6 @@ function DetailWorkspaceView({
                   {text(locale, "Retry", "重试")}
                 </button>
               </div>
-            ) : null}
-            {current.archive ? (
-              <p
-                className="detail-note filter-match-count m-[11px_0] text-meta leading-[1.6] text-muted-foreground"
-                role="status"
-              >
-                {current.archive.reason === "term-not-listed"
-                  ? text(
-                      locale,
-                      "Archived term · Latest saved complete snapshot",
-                      "学期已归档 · 显示最近完整副本",
-                    )
-                  : text(
-                      locale,
-                      "Not in the latest catalog · Showing the saved course",
-                      "最近目录未收录 · 显示已保存课程",
-                    )}
-              </p>
             ) : null}
             <SectionsPanel
               course={current}
@@ -431,15 +427,33 @@ function DetailWorkspaceView({
           className="dw-tab-content min-w-0 wrap-anywhere"
           value="history"
         >
-          <CourseHistory
-            course={current}
-            locale={locale}
-            onCatalog={() => onTabChange("sections")}
-            onEvaluations={() => {
-              setRatingSource("official");
-              onTabChange("ratings");
-            }}
-          />
+          {/* Keep the search results and drawer mounted during a cold chunk load. */}
+          <Suspense
+            fallback={
+              <div
+                data-history-module-loading=""
+                role="status"
+                className="grid gap-3"
+              >
+                <span className="sr-only">
+                  {text(locale, "Loading past terms…", "正在加载历年记录…")}
+                </span>
+                <Skeleton className="h-10 w-40 bg-[var(--dw-surface)] motion-reduce:animate-none" />
+                <Skeleton className="h-56 bg-[var(--dw-surface)] motion-reduce:animate-none" />
+              </div>
+            }
+          >
+            <CourseHistory
+              key={[current.id, current.termCode, current.campusCode].join(":")}
+              course={current}
+              locale={locale}
+              onCatalog={() => onTabChange("sections")}
+              onEvaluations={() => {
+                setRatingSource("official");
+                onTabChange("ratings");
+              }}
+            />
+          </Suspense>
         </TabsContent>
       </Tabs>
     </div>
@@ -488,6 +502,7 @@ function DetailWorkspaceView({
             locale={locale}
             className="dw-identity-facts"
           />
+          <CatalogGradeSummary course={current} locale={locale} />
           <div className="dw-header-actions flex items-center gap-1 max-sm:[&_button]:size-8! max-sm:[&_button]:min-h-8! max-sm:[&_button]:min-w-8! max-sm:[&_button]:p-0! max-sm:[&_svg]:size-3.5!">
             <PageShare locale={locale} course={current} compact />
             <CourseSaveButton
