@@ -256,10 +256,10 @@ def compare_lima(target, index, entries, links, annual_index, annual_entries):
     )
 
 
-def lines(page):
+def lines(page, *, flags=0):
     # Reconstruct the two printed columns using the coordinates of OSU's template.
     columns = [defaultdict(list), defaultdict(list)]
-    for block in page.get_text("dict", flags=0)["blocks"]:
+    for block in page.get_text("dict", flags=flags)["blocks"]:
         for line in block.get("lines", []):
             for span in line["spans"]:
                 x, y = span["bbox"][:2]
