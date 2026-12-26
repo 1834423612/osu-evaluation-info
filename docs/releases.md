@@ -84,6 +84,18 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.15.0) | 2026-12-25 | `v2.15.0` | Compare degree plans and check enrollment conditions |
 | [v2.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.16.0) | 2026-12-25 | `v2.16.0` | Course history and semester planning |
 | [v2.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.17.0) | 2026-12-26 | `v2.17.0` | Grade comparisons and stable schedule settings |
+| [v2.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.18.0) | 2026-12-26 | `v2.18.0` | Plan transfers, smart scheduling and bilingual exports |
+
+## v2.18.0 — Plan transfers, smart scheduling and bilingual exports
+
+- Copy a complete plan to the main plan or another plan, or merge just a timetable, year or semester. Review skipped courses, back up plans and undo the last transfer. The browser remembers the selected plan.
+- Simulation prioritizes schedules with open seats. When no complete open schedule fits, compare waitlisted sections and queue lengths. Explore alternatives with fewer campus days or shorter breaks. Saving a schedule never registers you or joins a waitlist.
+- Preview a PDF, PNG or JSON from either planner and choose the file language separately. Include completed courses with recorded terms and keep transfer and college notes on separate pages.
+- Switch between schedule views and resume the selected position. On reload the planner checks the latest evidence before reusing a matching result in this tab. Edits trigger recalculation. Saving still requires validation.
+
+This version uses existing catalog and enrollment data. No database migration or backup conversion is required. Detailed exports retain v1 and v2. Compact schedules use `waho.semester-plan.v1`. The previous release can read saved plans and backups and ignores the new view preferences.
+
+[v2.17.0 → v2.18.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.17.0...v2.18.0)
 
 ## v2.17.0 — Grade comparisons and stable schedule settings
 
