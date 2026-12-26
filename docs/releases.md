@@ -87,6 +87,15 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.18.0) | 2026-12-26 | `v2.18.0` | Plan transfers, smart scheduling and bilingual exports |
 | [v2.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.19.0) | 2026-12-26 | `v2.19.0` | Plan recovery, schedule navigation and course exports |
 | [v2.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.20.0) | 2026-12-26 | `v2.20.0` | Exploration and major changes |
+| [v2.20.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.20.1) | 2026-12-26 | `v2.20.1` | History access and batch performance |
+
+## v2.20.1 — History access and batch performance
+
+- Historical course reads recheck database access on every request. Changing roles, restricting columns or enabling row policies cannot expose an earlier cached response.
+- Separate simultaneous reads and keep grade bands, citations and marks private to each response. Preserve the latest review and the original spelling of course numbers.
+- Reduce repeated evaluation lookups and group records by course before sorting. Imports flag course numbers outside the public search format with the source file and line.
+
+Reviewed December 26, 2026 against the public v2 archive and PostgreSQL 18. No database migration is required. Recheck flagged source rows before importing. To roll back query tuning, restore the earlier query strategy while retaining the permission checks and isolated response objects.
 
 ## v2.20.0 — Exploration and major changes
 
