@@ -32,7 +32,6 @@ export function termKey(term: string) {
 export function HistorySources({
   sources,
   locale,
-  compact = false,
   onCatalog,
   onEvaluations,
   catalogHref,
@@ -40,7 +39,6 @@ export function HistorySources({
 }: {
   sources: HistorySource[];
   locale: Locale;
-  compact?: boolean;
   onCatalog?: () => void;
   onEvaluations?: () => void;
   catalogHref?: string;
@@ -58,28 +56,45 @@ export function HistorySources({
           .filter((u): u is string => !!u),
       ),
     ];
-    return urls.length ? (
-      urls.map((href, index) => (
-        <a
-          key={href}
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block max-w-full rounded-sm text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {kind === "grade"
-            ? requestScope(href, locale)
-            : href.startsWith("https://kb.osu.edu/")
-              ? t(
-                  "OSU Knowledge Bank · Lima catalog",
-                  "OSU Knowledge Bank · 利马课程目录",
-                )
-              : label + (urls.length > 1 ? " " + (index + 1) : "")}
-        </a>
-      ))
-    ) : (
-      <span>
-        {label} · {t("Link unavailable", "暂无链接")}
+    if (!urls.length)
+      return (
+        <span>
+          {label} · {t("Link unavailable", "暂无链接")}
+        </span>
+      );
+    function caption(href: string) {
+      if (kind === "grade") return requestScope(href, locale);
+      if (href.startsWith("https://kb.osu.edu/"))
+        return t(
+          "OSU Knowledge Bank · Lima catalog",
+          "OSU Knowledge Bank · 利马课程目录",
+        );
+      return label;
+    }
+    return (
+      <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
+        {kind === "grade" || (kind !== "bulletin" && urls.length > 1) ? (
+          <span>{label}</span>
+        ) : null}
+        {urls.map((href, index) => (
+          <a
+            key={href}
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            title={caption(href)}
+            aria-label={
+              urls.length > 1
+                ? caption(href) + " · " + (index + 1)
+                : caption(href)
+            }
+            className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-1 font-medium text-current underline decoration-current/40 underline-offset-4 hover:bg-muted hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {kind === "grade" || kind === "bulletin" || urls.length === 1
+              ? caption(href)
+              : index + 1}
+          </a>
+        ))}
       </span>
     );
   }
@@ -87,19 +102,12 @@ export function HistorySources({
   return (
     <span
       data-history-sources=""
-      className="inline-flex max-w-full min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-meta leading-relaxed wrap-anywhere text-muted-foreground"
+      className="flex max-w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta leading-snug wrap-anywhere text-muted-foreground [&_a]:min-h-7 [&_a]:content-center [&_a]:text-current! [&_a]:underline! [&_a]:underline-offset-4 [&_button]:text-current!"
     >
       {has("grade") && (
         <>
-          <span>
-            {compact
-              ? "The Ohio State University · Grades LLC"
-              : t(
-                  "Grade distributions released by The Ohio State University via Grades LLC. Coverage is limited to released sections.",
-                  "成绩分布由 The Ohio State University 公开，经 Grades LLC 提供，仅覆盖已公开班次。",
-                )}
-          </span>
-          {links("grade", t("Request", "公开申请"))}
+          <span>The Ohio State University ·</span>
+          {links("grade", "Grades LLC")}
         </>
       )}
       {has("eari") && (
@@ -108,7 +116,7 @@ export function HistorySources({
             href="https://eari.osu.edu/course_enrollment.aspx"
             target="_blank"
             rel="noreferrer"
-            className="rounded-sm text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-current underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
           >
             OSU EARI
           </a>
@@ -124,7 +132,7 @@ export function HistorySources({
           <button
             type="button"
             onClick={onCatalog}
-            className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {t("Catalog sections", "目录班次")}
           </button>
@@ -133,7 +141,7 @@ export function HistorySources({
             href={catalogHref}
             target="_blank"
             rel="noreferrer"
-            className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {t("OSU Catalog", "OSU 课程目录")}
           </a>
@@ -145,7 +153,7 @@ export function HistorySources({
           <button
             type="button"
             onClick={onEvaluations}
-            className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {t("Teaching evaluations", "教学评价")}
           </button>
@@ -154,7 +162,7 @@ export function HistorySources({
             href={evaluationsHref}
             target="_blank"
             rel="noreferrer"
-            className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="rounded-sm text-current underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {t("OSU evaluation data", "OSU 教学评价数据")}
           </a>

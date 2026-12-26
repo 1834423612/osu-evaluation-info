@@ -35,10 +35,12 @@ const loader = registerHooks({
     return { format: "module", source: outputText, shortCircuit: true };
   },
 });
-const { HistoryObservationView } =
-  await import("../../src/components/catalog/history-observation.tsx").finally(
-    () => loader.deregister(),
-  );
+const [{ HistoryObservationView }, { SeasonalEvidence }, { HistoryCalendar }] =
+  await Promise.all([
+    import("../../src/components/catalog/history-observation.tsx"),
+    import("../../src/components/planning/seasonal-evidence.tsx"),
+    import("../../src/components/catalog/history-calendar.tsx"),
+  ]).finally(() => loader.deregister());
 const url = "https://foia.grades.llc/schools/osu/requests/43eeb95c";
 const source = { kind: "grade", url };
 function render(row, locale = "en") {
@@ -104,6 +106,113 @@ test("a supplemental Lima title retains both of its bulletin references", () => 
 });
 
 for (const locale of ["en", "zh"]) {
+  test(
+    locale +
+      " · timeline preserves gaps and distinguishes both courses’ sources",
+    () => {
+      const schedule = {
+        kind: "schedule",
+        url: "https://solutions.org.ohio-state.edu/MNS/_Flat/MNS20264.html",
+      };
+      const autumn = {
+        kind: "grade",
+        url: "https://foia.grades.llc/schools/osu/requests/c995479e",
+      };
+      const other = {
+        kind: "grade",
+        url: "https://foia.grades.llc/schools/osu/requests/71e861cb",
+      };
+      const doc = parseDocument(
+        renderToStaticMarkup(
+          createElement(SeasonalEvidence, {
+            locale,
+            campus: "MNS",
+            evidence: {
+              season: "AU",
+              latest: "1268",
+              years: [2024, 2026],
+              strongYears: [2024],
+              scheduleYears: [2026],
+              sources: [autumn, schedule],
+              score: 21,
+              risk: "limited",
+              alternative: {
+                code: "TEST 1000",
+                campus: "MNS",
+                term: "1278",
+                score: 9,
+                sources: [other, autumn],
+              },
+            },
+          }),
+        ),
+      );
+      const axis = DomUtils.findOne((el) => el.name === "ol", doc.children);
+      const nodes = DomUtils.findAll(
+        (el) => el.name === "li",
+        axis.children,
+      ).map(content);
+      assert.equal(nodes.length, 3);
+      assert.match(nodes[0], /2024.*(positive enrollment|正注册)/);
+      assert.match(nodes[1], /2025.*(No supporting record|无补充记录)/);
+      assert.match(nodes[2], /2026.*(Schedule only|仅排课)/);
+      assert.match(content(doc), /TEST 1000/);
+      assert.match(content(doc), /The Ohio State University/);
+      assert.match(content(doc), /Grades LLC/);
+      for (const href of [
+        autumn.url,
+        other.url,
+        schedule.url,
+        "https://classes.osu.edu/",
+      ])
+        assert.equal(
+          DomUtils.findAll((el) => el.attribs?.href === href, doc.children)
+            .length,
+          1,
+        );
+    },
+  );
+
+  test(
+    locale +
+      " · five-year matrix isolates selected term, inferred and missing terms",
+    () => {
+      const rows = [
+        { term: "1248" },
+        { term: "1202", inferred: true },
+        { term: "1198" },
+      ];
+      const doc = parseDocument(
+        renderToStaticMarkup(
+          createElement(HistoryCalendar, {
+            locale,
+            rows,
+            season: "all",
+            active: rows[0],
+            year: "",
+            count: 3,
+          }),
+        ),
+      );
+      const cells = DomUtils.findAll(
+        (el) => el.attribs?.["data-history-cell"] !== undefined,
+        doc.children,
+      );
+      assert.equal(cells.length, 2);
+      const active = cells.find((el) => el.attribs["aria-pressed"] === "true");
+      assert.equal(active.attribs["data-history-cell"], "1248");
+      assert.equal(active.attribs.tabindex, "0");
+      assert.equal(
+        DomUtils.findAll(
+          (el) => el.attribs?.["data-history-gap"] !== undefined,
+          doc.children,
+        ).length,
+        13,
+      );
+      assert.match(content(doc), /Inferred term|推断学期/);
+      assert.doesNotMatch(content(doc), /Grades LLC/);
+    },
+  );
   test(locale + " · conflicted class numbers and incomplete totals", () => {
     const doc = render(
       {

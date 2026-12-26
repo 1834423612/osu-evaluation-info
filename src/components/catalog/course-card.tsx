@@ -491,9 +491,6 @@ export function CourseCard({
                       key={course.id}
                       course={course}
                       locale={locale}
-                      onEvaluations={() =>
-                        void openTab("ratings", true, "official")
-                      }
                       open={() => void openTab("history", true)}
                     />
                   )}

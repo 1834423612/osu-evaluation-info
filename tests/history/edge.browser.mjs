@@ -92,7 +92,12 @@ await runHistoryScreens(
       /Inferred term|推断学期/,
     );
     assert(reads.some((q) => q.codes.includes(code)));
-    assert.equal(await card.locator('a[href="' + grade.url + '"]').count(), 1);
+    assert.equal(await card.locator("[data-history-sources]").count(), 0);
+    assert.equal(await card.locator('a[href="' + grade.url + '"]').count(), 0);
+    assert.doesNotMatch(
+      await card.locator("[data-history-open]").innerText(),
+      /Grades LLC|Released grades|公开成绩/,
+    );
     await card.locator("[data-history-open]").click();
     const history = page.locator("[data-offering-history]");
     await history.locator('[data-observed-term="1202"]').waitFor();

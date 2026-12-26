@@ -13,7 +13,7 @@ import type {
   HistoryQuery,
 } from "@/lib/history/offerings";
 import { fetchCourseSummary } from "@/lib/history/offerings-client";
-import { HistorySources, observationLabel, termKey } from "./history-sources";
+import { termKey } from "./history-sources";
 
 export function historyKey(course: CatalogCourse) {
   const [first, ...other] = courseAcademicCareers(course);
@@ -76,12 +76,10 @@ export function HistoryPreview({
   course,
   locale,
   open,
-  onEvaluations,
 }: {
   course: CatalogCourse;
   locale: Locale;
   open: () => void;
-  onEvaluations: () => void;
 }) {
   const { campus, code, career } = historyKey(course);
   const record = useCourseHistory(
@@ -103,55 +101,37 @@ export function HistoryPreview({
       : undefined;
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
-    <span className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-2">
-      <Button
-        data-history-open={course.id}
-        variant="ghost"
-        size="xs"
-        className="h-auto min-h-8 max-w-full flex-wrap gap-1.5 px-1 text-meta font-semibold whitespace-normal text-primary"
-        aria-haspopup="dialog"
-        onClick={open}
-      >
-        <Iconify iconify="lucide:history" size={14} aria-hidden="true" />
-        {t("Past terms", "历年记录")}
-        {latest ? (
-          <span
-            data-history-latest={latest.term}
-            className="font-normal text-foreground"
-          >
-            {termKey(latest.term)} · {observationLabel(latest.evidence, locale)}
-            {latest.inferred && t(" · Inferred term", " · 推断学期")}
+    <Button
+      data-history-open={course.id}
+      variant="ghost"
+      size="xs"
+      className="h-auto min-h-9 max-w-full flex-wrap gap-1.5 rounded-md border border-border bg-background px-2 text-meta font-medium whitespace-normal text-foreground transition-colors hover:border-primary/40"
+      aria-haspopup="dialog"
+      onClick={open}
+    >
+      <Iconify iconify="lucide:history" size={14} aria-hidden="true" />
+      {t("Past terms", "历年记录")}
+      {latest ? (
+        <span
+          data-history-latest={latest.term}
+          className="border-l border-border pl-1.5 font-normal text-foreground"
+        >
+          <strong className="font-semibold tabular-nums">
+            {termKey(latest.term)}
+          </strong>
+          {latest.inferred && t(" · Inferred term", " · 推断学期")}
+        </span>
+      ) : (
+        record && (
+          <span className="font-normal text-muted-foreground">
+            {record === "unavailable"
+              ? t("Unavailable", "暂不可用")
+              : record.identity === "conflict"
+                ? t("Check identity", "身份待核")
+                : t("No earlier records", "未见往年记录")}
           </span>
-        ) : (
-          record && (
-            <span className="font-normal text-muted-foreground">
-              {record === "unavailable"
-                ? t("Unavailable", "暂不可用")
-                : record.identity === "conflict"
-                  ? t("Check identity", "身份待核")
-                  : t("No earlier records", "未见往年记录")}
-            </span>
-          )
-        )}
-      </Button>
-      {latest && (
-        <HistorySources
-          compact
-          sources={latest.sources}
-          locale={locale}
-          onEvaluations={onEvaluations}
-          catalogHref={
-            campus
-              ? "/?" +
-                new URLSearchParams({
-                  q: code,
-                  term: latest.term,
-                  campus: campus.toLowerCase(),
-                })
-              : undefined
-          }
-        />
+        )
       )}
-    </span>
+    </Button>
   );
 }

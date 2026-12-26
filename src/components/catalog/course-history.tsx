@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { CampusSelect } from "@/components/ui/campus-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { HistoryCalendar } from "./history-calendar";
+import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import type { HistoryCampus, HistoryDetail } from "@/lib/history/offerings";
 import { fetchCourseHistory } from "@/lib/history/offerings-client";
@@ -31,10 +32,23 @@ export default function CourseHistory({
   const [attempt, retry] = useState(0);
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
-    <section data-offering-history="" className="min-w-0 text-control">
+    <section
+      data-offering-history=""
+      className="grid min-w-0 gap-3 text-control"
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h2 className="text-card-title font-semibold">
-          {t("Past terms and grades", "历年记录与成绩")}
+        <h2 className="flex items-center gap-2 text-card-title font-semibold">
+          <Iconify
+            iconify="lucide:history"
+            size={18}
+            className="text-primary"
+          />
+          <span className="hidden @min-[30rem]/details:inline">
+            {t("Past terms and grades", "历年记录与成绩")}
+          </span>
+          <span className="@min-[30rem]/details:hidden">
+            {t("Past terms", "历年记录")}
+          </span>
         </h2>
         <CampusSelect
           locale={locale}
@@ -45,20 +59,7 @@ export default function CourseHistory({
           onValueChange={(value) => setCampus(value as HistoryCampus)}
         />
       </div>
-      <p className="my-1 text-meta leading-relaxed text-muted-foreground">
-        {t(
-          "Sources may cover different sections. Keep counts separate. Check current sections for seats.",
-          "各来源覆盖的班次可能不同，人数不能相加。余位请查看当前班次。",
-        )}{" "}
-        <a
-          className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          href="/methodology#offering-history"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("Sources and coverage", "来源与覆盖")}
-        </a>
-      </p>
+
       {campus && (
         <RecordReader
           key={[campus, code, career, strict, attempt].join(":")}
@@ -107,16 +108,24 @@ function RecordReader({
   if (!result)
     return (
       <p
-        className="py-5 text-muted-foreground"
+        className="flex min-h-48 items-center justify-center gap-2 rounded-lg bg-[var(--dw-surface)] py-5 text-muted-foreground"
         role="status"
         data-history-loading=""
       >
+        <Iconify
+          iconify="lucide:loader-circle"
+          size={20}
+          className="motion-safe:animate-spin"
+        />
         {t("Looking up past terms…", "正在查询历年记录…")}
       </p>
     );
   if (result === "unavailable")
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-2 py-3">
+      <div
+        role="alert"
+        className="flex min-h-36 flex-wrap items-center gap-3 rounded-lg bg-[var(--dw-amber-soft)] p-4 text-[var(--dw-amber)]"
+      >
         {t(
           "Past records are temporarily unavailable. Current sections still work.",
           "历史资料暂不可用，仍可查看当前班次。",
@@ -129,21 +138,13 @@ function RecordReader({
   const conflict = result.identity === "conflict";
   return (
     <>
-      {(strict || result.observations.some((r) => r.inferred)) && (
-        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-meta">
-          <Checkbox
-            checked={strict}
-            onCheckedChange={(checked) => setStrict(checked === true)}
-          />
-          {t("Exclude inferred terms", "排除推断学期的记录")}
-        </label>
-      )}
       {conflict || !result.observations.length ? (
         <p
           data-history-empty=""
           role="status"
-          className="py-4 text-muted-foreground"
+          className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--dw-line)] bg-[var(--dw-surface)] px-6 py-4 text-center text-muted-foreground"
         >
+          <Iconify iconify="lucide:search-x" size={26} />
           {conflict
             ? t(
                 "Several identities match this code. Check the course and career before comparing records.",
@@ -160,6 +161,26 @@ function RecordReader({
           {...{ locale, onCatalog, onEvaluations, currentTerm, campus, code }}
         />
       )}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 text-meta text-muted-foreground">
+        {(strict || result.observations.some((r) => r.inferred)) && (
+          <label className="inline-flex min-h-10 cursor-pointer items-center gap-2">
+            <Checkbox
+              checked={strict}
+              onCheckedChange={(checked) => setStrict(checked === true)}
+            />
+            {t("Exclude inferred terms", "排除推断学期的记录")}
+          </label>
+        )}
+        <a
+          className="inline-flex min-h-10 items-center gap-1 rounded-sm font-medium hover:underline"
+          href="/methodology#offering-history"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <Iconify iconify="lucide:book-open" size={15} />
+          {t("Sources and coverage", "来源与覆盖")}
+        </a>
+      </div>
     </>
   );
 }
@@ -197,52 +218,28 @@ function TermPicker({
   const yearLabel = t("Year", "年份");
   return (
     <>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
-        <ToggleGroup
-          type="single"
-          aria-label={t("Season", "季节")}
-          value={season}
-          onValueChange={(value) => {
-            if (value) {
-              setSeason(value);
-              setTerm("");
-            }
-          }}
-        >
-          {[
-            ["all", t("All", "全部")],
-            ["SP", t("Spring", "春季")],
-            ["SU", t("Summer", "夏季")],
-            ["AU", t("Autumn", "秋季")],
-          ].map(([key, name]) => (
-            <ToggleGroupItem
-              data-season={key}
-              key={key}
-              value={key}
-              aria-label={key === "all" ? name : key + " · " + name}
-              className="min-h-10 min-w-11 px-2 text-control"
-            >
-              {key === "all" ? name : key}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <span
-          data-history-count-terms=""
-          role="status"
-          className="text-meta text-muted-foreground tabular-nums"
-        >
-          {t(
-            matching.length +
-              " " +
-              (matching.length === 1 ? "term" : "terms") +
-              " on record",
-            matching.length + " 个学期有记录",
-          )}
-        </span>
-      </div>
-      <div className="mt-2 grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] items-start gap-x-3 gap-y-1 text-meta">
+      <HistoryCalendar
+        rows={sorted}
+        active={row}
+        year={year}
+        season={season}
+        locale={locale}
+        count={matching.length}
+        onSeason={(value) => {
+          setSeason(value);
+          setTerm("");
+        }}
+        onTerm={(entry, resetYear) => {
+          const key = termKey(entry.term);
+          if (resetYear) setYear("");
+          else if (year) setYear(key.slice(2));
+          if (season !== "all" && !key.startsWith(season)) setSeason("all");
+          setTerm(entry.term);
+        }}
+      />
+      <div className="grid grid-cols-[minmax(6.5rem,auto)_minmax(0,1fr)] items-start gap-x-3 gap-y-1 text-meta">
         <label className="grid min-w-0 gap-1 font-medium">
-          {yearLabel}
+          <span className="sr-only">{yearLabel}</span>
           <ChoiceSelect
             className="min-h-11 w-full justify-between"
             aria-label={yearLabel}
@@ -262,12 +259,26 @@ function TermPicker({
         </label>
         {row && (
           <label className="grid min-w-0 gap-1 font-medium">
-            {label}
+            <span className="sr-only">{label}</span>
             <ChoiceSelect
-              className="min-h-11 w-full justify-between"
+              className="min-h-11 w-full justify-between [&_[data-season-note]]:hidden @min-[32rem]/details:[&_[data-season-note]]:inline"
               aria-label={label}
               value={row.term}
               onValueChange={setTerm}
+              renderOption={(term) => {
+                const entry = matching.find((entry) => entry.term === term);
+                return entry ? (
+                  <>
+                    {termKey(term)}
+                    <span data-season-note="">
+                      {" "}
+                      · {observationLabel(entry.evidence, locale)}
+                    </span>
+                  </>
+                ) : (
+                  term
+                );
+              }}
             >
               {matching.map((r) => (
                 <option key={r.term} value={r.term}>

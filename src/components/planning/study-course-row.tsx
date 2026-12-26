@@ -4,7 +4,6 @@ import { Iconify } from "@/components/ui/icons";
 import { localizedCampus, text, type Locale } from "@/lib/i18n";
 import { HistoryRecord, HistorySummary } from "./study-course-history";
 import { SeasonalEvidence } from "./seasonal-evidence";
-import { HistorySources } from "@/components/catalog/history-sources";
 import type {
   Campus,
   HistoryPage,
@@ -137,8 +136,8 @@ export function StudyCourseRow({
         (away || moved
           ? "border-2 border-dashed border-[#b74757] bg-[#fff2f0] p-1.5"
           : options.length || pool
-            ? "border border-border bg-white p-1"
-            : "")
+            ? "bg-white ring-1 ring-[#dadfdc] hover:ring-[#529387]"
+            : "bg-white")
       }
     >
       {moved && (
@@ -160,30 +159,58 @@ export function StudyCourseRow({
             type="button"
             data-course-evidence={p ? "suggested" : "existing"}
             className={
-              "group/row grid min-h-14 min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-xl border px-2.5 py-2.5 text-left text-control transition-colors focus-visible:outline-2 focus-visible:outline-ring " +
+              "group/row grid min-h-14 min-w-0 cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 rounded-xl p-3 text-left text-control transition-colors focus-visible:outline-2 focus-visible:outline-ring " +
               (away || moved
-                ? "border-transparent bg-[#fff2f0] hover:bg-[#ffe8e5]"
+                ? "bg-[#fff2f0] hover:bg-[#ffe8e5]"
                 : p
-                  ? "border-border bg-card hover:border-[#b8a997] hover:bg-[#faf7f1]"
-                  : "border-[#cee2d9] bg-[#eff7f3] hover:border-[#74a995] hover:bg-[#e3f1e9]")
+                  ? "hover:bg-[#f0f7f5]"
+                  : "bg-[#e5f5ed] hover:bg-[#daeee4]")
             }
           >
             <SubjectMark subject={code.split(" ")[0]} size={32} />
-            <span className="grid min-w-0 gap-1 wrap-anywhere">
-              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <strong className="font-semibold text-foreground">
-                  {code}
-                </strong>
+            <strong className="min-w-0 text-card-title leading-tight font-semibold wrap-anywhere text-foreground group-hover/row:text-[#165c59]">
+              {code}
+            </strong>
+            <span className="flex max-w-24 flex-wrap items-center justify-end gap-1 text-right text-meta font-medium text-foreground tabular-nums">
+              {hoursLabel}
+              <Iconify
+                iconify="lucide:chevron-right"
+                size={14}
+                className="shrink-0 text-muted-foreground"
+              />
+            </span>
+            {title && title !== code && (
+              <span
+                data-course-title=""
+                className="col-span-full line-clamp-2 text-control leading-snug wrap-anywhere text-foreground"
+              >
+                {title}
+              </span>
+            )}
+            <span className="col-span-full grid min-w-0 gap-1.5 wrap-anywhere">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span
                   className={
-                    "text-meta font-medium " +
+                    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium " +
                     (p
                       ? forecast || p.conditional
-                        ? "text-[#88500c]"
-                        : "text-[#36577a]"
-                      : "text-[#17604f]")
+                        ? "bg-[#fff0d4] text-[#784508]"
+                        : "bg-[#e8f1fa] text-[#284d75]"
+                      : "bg-[#cff0de] text-[#155845]")
                   }
                 >
+                  <Iconify
+                    size={14}
+                    iconify={
+                      forecast
+                        ? "lucide:calendar-clock"
+                        : p?.conditional
+                          ? "lucide:clipboard-list"
+                          : p
+                            ? "lucide:calendar-days"
+                            : "lucide:bookmark"
+                    }
+                  />
                   {state}
                 </span>
                 {locks?.map((kind) => (
@@ -209,21 +236,22 @@ export function StudyCourseRow({
                   </span>
                 )}
               </span>
-              {title && title !== code && (
-                <span className="line-clamp-2 text-meta leading-snug text-muted-foreground">
-                  {title}
-                </span>
-              )}
               {history && <HistorySummary evidence={history} locale={locale} />}
               {offeringHistory && (
                 <span
                   data-seasonal-choice=""
-                  className="text-meta text-foreground"
+                  className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta font-medium text-[#165c59] tabular-nums"
                 >
+                  <Iconify iconify="lucide:history" size={15} />
                   {offeringHistory.alternative
                     ? t("Changed by same-season records", "同季记录影响了选择")
                     : t("Same-season records", "历年同季记录")}{" "}
-                  · {offeringHistory.season} {offeringHistory.years.join(", ")}
+                  <span>{offeringHistory.season}</span>
+                  {offeringHistory.years.map((year) => (
+                    <span key={year} className="rounded bg-[#e8f4f0] px-1.5">
+                      {year}
+                    </span>
+                  ))}
                 </span>
               )}
               {away && (
@@ -234,14 +262,6 @@ export function StudyCourseRow({
                 </span>
               )}
             </span>
-            <span className="flex max-w-24 flex-wrap items-center justify-end gap-1 text-right text-meta font-medium text-foreground tabular-nums">
-              {hoursLabel}
-              <Iconify
-                iconify="lucide:chevron-right"
-                size={14}
-                className="shrink-0 text-muted-foreground"
-              />
-            </span>
           </button>
         }
       >
@@ -249,7 +269,7 @@ export function StudyCourseRow({
           data-condition-content=""
           className="grid min-w-0 text-control leading-relaxed wrap-anywhere"
         >
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#e8f4f0] p-3 text-[#164947]">
             <SubjectMark subject={code.split(" ")[0]} size={42} />
             <div className="grid min-w-0 flex-1 gap-0.5">
               <strong className="text-card-title">
@@ -426,20 +446,8 @@ export function StudyCourseRow({
           </Detail>
         </article>
       </PlanningEvidence>
-      {offeringHistory && (
-        <div className="min-w-0 px-2 py-1">
-          <HistorySources
-            compact
-            sources={[
-              ...offeringHistory.sources,
-              ...(offeringHistory.alternative?.sources ?? []),
-            ]}
-            locale={locale}
-          />
-        </div>
-      )}
       {(options.length > 0 || pool) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-2 px-1.5">
+        <div className="mx-2 flex flex-wrap items-center justify-between gap-x-2 border-t border-border px-1">
           {pool && <StudyChoices {...{ locale, pool, code, adjust, busy }} />}
           <StudyCourseOptions
             items={options}
