@@ -148,7 +148,7 @@ class TitleProof:
                 for r in read(directory, "campus_bulletin")
             )
 
-    def matches(self, record):
+    def matches(self, record, *, original_artifact=False):
         year = edition(record["strm"])
         if not year or year != record["edition"]:
             return False
@@ -161,6 +161,13 @@ class TitleProof:
                 and self.entries.get(key)
                 == (record["locator"], record["evidenceHash"], record["level"])
             )
+        if not original_artifact and (
+            not isinstance(record.get("body"), str)
+            or any(c in record["title"] for c in "\r\n\x00")
+            or sha256((record["title"] + "\n" + record["body"]).encode()).hexdigest()
+            != record["evidenceHash"]
+        ):
+            return False
         if campus == "LMA":
             if (
                 record["kind"] != "campus"

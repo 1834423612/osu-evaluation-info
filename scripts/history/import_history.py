@@ -15,6 +15,9 @@ from pathlib import Path
 from package import package_root
 
 LOCK = 3742095192
+# Compatibility for the reviewed, body-free initial delivery. The streaming
+# reader checks the entire file before any staged title can be published.
+ORIGINAL_TITLES = "ad2bf60c0c9a2537126654e4eb6e1b63eaa8a184c1cb33005012182c475a823e"
 KB_URL = r"https://kb\.osu\.edu/server/api/core/bitstreams/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/content"
 
 
@@ -182,7 +185,9 @@ def titles(db, schema, args, root):
             gap = r["reason"] == "bulletin_gap"
             if (
                 (not gap and (r["reason"] != "verified_title" or not r.get("schedule")))
-                or not proof.matches(r)
+                or not proof.matches(
+                    r, original_artifact=args.titles_sha256 == ORIGINAL_TITLES
+                )
                 or not (
                     re.fullmatch(
                         r"https://registrar\.osu\.edu/media/[\w-]+/[\w.-]+\.pdf",
@@ -197,7 +202,7 @@ def titles(db, schema, args, root):
                 or not 0 < len(r["title"]) <= 300
                 or not re.fullmatch(r"page=\d+&column=\d+", r["locator"])
             ):
-                raise ValueError("invalid title provenance")
+                raise ValueError("invalid title provenance or title conflict")
             companion = None
             if not gap and (r.get("secondSourceUrl") or r["campus"] == "LMA"):
                 if (

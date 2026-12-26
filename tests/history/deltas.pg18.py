@@ -169,8 +169,16 @@ def write_delivery(directory, rows):
         [2024, 8, "e" * 64, "https://registrar.osu.edu/media/synthetic/sample.pdf"]
     ]
     data["bulletin/bulletin_index"] = [
-        [2024, 4, 1, "Example", "0100.02H", "f" * 64, "U"],
-        [2024, 4, 1, "Example", "1100", "f" * 64, "U"],
+        [
+            2024,
+            4,
+            1,
+            "Example",
+            "0100.02H",
+            sha256(b"Example\nSource").hexdigest(),
+            "U",
+        ],
+        [2024, 4, 1, "Example", "1100", sha256(b"Example\nSource").hexdigest(), "U"],
         [2024, 6, 2, "Test", "0100.02H", sha256(b"Example\nBody").hexdigest(), "U"],
     ]
     for name, fields in (
@@ -446,7 +454,8 @@ class Deltas(unittest.TestCase):
             sourceUrl="https://registrar.osu.edu/media/synthetic/sample.pdf",
             locator="page=4&column=1",
             sha256="e" * 64,
-            evidenceHash="f" * 64,
+            body="Source",
+            evidenceHash=sha256(b"Example\nSource").hexdigest(),
             schedule=[dict(sha256=SCHEDULE[3], row="7", url=SCHEDULE[2])],
         )
 
@@ -465,6 +474,8 @@ class Deltas(unittest.TestCase):
         before = self.snapshot()
         for change in (
             {"edition": "2012"},
+            {"title": "Forged title"},
+            {"body": "Substituted text"},
             {"sha256": "a" * 64},
             {"locator": "page=5&column=1"},
             {"evidenceHash": "2" * 64},
@@ -606,7 +617,8 @@ class Deltas(unittest.TestCase):
                     sourceUrl="https://registrar.osu.edu/media/synthetic/sample.pdf",
                     locator="page=4&column=1",
                     sha256="e" * 64,
-                    evidenceHash="f" * 64,
+                    body="Source",
+                    evidenceHash=sha256(b"Example\nSource").hexdigest(),
                     schedule=[dict(sha256=SCHEDULE[3], row="7", url=SCHEDULE[2])],
                 )
             )

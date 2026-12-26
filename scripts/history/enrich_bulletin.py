@@ -598,7 +598,7 @@ def resolve(package, targets, documents):
                     )
                     continue
                 lookup = package.lookup(target | dict(kind="annual"))
-                yield result | compare_lima(
+                resolved = result | compare_lima(
                     target,
                     index,
                     choices,
@@ -607,13 +607,21 @@ def resolve(package, targets, documents):
                     other[lookup[3:]],
                 )
             else:
-                yield result | compare(
+                resolved = result | compare(
                     target, index, choices, package.schedules[key(target)]
                 )
+            if resolved["status"] == "enrich":
+                resolved["body"] = choices[0]["body"]
+            yield resolved
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--bind-text",
+        action="store_true",
+        help="Include the local text proof for new title deliveries",
+    )
     for name in ("input", "cache", "output"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument(
@@ -686,6 +694,8 @@ def main():
         mode="w", dir=args.output.parent, encoding="utf8", delete=False
     ) as temp:
         for result in resolve(package, targets, docs):
+            if not args.bind_text:
+                result.pop("body", None)
             summary[result["status"]] += 1
             reasons[result["reason"]] += 1
             print(json.dumps(result, ensure_ascii=False, sort_keys=True), file=temp)
