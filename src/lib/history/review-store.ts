@@ -146,28 +146,27 @@ export async function approvedHistorySections(
   client: PoolClient,
   keys: string[],
 ) {
-  await client.query("SAVEPOINT history_decisions");
+  // beginHistoryRead sets the savepoint. Read only the latest event for
+  // each requested class, then recheck evidence for active releases only.
   try {
-    if (!(await installed(client))) return [];
-    const { rows } = await client.query<{ case_key: string; digest: string }>(
-      `
-      SELECT case_key,digest FROM (
-        SELECT DISTINCT ON (case_key) case_key,decision,digest FROM ${table()}
-        WHERE case_key=ANY($1::text[]) ORDER BY case_key,id DESC
-      ) latest WHERE decision='release'`,
+    const { rows } = await client.query<Evidence & { digest: string }>(
+      `WITH released AS MATERIALIZED (
+        SELECT k.key,v.digest FROM unnest($1::text[]) k(key)
+        CROSS JOIN LATERAL (
+          SELECT decision,digest FROM ${table()} WHERE case_key=k.key
+          ORDER BY id DESC LIMIT 1
+        ) v WHERE v.decision='release'
+      )
+      SELECT e.*,r.digest FROM (
+        ${reviewSql(domainSchema("history_section"), "released")}
+      ) e JOIN released r USING(key)`,
       [keys],
     );
-    if (!rows.length) return [];
-    const releases = new Map(rows.map((row) => [row.case_key, row.digest]));
-    return (await evidence(client, Array.from(releases.keys())))
+    return rows
       .flatMap((row) => {
         const current = reviewCase(row);
         const evaluation = row.claims.find((c) => c.kind === "evaluation");
-        if (
-          !current.eligible ||
-          !evaluation ||
-          releases.get(row.key) !== current.digest
-        )
+        if (!current.eligible || !evaluation || row.digest !== current.digest)
           return [];
         return [
           {
@@ -188,7 +187,5 @@ export async function approvedHistorySections(
       throw error;
     await client.query("ROLLBACK TO SAVEPOINT history_decisions");
     return [];
-  } finally {
-    await client.query("RELEASE SAVEPOINT history_decisions");
   }
 }

@@ -1,11 +1,14 @@
 /** One row per held historical section. Match public claims by term and class
  * across campuses, never by the (potentially conflicting) printed code. */
-export function reviewSql(schema: string, targeted: boolean): string {
+export function reviewSql(
+  schema: string,
+  targeted: boolean | "released",
+): string {
   if (!/^[a-z][a-z0-9_]*$/.test(schema)) throw Error("invalid_history_schema");
   const selected = targeted
     ? `SELECT h.strm,h.class_number,h.campus,h.subject,h.catalog,h.disputed
        FROM (SELECT DISTINCT split_part(key,'/',1)::int strm,split_part(key,'/',2) class_number
-             FROM unnest($1::text[]) key WHERE key ~ '^1[0-9]{2}[248]/[0-9]+$') w
+             FROM ${targeted === "released" ? "released" : "unnest($1::text[]) key"} WHERE key ~ '^1[0-9]{2}[248]/[0-9]+$') w
        CROSS JOIN LATERAL (SELECT * FROM ${schema}.section s
           WHERE s.strm=w.strm AND s.class_number=w.class_number OFFSET 0) h`
     : `SELECT strm,class_number,campus,subject,catalog,disputed FROM ${schema}.section`;

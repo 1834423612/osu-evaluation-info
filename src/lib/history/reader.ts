@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { domainSchema } from "../user-data/namespace.ts";
 import { latest } from "../planning/reference-offerings.ts";
 import { safeHistoryUrl } from "./source-link.ts";
@@ -361,6 +361,47 @@ function forCourse(
   };
 }
 
+// Start one repeatable-read snapshot and check the same ACLs before every
+// cache lookup. No user values are interpolated into the startup statements.
+async function beginHistoryRead(client: PoolClient, schema: string) {
+  const metadata = (evaluationHead: string) => `SELECT revision,
+   has_table_privilege(to_regclass('osu_catalog.course_snapshots')::oid,'SELECT') AS verify_courses,
+   EXISTS(SELECT FROM ${schema}.source,${schema}.enrollment,${schema}.title WHERE false) acl,
+   (SELECT max(published_at) FROM ${schema}.batch WHERE rolled_back_at IS NULL) last,
+   (SELECT row_to_json(e) FROM ${evaluationHead} e) evaluations,
+   (SELECT string_agg(run_id::text,',' ORDER BY term_code) FROM osu_catalog.term_archives) catalog
+   FROM ${schema}.publication WHERE schema_version=1`;
+  try {
+    const results = await client.query(`
+      BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+      SET LOCAL statement_timeout='3500ms';
+      SET LOCAL lock_timeout='500ms';
+      SAVEPOINT history_decisions;
+      ${metadata(schema + ".evaluation_head")}`);
+    if (!Array.isArray(results)) throw Error("history_snapshot_unavailable");
+    return results.at(-1).rows[0];
+  } catch (error) {
+    // Only older loopback sandboxes may lack the marker view. Do not
+    // substitute a direct table read for a revoked view or a production error.
+    if (
+      schema !== "osu_history_dev" ||
+      (error as { code?: string }).code !== "42P01"
+    )
+      throw error;
+    await client.query("ROLLBACK TO SAVEPOINT history_decisions");
+    const probe = await client.query(`SELECT current_user='waho_local'
+        AND inet_server_addr()='127.0.0.1'::inet
+        AND to_regclass('osu_history_dev.evaluation_head') IS NULL AS legacy`);
+    if (!probe.rows[0]?.legacy) throw error;
+    const legacy = await client.query(
+      metadata(`(SELECT count(*) completed_runs, max(id) newest_id,
+           extract(epoch FROM max(completed_at)) last_completion
+           FROM osu_eval.ingest_run WHERE status='completed')`),
+    );
+    return legacy.rows[0];
+  }
+}
+
 // Only public package projections are cached, scoped to the database pool
 // and publication. Current archive heads and active evaluations are read
 // every time under the same snapshot, including on a package cache hit.
@@ -394,45 +435,12 @@ export async function readOfferingHistory(
   const client = await pool.connect();
   try {
     signal?.throwIfAborted();
-    // Probe alongside BEGIN, without adding a round trip to the hot path.
-    const probe =
-      schema === "osu_history_dev"
-        ? `; SELECT current_user='waho_local'
-        AND inet_server_addr()='127.0.0.1'::inet
-        AND to_regclass('osu_history_dev.evaluation_head') IS NULL AS legacy`
-        : "";
-    const begin = await client.query(
-      "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout='3500ms'; SET LOCAL lock_timeout='500ms'" +
-        probe,
-    );
+    const head = await beginHistoryRead(client, schema);
     if (query.publication) {
       const expected = await latest(client);
       if (!expected?.complete || expected.run_id !== query.publication)
         throw Error("history_stale");
     }
-    // A running local sandbox may predate the marker view. Keep its database
-    // and imported facts intact, deriving the identical head in this snapshot.
-    // Never bypass a revoked view, a missing history domain or production ACLs.
-    const legacySandbox =
-      schema === "osu_history_dev" &&
-      Array.isArray(begin) &&
-      begin.at(-1)?.rows[0]?.legacy === true;
-    const evaluationHead = legacySandbox
-      ? `(SELECT count(*) completed_runs, max(id) newest_id,
-           extract(epoch FROM max(completed_at)) last_completion
-           FROM osu_eval.ingest_run WHERE status='completed')`
-      : `${schema}.evaluation_head`;
-    // A warm projection must pass exactly the same relation checks as
-    // a cache miss. These subqueries check ACLs without reading any rows.
-    const {
-      rows: [head],
-    } = await client.query(`SELECT revision,
-   has_table_privilege(to_regclass('osu_catalog.course_snapshots')::oid,'SELECT') AS verify_courses,
-   EXISTS(SELECT FROM ${schema}.source,${schema}.enrollment,${schema}.title WHERE false) acl,
-   (SELECT max(published_at) FROM ${schema}.batch WHERE rolled_back_at IS NULL) last,
-   (SELECT row_to_json(e) FROM ${evaluationHead} e) evaluations,
-   (SELECT string_agg(run_id::text,',' ORDER BY term_code) FROM osu_catalog.term_archives) catalog
-   FROM ${schema}.publication WHERE schema_version=1`);
     const version = createHash("sha256")
       .update(JSON.stringify(head))
       .digest("hex")

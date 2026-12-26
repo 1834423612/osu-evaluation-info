@@ -54,6 +54,14 @@ test("PG18 history review protects evidence, decisions and publication boundarie
   const sb = await startSandbox({ root, referenceDump: "" });
   validateSandbox(sb.env);
   const pool = new pg.Pool({ connectionString: sb.env.DATABASE_URL, max: 4 });
+  let calls = 0;
+  pool.on("connect", (client) => {
+    const query = client.query.bind(client);
+    client.query = (...args) => {
+      calls++;
+      return query(...args);
+    };
+  });
   try {
     await pool.query(fixture);
     const read = async (options) =>
@@ -241,6 +249,26 @@ test("PG18 history review protects evidence, decisions and publication boundarie
         assert.equal(released.events.length, 1);
         assert.equal(released.events[0].actor, actor);
         assert.equal(released.events[0].note, note);
+        // A card request can include both spellings. Even a warm projection
+        // must recheck the latest decision and the evidence in its snapshot.
+        const batch = () =>
+          readOfferingHistory(pool, {
+            campus: "MNS",
+            codes: ["TEST 7000.1", "TEST 7000.10"],
+            latestBefore: "1272",
+          });
+        const start = calls;
+        const cold = await batch();
+        const warmStart = calls;
+        const warm = await batch();
+        const costs = [warmStart - start, calls - warmStart];
+        assert.deepEqual(cold, warm);
+        assert.equal(cold.courses[0].gradeSummary, undefined);
+        assert.equal(cold.courses[1].gradeSummary?.reported, 16);
+        assert.ok(
+          costs[0] <= 5 && costs[1] <= 4,
+          "cold/warm review queries: " + costs.join("/"),
+        );
         const row = await detail();
         assert.equal(row.observations[0]?.reportedTotal, 16);
         assert.equal(row.observations.length, 1);
