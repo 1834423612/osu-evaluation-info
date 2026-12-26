@@ -31,6 +31,7 @@ test("only accepted generations and active, unambiguous section identities contr
  CREATE TEMP TABLE course AS SELECT 1 id,1 subject_id,'1100' catalog,false catalog_unknown UNION ALL SELECT 2,1,'',false;
  CREATE TEMP TABLE section AS SELECT n id,1 term_id,CASE WHEN n=10 THEN 2 ELSE 1 END course_id,lpad(n::text,3,'0') class_number,'MNS' campus_code FROM unnest(array[1,9,10,11]) n;
  CREATE TEMP TABLE evaluation AS SELECT id,id section_id FROM section UNION ALL SELECT 20,1;
+ CREATE TEMP TABLE ingest_run(id bigint,status text,completed_at timestamptz);
  CREATE TEMP TABLE evaluation_source_state AS SELECT id evaluation_id,id<>11 active FROM evaluation;
  CREATE TEMP TABLE incoming_section(strm int,class_number text,campus text,subject text,catalog text);
  INSERT INTO incoming_section SELECT 1262,lpad(n::text,3,'0'),CASE WHEN n=5 THEN 'COL' ELSE 'MNS' END,'TEST',CASE n WHEN 7 THEN '1100.02' WHEN 8 THEN '1100H' ELSE '1100' END FROM generate_series(1,11)n;

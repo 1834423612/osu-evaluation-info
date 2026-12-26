@@ -320,6 +320,7 @@ export async function readOfferingHistory(
     } = await client.query(`SELECT revision,
    EXISTS(SELECT FROM ${schema}.source,${schema}.enrollment,${schema}.title WHERE false) acl,
    (SELECT max(published_at) FROM ${schema}.batch WHERE rolled_back_at IS NULL) last,
+   (SELECT row_to_json(e) FROM ${schema}.evaluation_head e) evaluations,
    (SELECT string_agg(run_id::text,',' ORDER BY term_code) FROM osu_catalog.term_archives) catalog
    FROM ${schema}.publication WHERE schema_version=1`);
     const version = createHash("sha256")

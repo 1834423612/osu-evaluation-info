@@ -17,6 +17,56 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
   const sql = (text) => pool.query(text);
   try {
     assert.deepEqual(await load(), []);
+    // A single plan may span multiple campuses, each fetched separately.
+    // Mirror the evaluation importer's atomic activation and run completion.
+    const initial = await readOfferingHistory(pool, req);
+    const [{ code }] = (
+      await sql(`SELECT subject||' '||catalog code FROM osu_history_dev.active_evaluations
+        WHERE strm=1248 AND campus='COL' ORDER BY code LIMIT 1`)
+    ).rows;
+    const other = {
+      campus: "COL",
+      codes: [code],
+      from: "1248",
+      through: "1248",
+    };
+    await sql(`INSERT INTO osu_eval.ingest_run(source_dataset_id,file_name,file_sha256,status)
+        SELECT id,'pending.jsonl',repeat('b',64),'running' FROM osu_eval.source_dataset`);
+    const pending = await readOfferingHistory(pool, other);
+    assert.equal(pending.version, initial.version);
+    assert.ok(
+      pending.courses[0].observations.some((row) =>
+        row.sources.some((source) => source.kind === "evaluation"),
+      ),
+    );
+    await sql(`BEGIN;
+      UPDATE osu_eval.evaluation_source_state SET active=false;
+      UPDATE osu_eval.ingest_run SET status='completed',completed_at=clock_timestamp()
+        WHERE file_name='pending.jsonl';
+      COMMIT`);
+    const after = await readOfferingHistory(pool, other);
+    assert.ok(
+      !after.courses[0].observations.some((row) =>
+        row.sources.some((source) => source.kind === "evaluation"),
+      ),
+    );
+    assert.notEqual(after.version, initial.version);
+    assert.equal((await readOfferingHistory(pool, req)).version, after.version);
+    // Started first, but not yet visible while the later import publishes.
+    await sql(`INSERT INTO osu_eval.ingest_run(source_dataset_id,file_name,file_sha256,status)
+        SELECT id,'delayed.jsonl',repeat('c',64),'running' FROM osu_eval.source_dataset;
+      INSERT INTO osu_eval.ingest_run(source_dataset_id,file_name,file_sha256,status,completed_at)
+        SELECT id,'fast.jsonl',repeat('d',64),'completed',clock_timestamp() FROM osu_eval.source_dataset`);
+    const fast = (await readOfferingHistory(pool, req)).version;
+    assert.notEqual(fast, after.version);
+    await sql(`BEGIN;
+      UPDATE osu_eval.evaluation_source_state SET active=true;
+      UPDATE osu_eval.ingest_run SET status='completed',completed_at=clock_timestamp()
+        WHERE file_name='delayed.jsonl';
+      COMMIT`);
+    const delayed = await readOfferingHistory(pool, other);
+    assert.notEqual(delayed.version, fast);
+    assert.deepEqual(delayed.courses, pending.courses);
     await sql(`SET search_path TO osu_history_dev,pg_catalog;
  INSERT INTO batch(name,manifest,summary) VALUES ('cache',repeat('a',64),'{}');
  INSERT INTO source(doc,kind,url,sha256,labels,batch_id) VALUES (2,'A_E_only','https://foia.grades.llc/schools/osu/requests/c995479e',repeat('a',64),ARRAY['A','E'],1);
@@ -95,7 +145,16 @@ test("same pool observes identity conflicts, activation, publication, pruning, r
     await assert.rejects(load, (e) => e.code === "42501");
     await sql(`RESET ROLE; GRANT USAGE ON SCHEMA osu_history_dev,osu_catalog TO history_denied;
  GRANT SELECT ON ALL TABLES IN SCHEMA osu_history_dev,osu_catalog TO history_denied;
- REVOKE SELECT ON osu_history_dev.source FROM history_denied; SET ROLE history_denied`);
+ SET ROLE history_denied`);
+    assert.equal((await load())[0].reportedTotal, 10);
+    await sql(
+      `RESET ROLE; REVOKE SELECT ON osu_history_dev.evaluation_head FROM history_denied; SET ROLE history_denied`,
+    );
+    await assert.rejects(load, (e) => e.code === "42501");
+    await sql(
+      `RESET ROLE; GRANT SELECT ON osu_history_dev.evaluation_head TO history_denied;
+       REVOKE SELECT ON osu_history_dev.source FROM history_denied; SET ROLE history_denied`,
+    );
     await assert.rejects(load, (e) => e.code === "42501");
     await sql(
       "RESET ROLE; DELETE FROM section; UPDATE publication SET revision=2",

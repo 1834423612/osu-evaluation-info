@@ -42,3 +42,12 @@ WHERE NOT c.catalog_unknown AND nullif(trim(c.catalog),'') IS NOT NULL
  AND (nullif(trim(t.osu_term_code),'') IS NULL OR trim(t.osu_term_code)=n.strm::text)
  AND EXISTS (SELECT 1 FROM osu_eval.evaluation e JOIN osu_eval.evaluation_source_state st
  ON st.evaluation_id=e.id WHERE e.section_id=s.id AND st.active);
+
+-- The importer commits source activation and run completion together. An
+-- older running import can finish after a newer one, so max(id) alone is
+-- insufficient. Expose one marker without reading individual evaluations
+-- or granting the web role access to the ingestion journal.
+CREATE OR REPLACE VIEW __HISTORY__.evaluation_head AS
+SELECT count(*) completed_runs, max(id) newest_id,
+       extract(epoch FROM max(completed_at)) last_completion
+FROM osu_eval.ingest_run WHERE status='completed';
