@@ -69,7 +69,7 @@ node tests/history/fallback.browser.mjs
 
 复核测试在一次性 PG18 环境核对批量原子性、证据失效、撤回和只读降级。分别查询新旧课号，再一起查，确保班次仅展示一次、评教班数随之调整且排课不变。改号后未确认目标课号或确认错误时，整批提交必须失败。浏览器测试用合成管理员和模拟班次检查 31 + 3 混合批次、证据链接和确认顺序，不会提交真实复核决定。
 
-HTTP 和 Chromium 测试前用 `pnpm dev` 启动开发服务。完整规划场景使用 release02 参考模式。tests/history/session.browser.mjs 覆盖中英文手机和桌面，tests/history/methodology.browser.mjs 从课程流程检查鸣谢和链接。必要时将 `PLAYWRIGHT_MODULE` 指向本地 Playwright 模块。边界用例用合成数据，课程和规划流程检查真实响应、焦点、失败恢复和本地保存重开。测试阻断外部跳转、遥测和账户写入。
+HTTP 和 Chromium 测试前用 `pnpm dev` 启动开发服务。完整规划与审核界面场景使用已导入核验版 v2 历史数据的 release02 沙箱。降级场景另用导入同一份历史数据的合成沙箱，因为它需要公开参考目录中没有的合成项目 DEV-INFO（990001）。tests/history/session.browser.mjs 覆盖中英文手机和桌面，tests/history/methodology.browser.mjs 从课程流程检查鸣谢和链接。必要时将 `PLAYWRIGHT_MODULE` 指向本地 Playwright 模块。边界用例用合成数据，课程和规划流程检查真实响应、焦点、失败恢复和本地保存重开。测试阻断外部跳转、遥测和账户写入。
 
 降级场景单独使用默认合成开发库。它模拟证据接口故障，检查恢复后仍能保留原计划。
 
