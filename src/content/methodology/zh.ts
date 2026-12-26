@@ -1,10 +1,11 @@
 import type { MethodologyCopy } from "./types";
+import { releaseLinks } from "./releases.ts";
 export const methodology: MethodologyCopy = {
   className: "[--article-line-height:1.9] [--article-title-spacing:0]",
   title: "数据与方法",
   eyebrow: "WAHO! / 数据笔记",
   intro:
-    "当前开课、历史教学评价和学生评论各有用途。这里说明数据如何来到页面，以及分数适合用来判断什么。",
+    "查阅当前班次、历年注册人次、公开成绩分布和教学评价的来源、统计时间与适用范围。",
   navigation: "本页内容",
   steps: [
     { title: "读取来源", detail: "当前官方课程信息与已发布的历史评价报告。" },
@@ -22,7 +23,50 @@ export const methodology: MethodologyCopy = {
         "完整课程代码优先读取官方；标题、介绍和容错查询使用已同步目录。页面标注来源、时间及近似匹配，搜索建议不改写课程或教师身份。",
         "打开课程时重新获取官方详情；空位另行实时查询。结果分别统计班次数与按校区区分的课程条目。页面时间是获取或同步时间，并非学校发布时间；未来学期的教师或课表可能尚未公布。",
       ],
-      link: { label: "OSU 官方课程搜索", href: "https://classes.osu.edu/" },
+      links: [{ label: "OSU 官方课程搜索", href: "https://classes.osu.edu/" }],
+    },
+    {
+      id: "offering-history",
+      title: "往年哪些学期有记录？",
+      paragraphs: [
+        "本批历史资料涉及六个校区，跨度为 SU2012–AU2026。春季（SP）、夏季（SU）、秋季（AU）按实际观测学期归类。请按校区与完整课号查询。各学期覆盖不同，伍斯特校区在本批资料中仅有公开成绩。",
+        "OSU EARI 仅报告哥伦布校区的注册情况。优先取次年同季报表回看的第 15 天正注册数，其次取当期快照的正注册数。SP2027 报告只用于回看 SP2026。成绩人次、注册人次、班次和容量的覆盖范围可能不同，不能相加，也不能用来判断实时余位。",
+        "分校课表有时只列出班次，注册人数可能为零或未知。两者都不能确认实际授课或取消。缺少记录的学期仍属未知。年度目录只能辅助核对课程身份，无法证明某学期开课。评价可辅助佐证对应班次，无法提供注册人数。",
+        "这里展示目前可查的资料，可能包含后续发布的报表和成绩。学期码与回函日期都不足以证明资料何时首次公开。",
+        "官方尚未发布目标学期时，可选择参考同校区最近五个同季学期，比较符合条件的课程。每往前一年权重减半。公开成绩或正注册记录比仅有排课的依据更强，具体分数不影响选择。推断学期不参与比较，同一学期多种来源最多计一次。预测不能保证开课或有余位，选课前请复核正式课表。",
+      ],
+      links: [
+        {
+          label: "OSU EARI 课程注册统计",
+          href: "https://eari.osu.edu/course_enrollment.aspx",
+        },
+        {
+          label: "哥伦布 · ACCTMIS · SU2026 报表",
+          href: "https://eari.osu.edu/enrollment/queries/PSEnroll4.asp?DPT=ACCTMIS&YrQtr=20263&strm=1264",
+        },
+        {
+          label: "曼斯菲尔德 · AU2026 课表",
+          href: "https://solutions.org.ohio-state.edu/MNS/_Flat/MNS20264.html",
+        },
+        {
+          label: "2025–26 学年课程目录",
+          href: "https://registrar.osu.edu/media/1cojczyq/course-offerings-bulletin-2025-2026-final.pdf",
+        },
+      ],
+    },
+    {
+      id: "grade-distributions",
+      title: "如何阅读成绩分布？",
+      paragraphs: [
+        "成绩分布由 The Ohio State University 公开，经 Grades LLC 提供，仅覆盖 SU2019 至 SU2026 已公开的班次。首批申请名义范围为 SP2022–AU2024，六份工作簿实际覆盖 SU2019–AU2024。",
+        "成绩人次包括当批次公开的全部档位。字母成绩占比的分母只包含 A–E 及其加减档。无有效分母时不显示百分比或 GPA。原表空白、明确的零、模板无此档和未公开班次含义不同。不能据此推断个人成绩或课程难度。",
+      ],
+      facts: [
+        "首批、SU2025 和 AU2025 只收录至少有 10 份 A–E 成绩的班次。SP2025 的回函没有单独说明门槛。",
+        "SP2026 与 SU2026 排除注册少于 10 人或由学生任教的课程，成绩包括 W 等其他档位。同一班次因多教师产生的相同记录只计一次，人数不按教师拆分。不同班号即使分布相同也独立计数。",
+        "首批第六份工作簿中有 6,333 行标为 2020 Spr，原学期码却是 1208。仅这些行按标签推断为 1202（SP2020）。这是本项目的判断，尚无校方更正声明。另有 6,693 行真实 AU2020 记录保留 1208。",
+      ],
+      links: releaseLinks("zh"),
     },
     {
       id: "evaluations",

@@ -1,10 +1,11 @@
 import type { MethodologyCopy } from "./types";
+import { releaseLinks } from "./releases.ts";
 export const methodology: MethodologyCopy = {
   className: "[--article-line-height:1.75] [--article-title-spacing:-0.015em]",
   title: "Behind the data",
   eyebrow: "WAHO! / DATA NOTES",
   intro:
-    "Current classes, historical teaching evaluations, and student reviews each answer a different question. Here is how they reach the page—and what the numbers can tell you.",
+    "Check the source and date behind a class listing, enrollment count, grade distribution or teaching evaluation.",
   navigation: "On this page",
   steps: [
     {
@@ -28,10 +29,55 @@ export const methodology: MethodologyCopy = {
         "Complete course codes first query OSU directly. Titles, descriptions and tolerant matches use the synced catalog. Sources, timestamps and approximate matches are labelled; suggestions never change course or teacher identities.",
         "Opening a course refreshes official details in your browser; seat checks are separate live requests. Counts distinguish sections from campus-specific course entries. These are retrieval or sync times, not university publication times. Future classes may still lack a teacher or schedule.",
       ],
-      link: {
-        label: "Ohio State class search",
-        href: "https://classes.osu.edu/",
-      },
+      links: [
+        {
+          label: "Ohio State class search",
+          href: "https://classes.osu.edu/",
+        },
+      ],
+    },
+    {
+      id: "offering-history",
+      title: "Which terms have records?",
+      paragraphs: [
+        "The historical collection spans SU2012–AU2026 across six campuses. Spring (SP), summer (SU) and autumn (AU) refer to the term observed. Look up the full course number at a specific campus. Coverage varies by term. Wooster has only released grade records in this collection.",
+        "OSU EARI reports Columbus enrollment. We prefer a positive day-15 count in the following year’s report, then a positive count in the original report. The SP2027 report looks back at SP2026. Grade records, enrollment, section counts and capacity can cover different groups. Never add them together or use them as live seat counts.",
+        "A regional schedule can list a class with zero or unknown enrollment. Neither confirms teaching or cancellation. Missing records leave the term unknown. Annual bulletins can help identify a course but cannot establish when it met. An evaluation may corroborate a section without supplying enrollment.",
+        "These records reflect what we can see today. A term may appear in a later report or release. Its term code and the date of a reply do not establish when the data became public.",
+        "For unpublished terms you can opt into a comparison of eligible choices over the last five matching seasons at that campus. Each year back halves the weight. A grade release or positive enrollment gives stronger evidence than a listing alone. The grades themselves have no effect. Inferred terms are excluded and each term counts at most once. No forecast guarantees a class or a seat. Check the published schedule before you register.",
+      ],
+      links: [
+        {
+          label: "OSU EARI course enrollment",
+          href: "https://eari.osu.edu/course_enrollment.aspx",
+        },
+        {
+          label: "Columbus · ACCTMIS · SU2026 report",
+          href: "https://eari.osu.edu/enrollment/queries/PSEnroll4.asp?DPT=ACCTMIS&YrQtr=20263&strm=1264",
+        },
+        {
+          label: "Mansfield · AU2026 schedule",
+          href: "https://solutions.org.ohio-state.edu/MNS/_Flat/MNS20264.html",
+        },
+        {
+          label: "2025–26 Course Offerings Bulletin",
+          href: "https://registrar.osu.edu/media/1cojczyq/course-offerings-bulletin-2025-2026-final.pdf",
+        },
+      ],
+    },
+    {
+      id: "grade-distributions",
+      title: "How to read grade distributions",
+      paragraphs: [
+        "Grade distributions released by The Ohio State University via Grades LLC. Coverage is limited to released sections from SU2019 through SU2026. The first request named SP2022–AU2024, but its six workbooks also contain earlier terms back to SU2019.",
+        "Reported totals count all marks included in each release. Letter percentages use only A–E, including plus and minus grades. With no usable A–E total we show no percentages or GPA. A blank cell differs from a reported zero, a category missing from a template and a section withheld from release. These counts cannot predict your grade or how easy a course will be.",
+      ],
+      facts: [
+        "The first release, SU2025 and AU2025 cover sections with at least ten A–E grades. The SP2025 response gives no separate threshold.",
+        "SP2026 and SU2026 omit courses with fewer than ten enrolled students or student instructors. They include other marks such as W. Identical rows for multiple instructors in the same section count once. We neither split counts among instructors nor combine different class numbers with matching distributions.",
+        "In the sixth workbook of the first release, 6,333 rows labeled 2020 Spr carried code 1208. We infer 1202 (SP2020) for those rows alone. This is our interpretation. OSU has not confirmed a correction. The 6,693 actual AU2020 rows keep 1208.",
+      ],
+      links: releaseLinks("en"),
     },
     {
       id: "evaluations",

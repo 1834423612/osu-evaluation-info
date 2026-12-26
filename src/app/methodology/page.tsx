@@ -3,8 +3,8 @@ import { Methodology } from "@/components/evaluations/methodology";
 import { brand } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Evaluation methodology",
-  description: `Understand how ${brand.name} presents Ohio State teaching evaluations, matches instructors, and keeps rating sources distinct.`,
+  title: "Data and methods",
+  description: `Understand how ${brand.name} distinguishes current classes, historical enrollment, public grade distributions and teaching evaluations at Ohio State.`,
 };
 
 export default function MethodologyPage() {
