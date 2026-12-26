@@ -47,7 +47,7 @@ export function reviewSql(schema: string, targeted: boolean): string {
   )
   SELECT h.strm::text||'/'||h.class_number key,h.campus,h.subject,h.catalog,h.strm::text term,
     h.class_number::text,h.disputed,h.original_strm IS NOT NULL inferred,
-    g.url grade_url,s.url schedule_url,
+    g.url grade_url,s.url schedule_url,g.sha256 grade_sha,s.sha256 schedule_sha,
     encode(sha256(convert_to(jsonb_build_array(to_jsonb(h),to_jsonb(g),to_jsonb(s))::text,'UTF8')),'hex') stamp,
     coalesce(c.claims,'[]'::jsonb) claims,
     h.catalog ~ '^[0-9]+[.][0-9]+$' AND EXISTS (

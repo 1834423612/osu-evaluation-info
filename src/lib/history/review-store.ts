@@ -142,7 +142,10 @@ export function applyHistoryReview(pool: Pool, actor: string, batch: Batch) {
 // Called only inside the reader's consistent snapshot, never for planning.
 // A missing/private log leaves all original holds in force. Public reads
 // never fetch administrators' names or notes.
-export async function approvedHistoryKeys(client: PoolClient, keys: string[]) {
+export async function approvedHistorySections(
+  client: PoolClient,
+  keys: string[],
+) {
   await client.query("SAVEPOINT history_decisions");
   try {
     if (!(await installed(client))) return [];
@@ -159,11 +162,23 @@ export async function approvedHistoryKeys(client: PoolClient, keys: string[]) {
     return (await evidence(client, Array.from(releases.keys())))
       .flatMap((row) => {
         const current = reviewCase(row);
-        return current.eligible && releases.get(row.key) === current.digest
-          ? [row.key]
-          : [];
+        const evaluation = row.claims.find((c) => c.kind === "evaluation");
+        if (
+          !current.eligible ||
+          !evaluation ||
+          releases.get(row.key) !== current.digest
+        )
+          return [];
+        return [
+          {
+            key: row.key,
+            term: row.term,
+            code: current.change?.to ?? current.code,
+            evaluation: evaluation.subject + " " + evaluation.catalog,
+          },
+        ];
       })
-      .sort();
+      .sort((a, b) => a.key.localeCompare(b.key));
   } catch (error) {
     if (
       !["42501", "42P01", "3F000", "55P03", "57014"].includes(

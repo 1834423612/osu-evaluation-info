@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { attestedChange } from "./course-changes.ts";
 import { safeHistoryUrl } from "./source-link.ts";
 import { UserDataError } from "../user-data/http.ts";
 import type { HistoryQuery } from "./offerings.ts";
@@ -25,6 +26,8 @@ export type Evidence = {
   disputed: boolean;
   inferred: boolean;
   collision: boolean;
+  grade_sha?: string | null;
+  schedule_sha?: string | null;
   grade_url: string | null;
   schedule_url: string | null;
   claims: Claim[];
@@ -32,6 +35,7 @@ export type Evidence = {
 const item = z.strictObject({
   key: z.string().regex(/^1\d{2}[248]\/\d{1,20}$/),
   digest: z.string().regex(/^[a-f0-9]{64}$/),
+  target: z.string().min(1).max(40).optional(),
   revision: z.string().regex(/^\d{1,20}$/),
 });
 export const reviewBatch = z.strictObject({
@@ -92,25 +96,30 @@ export function reviewCase(row: Evidence, last?: ReviewEvent) {
     mismatch[0].campus === campus &&
     mismatch[0].subject === subject &&
     padded(catalog, mismatch[0].catalog);
-  const eligible =
+  const safe =
     !!source &&
-    format &&
     !row.inferred &&
     !row.collision &&
     !claims.some((c) => c.cancelled) &&
     claims.filter((c) => c.kind === "evaluation").length === 1 &&
     claims.filter((c) => c.kind === "catalog").length <= 1;
-  const kind = eligible
-    ? "format"
-    : row.collision
-      ? "ambiguous"
-      : mismatch.some((c) => c.campus !== campus)
-        ? "campus"
-        : mismatch.some((c) => c.subject !== subject)
-          ? "subject"
-          : mismatch.length
-            ? "code"
-            : "identity";
+  const change = safe ? attestedChange(row) : undefined;
+  const eligible = safe && (format || !!change);
+  const kind = change
+    ? mismatch[0].subject === subject
+      ? "renumber"
+      : "subject_change"
+    : eligible
+      ? "format"
+      : row.collision
+        ? "ambiguous"
+        : mismatch.some((c) => c.campus !== campus)
+          ? "campus"
+          : mismatch.some((c) => c.subject !== subject)
+            ? "subject"
+            : mismatch.length
+              ? "code"
+              : "identity";
   const digest = createHash("sha256")
     .update(
       JSON.stringify([
@@ -136,6 +145,7 @@ export function reviewCase(row: Evidence, last?: ReviewEvent) {
             c.cancelled,
           ])
           .sort(),
+        ...(change ? [change] : []),
       ]),
     )
     .digest("hex");
@@ -156,6 +166,7 @@ export function reviewCase(row: Evidence, last?: ReviewEvent) {
     claims,
     source,
     kind,
+    change,
     eligible,
     changed,
     state,
@@ -173,7 +184,10 @@ export function validateDecision(
   if (
     current.key !== input.key ||
     current.digest !== input.digest ||
-    current.revision !== input.revision
+    current.revision !== input.revision ||
+    // Older tabs may have reloaded the evidence but still label all eligible
+    // rows as trailing zeros. Require confirmation of the displayed target.
+    (decision === "release" && current.change?.to !== input.target)
   )
     throw new UserDataError("stale", 409);
   if (

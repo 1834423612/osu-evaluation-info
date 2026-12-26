@@ -7,7 +7,7 @@ import { factsSql, stockSql } from "./history-sql.ts";
 import { summarizeGrades } from "./grade-summary.ts";
 import { classifyHistory } from "./identity.ts";
 import { reviewDisplay } from "./review.ts";
-import { approvedHistoryKeys } from "./review-store.ts";
+import { approvedHistorySections } from "./review-store.ts";
 import type {
   GradeSummary,
   HistoryCourse,
@@ -57,7 +57,49 @@ type Stock = {
   cancelled_grade?: boolean;
   n: number;
   disputed_key: string | null;
+  evaluation_keys?: string[] | null;
 };
+
+// Reassign only the reviewed physical class. Other sections under either
+// spelling retain their counts even when the two codes are fetched together.
+function displayStock(
+  rows: Stock[],
+  codes: string[],
+  approvals: Awaited<ReturnType<typeof approvedHistorySections>>,
+) {
+  if (!approvals.length) return rows;
+  const approved = new Set(approvals.map((a) => a.key));
+  for (const { evaluation, code, key, term } of approvals) {
+    if (evaluation === code) continue;
+    const previous = rows.find(
+      (r) => r.code === evaluation && r.evaluation_keys?.includes(key),
+    );
+    if (previous) previous.n--;
+    if (!codes.includes(code)) continue;
+    const target = rows.find(
+      (r) => r.kind === "evaluation" && r.code === code && r.term === term,
+    );
+    if (target) target.n++;
+    else
+      rows.push({
+        kind: "evaluation",
+        term,
+        code,
+        n: 1,
+        disputed_key: null,
+        course_id: null,
+        offering: null,
+        career: null,
+        course_career: null,
+        cancelled: false,
+      });
+  }
+  return rows.filter(
+    (r) =>
+      !(r.disputed_key && approved.has(r.disputed_key)) &&
+      (r.kind !== "evaluation" || r.n > 0),
+  );
+}
 const letters = new Set([
   "A",
   "A-",
@@ -415,17 +457,23 @@ export async function readOfferingHistory(
         schema,
         !!query.latestBefore,
         reviewDisplay(query) && head.verify_courses === true,
+        reviewDisplay(query),
       ),
       args,
     );
     const held = rows
       .flatMap((row) => (row.disputed_key ? [row.disputed_key] : []))
       .sort();
+    // Discover a stale schedule even when only the new code was requested,
+    // and a stale evaluation even when only its old code was requested.
+    const candidates = new Set(held);
+    for (const row of rows)
+      for (const k of row.evaluation_keys ?? []) candidates.add(k);
     const approved =
-      held.length && reviewDisplay(query)
-        ? await approvedHistoryKeys(client, held)
+      candidates.size && reviewDisplay(query)
+        ? await approvedHistorySections(client, [...candidates])
         : [];
-    const conflicts = held.filter((key) => !approved.includes(key));
+    const stock = displayStock(rows, codes, approved);
     const key = JSON.stringify([
       approved,
       version,
@@ -437,7 +485,7 @@ export async function readOfferingHistory(
       query.publication,
       !!query.excludeInferred,
       !!query.identities,
-      conflicts,
+      held,
     ]);
     const recent =
       cache.get(pool) ?? new Map<string, { data: Projection; size: number }>();
@@ -455,8 +503,8 @@ export async function readOfferingHistory(
           ...args,
           !!query.excludeInferred,
           !!query.identities,
-          conflicts,
-          ...(approved.length ? [approved] : []),
+          held,
+          ...(approved.length ? [JSON.stringify(approved)] : []),
         ],
       );
       for (const row of rows) {
@@ -508,11 +556,7 @@ export async function readOfferingHistory(
           query,
           code,
           data.get(code)?.entries ?? [],
-          rows.filter(
-            (r) =>
-              r.code === code &&
-              (!r.disputed_key || !approved.includes(r.disputed_key)),
-          ),
+          stock.filter((r) => r.code === code),
           data.get(code)?.summaries,
         ),
       ),

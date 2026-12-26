@@ -83,6 +83,55 @@ test("format-only review never equates different classes, suffixes or subject co
     true,
   );
 });
+test("official renumbering is scoped to the attested section and source, never a general alias", () => {
+  const claim = {
+    ...other,
+    campus: "MNS",
+    subject: "ENGLISH",
+    catalog: "3271",
+  };
+  const row = {
+    ...base,
+    key: "1238/37114",
+    term: "1238",
+    class_number: "37114",
+    campus: "MNS",
+    subject: "ENGLISH",
+    catalog: "2271",
+    grade_url: null,
+    schedule_url:
+      "https://solutions.org.ohio-state.edu/MNS/_Flat/MNS20234.html",
+    schedule_sha:
+      "a12a0e353eb4873d546fa8edca14ca420faa0730f0e8d446d7c6e91e74f0649c",
+    claims: [claim],
+  };
+  const approved = reviewCase(row);
+  assert.equal(approved.kind, "renumber");
+  assert.equal(approved.change.to, "ENGLISH 3271");
+  assert.equal(approved.eligible, true);
+  const last = { id: "4", decision: "release", digest: approved.digest };
+  for (const delta of [
+    { schedule_sha: undefined },
+    { schedule_url: base.grade_url },
+    { grade_url: base.grade_url },
+    { key: "1238/37115", class_number: "37115" },
+    { term: "1248" },
+    { class_number: "37115" },
+    { campus: "COL", claims: [{ ...claim, campus: "COL" }] },
+    { claims: [{ ...claim, catalog: "4570" }] },
+    { claims: [claim, { ...claim, kind: "catalog" }] },
+    { inferred: true },
+    { collision: true },
+    { disputed: false },
+  ]) {
+    const updated = reviewCase({ ...row, ...delta }, last);
+    assert.equal(updated.eligible, false, JSON.stringify(delta));
+    assert.equal(updated.state, "pending");
+    assert.equal(updated.change, undefined);
+    assert.notEqual(updated.digest, approved.digest);
+  }
+});
+
 test("review is versioned, reversible and never a planning override", () => {
   const c = reviewCase(base);
   const approval = {

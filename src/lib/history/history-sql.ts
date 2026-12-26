@@ -36,7 +36,12 @@ const verifiedCatalog = `,
  SELECT c.*,v.course_career FROM catalog c
  LEFT JOIN verified v USING(code,term,course_id,offering)`;
 
-export function stockSql(schema: string, card = false, verify = false) {
+export function stockSql(
+  schema: string,
+  card = false,
+  verify = false,
+  viewer = false,
+) {
   // Correlate both lookups with the physical snapshot keys. Joining the
   // expanded UNION before filtering can scan every old publication.
   return (
@@ -59,7 +64,7 @@ export function stockSql(schema: string, card = false, verify = false) {
  ),catalog AS MATERIALIZED (
  SELECT c.subject||' '||c.catalog code,strm::text term,'catalog' kind,
  course_id,offering,career,bool_and(all_cancelled) cancelled,
- count(*) FILTER (WHERE ordinal=1)::int n,NULL::text disputed_key
+ count(*) FILTER (WHERE ordinal=1)::int n,NULL::text disputed_key,NULL::text[] evaluation_keys
  ${card ? `,bool_or(cancelled AND (strm,class_number) IN (SELECT strm,class_number FROM keys WHERE graded)) cancelled_grade` : ""}
  FROM wanted w CROSS JOIN heads a
  -- Retain every identity for conflict checks, but count each physical class
@@ -72,16 +77,28 @@ export function stockSql(schema: string, card = false, verify = false) {
  GROUP BY c.subject,c.catalog,strm,course_id,offering,career
  )
  ${verify ? verifiedCatalog : "SELECT *,NULL::text AS course_career FROM catalog"}
- UNION ALL SELECT e.subject||' '||e.catalog,strm::text,'evaluation',NULL,NULL,NULL,false,
- count(DISTINCT class_number)::int,NULL ${card ? ",false" : ""},NULL FROM wanted w JOIN ${schema}.active_evaluations e
+ UNION ALL SELECT e.subject||' '||e.catalog,e.strm::text,'evaluation',NULL,NULL,NULL,false,
+ count(DISTINCT e.class_number)::int,NULL,
+ ${
+   viewer
+     ? `array_agg(DISTINCT e.strm::text||'/'||e.class_number)
+ FILTER (WHERE (x.subject,x.catalog) IS DISTINCT FROM (e.subject,e.catalog)
+ -- Imported disputes can have a documented code change. For live-only
+ -- mismatches, only fractional padding could lead to a review decision.
+ AND (x.disputed OR (x.subject=e.subject AND x.catalog LIKE '%.%'
+      AND e.catalog LIKE '%.%' AND rtrim(x.catalog,'0')=rtrim(e.catalog,'0'))))`
+     : "NULL::text[]"
+ }
+ ${card ? ",false" : ""},NULL FROM wanted w JOIN ${schema}.active_evaluations e
  ON e.subject=w.subject AND e.catalog=w.catalog
+ ${viewer ? `LEFT JOIN ${schema}.section x ON x.strm=e.strm AND x.class_number=e.class_number AND x.campus=e.campus` : ""}
  WHERE e.campus=$2 AND e.strm BETWEEN $3 AND $4
- GROUP BY e.subject,e.catalog,strm
+ GROUP BY e.subject,e.catalog,e.strm
  UNION ALL
  -- A disappearing snapshot or evaluation cannot clear an import-time dispute.
  -- Apply the same course, offering and career comparison as reuse.sql.
  SELECT k.subject||' '||k.catalog,k.strm::text,'conflict',NULL,NULL,NULL,false,0,
- k.strm::text||'/'||k.class_number ${card ? ",false" : ""},NULL
+ k.strm::text||'/'||k.class_number,NULL::text[] ${card ? ",false" : ""},NULL
  FROM keys k LEFT JOIN live l USING(strm,class_number)
  GROUP BY k.strm,k.class_number,k.campus,k.subject,k.catalog,k.disputed
  HAVING k.disputed OR bool_or(l.class_number IS NOT NULL AND
@@ -99,12 +116,22 @@ export function factsSql(
     requested +
     `,
  hits AS MATERIALIZED (
- SELECT h.* FROM wanted w CROSS JOIN LATERAL (
+ SELECT h.*,h.subject display_subject,h.catalog display_catalog FROM wanted w CROSS JOIN LATERAL (
  SELECT x.* FROM ${schema}.section x WHERE ${match}
- AND (NOT x.disputed ${reviewed ? "OR (x.strm::text||'/'||x.class_number)=ANY($8::text[])" : ""}) AND NOT ((x.strm::text||'/'||x.class_number)=ANY($7::text[]))
+ AND NOT x.disputed AND NOT ((x.strm::text||'/'||x.class_number)=ANY($7::text[]))
  AND (NOT $5::boolean OR x.original_strm IS NULL OR x.schedule_doc IS NOT NULL) OFFSET 0) h
+ ${
+   reviewed
+     ? `UNION ALL
+ -- Held keys are excluded above even when both spellings were requested.
+ SELECT x.*,w.subject,w.catalog FROM jsonb_to_recordset($8::jsonb) AS a(key text,code text)
+ JOIN wanted w ON a.code=w.subject||' '||w.catalog
+ JOIN ${schema}.section x ON x.strm=split_part(a.key,'/',1)::int AND x.class_number=split_part(a.key,'/',2)
+ WHERE x.campus=$2 AND x.strm BETWEEN $3 AND $4 AND x.original_strm IS NULL`
+     : ""
+ }
  ), groups AS (
- SELECT campus,subject,catalog,strm,count(*)::int sections,count(schedule_doc)::int listed,
+ SELECT campus,display_subject AS subject,display_catalog AS catalog,strm,count(*)::int sections,count(schedule_doc)::int listed,
  count(*) FILTER(WHERE enrolled>0)::int pos,count(*) FILTER(WHERE enrolled=0)::int zeros,
  count(grade_doc) FILTER(WHERE NOT $5 OR original_strm IS NULL)::int graded,
  bool_or(original_strm IS NOT NULL AND NOT $5) inferred,
