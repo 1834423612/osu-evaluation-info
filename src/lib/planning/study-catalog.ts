@@ -176,7 +176,22 @@ function merge(
     expected.delete(key);
   }
   requireCatalog(!expected.size);
-  return { ...header, offerings };
+  const referenceHours = terms.flatMap(
+    ({ term, campus, career, referenceHours: hours }) =>
+      hours &&
+      typeof hours === "object" &&
+      !Array.isArray(hours) &&
+      Object.entries(hours).every(
+        ([code, n]) => refCodeParts(code) && units(n) && n > 0,
+      )
+        ? [{ term, campus, career, hours }]
+        : [],
+  );
+  return {
+    ...header,
+    offerings,
+    ...(referenceHours.length && { referenceHours }),
+  };
 }
 
 async function read<T>(
@@ -247,6 +262,7 @@ export async function loadStudyCatalog(
           header.programId === program.id &&
           header.versionId === version.id &&
           header.campus === campus &&
+          !header.referenceHours &&
           header.status === "published" &&
           typeof header.publication === "string" &&
           header.publication.trim() &&

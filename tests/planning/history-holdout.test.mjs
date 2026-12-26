@@ -16,6 +16,33 @@ const prior = [
   row("1200", "1258", "2026-02-01"),
 ];
 const truth = row("1200", "1268", "2027-02-01");
+test("recurrence counts two consecutive pre-cutoff years once and reports missing follow-up separately", () => {
+  const repeat = row("1200", "1248", "2025-02-01");
+  const run = (observations) =>
+    history.seasonalHoldout(
+      [...prior, truth, ...observations],
+      ["1268"],
+      "strict",
+    ).recurrence;
+  assert.deepEqual(run([repeat, repeat, row("1100", "1248", "2025-01-01")]), {
+    priorStrong: 2,
+    observedAgain: 1,
+    unknown: 1,
+    repeated: 2,
+    repeatedObservedAgain: 1,
+    repeatedUnknown: 1,
+  });
+  for (const change of [
+    { term: "1238", reportTerm: "1238" },
+    { evidence: "schedule_only" },
+    { publishedAt: null },
+    { publishedAt: "2026-08-01" },
+    { campus: "COL" },
+    { reportTerm: "1268" },
+    { inferred: true },
+  ])
+    assert.equal(run([{ ...repeat, ...change }]).repeated, 0);
+});
 const hold = (extra, mode = "strict") =>
   history.seasonalHoldout([...prior, truth, ...extra], ["1268"], mode);
 test("paired rolling holdout scores only releases known before the target and never turns missing truth into a negative", () => {

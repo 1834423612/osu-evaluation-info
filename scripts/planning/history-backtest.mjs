@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   historyYears,
+  recurringSeason,
   seasonalSupport,
   seasonPolicy,
 } from "../../src/lib/planning/study-season-history.ts";
@@ -122,6 +123,14 @@ const blank = () => ({
   baselineOnly: 0,
   enhancedOnly: 0,
 });
+const emptyRecurrence = () => ({
+  priorStrong: 0,
+  observedAgain: 0,
+  unknown: 0,
+  repeated: 0,
+  repeatedObservedAgain: 0,
+  repeatedUnknown: 0,
+});
 const seasons = { 2: "SP", 4: "SU", 8: "AU" };
 const cutoffMonth = { 2: "01", 4: "05", 8: "08" };
 const strong = new Set(["grade_observed", "grade_and_enrolled", "enrolled"]);
@@ -133,6 +142,8 @@ export function seasonalHoldout(rows, targets, mode) {
   if (!["strict", "correspondence"].includes(mode))
     throw Error("invalid_release_policy");
   const total = blank(),
+    recurrence = emptyRecurrence(),
+    recurrenceFolds = new Map(),
     failures = [],
     folds = new Map();
   const seen = new Set();
@@ -200,6 +211,29 @@ export function seasonalHoldout(rows, targets, mode) {
           ...seasonalSupport(last, target, records),
         }))
         .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
+      // This measures follow-up documentation only. The package has no
+      // contemporary curriculum anchors or exhaustive negative labels.
+      const cohort = target + "|" + campus;
+      const bySeason = recurrenceFolds.get(cohort) ?? {
+        term: target,
+        campus,
+        season,
+        ...emptyRecurrence(),
+      };
+      for (const c of candidates) {
+        if (!c.strongYears.includes(2000 + Number(last.slice(1, 3)))) continue;
+        const hit = truth.has(campus + "|" + c.code);
+        const repeat = recurringSeason(last, target, c);
+        for (const counts of [recurrence, bySeason]) {
+          counts.priorStrong++;
+          counts[hit ? "observedAgain" : "unknown"]++;
+          if (repeat) {
+            counts.repeated++;
+            counts[hit ? "repeatedObservedAgain" : "repeatedUnknown"]++;
+          }
+        }
+      }
+      if (bySeason.priorStrong) recurrenceFolds.set(cohort, bySeason);
       for (let i = 0; i + 1 < candidates.length; i += 2) {
         const baseline = candidates[i],
           other = candidates[i + 1];
@@ -236,6 +270,8 @@ export function seasonalHoldout(rows, targets, mode) {
     mode,
     datedObservations: available.length,
     total,
+    recurrence,
+    recurrenceFolds: [...recurrenceFolds.values()],
     folds: [...folds.values()],
     failures,
   };

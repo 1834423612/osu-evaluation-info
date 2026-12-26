@@ -18,20 +18,20 @@ export function SeasonalEvidence({
   locale: Locale;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const { season, strongYears, scheduleYears, latest, alternative } = evidence;
-  const first = evidence.years[0],
-    last = evidence.years.at(-1);
-  const years =
-    first && last
-      ? Array.from(
-          { length: Math.min(5, last - first + 1) },
-          (_, i) => first + i,
-        )
-      : [];
+  const {
+    season,
+    strongYears,
+    scheduleYears,
+    latest,
+    alternative,
+    curriculumTerm,
+  } = evidence;
+  const years = Array.from({ length: 5 }, (_, i) => evidence.windowEnd - 4 + i);
+  const moved = alternative && alternative.term[3] !== latest[3];
   const labels = {
-    strong: t("Released grades or positive enrollment", "公开成绩或正注册"),
+    strong: t("Grades released or students enrolled", "已公布成绩或有学生注册"),
     listed: t("Schedule only", "仅排课"),
-    missing: t("No supporting record", "无补充记录"),
+    missing: t("No additional record", "无补充记录"),
   };
   const strength = (year: number) =>
     strongYears.includes(year)
@@ -73,7 +73,7 @@ export function SeasonalEvidence({
         className="grid min-w-0 gap-2 rounded-md bg-[var(--season-surface)] px-2 py-3"
       >
         <figcaption className="text-center text-meta text-muted-foreground">
-          {t("Latest supplemental record", "最近补充记录")}{" "}
+          {t("Latest supporting record", "最近一次有记录")}{" "}
           <strong className="text-foreground">
             {localizedTermCode(latest, locale)}
           </strong>
@@ -125,31 +125,59 @@ export function SeasonalEvidence({
             ))}
         </ul>
       </figure>
-      <p className="text-meta text-muted-foreground">
-        {alternative
-          ? t(
-              "This choice replaced " +
-                alternative.code +
-                " in the same term. It had stronger recent evidence for this season at this campus.",
-              "同一学期内，这门课取代了 " +
-                alternative.code +
-                "，因为本校区近期同季的历史依据更强。",
-            )
-          : t(
-              "The forecast uses a matching catalog season. These past records provide additional context.",
-              "此学期按同季官方目录预测，以下来源提供补充依据。",
-            )}
-      </p>
+      {curriculumTerm && (
+        <p
+          data-recurring-season=""
+          className="m-0 flex items-start gap-2 rounded-md bg-[var(--season-surface)] p-2 text-control"
+        >
+          <Iconify
+            iconify="lucide:calendar-days"
+            className="mt-0.5 shrink-0 text-[var(--season-green)]"
+            size={16}
+          />
+          {t(
+            "The last two matching seasons both show students enrolled or grades released. Estimated hours and requirements come from the " +
+              localizedTermCode(curriculumTerm, locale) +
+              " catalog.",
+            "最近两年同季都有学生注册或已公布成绩。预计学分和课程条件取自" +
+              localizedTermCode(curriculumTerm, locale) +
+              "目录。",
+          )}
+        </p>
+      )}
+      {alternative && (
+        <p className="m-0 text-meta text-muted-foreground">
+          {moved
+            ? t(
+                "Moved from " +
+                  localizedTermCode(alternative.term, locale) +
+                  " because both courses have stronger records in the new seasons. Semester loads are unchanged.",
+                "原安排在" +
+                  localizedTermCode(alternative.term, locale) +
+                  "。调换后两门课都有更充分的同季记录，各学期负荷不变。",
+              )
+            : t(
+                "This choice replaced " +
+                  alternative.code +
+                  " in the same term. It had stronger recent evidence for this season at this campus.",
+                "同一学期内，这门课取代了 " +
+                  alternative.code +
+                  "，因为本校区近期同季的历史依据更强。",
+              )}
+        </p>
+      )}
       {alternative?.sources?.length ? (
         <p className="text-meta font-medium">
-          {t("Sources for both courses", "所比较课程的资料来源")}
+          {moved
+            ? t("Sources for the two seasons", "两个季节的资料来源")
+            : t("Sources for both courses", "所比较课程的资料来源")}
         </p>
       ) : null}
       <HistorySources
         sources={[...evidence.sources, ...(alternative?.sources ?? [])]}
         locale={locale}
       />
-      <p className="border-t border-border pt-2 text-meta text-[var(--season-amber)]">
+      <p className="m-0 border-t border-border pt-2 text-meta text-muted-foreground">
         {evidence.risk === "schedule_only"
           ? t(
               "A listing does not confirm teaching.",
@@ -170,7 +198,7 @@ export function SeasonalEvidence({
         className="inline-flex min-h-10 w-fit items-center gap-1.5 rounded-md font-semibold text-primary underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
       >
         {t("Check the official class schedule", "复核 OSU 正式课表")}
-        <Iconify iconify="lucide:arrow-up-right" size={15} />
+        <Iconify iconify="lucide:external-link" size={15} />
       </a>
     </section>
   );

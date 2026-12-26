@@ -76,6 +76,185 @@ function pair(rows) {
 }
 const strong = [term(b, "1238"), term(b, "1248")];
 
+function summer() {
+  const f = pair(
+    [
+      ["1254", "b857eb39"],
+      ["1264", "43eeb95c"],
+    ].map(([strm, doc]) =>
+      term(b, strm, "grade_observed", {
+        sources: [
+          {
+            kind: "grade",
+            url: "https://foia.grades.llc/schools/osu/requests/" + doc,
+          },
+        ],
+      }),
+    ),
+  );
+  f.options.start = "1274";
+  f.options.summer = true;
+  f.history = {
+    state: "ready",
+    version: "catalog-v1",
+    pages: [
+      {
+        campus: "MNS",
+        career: "UGRD",
+        version: "catalog-v1",
+        publication: f.catalog.publication,
+        asOf: f.catalog.publishedAt,
+        page: 0,
+        nextPage: null,
+        terms: ["1244", "1254", "1264"].map((term) => ({
+          term,
+          complete: true,
+          publishedAt: f.catalog.publishedAt,
+        })),
+        entries: [],
+      },
+    ],
+  };
+  return f;
+}
+test("the last two strong seasons recover a missing forecast season using only an active curriculum", () => {
+  const f = summer();
+  f.options.campusPlan = {
+    entry: "1268",
+    graduation: "1274",
+    education: "legacy",
+    admission: "admitted",
+  };
+  const old = structuredClone(f.catalog);
+  const result = solveReference(f);
+  assert.equal(result.picks.length, 1);
+  const [p] = result.picks;
+  assert.equal(p.term, "1274");
+  assert.equal(p.observedTerm, "1264");
+  assert.equal(p.offeringHistory?.curriculumTerm, "1272");
+  assert.deepEqual(p.offeringHistory?.strongYears, [2025, 2026]);
+  assert.equal(p.credits, null);
+  assert.equal(p.estimatedHours, 3);
+  assert.equal(p.history?.observed, 2);
+  assert.equal(result.terms[0].knownCredits, 0);
+  assert.deepEqual(f.catalog, old);
+  const doc = studyExportV2(f, result, "en");
+  assert.equal(doc.sources[0].kind, "history");
+  assert.equal(doc.terms[0].courses[0].history.observed, 2);
+  const saved = applyReferenceSchedule(f, result, () => "draft", {
+    acknowledge: true,
+    drafts: true,
+  });
+  const replay = solveReference({ ...f, plan: saved });
+  assert.equal(replay.reservations[0].observedTerm, "1264");
+  assert.equal(replay.reservations[0].hours, 3);
+  assert.equal(replay.reservations[0].offeringHistory.curriculumTerm, "1272");
+});
+
+test("partial, stale or contradictory evidence cannot manufacture summer sections or bypass the plan", () => {
+  for (const mutate of [
+    (f) => (f.options.offeringHistory = false),
+    (f) => (f.options.forecast = false),
+    (f) => (f.options.summer = false),
+    (f) => (f.options.limit = 2),
+    (f) =>
+      (f.options.adjustments = [{ kind: "campus", campus: "COL", code: b }]),
+    (f) => f.catalog.terms.push("1274"),
+    (f) => f.catalog.terms.push("1264"),
+    (f) =>
+      (f.catalog.offerings = f.catalog.offerings.filter((r) => r.code !== b)),
+    (f) => (f.catalog.offerings.at(-1).verifiedRules = false),
+    (f) =>
+      f.catalog.offerings.push(
+        f.catalog.offerings.find((r) => r.code === b && r.term === "1268"),
+      ),
+    (f) =>
+      f.catalog.offerings.forEach((r) =>
+        Object.assign(r, { credits: 0, max: 0, min: 0 }),
+      ),
+    (f) => (f.catalog.offerings.at(-1).status = "inactive"),
+    (f) => (f.catalog.offerings.at(-1).courseId = "99000"),
+    (f) => (f.catalog.offerings.at(-1).credits = 5),
+    (f) => (f.catalog.offerings.at(-1).title = "Another course"),
+    (f) => (f.catalog.offerings.at(-1).rules = [clause(course("MATH 9999"))]),
+    (f) => (f.history.state = "unavailable"),
+    (f) => (f.history.pages[0].publication = "stale"),
+    (f) => (f.offeringHistory.state = "unavailable"),
+    (f) => (f.offeringHistory.rows[0].campus = "COL"),
+    (f) => (f.offeringHistory.rows[0].term = "1244"),
+    (f) => (f.offeringHistory.rows[1].term = "1274"),
+    (f) => (f.offeringHistory.rows[1].term = "1254"),
+    (f) => (f.offeringHistory.rows[0].inferred = true),
+    (f) => (f.offeringHistory.rows[0].career = "GRAD"),
+    (f) => (f.offeringHistory.rows[0].offering = "2"),
+    ...["unknown", "ambiguous", "absent"].map(
+      (state) => (f) =>
+        f.history.pages[0].entries.push({
+          ...f.catalog.offerings.at(-1),
+          term: "1264",
+          state,
+        }),
+    ),
+    ...["schedule_only", "listed_zero", "cancelled", "unknown"].map(
+      (evidence) => (f) => (f.offeringHistory.rows[0].evidence = evidence),
+    ),
+  ]) {
+    const f = summer();
+    mutate(f);
+    assert.deepEqual(pick(f), [], String(mutate));
+  }
+});
+
+test("two eligible forecasts may trade seasons when timing is better supported without changing course choices or loads", () => {
+  const f = fixture(
+    { children: [a, b] },
+    {
+      campus: "MNS",
+      terms: ["1268", "1272"],
+      options: {
+        start: "1278",
+        count: 2,
+        limit: 3,
+        forecast: true,
+        offeringHistory: true,
+      },
+      [a]: { courseId: "30001" },
+      [b]: { courseId: "30002" },
+    },
+  );
+  f.tree.program.campuses = ["MNS"];
+  const baseline = solveReference(f);
+  assert.deepEqual(
+    baseline.picks.map((p) => p.code),
+    [a, b],
+  );
+  f.offeringHistory = pair([
+    term(a, "1252"),
+    term(a, "1262"),
+    term(b, "1248"),
+    term(b, "1258"),
+  ]).offeringHistory;
+  const result = solveReference(f);
+  assert.deepEqual(
+    result.picks.map((p) => p.code),
+    [b, a],
+  );
+  assert.deepEqual(result.terms, baseline.terms);
+  assert.deepEqual(
+    result.picks.map((p) => p.offeringHistory.alternative.term),
+    ["1282", "1278"],
+  );
+  assert.deepEqual(
+    result.picks.map((p) => p.credits),
+    [null, null],
+  );
+  f.options.adjustments = [{ kind: "term", term: "1278", code: a }];
+  assert.deepEqual(pick(f), [a, b]);
+  delete f.options.adjustments;
+  f.offeringHistory.rows[0].evidence = "schedule_only";
+  assert.deepEqual(pick(f), [a, b]);
+});
+
 test("independent, same-campus same-season evidence breaks a genuine forecast tie with the displaced choice", () => {
   const f = pair([]);
   const baseline = solveReference(f);

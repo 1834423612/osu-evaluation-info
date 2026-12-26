@@ -6,6 +6,7 @@ import { periodLabel } from "./degree-policy.ts";
 import {
   referenceCampuses,
   referenceCareer,
+  referenceCareerKey,
   type Campus,
   type ProgramCatalog,
   type TermOffering,
@@ -119,13 +120,42 @@ export function campusIndex(input: StudyInput) {
       options.visitMode !== "no_col" &&
       tree.program.career === "UGRD" &&
       visitingDraft(draft, home(term), term, options.degree?.entry));
-  const history = historyIndex(input);
-  const seasonal = seasonLookup(input);
+  const archive = historyIndex(input);
+  const lookup = seasonLookup(input);
+  const seasonal = lookup?.support;
   const projected = new Map<string, TermOffering>();
+  const inferred = new Map<string, ReturnType<typeof archive.summary>>();
+  function recurring(code: string, term: string, campus: Campus) {
+    if (!lookup || term <= latest || terms.some((t) => t[3] === term[3]))
+      return;
+    const key = [code, campus, term[3]].join("|");
+    if (inferred.has(key)) return inferred.get(key);
+    const summary = archive.summary(code, term, campus);
+    const result =
+      summary &&
+      !summary.observations.some((o) =>
+        archive.hasObservation(code, o.term, campus),
+      )
+        ? lookup.project(code, term, campus, summary)
+        : undefined;
+    if (result)
+      projected.set([code, campus, result.row.term].join("|"), result.row);
+    inferred.set(key, result?.summary);
+    return result?.summary;
+  }
+  const history = {
+    ...archive,
+    summary: (code: string, term: string, campus: Campus) =>
+      recurring(code, term, campus) ?? archive.summary(code, term, campus),
+  };
   function observed(term: string, code?: string, campus?: Campus) {
     if (input.history && code && campus && options.forecast && term > latest) {
       const seen = terms.find((t) => t[3] === term[3]);
-      const evidence = history.summary(code, term, campus);
+      if (!seen) {
+        const projectedTerm = recurring(code, term, campus)?.lastOffered;
+        if (projectedTerm) return projectedTerm;
+      }
+      const evidence = archive.summary(code, term, campus);
       const last = evidence?.observations.at(-1);
       if (
         last?.state === "ambiguous" ||
@@ -156,6 +186,41 @@ export function campusIndex(input: StudyInput) {
     if (!terms.includes(term))
       return projected.get([code, campus, term].join("|"));
     return offerings.get(code)?.get(campus + "|" + term);
+  }
+  // Only the exact semester can supply a missing workload. A printed code
+  // with a live conflict, including ambiguous or variable hours, stays unresolved.
+  function existingHours(course: PlanCourse, term: string, campus: Campus) {
+    if (
+      !course.subject ||
+      !course.number ||
+      course.kind !== "course" ||
+      course.evidenceRole !== "observation" ||
+      !["planned", "in-progress"].includes(course.status) ||
+      !accepts(term, campus, course.draftCampus) ||
+      !terms.includes(term)
+    )
+      return null;
+    const code = course.subject + " " + course.number;
+    const live = at(code, term, campus);
+    if (live !== undefined) return exactHours(live);
+    if (course.studySuggestion || course.catalogPlacement || course.draftCampus)
+      return null;
+    const pages = catalogs
+      .get(campus)
+      ?.referenceHours?.filter(
+        (page) =>
+          page.term === term &&
+          page.campus === campus &&
+          page.career === referenceCareerKey(tree.program),
+      );
+    if (pages?.length !== 1) return null;
+    const n = pages[0].hours[code];
+    return Number.isFinite(n) &&
+      n > 0 &&
+      n <= 99 &&
+      (course.credits === null || course.credits === n)
+      ? n
+      : null;
   }
   // On otherwise identical choices prefer a program-listed location,
   // then the home campus. Checkbox and API response order are not intent.
@@ -244,6 +309,7 @@ export function campusIndex(input: StudyInput) {
     home,
     allowed,
     accepts,
+    existingHours,
     at,
     observed,
     candidates,

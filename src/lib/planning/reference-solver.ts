@@ -1052,12 +1052,17 @@ export function solveReference(
     batch.choices,
   );
   const result = refineSchedule(input, batch, filled, options);
-  if (decision) {
-    const pick = result.picks.find((p) => p.code === decision.code);
+  for (const change of decision?.changes ?? []) {
+    const pick = result.picks.find(
+      (p) =>
+        p.code === change.code &&
+        p.term === change.term &&
+        p.campus === change.campus,
+    );
     if (pick?.offeringHistory)
       pick.offeringHistory = {
         ...pick.offeringHistory,
-        alternative: decision.alternative,
+        alternative: change.alternative,
       };
   }
   return result;

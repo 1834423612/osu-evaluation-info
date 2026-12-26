@@ -196,6 +196,13 @@ export type ProgramCatalog = {
   terms: string[];
   status: "published" | "unavailable" | "no_complete_publication";
   offerings: TermOffering[];
+  /** Published unit values only. These do not describe available sections. */
+  referenceHours?: {
+    term: string;
+    campus: Campus;
+    career: ReferenceCareer;
+    hours: Record<string, number>;
+  }[];
 };
 
 export const referenceCareers = {
@@ -270,7 +277,11 @@ export function assignmentCareer(program?: {
 export type CampusWorkload = Pick<
   ProgramCatalog,
   "edition" | "campus" | "publication" | "offerings"
-> & { career: ReferenceCareer; term: string };
+> & {
+  career: ReferenceCareer;
+  term: string;
+  referenceHours?: Record<string, number>;
+};
 
 export function refCodeParts(code: string) {
   const match = /^([A-Z][A-Z& ]{1,11}) (\d{4}(?:\.\d{1,2})?[A-Z]?)$/.exec(code);

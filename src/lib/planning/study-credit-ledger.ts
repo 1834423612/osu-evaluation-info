@@ -39,15 +39,18 @@ export function buildCreditLedger(
   let missing = 0;
   for (const { course, semester, term } of academicRows(input.plan)) {
     if (academicStatus(course, semester) !== "completed") continue;
-    if (course.credits === null) missing++;
-    else creditUnits(course.credits);
+    if (course.credits !== null) creditUnits(course.credits);
+    // Completed work inside the window is counted by the same term rows
+    // as the preview. Do not flag an unknown attempt twice.
     if (
       !term ||
       term === "credit" ||
       term === "unassigned" ||
       semesterCatalogCode(term) < input.options.start
-    )
+    ) {
+      if (course.credits === null) missing++;
       seen.add(degreeCreditKey(course.subject + " " + course.number));
+    }
   }
   let fresh = 0,
     unmatched = 0,
@@ -106,9 +109,10 @@ export function buildCreditLedger(
     terms.reduce((s, r) => s + creditUnits(r[field]), 0) / scale;
   const unknown = terms.reduce((s, r) => s + r.unknown, missing);
   const carry = preview.budget?.carry ?? 0;
-  const projected = unknown
-    ? null
-    : (creditUnits(prior) + creditUnits(carry) + fresh) / scale;
+  // Never turn an incomplete ledger into a verified total. The same
+  // deduplicated arithmetic can still explain the part we could price.
+  const subtotal = (creditUnits(prior) + creditUnits(carry) + fresh) / scale;
+  const projected = unknown ? null : subtotal;
   return {
     earned,
     carry,
@@ -119,6 +123,7 @@ export function buildCreditLedger(
     unknown,
     unverifiedPrior:
       Math.max(0, creditUnits(prior) - creditUnits(earned)) / scale,
+    subtotal,
     projected,
     optional: optional / scale,
     required: required / scale,

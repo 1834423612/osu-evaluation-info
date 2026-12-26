@@ -41,10 +41,11 @@ export const methodology: MethodologyCopy = {
       title: "Which terms have records?",
       paragraphs: [
         "The historical collection spans SU2012–AU2026 across six campuses. Spring (SP), summer (SU) and autumn (AU) refer to the term observed. Look up the full course number at a specific campus. Coverage varies by term. Wooster has only released grade records in this collection.",
-        "OSU EARI reports Columbus enrollment. We prefer a positive day-15 count in the following year’s report, then a positive count in the original report. The SP2027 report looks back at SP2026. Grade records, enrollment, section counts and capacity can cover different groups. Never add them together or use them as live seat counts.",
+        "OSU EARI reports Columbus enrollment. We use records with at least one student enrolled, preferring day 15 in the following year’s report to the original snapshot. The SP2027 report looks back at SP2026. Grade records, enrollment, section counts and capacity can cover different groups. Never add them together or use them as live seat counts.",
         "A regional schedule can list a class with zero or unknown enrollment. Neither confirms teaching or cancellation. Missing records leave the term unknown. Annual bulletins can help identify a course but cannot establish when it met. An evaluation may corroborate a section without supplying enrollment.",
         "These records reflect what we can see today. A term may appear in a later report or release. Its term code and the date of a reply do not establish when the data became public.",
-        "For unpublished terms you can opt into a comparison of eligible choices over the last five matching seasons at that campus. Each year back halves the weight. A grade release or positive enrollment gives stronger evidence than a listing alone. The grades themselves have no effect. Inferred terms are excluded and each term counts at most once. No forecast guarantees a class or a seat. Check the published schedule before you register.",
+        "If you opt in, the planner looks at the last five matching seasons on the same campus. Each year back halves the weight. A grade release or evidence that students enrolled carries more weight than a listing alone. Grade values have no effect. Each term counts once at most and inferred terms are excluded.",
+        "If the recent catalog omits an entire season such as summer, a forecast requires grades or enrollment in both of the last two matching seasons. The planner still checks course identity, credit hours and prerequisites against the campus’s current catalog. The official schedule determines sections and seats.",
       ],
       links: [
         {

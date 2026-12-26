@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "pg";
+import { validateSandbox } from "../development/validate.ts";
 import {
   gradeOutcome,
   letterGrades,
@@ -219,6 +220,41 @@ export async function loadCampusWorkload(
   career: ReferenceCareer,
 ): Promise<CampusWorkload> {
   const { publication, offerings } = await batch(db, campus, career, { term });
+  // The release02 development sandbox mirrors only selected sections. Its
+  // immutable reference tables can still substantiate units for existing work
+  // in exactly this semester. Do not extend the active catalog or report seats.
+  let referenceHours: Record<string, number> | undefined;
+  if (
+    publication &&
+    process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1" &&
+    process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE === "archive"
+  ) {
+    validateSandbox(process.env);
+    const result = await db.query<{ code: string; hours: string }>(
+      `
+      SELECT d.code, min(d.credits_min)::text AS hours
+      FROM osu_planning_reference_20261212.course_offering o
+      JOIN osu_planning_reference_20261212.course_definition d USING(definition_id)
+      WHERE o.term_code=$1 AND o.campus_code=$2 AND d.career=$3
+      GROUP BY d.code
+      HAVING count(*)=1
+        AND bool_and(o.verification='exact_match' AND d.status='A'
+          AND o.course_id IS NOT NULL AND o.offering_number IS NOT NULL
+          AND d.credits_min=d.credits_max AND d.credits_min>0 AND d.credits_min<=99)
+      ORDER BY d.code`,
+      [term, campus, referenceCareers[career]],
+    );
+    const present = new Set(offerings.map((row) => row.code));
+    referenceHours = Object.fromEntries(
+      result.rows.flatMap(({ code, hours }) => {
+        const n = units(hours);
+        return n !== null && n > 0 && refCodeParts(code) && !present.has(code)
+          ? [[code, n]]
+          : [];
+      }),
+    );
+  }
   return {
     edition: referenceEdition,
     publication,
@@ -226,6 +262,7 @@ export async function loadCampusWorkload(
     term,
     career,
     offerings,
+    ...(referenceHours && { referenceHours }),
   };
 }
 

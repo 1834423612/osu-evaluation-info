@@ -691,6 +691,10 @@ export function prepareStudy(input: StudyInput) {
       !!board && !!termCode && board !== index.home(termCode);
     const proof = planned ? course.catalogPlacement : null;
     const liveHours = exactHours(live);
+    const workloadHours =
+      termCode && live === undefined
+        ? index.existingHours(course, termCode, campus)
+        : liveHours;
     const mismatch =
       (!!termCode &&
         staleDraftScope(plan, course, term, index.home(termCode))) ||
@@ -819,8 +823,8 @@ export function prepareStudy(input: StudyInput) {
       : planned
         ? mismatch
           ? null
-          : (reservation?.hours ?? liveHours)
-        : (course.credits ?? liveHours);
+          : (reservation?.hours ?? workloadHours)
+        : (course.credits ?? workloadHours);
     const unverifiedPlan =
       planned &&
       (restricted ||

@@ -7,7 +7,7 @@ import { studyDegreeTarget } from "./degree-targets.ts";
 import type { Campus } from "./reference-model.ts";
 import { academicCampus, staleDraftScope } from "./schedule.ts";
 import { studyExportV1Schema } from "./study-export-schema.ts";
-import { campusIndex, exactHours } from "./study-campus.ts";
+import { campusIndex } from "./study-campus.ts";
 
 type ExportCourse = {
   code: string;
@@ -49,24 +49,26 @@ export function studyTerms(
         (r) => r.term === term && r.code === code && r.campus === campus,
       );
       const offering = catalog.at(code, reserved?.observedTerm ?? term, campus);
+      const existing = !conflicts.has(code + "|" + scheduled)
+        ? catalog.existingHours(course, term, campus)
+        : null;
       let credits: number | null = null;
       if (course.status === "planned") {
         if (
           !reserved &&
           !conflicts.has(code + "|" + scheduled) &&
           !course.studySuggestion &&
-          offering?.verifiedRules &&
           (!course.catalogPlacement ||
-            course.catalogPlacement.hours === offering.credits) &&
+            course.catalogPlacement.hours === offering?.credits) &&
           catalog.accepts(term, campus, course.draftCampus) &&
           !staleDraftScope(plan, course, scheduled, homeCampus)
         )
-          credits = exactHours(offering);
+          credits = existing;
       } else if (
         course.status === "completed" ||
         course.status === "in-progress"
       ) {
-        credits = course.credits;
+        credits = course.credits ?? existing;
       }
       courses.push({
         code,
@@ -76,7 +78,10 @@ export function studyTerms(
         observedTerm: reserved?.observedTerm ?? offering?.term ?? null,
         credits,
         estimatedHours: reserved?.hours ?? null,
-        needsReview: blocked || credits === null,
+        needsReview:
+          blocked ||
+          credits === null ||
+          (course.status === "planned" && !offering?.verifiedRules),
       });
     }
     for (const pick of preview.picks) {

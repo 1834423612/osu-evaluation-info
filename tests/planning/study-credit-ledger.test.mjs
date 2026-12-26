@@ -3,6 +3,64 @@ import assert from "node:assert/strict";
 import { fixture, record, studySample } from "./reference-fixtures.mjs";
 import { solveReference } from "../../src/lib/planning/reference-solver.ts";
 import { buildCreditLedger } from "../../src/lib/planning/study-credit-ledger.ts";
+
+test("one unknown course keeps a deduplicated subtotal, including fractional estimates", () => {
+  const [input, preview] = studySample();
+  const absent = preview.picks[0];
+  absent.estimatedHours = undefined;
+  const ledger = buildCreditLedger(input, preview);
+  assert.equal(ledger.projected, null);
+  assert.equal(
+    ledger.subtotal,
+    ledger.earned +
+      ledger.unverifiedPrior +
+      ledger.carry +
+      ledger.required +
+      ledger.optional +
+      ledger.unmatched,
+  );
+  assert.equal(ledger.unknown, 1);
+  assert.equal(
+    ledger.occurrences.find(
+      (r) => r.code === absent.code && r.term === absent.term,
+    ).hours,
+    null,
+  );
+  const copy = JSON.stringify([input, preview]);
+  const repeated = structuredClone(preview);
+  repeated.picks.push(structuredClone(preview.picks[1]));
+  assert.equal(buildCreditLedger(input, repeated).subtotal, ledger.subtotal);
+  assert.equal(JSON.stringify([input, preview]), copy);
+  absent.estimatedHours = 1.5;
+  const full = buildCreditLedger(input, preview);
+  assert.equal(full.projected, ledger.subtotal + 1.5);
+  assert.equal(full.subtotal, full.projected);
+});
+
+test("a blocked semester is not a graduation forecast and an unknown course stays out of the subtotal", () => {
+  const f = fixture(
+    { children: ["NEXT 1100"] },
+    { options: { priorCredits: 45 } },
+  );
+  record(f, "MISS 3206", "planned", "Spring2027", null);
+  const plan = solveReference(f);
+  const ledger = buildCreditLedger(f, plan);
+  assert.equal(ledger.projected, null);
+  assert.ok(ledger.unknown > 0);
+  assert.equal(
+    ledger.subtotal,
+    45 + ledger.required + ledger.optional + ledger.unmatched,
+  );
+});
+test("a completed course with missing hours within the window is counted only once", () => {
+  const f = fixture({ children: ["TEST 1000", "NEXT 1100"] });
+  record(f, "TEST 1000", "completed", "Spring2027", null);
+  const ledger = buildCreditLedger(f, solveReference(f));
+  assert.equal(ledger.unknown, 1);
+  assert.equal(ledger.projected, null);
+  assert.equal(ledger.subtotal, 3);
+});
+
 test("B01 | transfer, exam, repeated and failed attempts differ from the editable prior estimate", () => {
   assert.equal(typeof buildCreditLedger, "function");
   const f = fixture(
