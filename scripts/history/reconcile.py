@@ -2,6 +2,11 @@
 
 from pathlib import Path
 
+if __package__:
+    from .package import schedule_covers
+else:
+    from package import schedule_covers
+
 KEY = "campus,subject,catalog,strm"
 LABELS = [
     "A",
@@ -74,6 +79,16 @@ def stage(db, root, schema, legacy=False):
           WHERE s.subject='CLASSICS' AND campus IN ('MNS','MRN','NWK')
           AND schedule_doc=d.doc AND d.kind='regional' AND grade_doc IS NULL"""
         )
+    # Check each document against every term it appears in, even when a
+    # source substitution would leave all course and grade totals unchanged.
+    schedules = db.execute(
+        """SELECT DISTINCT d.kind,d.url,s.campus,s.strm,s.locator IS NOT NULL
+           FROM incoming_section s LEFT JOIN incoming_source d ON d.doc=s.schedule_doc
+           WHERE s.schedule_doc IS NOT NULL"""
+    )
+    for kind, url, campus, term, located in schedules:
+        if not located or not schedule_covers(kind, url, campus, term):
+            raise ValueError("invalid schedules")
     checks = {
         "labels": """SELECT FROM incoming_source d WHERE
           (kind IN ('A_E_only','reported_all_marks'))<>(labels IS NOT NULL)
@@ -93,13 +108,6 @@ def stage(db, root, schema, legacy=False):
           OR (original_strm IS NOT NULL AND (original_strm,strm,g.sha256,g.filename)
           IS DISTINCT FROM (1208,1202,'{CORRECTION}'::text,'osu-c995479e-2025-03-01-6.xlsx'::text))
           OR (g.sha256='{CORRECTION}' AND strm=1202 AND original_strm IS NULL))""",
-        "schedules": """SELECT FROM incoming_section s LEFT JOIN incoming_source d ON d.doc=s.schedule_doc
-          WHERE schedule_doc IS NOT NULL AND (d.doc IS NULL OR d.kind NOT IN ('regional','lima')
-          OR locator IS NULL OR (kind='lima' AND campus<>'LMA')
-          OR (kind='regional' AND (split_part(url,'/',4)<>campus
-          OR NOT (split_part(url,'/',6)=campus||(1900+strm/10)::text||
-               CASE strm%10 WHEN 2 THEN '2' WHEN 4 THEN '3' ELSE '4' END||'.html'
-          OR (split_part(url,'/',6)='MRNFull2022.html' AND strm=1228)))))""",
         "reports": """SELECT FROM incoming_enrollment e LEFT JOIN incoming_source d USING(doc)
           WHERE d.doc IS NULL OR kind<>'eari' OR eari_check IS DISTINCT FROM 'equal'
           OR (basis='prior_15_day' AND open_seats IS NOT NULL)

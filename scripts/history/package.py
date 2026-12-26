@@ -28,6 +28,24 @@ REQUIRED = {
 }
 MAX_BYTES = 512 * 1024 * 1024
 
+# The pinned Lima source register identifies eight reports without a term
+# in the filename. Upload directories alone never establish the semester.
+LIMA_REPORTS = {
+    "/media/411": 1142,
+    "/media/409": 1148,
+    "/media/396": 1192,
+    "/media/394": 1198,
+    "/media/389": 1214,
+    "/media/384": 1224,
+    "/media/1519": 1254,
+    "/sites/default/files/documents/2026/08/15th%20Day%20Report.pdf": 1264,
+}
+SEASONS = {
+    2: ("SP", "Spring", "2"),
+    4: ("SU", "Summer", "3"),
+    8: ("AU", "Autumn", "4"),
+}
+
 
 def validate_source(doc, kind, url):
     if not re.fullmatch(r"[1-9][0-9]{0,18}", doc) or int(doc) >= (1 << 60):
@@ -35,6 +53,33 @@ def validate_source(doc, kind, url):
     if kind not in LINKS or len(url) > 512 or not re.fullmatch(LINKS[kind], url):
         raise ValueError("invalid source link")
     return doc
+
+
+def schedule_covers(kind, url, campus, strm):
+    """Require a matching report for each distinct campus and observed term."""
+    if kind not in ("regional", "lima") or not re.fullmatch(LINKS[kind], url):
+        return False
+    year, season = divmod(strm, 10)
+    if season not in SEASONS:
+        return False
+    short, name, quarter = SEASONS[season]
+    year = str(1900 + year)
+    if kind == "regional":
+        prefix = f"https://solutions.org.ohio-state.edu/{campus}/_Flat/{campus}"
+        return url == f"{prefix}{year}{quarter}.html" or (
+            campus == "MRN" and strm == 1228 and url == prefix + "Full2022.html"
+        )
+    if campus != "LMA":
+        return False
+    path = url.removeprefix("https://lima.osu.edu")
+    if path in LIMA_REPORTS:
+        return LIMA_REPORTS[path] == strm
+    filename = path.rsplit("/", 1)[-1].replace("%20", " ")
+    if filename == f"15Reg{name}{year}.pdf":
+        return True
+    # One Spring 2025 filename has "SP 2515th" with no intervening space.
+    tags = re.findall(r"(SP|SU|AU)[_ ]?([0-9]{2})(?=15th|[^0-9])", filename)
+    return tags == [(short, year[-2:])]
 
 
 def legacy_subject(subject, campus, source):

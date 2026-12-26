@@ -482,6 +482,84 @@ class Deltas(unittest.TestCase):
         self.assertEqual(before["title"], self.snapshot()["title"])
         self.command("verify", "base", delivery())
 
+    def test_06_lima_report_must_cover_observed_term(self):
+        # Identical numbers and audit rows. Only the cited semester changes.
+        identity = ["LMA", "TEST", "1100", 1142]
+        source = ["41", "lima", "https://lima.osu.edu/media/411", "b" * 64] + [None] * 3
+        rows = {
+            "data/source": [source],
+            "data/section": [
+                [1142, "00041", *identity[:3], *EMPTY, "41", "3:12", 5, 20]
+            ],
+            "data/enrollment": [],
+            "audit/course_term": [
+                identity + ["SP2014", "enrolled", None, None, 1, 1, 0, None, None]
+            ],
+            "audit/grade_summary": [],
+        }
+        before = self.snapshot()
+        self.command("dry-run", "lima", rows)
+        source[2] = "https://lima.osu.edu/media/409"
+        self.command("apply", "lima", rows, fail="invalid schedules")
+        self.assertEqual(before, self.snapshot())
+
+    def test_07_enrichment_retains_new_and_previous_conflicts_until_undo(self):
+        # The sandbox has synthetic Columbus evaluations for AU24. Match
+        # their class number to a Mansfield delivery and toggle visibility.
+        number = self.db.execute(
+            """SELECT class_number FROM active_evaluations
+               WHERE strm=1248 AND campus='COL' ORDER BY class_number LIMIT 1"""
+        ).fetchone()[0]
+        old, current = regional(True), regional(False)
+        for rows in (old, current):
+            rows["data/section"][0][1] = number
+
+        def activate(value):
+            self.db.execute(
+                """UPDATE osu_eval.evaluation_source_state st SET active=%s
+                   FROM osu_eval.evaluation e JOIN osu_eval.section s ON e.section_id=s.id
+                   JOIN osu_eval.term t ON s.term_id=t.id
+                   WHERE st.evaluation_id=e.id AND t.osu_term_code='1248'
+                   AND s.class_number::text=%s""",
+                (value, number),
+            )
+            self.assertEqual(
+                self.db.execute(
+                    "SELECT EXISTS(SELECT FROM active_evaluations"
+                    " WHERE strm=1248 AND class_number=%s)",
+                    (number,),
+                ).fetchone()[0],
+                value,
+            )
+
+        def state():
+            return self.db.execute(
+                "SELECT grade_doc::text,disputed,xmin FROM section"
+                " WHERE strm=1248 AND class_number=%s",
+                (number,),
+            ).fetchone()
+
+        self.addCleanup(activate, True)
+        for initially_disputed in (True, False):
+            with self.subTest(initially_disputed=initially_disputed):
+                activate(initially_disputed)
+                self.command("apply", "v1-regional", old)
+                self.assertEqual(state()[:2], (None, initially_disputed))
+                activate(not initially_disputed)
+                self.assert_delta(
+                    self.command("apply", "upgrade", current), "section", "enrich", 1
+                )
+                activate(False)
+                enriched = state()
+                self.assertEqual(enriched[:2], (GRADE_DOC, True))
+                self.assert_delta(
+                    self.command("apply", "upgrade", current), "section", "unchanged", 1
+                )
+                self.assertEqual(state(), enriched)
+                self.command("rollback", "upgrade")
+                self.assertEqual(state()[:2], (None, initially_disputed))
+                self.command("rollback", "v1-regional")
+
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--inside"]:

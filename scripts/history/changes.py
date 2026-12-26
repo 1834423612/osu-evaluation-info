@@ -51,16 +51,15 @@ def compare(db, schema, approve):
 
 
 def publish(db, schema, batch, changes):
+    conflict = """EXISTS(SELECT FROM links l
+      WHERE (l.strm,l.class_number)=(i.strm,i.class_number)
+      AND l.decision='identity_conflict')"""
     for relation, (keys, fields) in FACTS.items():
         target = f"{schema}.{relation}"
         if changes[relation]["insert"]:
             columns = keys + "," + fields
             extra = ",disputed" if relation == "section" else ""
-            disputed = (
-                ",EXISTS(SELECT FROM links l WHERE (l.strm,l.class_number)=(i.strm,i.class_number) AND l.decision='identity_conflict')"
-                if extra
-                else ""
-            )
+            disputed = "," + conflict if extra else ""
             db.execute(
                 f"""INSERT INTO {target} ({columns},batch_id{extra})
                 SELECT {columns},%s{disputed} FROM incoming_{relation} i
@@ -77,6 +76,9 @@ def publish(db, schema, batch, changes):
                 f"{x}=CASE WHEN action='supersede' THEN i.{x} ELSE coalesce(p.{x},i.{x}) END"
                 for x in fields.split(",")
             )
+            if relation == "section":
+                # A new source cannot resolve a previous identity conflict.
+                assignments += ",disputed=p.disputed OR " + conflict
             same = " AND ".join(f"p.{k}=i.{k}" for k in keys.split(","))
             db.execute(
                 f"""UPDATE {target} p SET {assignments} FROM incoming_{relation} i
@@ -97,6 +99,8 @@ def rollback(db, schema, name):
         target = f"{schema}.{relation}"
         same = " AND ".join(f"p.{k}=old.{k}" for k in keys.split(","))
         assignments = ",".join(f"{x}=old.{x}" for x in fields.split(","))
+        if relation == "section":
+            assignments += ",disputed=old.disputed"
         db.execute(
             f"""UPDATE {target} p SET {assignments} FROM {schema}.patch changes
           CROSS JOIN LATERAL jsonb_populate_record(NULL::{target},changes.previous) old

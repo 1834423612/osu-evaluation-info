@@ -92,3 +92,41 @@ class Package(unittest.TestCase):
         self.assertEqual(legacy_subject("CLASSICS", "COL", "v1-regional"), "CLASSICS")
         self.assertEqual(legacy_subject("CLASSICS", "MNS", "catalog"), "CLASSICS")
         self.assertEqual(legacy_subject("CLAS", "MNS", "catalog"), "CLAS")
+
+    def test_lima_schedule_uses_the_report_not_the_upload_date(self):
+        covers = package.schedule_covers
+        root = "https://lima.osu.edu/"
+        files = "sites/default/files/documents/"
+        for path, term in (
+            ("media/411", 1142),
+            ("media/409", 1148),
+            ("media/396", 1192),
+            ("media/394", 1198),
+            ("media/389", 1214),
+            ("media/384", 1224),
+            ("media/1519", 1254),
+            (files + "2026/08/15th%20Day%20Report.pdf", 1264),
+            (files + "2023/06/15RegSpring2013.pdf", 1132),
+            (files + "2023/06/15RegAutumn2016.pdf", 1168),
+            (files + "2023/06/15DayReportSU15.pdf", 1154),
+            (files + "2023/06/AU_20_15th_Day_Course_Enrollment_Report.pdf", 1208),
+            (files + "2025/02/SP%202515th%20Day%20Report.pdf", 1252),
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(covers("lima", root + path, "LMA", term))
+                self.assertFalse(covers("lima", root + path, "LMA", term + 10))
+                self.assertFalse(covers("lima", root + path, "MNS", term))
+        for path in (
+            "media/404",
+            files + "2026/09/15th%20Day%20Report.pdf",
+            files + "2026/08/SU26_AU26.pdf",
+        ):
+            self.assertFalse(covers("lima", root + path, "LMA", 1264))
+
+    def test_regional_schedule_requires_exact_campus_and_quarter(self):
+        base = "https://solutions.org.ohio-state.edu/MRN/_Flat/MRN"
+        for name, term in (("Full2022", 1228), ("20233", 1234), ("20232", 1232)):
+            url = base + name + ".html"
+            self.assertTrue(package.schedule_covers("regional", url, "MRN", term))
+            self.assertFalse(package.schedule_covers("regional", url, "MRN", 1238))
+            self.assertFalse(package.schedule_covers("regional", url, "NWK", term))
