@@ -33,7 +33,7 @@ export function StudyImpact(props: Props) {
   if (fixed.length)
     return (
       <section
-        className="grid gap-1 text-meta text-destructive"
+        className="grid gap-1 rounded-lg bg-warning-soft p-3 text-control text-warning"
         role="status"
         data-study-fixed-overload=""
       >
@@ -176,7 +176,7 @@ function Comparison({
   const open = state === "open";
   return (
     <section
-      className="min-w-0 rounded-lg border border-[#cadaec] bg-[#f5f9fe] px-3 text-control text-[#244464]"
+      className="min-w-0 rounded-xl border border-border bg-card px-3 text-control wrap-anywhere @min-[600px]/ref:px-4"
       data-study-comparison={step ? undefined : ""}
       data-study-cap-step={step ? "" : undefined}
     >
@@ -186,9 +186,13 @@ function Comparison({
         aria-expanded={open}
         onClick={toggle}
         disabled={active}
-        className="flex min-h-12 w-full items-center gap-2 rounded-md py-2 text-left font-medium hover:text-[#102d53] focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+        className="flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-md py-2 text-left font-semibold text-[#155e55] hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
       >
-        <Iconify iconify="lucide:git-compare-arrows" size={18} />
+        <Iconify
+          iconify="lucide:git-compare-arrows"
+          size={18}
+          className="shrink-0"
+        />
         <span className="grow">
           {state === "pending"
             ? t("Cancel comparison", "取消对比")
@@ -229,7 +233,7 @@ function Comparison({
             </p>
           ) : (
             <div className="grid min-w-0 gap-3 pb-3">
-              <p className="m-0 text-meta">
+              <p className="m-0 max-w-prose text-meta leading-relaxed text-muted-foreground">
                 {hard
                   ? t(
                       "Only the limit on challenging courses changes. We still try to spread them out.",
@@ -244,36 +248,64 @@ function Comparison({
                   "两栏都按你标出的吃力课统计，含已安排的课程。",
                 )}
               </p>
-              <table className="w-full table-fixed text-left text-meta tabular-nums">
+              <table className="w-full table-fixed text-left text-meta tabular-nums @min-[600px]/ref:text-control">
                 <caption className="sr-only">{title}</caption>
                 <thead>
-                  <tr className="border-b border-[#cad9e8]">
-                    <th scope="col" className="w-[46%] py-1.5 font-medium">
+                  <tr className="border-b border-border">
+                    <th
+                      scope="col"
+                      className="w-[42%] py-2 font-medium text-muted-foreground"
+                    >
                       {t("Workload", "负担与进度")}
                     </th>
-                    <th scope="col" className="text-right font-medium">
+                    <th
+                      scope="col"
+                      className="rounded-t-md bg-[#e8f2f0] px-2 text-right font-semibold text-[#155e55]"
+                    >
                       {t("Current", "当前")}
                     </th>
-                    <th scope="col" className="text-right font-medium">
+                    <th
+                      scope="col"
+                      className="rounded-t-md bg-[#f0ecfa] px-2 text-right font-semibold text-[#604883]"
+                    >
                       {name}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map(([label, a, b]) => (
-                    <tr key={label} className="border-b border-[#e0e9f1]">
-                      <th scope="row" className="py-1.5 font-normal">
+                    <tr key={label} className="border-b border-border/70">
+                      <th scope="row" className="py-2 pr-2 font-normal">
                         {label}
                       </th>
-                      <td className="text-right">{a}</td>
-                      <td className="text-right">
-                        {a !== b ? <strong>{b}</strong> : b}
-                      </td>
+                      {[a, b].map((value, index) => (
+                        <td key={index} className="px-2 py-2 text-right">
+                          {index && a !== b ? <strong>{value}</strong> : value}
+                          <span
+                            aria-hidden="true"
+                            className="mt-1 block h-1.5 overflow-hidden rounded-sm bg-muted"
+                          >
+                            <span
+                              className={
+                                index
+                                  ? "block h-full rounded-sm bg-[#8d7bab]"
+                                  : "block h-full rounded-sm bg-[#398276]"
+                              }
+                              style={{
+                                width:
+                                  (Math.max(a, b)
+                                    ? (value / Math.max(a, b)) * 100
+                                    : 0) + "%",
+                              }}
+                            />
+                          </span>
+                        </td>
+                      ))}
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <p className="m-0 text-meta">
+              <p className="m-0 max-w-prose text-meta leading-relaxed text-muted-foreground">
                 {t(
                   "Gaps exclude manual checks and field placements. This comparison does not change your plan.",
                   "缺口不含人工核对项和实习安排。对比不会修改课表。",
@@ -286,7 +318,7 @@ function Comparison({
               {challengeChange(preview, other).map((row) => (
                 <p
                   key={row.term}
-                  className="m-0 text-meta"
+                  className="m-0 text-meta leading-relaxed tabular-nums"
                   data-study-challenge-change=""
                 >
                   <strong>{term(row.term)}</strong>
@@ -325,7 +357,10 @@ function Comparison({
               {!!(info.a.stacked || info.b.stacked) && (
                 <div className="grid gap-2 @min-[580px]/ref:grid-cols-2">
                   {[info.a, info.b].map((summary, i) => (
-                    <div key={i} className="min-w-0 text-meta">
+                    <div
+                      key={i}
+                      className="min-w-0 rounded-lg bg-muted/60 p-3 text-meta"
+                    >
                       <span className="font-medium">
                         {i ? name : t("Current", "当前")} ·{" "}
                         {t("2+ challenges", "同一学期的吃力课")}
@@ -346,7 +381,7 @@ function Comparison({
                                 ) : (
                                   <button
                                     type="button"
-                                    className="rounded text-left font-medium underline underline-offset-2 hover:text-[#142e55] focus-visible:outline-2 focus-visible:outline-ring"
+                                    className="min-h-11 cursor-pointer rounded-sm text-left font-medium text-[#155e55] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                                     onClick={() => jump(s.term)}
                                   >
                                     {term(s.term)}
@@ -373,8 +408,8 @@ function Comparison({
                 </div>
               )}
               {info.changes.length ? (
-                <details className="min-w-0 border-t border-[#cad9e8]">
-                  <summary className="cursor-pointer py-2 font-medium">
+                <details className="min-w-0 border-t border-border">
+                  <summary className="min-h-11 cursor-pointer py-2 font-medium text-[#155e55] focus-visible:outline-2 focus-visible:outline-ring">
                     {t("Changed courses", "有变化的课程")} ·{" "}
                     {info.changes.length}
                   </summary>
@@ -384,7 +419,7 @@ function Comparison({
                       "Current to comparison",
                       "从当前预览到对比方案",
                     )}
-                    className="m-0 max-h-72 list-none divide-y divide-[#dee8f3] overflow-y-auto p-0 text-meta focus-visible:outline-2 focus-visible:outline-ring"
+                    className="m-0 max-h-72 list-none divide-y divide-border/70 overflow-y-auto p-0 text-meta tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {info.changes.map(({ code, before, after }) => {
                       const different = before?.campus !== after?.campus;

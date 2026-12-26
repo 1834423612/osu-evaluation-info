@@ -117,22 +117,15 @@ export function StudyChanges({
   return (
     <dl
       data-study-diff=""
-      className="m-0 grid min-w-0 gap-2 text-meta leading-relaxed tabular-nums @min-[560px]/comparison:grid-cols-2"
+      className="m-0 grid min-w-0 gap-x-6 gap-y-3 rounded-lg bg-muted/50 p-3 text-meta leading-relaxed tabular-nums @min-[640px]/comparison:grid-cols-2"
     >
       {rows.map(([label, values]) =>
         values.length ? (
-          <div key={label} className="grid min-w-0 content-start gap-0.5">
-            <dt className="font-medium text-muted-foreground">{label}</dt>
-            <dd className="m-0 grid min-w-0 gap-0.5 wrap-anywhere">
+          <div key={label} className="grid min-w-0 content-start gap-1">
+            <dt className="font-semibold">{label}</dt>
+            <dd className="m-0 grid min-w-0 gap-1 wrap-anywhere text-muted-foreground">
               {values.map((value, i) => (
-                <span
-                  key={i}
-                  className={
-                    values.length > 1 ? "border-s-2 border-border ps-2" : ""
-                  }
-                >
-                  {value}
-                </span>
+                <span key={i}>{value}</span>
               ))}
             </dd>
           </div>
@@ -142,13 +135,21 @@ export function StudyChanges({
   );
 }
 
-function Metrics({ option, locale }: { option: Option; locale: Locale }) {
+function Metrics({
+  option,
+  options,
+  locale,
+}: {
+  option: Option;
+  options: Option[];
+  locale: Locale;
+}) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { visits, lastWindows, workdays, peak, unknown } = option.metrics;
   const values = [
-    [t("Cross-campus", "跨校课程"), visits],
-    [t("Last windows", "最后窗口"), lastWindows],
-    [t("Peak credits", "峰值学分"), Number(peak.toFixed(3))],
+    [t("Cross-campus", "跨校课程"), visits, "visits"],
+    [t("Last windows", "最后窗口"), lastWindows, "lastWindows"],
+    [t("Peak credits", "峰值学分"), Number(peak.toFixed(3)), "peak"],
     [
       workdays !== null && option.metrics.workTerm
         ? localizedTermCode(option.metrics.workTerm, locale) +
@@ -156,24 +157,51 @@ function Metrics({ option, locale }: { option: Option; locale: Locale }) {
           t("Peak campus days per week", "每周最多到校日")
         : t("Days on campus", "到校日"),
       workdays,
+      "workdays",
     ],
-    [t("Open checks", "待核项目"), unknown],
+    [t("Open checks", "待核项目"), unknown, "unknown"],
   ] as const;
   return (
-    <dl className="m-0 flex min-w-0 flex-wrap gap-x-4 gap-y-1.5 text-meta">
-      {values.map(([label, value]) => (
-        <div key={label} className="flex flex-wrap items-baseline gap-x-1.5">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd
-            className={
-              "m-0 font-semibold tabular-nums" +
-              (value === null ? " text-warning" : "")
-            }
+    <dl className="m-0 grid min-w-0 gap-x-5 gap-y-2 px-1 py-2 text-meta @min-[680px]/comparison:grid-cols-[1fr_1fr_1fr_1.5fr_1fr] @min-[680px]/comparison:px-3">
+      {values.map(([label, value, metric]) => {
+        const peak = Math.max(
+          0,
+          ...options.map(({ metrics }) => metrics[metric] ?? 0),
+        );
+        return (
+          <div
+            key={metric}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 @min-[680px]/comparison:grid-cols-1 @min-[680px]/comparison:grid-rows-[1fr_auto_auto]"
           >
-            {value ?? t("Unverified", "待核实")}
-          </dd>
-        </div>
-      ))}
+            <dt className="self-start text-muted-foreground">{label}</dt>
+            <dd
+              className={
+                "m-0 font-semibold tabular-nums @min-[680px]/comparison:text-card-title" +
+                (value === null ? " text-warning" : "")
+              }
+            >
+              {value ?? t("Unverified", "待核实")}
+            </dd>
+            {options.length > 1 && (
+              <dd
+                aria-hidden="true"
+                className={
+                  "col-span-full m-0 h-1 overflow-hidden rounded-sm bg-secondary " +
+                  (!peak || value === null ? "invisible" : "")
+                }
+              >
+                <span
+                  className="block h-full rounded-sm bg-[#398276]"
+                  style={{
+                    width:
+                      (peak && value !== null ? (100 * value) / peak : 0) + "%",
+                  }}
+                />
+              </dd>
+            )}
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -191,7 +219,7 @@ function Difference({
 }) {
   return (
     <details className="grid min-w-0 gap-2 pb-1" open={open}>
-      <summary className="text-link min-h-11 cursor-pointer py-3 text-meta font-medium focus-visible:outline-2 focus-visible:outline-ring">
+      <summary className="min-h-11 cursor-pointer rounded-md px-1 py-3 text-meta font-medium text-[#155e55] hover:underline focus-visible:outline-2 focus-visible:outline-ring">
         {text(locale, "View changes", "查看变化")} · +{diff.added.length} / −
         {diff.removed.length} · {text(locale, "Moved", "换期")}{" "}
         {diff.moved.length} · {text(locale, "New checks", "新增待核")}{" "}
@@ -265,10 +293,10 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
       data-study-comparison=""
       data-telemetry-private=""
       aria-labelledby={id}
-      className="@container/comparison grid min-w-0 scroll-mt-36 gap-2 rounded-lg border border-border bg-card px-3 py-2.5"
+      className="@container/comparison grid min-w-0 scroll-mt-36 gap-2 rounded-xl border border-border bg-card p-3 @min-[600px]/ref:p-4"
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="grid min-w-0 flex-1 basis-52 gap-0.5">
+        <div className="grid min-w-0 flex-1 basis-52 gap-1">
           <h3
             id={id}
             className="m-0 flex items-center gap-2 text-card-title font-semibold"
@@ -276,7 +304,7 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
             <Iconify
               iconify="lucide:route"
               size={17}
-              className="shrink-0 text-primary"
+              className="shrink-0 text-[#155e55]"
             />
             {t("Compare schedules", "方案比较")}
           </h3>
@@ -287,7 +315,7 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
             )}
           </span>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 [&>button]:min-h-11">
           {loading ? (
             <Button
               type="button"
@@ -303,8 +331,10 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
               variant="outline"
               disabled={busy}
               onClick={compare}
+              className="border-transparent bg-[#155e55] text-white hover:bg-[#104d46]"
               data-compare-start=""
             >
+              <Iconify iconify="lucide:git-compare-arrows" size={16} />
               {tools.unavailable
                 ? t("Retry", "重试")
                 : portfolio
@@ -399,10 +429,18 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
             data-study-hypothesis={hypothesis ? "" : undefined}
             className="grid min-w-0 gap-1 border-t border-border pt-3"
           >
-            <h4 className="m-0 text-meta font-semibold">
+            <h4 className="m-0 flex flex-wrap items-center gap-2 text-control font-semibold">
               {hypothesis
                 ? t("Changed assumptions", "改变假设试算")
                 : t("Same conditions", "同条件方案")}
+              {portfolio && portfolio.options.length > 1 && (
+                <span className="ms-auto text-meta font-normal text-muted-foreground">
+                  {t(
+                    "Bars compare each metric across schedules.",
+                    "横条按同一指标比较各方案。",
+                  )}
+                </span>
+              )}
             </h4>
             <ol className="m-0 grid min-w-0 list-none divide-y divide-border p-0">
               {rows.map(({ option, index, diff }) => {
@@ -413,7 +451,7 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
                 return (
                   <li
                     key={option.scenarioId}
-                    className="grid min-w-0 gap-1.5 py-2.5"
+                    className="grid min-w-0 gap-1 py-3"
                   >
                     {!!hypothesis && (
                       <p className="m-0 text-meta wrap-anywhere text-warning">
@@ -426,10 +464,10 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
                       aria-pressed={selected}
                       disabled={busy}
                       className={
-                        "flex min-h-11 min-w-0 cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border-s-2 px-2 py-2 text-left text-control focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default " +
+                        "flex min-h-11 min-w-0 cursor-pointer flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-lg border px-3 py-2 text-left text-control focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default " +
                         (selected
-                          ? "border-success bg-success-soft text-success"
-                          : "border-transparent bg-muted hover:border-primary")
+                          ? "border-success/30 bg-success-soft text-success"
+                          : "border-transparent bg-muted hover:border-[#155e55]")
                       }
                       onClick={() => {
                         if (!selected) {
@@ -460,7 +498,11 @@ export function StudyComparison({ input, preview, locale, tools }: Props) {
                         />
                       </span>
                     </button>
-                    <Metrics option={option} locale={locale} />
+                    <Metrics
+                      option={option}
+                      options={portfolio?.options ?? []}
+                      locale={locale}
+                    />
                     {!selected && (
                       <Difference diff={diff} locale={locale}>
                         {!hypothesis && (

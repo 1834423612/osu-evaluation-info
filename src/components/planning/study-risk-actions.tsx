@@ -29,6 +29,44 @@ export function riskOutcome(row: StudyRisk, locale: Locale) {
   }
 }
 
+export function RiskOutcome({
+  row,
+  locale,
+}: {
+  row: StudyRisk;
+  locale: Locale;
+}) {
+  const confirmed = row.outcome === "witness_on_time";
+  const blocked = row.outcome === "proved_no_in_horizon";
+  return (
+    <span
+      className={
+        "inline-flex min-w-0 items-start gap-1.5 text-meta font-medium " +
+        (confirmed
+          ? "text-success"
+          : blocked
+            ? "text-destructive"
+            : "text-warning")
+      }
+    >
+      <Iconify
+        iconify={
+          confirmed
+            ? "lucide:circle-check"
+            : blocked
+              ? "lucide:circle-minus"
+              : row.outcome === "witness_later"
+                ? "lucide:calendar-clock"
+                : "lucide:circle-help"
+        }
+        size={16}
+        className="mt-px shrink-0"
+      />
+      {riskOutcome(row, locale)}
+    </span>
+  );
+}
+
 export function eventLabel(event: StudyEvent["kind"], locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   return {
@@ -118,18 +156,16 @@ function TestResult({
       data-study-timing-result={manual ? "" : undefined}
       data-risk-manual={manual ? "" : undefined}
       data-risk-extended={extended}
-      className="grid min-w-0 gap-2 rounded-md border-s-2 border-primary bg-muted/60 px-3 py-2.5 text-meta leading-relaxed wrap-anywhere"
+      className="grid min-w-0 gap-2 rounded-lg bg-muted/70 p-3 text-meta leading-relaxed wrap-anywhere"
     >
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 font-semibold">
         <span>
           {event}
           {to && " · " + label(to)}
         </span>
         {extended && <span>{t("+2 regular terms", "另查 2 个常规学期")}</span>}
       </div>
-      <strong className="text-control font-semibold">
-        {riskOutcome(row, locale)}
-      </strong>
+      <RiskOutcome row={row} locale={locale} />
       {row.provenDelayTerms != null ? (
         <span>
           {row.provenDelayTerms === 0
@@ -161,18 +197,36 @@ function TestResult({
         </span>
       )}
       {row.chain.length > 1 && (
-        <div>
-          <span className="font-medium">
+        <div className="grid min-w-0 gap-1">
+          <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+            <Iconify iconify="lucide:git-branch" size={16} />
             {row.conditionalChain
               ? t("On this route", "按当前选课路径")
-              : t("Impact chain", "影响链")}{" "}
-            ·{" "}
+              : t("Impact chain", "影响链")}
           </span>
-          <span className="tabular-nums">{row.chain.join(" → ")}</span>
+          <ol className="m-0 flex min-w-0 list-none flex-wrap items-center gap-1.5 p-0 font-medium tabular-nums">
+            {row.chain.map((course, index) => (
+              <li
+                key={index}
+                className="inline-flex min-w-0 items-center gap-1.5"
+              >
+                {index > 0 && (
+                  <Iconify
+                    iconify="lucide:arrow-right"
+                    size={14}
+                    className="shrink-0 text-muted-foreground"
+                  />
+                )}
+                <span className="rounded-sm bg-card px-1.5 py-0.5">
+                  {course}
+                </span>
+              </li>
+            ))}
+          </ol>
           {!!extra.length &&
             t(
-              " and " + extra.length + " others",
-              "，另影响 " + extra.length + " 门",
+              "Also affects " + extra.length + " others",
+              "另影响 " + extra.length + " 门",
             )}
         </div>
       )}
@@ -182,14 +236,17 @@ function TestResult({
           {label(row.latestWitness)}
         </p>
       )}
-      <div data-risk-windows="" className="grid min-w-0 gap-1.5">
+      <div
+        data-risk-windows=""
+        className="grid min-w-0 gap-1.5 border-t border-border pt-2"
+      >
         <span className="text-muted-foreground">
           {windows.length
             ? t("Candidate terms · ", "候选学期 · ") +
               new Set(row.candidateTerms).size
             : t("No alternative term verified yet.", "尚未验证可替代的学期。")}
         </span>
-        <ul className="m-0 flex min-w-0 list-none flex-wrap gap-1.5 p-0">
+        <ul className="m-0 grid min-w-0 list-none grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-1.5 p-0 empty:hidden">
           {windows.map((term) => {
             const verified = row.validatedTerms.includes(term);
             const ruledOut = row.ruledOutTerms.includes(term);
@@ -198,7 +255,7 @@ function TestResult({
               <li
                 key={term}
                 className={
-                  "flex min-w-0 flex-wrap gap-x-1.5 rounded-sm px-2 py-1 tabular-nums " +
+                  "grid min-w-0 content-start gap-1 rounded-sm px-2 py-1.5 tabular-nums " +
                   (verified
                     ? "bg-success-soft text-success"
                     : ruledOut
@@ -206,8 +263,21 @@ function TestResult({
                       : "bg-card text-foreground")
                 }
               >
-                {label(term)}
-                <span>
+                <span className="font-semibold">{label(term)}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Iconify
+                    iconify={
+                      verified
+                        ? "lucide:circle-check"
+                        : ruledOut
+                          ? "lucide:circle-minus"
+                          : pending
+                            ? "lucide:circle-help"
+                            : "lucide:circle"
+                    }
+                    size={14}
+                    className="shrink-0"
+                  />
                   {verified
                     ? t("Verified", "已验证")
                     : ruledOut
@@ -276,22 +346,22 @@ export function RiskActions({
   const expand = () => void tools.run({ event: action, extend: true });
   return (
     <div
-      className="grid min-w-0 gap-2"
+      className="grid min-w-0 gap-2 border-t border-dashed border-border pt-3"
       data-course-risk={details ? "" : undefined}
     >
-      <div className="flex min-w-0 flex-wrap gap-1.5">
+      <div className="flex min-w-0 flex-wrap gap-2">
         <button
           type="button"
           data-study-defer={code}
           aria-controls={id}
-          className={control + " flex-1 basis-36"}
+          className={control + " flex-1 basis-32"}
           disabled={!enabled || busy}
           onClick={() => run("excludeTerm")}
         >
           <Iconify
             iconify="lucide:circle-minus"
             size={16}
-            className="shrink-0 text-primary"
+            className="shrink-0 text-[#155e55]"
           />
           <span>
             {t("Skip this term", "移出本学期")}
@@ -302,14 +372,14 @@ export function RiskActions({
           type="button"
           data-risk-missed=""
           aria-controls={id}
-          className={control + " flex-1 basis-36"}
+          className={control + " flex-1 basis-32"}
           disabled={!enabled || busy}
           onClick={() => run("missed")}
         >
           <Iconify
             iconify="lucide:calendar-clock"
             size={16}
-            className="shrink-0 text-primary"
+            className="shrink-0 text-[#155e55]"
           />
           <span>
             {t("Already missed it", "已错过本学期")}
@@ -337,7 +407,7 @@ export function RiskActions({
             <Iconify
               iconify="lucide:x-circle"
               size={16}
-              className="shrink-0 text-primary"
+              className="shrink-0 text-[#155e55]"
             />
             {t(
               "If " + offeringCampus + " doesn’t offer it",
@@ -414,7 +484,7 @@ export function RiskActions({
                 <Iconify
                   iconify="lucide:plus"
                   size={16}
-                  className="shrink-0 text-primary"
+                  className="shrink-0 text-[#155e55]"
                 />
                 {t("Test two more regular terms", "再试算两个常规学期")}
               </button>
@@ -428,7 +498,7 @@ export function RiskActions({
                   aria-label={
                     t("Test another term for ", "改到其他学期试算 ") + code
                   }
-                  className="min-h-11 max-w-full min-w-0 flex-1 basis-36 rounded-md border border-border bg-card px-2"
+                  className="min-h-11 max-w-full min-w-0 flex-1 basis-36 rounded-md border border-border bg-card px-2 text-control focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <option value="">{t("Choose a term", "选择其他学期")}</option>
                   {alternate.map((period) => (
@@ -439,7 +509,10 @@ export function RiskActions({
                 </select>
                 <button
                   type="button"
-                  className={control}
+                  className={
+                    control +
+                    " enabled:border-[#155e55] enabled:bg-[#155e55] enabled:text-white enabled:hover:bg-[#104d46]"
+                  }
                   disabled={
                     !enabled || busy || !alternate.includes(destination)
                   }

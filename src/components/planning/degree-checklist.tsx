@@ -198,17 +198,9 @@ function RequirementItem({ row, locale }: { row: DegreeRow; locale: Locale }) {
   return (
     <li
       data-degree-state={phase}
-      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-1 py-2.5 wrap-anywhere @min-[420px]/checklist:gap-x-3 @min-[420px]/checklist:px-2"
+      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 px-1 py-3 wrap-anywhere @min-[420px]/checklist:gap-x-3 @min-[420px]/checklist:px-2"
     >
-      <span
-        className={
-          "row-span-2 grid size-7 place-items-center rounded-full @min-[420px]/checklist:size-8 " +
-          tones[phase].label
-        }
-      >
-        <Iconify iconify={icon} size={18} strokeWidth={2} />
-      </span>
-      <div className="min-w-0 font-medium">
+      <div className="min-w-0 font-semibold">
         {area ? translate(area) : row.key}
         {detail && (
           <span className="block text-meta text-muted-foreground">
@@ -218,20 +210,21 @@ function RequirementItem({ row, locale }: { row: DegreeRow; locale: Locale }) {
       </div>
       <span
         className={
-          "inline-flex min-h-6 items-center rounded-md px-1.5 py-0.5 text-meta font-medium whitespace-nowrap " +
+          "inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium whitespace-nowrap " +
           tones[phase].label
         }
       >
+        <Iconify iconify={icon} size={15} strokeWidth={2} />
         {translate(state)}
       </span>
       {row.codes.length > 0 && (
-        <div className="col-span-2 col-start-2 grid min-w-0 gap-1 text-meta tabular-nums">
+        <div className="col-span-full grid min-w-0 gap-1 text-meta tabular-nums">
           {row.codes.map((code, i) => (
             <div
               key={code}
               className="flex flex-wrap items-baseline justify-between gap-x-2"
             >
-              <span className="font-semibold">{code}</span>
+              <span className="font-medium">{code}</span>
               {row.source[i] && (
                 <span className="text-muted-foreground">
                   <span className="sr-only"> · </span>
@@ -245,7 +238,7 @@ function RequirementItem({ row, locale }: { row: DegreeRow; locale: Locale }) {
       {note && (
         <p
           className={
-            "col-span-2 col-start-2 m-0 max-w-prose text-meta leading-relaxed " +
+            "col-span-full m-0 max-w-prose text-meta leading-relaxed " +
             (phase === "check" ? "text-warning" : "text-muted-foreground")
           }
         >
@@ -287,13 +280,10 @@ export function DegreeChecklist({
     (phase) => {
       const count = rows.filter((row) => progress(row) === phase).length;
       const label = {
-        done: t(count + " completed", count + " 项已完成"),
-        taking: t(
-          count + " registered or in progress",
-          count + " 项已注册或在修",
-        ),
-        planned: t(count + " planned or forecast", count + " 项计划或预测"),
-        check: t(count + " to check", count + " 项需处理"),
+        done: t("completed", "项已完成"),
+        taking: t("registered or in progress", "项已注册或在修"),
+        planned: t("planned or forecast", "项计划或预测"),
+        check: t("to check", "项需处理"),
       }[phase];
       return { count, label, bar: tones[phase].bar };
     },
@@ -318,7 +308,7 @@ export function DegreeChecklist({
       className="@container/checklist min-w-0 text-control"
       data-degree-checklist
     >
-      <header className="grid items-center gap-x-6 gap-y-3 pb-4 @min-[800px]/checklist:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <header className="mb-4 grid items-center gap-x-6 gap-y-3 rounded-xl bg-muted/50 p-3 @min-[800px]/checklist:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @min-[800px]/checklist:p-4">
         <div className="flex min-w-0 items-center gap-3">
           <span
             className="d-radial-progress shrink-0 text-success ring-4 ring-border/50 ring-inset"
@@ -357,7 +347,7 @@ export function DegreeChecklist({
         </div>
         <div className="grid min-w-0 gap-2">
           <div
-            className="flex h-2.5 gap-0.5 overflow-hidden rounded-sm"
+            className="flex h-3 gap-1 overflow-hidden rounded-sm"
             aria-hidden="true"
           >
             {breakdown.map(({ count, bar }) =>
@@ -369,15 +359,23 @@ export function DegreeChecklist({
               )),
             )}
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-meta font-medium tabular-nums @min-[1024px]/checklist:flex @min-[1024px]/checklist:flex-wrap @min-[1024px]/checklist:justify-between">
-            {breakdown.map(({ label, bar }) => (
-              <span key={bar} className="inline-flex items-baseline gap-1.5">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-meta tabular-nums @min-[1040px]/checklist:grid-cols-[1fr_1.4fr_1.4fr_1fr]">
+            {breakdown.map(({ label, bar, count }) => (
+              <div
+                key={bar}
+                className="flex min-w-0 items-baseline gap-1.5 text-pretty text-muted-foreground"
+              >
                 <span
                   className={"size-2 shrink-0 rounded-sm " + bar}
                   aria-hidden="true"
                 />
-                {label}
-              </span>
+                <span>
+                  <strong className="text-card-title font-semibold text-foreground">
+                    {count}
+                  </strong>{" "}
+                  {label}
+                </span>
+              </div>
             ))}
           </div>
         </div>
@@ -396,12 +394,12 @@ export function DegreeChecklist({
             <details
               key={key}
               data-degree-group={key}
-              className="group/check break-inside-avoid-column pb-3"
+              className="group/check break-inside-avoid-column pb-4"
               open={count < items.length}
             >
-              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-lg bg-muted px-2 py-2 hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring @min-[420px]/checklist:px-3 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-lg bg-[#e8f2f0] px-2 py-2 text-[#154f48] hover:bg-[#ddece8] focus-visible:outline-2 focus-visible:outline-ring @min-[420px]/checklist:px-3 [&::-webkit-details-marker]:hidden">
                 <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
-                  <span className="text-card-title font-semibold">
+                  <span className="text-card-title font-semibold text-pretty">
                     {t(...heading)}
                   </span>
                   {priority > 0 && (
@@ -445,7 +443,7 @@ export function DegreeChecklist({
                 />
               </summary>
               {note && (
-                <p className="m-0 px-2 pt-2 text-meta text-muted-foreground">
+                <p className="m-0 px-2 pt-2 text-meta leading-relaxed text-muted-foreground">
                   {note}
                 </p>
               )}
