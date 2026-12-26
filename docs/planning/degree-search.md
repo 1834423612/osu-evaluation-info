@@ -78,6 +78,25 @@ An active timetable section counts even when the archive omits live seat data. C
 
 For unpublished terms the planner shows up to three prior observations of the same season. A recently cancelled offering with older support is a comparison only. If history fails to load, the previous single-season forecast remains available and labeled. After an edit or before saving, the browser refreshes the evidence and checks the version. V2 exports include counts and public observation states, excluding run IDs, internal scores and raw records.
 
+### Optional multi-year comparison
+
+With forecasting on, select **Use same-season history** and regenerate. This option starts off. It adds public grade releases, positive enrollment and regional timetables to the evidence for future electives. The browser requests up to 200 public degree options per batch, with their campus, career, full code, course ID and offering. It never sends the student's grades, selected courses or individual audit. Only unambiguous matches enter the worker. Editing, reopening and saving refresh the evidence. A failed request, timeout or mixed version discards this channel. To restore the original order, clear the option and regenerate. The build setting `NEXT_PUBLIC_WAHO_STUDY_DISABLED=historyEvidence` disables both history readers.
+
+Policy `same-season-1` compares finalized schedules that tied on the existing objectives. It can replace one forecast elective in the same requirement, term and campus, keeping the same credits, workload, checks, degree results and other placements. The original must have no gaps, approval-only scenario or unmet credit target. Existing catalog checks still determine which offerings can compete. No extra semesters, sections or credits are created. The proposal identifies the displaced course when history changed the choice. Recheck class times, seats and permissions when the official term opens.
+
+The window ends at the earlier of the latest published catalog term and the planning date's season (January, May and August cutoffs in UTC). Five years cover gaps beyond the three-year archive. For the five most recent matching seasons the weights are 16, 8, 4, 2 and 1. Each elapsed year halves the weight. Multiply by three for public grades or positive enrollment and by one for a timetable alone, so a recent listing carries less weight than strong evidence one year older. Take the strongest signal once per year. Known archived seasons already counted by the existing policy, inferred dates, cancellations, zero enrollment and missing observations add nothing. A missing year carries no penalty. Grade values and class size never affect the score. Scores range from 0 to 93 and do not estimate probability. The largest positive gain wins, with equal gains ordered by stable route and assignment identifiers. No gain preserves the original choice.
+
+Run the local paired checks with Node 24. The optional rolling comparison also needs Python 3.11+, an extracted, verified history package and an external JSON file of verified publication dates.
+
+```sh
+node --test tests/planning/offering-history.test.mjs tests/planning/history-holdout.test.mjs
+node scripts/planning/history-backtest.mjs --seasonal "$HISTORY_DIR" "$RELEASE_DATES"
+```
+
+The date file is an array of objects with string `doc`, exact `sha256`, `url` and `publishedAt` (YYYY-MM-DD or null). Optional `lastCorrespondence` gives a separate retrospective proxy for grade releases. Omit the last argument to report the undated package alone. The script reads local files and prints aggregates and up to twelve examples to standard output. It makes no requests or database changes.
+
+For each held-out season, pair adjacent codes in the same subject and campus that both had a record in the previous matching season. This tests ordering without assuming that those courses are interchangeable for a degree. The recent-season baseline takes the first code on a tie. The comparison uses the same five-year score as the planner. Only documents available before the first month of the target season may inform the choice. Later EARI reports and inferred records are excluded. Count subsequent grade or positive enrollment evidence as a hit. Other outcomes remain unknown. Group by term, campus and one or multiple years of prior coverage. The supplied package has no verified web publication dates, so the strict comparison has zero eligible pairs. Last correspondence dates cannot establish web publication or predictive accuracy.
+
 ### Comparing schedules and preserving choices
 
 Compare keeps the selected program, terms, credits, locks, campus route and evidence fixed. The worker normalizes placements, evaluates up to twelve candidates and displays up to three. A different but more demanding elective may be shown without a preference label. Only completed probes count toward a comparison of the tested risk windows. A forced earlier class is shown separately with its campus. A missing result under a limit is inconclusive. Section attendance stays unknown without meeting evidence.

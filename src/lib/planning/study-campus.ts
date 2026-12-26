@@ -1,4 +1,5 @@
 import { historyIndex } from "./study-offering-evidence.ts";
+import { seasonLookup, type SeasonSupport } from "./study-season-history.ts";
 import type { StudyInput, StudyOptions } from "./reference-profile.ts";
 import type { PlanCourse } from "./model.ts";
 import { periodLabel } from "./degree-policy.ts";
@@ -119,6 +120,7 @@ export function campusIndex(input: StudyInput) {
       tree.program.career === "UGRD" &&
       visitingDraft(draft, home(term), term, options.degree?.entry));
   const history = historyIndex(input);
+  const seasonal = seasonLookup(input);
   const projected = new Map<string, TermOffering>();
   function observed(term: string, code?: string, campus?: Campus) {
     if (input.history && code && campus && options.forecast && term > latest) {
@@ -236,6 +238,7 @@ export function campusIndex(input: StudyInput) {
     home(term) === "COL";
   return {
     history,
+    seasonal,
     catalogs,
     offerings,
     home,
@@ -254,6 +257,7 @@ export function campusIndex(input: StudyInput) {
 }
 
 export type ForecastReservation = {
+  offeringHistory?: SeasonSupport;
   history?: import("./study-offering-evidence.ts").OfferingEvidence;
   term: string;
   code: string;
@@ -285,7 +289,12 @@ export function draftReservation(
   if (!observedTerm) return null;
   const exact = index.at(code, observedTerm, campus);
   const hours = exactHours(exact);
-  if (exact?.verifiedRules && hours !== null)
+  if (exact?.verifiedRules && hours !== null) {
+    const offeringHistory = index.seasonal?.(
+      exact,
+      term,
+      index.history.summary(code, term, campus),
+    );
     return {
       term,
       code,
@@ -293,10 +302,12 @@ export function draftReservation(
       campus,
       alternatives: [code],
       hours,
+      ...(offeringHistory && { offeringHistory }),
       ...(input.history?.state === "ready" && {
         history: index.history.summary(code, term, campus),
       }),
     };
+  }
   if (exact !== undefined || !/^[A-Z& ]+ \d{4}$/.test(code)) return null;
   const family = (c: string) =>
     c.startsWith(code + ".") && /\.\d{1,2}$/.test(c);

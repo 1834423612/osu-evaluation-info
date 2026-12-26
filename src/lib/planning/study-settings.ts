@@ -26,7 +26,7 @@ import type { Pace } from "./study-preferences.ts";
 
 export type StudyForm = Pick<
   StudyOptions,
-  "entryPath" | "specialization" | "visitMode"
+  "entryPath" | "specialization" | "visitMode" | "offeringHistory"
 > & {
   campusChoices?: Record<string, Campus>;
   entry: string;
@@ -423,6 +423,7 @@ export function studyRequest(
     ...(v.preferredLimit ? { preferredLimit: Number(v.preferredLimit) } : {}),
     priorCredits,
     forecast: v.forecast,
+    ...(v.forecast && v.offeringHistory && { offeringHistory: true }),
     honors: v.honors,
     sensitive,
     heavyLimit,

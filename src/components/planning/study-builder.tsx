@@ -44,7 +44,9 @@ import {
 import {
   loadStudyCatalog,
   loadStudyHistory,
+  loadSeasonHistory,
 } from "@/lib/planning/study-catalog";
+import { fetchOfferingHistory } from "@/lib/history/offerings-client";
 import { loadSequence } from "@/lib/planning/reference-solver-sequence";
 import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
@@ -74,6 +76,16 @@ import {
 } from "@/lib/planning/study-section-bridge";
 import { StudyPreview } from "./study-preview";
 import { recordedHours } from "@/lib/planning/reference-profile";
+
+async function refreshEvidence(input: StudyInput, signal: AbortSignal) {
+  const [history, offeringHistory] = await Promise.all([
+    loadStudyHistory(input, signal),
+    loadSeasonHistory(input, signal, fetchOfferingHistory),
+  ]);
+  signal.throwIfAborted();
+  input.history = history;
+  input.offeringHistory = offeringHistory;
+}
 
 type Props = {
   scope: string;
@@ -358,7 +370,7 @@ export function StudyBuilder({
         ...fresh,
         options: request.options,
       };
-      input.history = await loadStudyHistory(input, evidenceSignal);
+      await refreshEvidence(input, evidenceSignal);
       if (useSequence)
         input.sequence = await loadSequence(input, evidenceSignal);
       if (c.signal.aborted) return;
@@ -545,7 +557,7 @@ export function StudyBuilder({
           : request.options,
         ...fresh,
       };
-      base.history = await loadStudyHistory(base, evidenceSignal);
+      await refreshEvidence(base, evidenceSignal);
       if (useSequence) base.sequence = await loadSequence(base, evidenceSignal);
       if (c.signal.aborted) return null;
       const job = await adjustStudy(
@@ -737,7 +749,7 @@ export function StudyBuilder({
       tree,
       plan: effectivePlan,
     };
-    refreshed.history = await loadStudyHistory(refreshed, evidenceSignal);
+    await refreshEvidence(refreshed, evidenceSignal);
     const checked = replayDraftMove(refreshed, move, plan);
     if (useSequence)
       checked.sequence = await loadSequence(checked, evidenceSignal);

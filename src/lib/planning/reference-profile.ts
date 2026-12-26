@@ -86,8 +86,10 @@ import {
   unverifiedCourse,
 } from "./rule-resolution.ts";
 import { gradeIssue } from "./reference-grades.ts";
+import type { SeasonHistory } from "./study-season-history.ts";
 
 export type StudyOptions = {
+  offeringHistory?: boolean;
   entryAsOf?: string;
   entryEvidence?: import("./entry-applicability.ts").EntryEvidence;
   entryPath?: "current_osu" | "external_transfer" | "unknown";
@@ -114,6 +116,7 @@ export type StudyOptions = {
   regionalFrom?: string;
 };
 export type StudyInput = {
+  offeringHistory?: SeasonHistory;
   history?: import("./reference-model.ts").StudyHistory;
   experiment?: import("./study-counterfactual.ts").Experiment;
   sequence?: import("./reference-solver-sequence.ts").SequenceRequest;
