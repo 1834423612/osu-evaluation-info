@@ -1,10 +1,11 @@
-// Only settings survive. Re-entry runs a fresh worker and never restores consent.
+// Revalidate on re-entry. Unchanged inputs reuse work but never restore consent.
 import {
   emptyPlan,
   planSchema,
   PLAN_STORAGE_KEY,
 } from "../../src/lib/planning/model.ts";
 import assert from "node:assert/strict";
+import { reviewSave, expandSettings } from "./study-pages.mjs";
 import { record } from "./reference-fixtures.mjs";
 import { mkdir } from "node:fs/promises";
 import { exerciseStudyExport } from "./study-pdf.browser.mjs";
@@ -190,7 +191,9 @@ try {
     await page.locator("[data-study-saved]").waitFor();
     assert.equal(jobs.length, 1);
     const switchTab = (name) =>
-      page.locator('[data-study-tab="' + name + '"]').click();
+      name === "save"
+        ? reviewSave(page)
+        : page.locator('[data-study-tab="' + name + '"]').click();
     await switchTab("checks");
     assert.match(
       await page.locator("[data-study-timing]").innerText(),
@@ -253,6 +256,7 @@ try {
       await page.locator("[data-study-restored]").waitFor({ timeout: 30000 });
       await switchTab("terms");
       assert.equal(await jumps.innerText(), labels);
+      await expandSettings(page);
       assert.equal(await route.getAttribute("aria-pressed"), "true");
       assert.match(await campus.innerText(), /Mansfield|曼斯菲尔德/);
       await switchTab("save");
@@ -277,6 +281,8 @@ try {
         });
       assert.deepEqual(errors, []);
     };
+    // An unchanged, frozen millisecond masks a cache key tied to wall time.
+    await page.clock.setFixedTime(new Date("2026-12-15T16:19:23.845Z"));
     await page.reload({ waitUntil: "domcontentloaded" });
     await restored("reload");
     await ack.check();
@@ -308,6 +314,7 @@ try {
         undefined,
       );
     } else {
+      await expandSettings(page);
       const sequence = page.getByRole("checkbox", {
         name: /Use reviewed course order/,
       });
@@ -441,6 +448,15 @@ try {
         regional,
       );
 
+      await page.clock.setFixedTime(new Date("2026-12-15T20:42:00Z"));
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await overview.waitFor({ timeout: 60000 });
+      assert.equal(
+        jobs.length,
+        runs,
+        "the MNS draft move survives a later refresh",
+      );
+      assert.equal(await overview.innerText(), total);
       // A real section lock cannot be moved. Do not label the resulting
       // subtotal as a graduation forecast or advise filling a false deficit.
       regional.schedule.sectionChoices = {
@@ -462,6 +478,10 @@ try {
         /Projected credits|credits still needed/,
       );
       assert.equal(await reason.count(), 0);
+      assert(
+        jobs.length > runs,
+        "a new section lock invalidates the previous schedule",
+      );
     }
     assert.deepEqual(errors, []);
     console.log("PASS study preview recovery", width, locale);

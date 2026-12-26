@@ -3,6 +3,55 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
 
+import {
+  emptyPlan,
+  PLAN_STORAGE_KEY,
+  planSchema,
+} from "../../src/lib/planning/model.ts";
+import { createScenario } from "../../src/lib/planning/scenarios.ts";
+function pairedAudits() {
+  const plan = emptyPlan();
+  plan.documents.push({
+    id: "doc",
+    source: "standard-audit",
+    auditMode: "official",
+    pdfOrigin: "export",
+    catalogTerm: null,
+  });
+  for (const [index, [code, title]] of [
+    ["INFOSYS-BS", "Information Systems"],
+    ["ACCTING-MN", "Accounting minor"],
+    ["ACCTING-M2", "Second major Accounting"],
+    ["ACTSCI-PR", "Actuarial Science"],
+  ].entries()) {
+    const id = "item-" + index;
+    plan.programs.push({
+      id,
+      documentId: "doc",
+      code,
+      title,
+      declaration: index === 0 ? "declared" : "undeclared",
+      appliedVersion: null,
+      catalogTerm: null,
+      remainingCredits: null,
+    });
+    plan.requirements.push({
+      id: "requirement-" + index,
+      documentId: "doc",
+      programId: id,
+      parentId: null,
+      title: "Requirement " + index,
+      kind: "courses",
+      minimumCourses: 1,
+      minimumCredits: null,
+      alternatives: [{ subject: "TEST", number: "1111" }],
+      page: 1,
+    });
+  }
+  return planSchema.parse(
+    createScenario(plan, "Second plan", "second", structuredClone(plan)),
+  );
+}
 const base = localOrigin(process.env.BASE_URL ?? "http://127.0.0.1:3000");
 const output = process.env.PLANNING_REFERENCE_OUTPUT;
 if (output) await mkdir(output, { recursive: true });
@@ -90,9 +139,12 @@ try {
         exact: true,
       })
       .click();
-    await page
-      .getByPlaceholder(/Information Systems, INFOSYS/)
-      .fill("INFOSYS-BS");
+    const directory = page.getByPlaceholder(/Information Systems, INFOSYS/);
+    await directory.waitFor();
+    assert.equal(await directory.inputValue(), "");
+    await page.locator("[data-program-results] button").first().waitFor();
+    await capture("directory");
+    await directory.fill("INFOSYS-BS");
     await page.locator("#ref-program-918").click();
     const preview = page.getByRole("button", {
       name: t("Preview schedule", "生成排课预览"),
@@ -152,6 +204,18 @@ try {
     await pace.click();
     const chip = (code) => page.locator('[data-study-chip="' + code + '"]');
     const quick = (code) => page.locator('[data-study-quick="' + code + '"]');
+    for (const field of ["challenge", "interests"]) {
+      const more = page.locator('[data-study-browse="' + field + '"]');
+      assert.match(
+        await more.innerText(),
+        /\d+ (?:more subjects|个更多学科|更多学科)/i,
+      );
+      assert(
+        await more.evaluate((el) =>
+          el.previousElementSibling?.hasAttribute("data-study-quick"),
+        ),
+      );
+    }
     await quick("MATH").first().click();
     assert.equal(await chip("MATH").count(), 1);
     await challenge.fill("MATH");
@@ -251,6 +315,100 @@ try {
     await removed.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await capture("shortened");
     assert.ok(await preview.isEnabled());
+    await pace.click();
+    await page.locator("[data-study-saved]").waitFor();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await preview.waitFor();
+    assert.equal(await limit.inputValue(), "17.5");
+    assert.equal(await challenge.isVisible(), true);
+    assert.equal(await chip("MATH").count(), 1);
+    assert.equal(await chip("COMM").count(), 1);
+    await preview.click();
+    await page.locator('[data-study-tab="terms"]').waitFor({ timeout: 60000 });
+    await page.locator("[data-settings-expand]").waitFor();
+    assert(await page.locator("[data-study-itinerary]").isVisible());
+    assert(!(await preview.isVisible()));
+    await page.locator("[data-settings-expand]").press("Enter");
+    await preview.waitFor();
+    assert.equal(await limit.inputValue(), "17.5");
+    assert.equal(await challenge.isVisible(), true);
+    // Seed a synthetic pair of BDP reports locally. Both have the same IDs to
+    // expose any account-wide rather than plan-specific selection.
+    await page.evaluate(
+      ({ key, plan }) => localStorage.setItem(key, JSON.stringify(plan)),
+      { key: PLAN_STORAGE_KEY, plan: pairedAudits() },
+    );
+    await page.goto(base + "/planning?planView=map&progressView=mine", {
+      waitUntil: "domcontentloaded",
+    });
+    const selectedProgram = page.getByRole("combobox", {
+      name: t("Program", "专业或项目"),
+      exact: true,
+    });
+    const switchPlan = async (id, title) => {
+      const trigger = page
+        .locator("[data-plan-library] [aria-label]:visible")
+        .filter({ hasText: /My academic plan|我的学业规划|Second plan/ })
+        .first();
+      await trigger.click();
+      if (width < 600)
+        await page
+          .getByRole("menuitemradio", { name: title, exact: true })
+          .click();
+      else await page.locator('[data-choice-value="' + id + '"]').click();
+      await page
+        .locator("[data-plan-library] [aria-label]:visible")
+        .filter({ hasText: title })
+        .first()
+        .waitFor();
+    };
+    const programName = t("Program", "专业或项目");
+    const home = t("My academic plan", "我的学业规划");
+    await selectedProgram.waitFor();
+    const original = await selectedProgram.innerText();
+    await choose(programName, "item-1");
+    const picked = await selectedProgram.innerText();
+    assert.notEqual(picked, original);
+    await switchPlan("second", "Second plan");
+    assert.equal(await selectedProgram.innerText(), original);
+    await choose(programName, "item-2");
+    const another = await selectedProgram.innerText();
+    assert.notEqual(another, picked);
+    await switchPlan("__primary__", home);
+    assert.equal(await selectedProgram.innerText(), picked);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await selectedProgram.waitFor();
+    assert.equal(await selectedProgram.innerText(), picked);
+    await switchPlan("second", "Second plan");
+    assert.equal(await selectedProgram.innerText(), another);
+    await page
+      .getByRole("button", {
+        name: t("Plan by major", "按专业排课"),
+        exact: true,
+      })
+      .click();
+    await directory.waitFor();
+    assert.equal(await directory.inputValue(), "");
+    const list = page.locator("[data-program-results] button");
+    const pins = await list.evaluateAll((nodes) =>
+      nodes
+        .slice(0, 4)
+        .map((n) => [n.dataset.programType, n.dataset.programPin]),
+    );
+    assert.deepEqual(pins[0], ["major", "declared"]);
+    assert.deepEqual(pins.slice(1).sort(), [
+      ["minor", "intended"],
+      ["pre_major", "intended"],
+      ["secondary_major", "intended"],
+    ]);
+    await directory.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await capture("priorities");
+    await directory.fill("ACCTING-MN");
+    await page.locator("#ref-program-2225").waitFor();
+    await page.locator("#ref-program-918").waitFor({ state: "detached" });
+    await directory.fill("");
+    await page.locator("#ref-program-918").waitFor();
+
     assert.deepEqual(errors, []);
     console.log("Study settings", width, locale, "OK");
     await context.close();

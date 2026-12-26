@@ -92,7 +92,9 @@ async function checkPendingAssignment(page, plan) {
     await settled.promise;
     await page.evaluate(() => window.resumeImport());
     await page
-      .getByText("1 report imported.", { exact: true })
+      .getByText("1 report imported. Review campuses on the semester board.", {
+        exact: true,
+      })
       .waitFor({ timeout: 90000 });
     const saved = await page.evaluate(
       (key) => JSON.parse(localStorage.getItem(key)),

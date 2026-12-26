@@ -379,6 +379,10 @@ export async function checkStudyPdf({
       assert.equal(leaked([text.items, annotations]), false);
       const items = text.items.filter((i) => i.str?.trim());
       assert.ok(items.length > 3, "The saved PDF requires native text");
+      assert.match(
+        compact(items.map((i) => i.str).join("")),
+        /osu-course\.kjch\.net/,
+      );
       for (const item of items) {
         const [x, y] = item.transform.slice(4);
         assert.ok(
@@ -498,6 +502,7 @@ export async function exerciseStudyExport({
       save.click(),
     ]);
     assert.ok(file.suggestedFilename().endsWith("." + format.toLowerCase()));
+    assert.match(file.suggestedFilename(), /_\d{14}\.(png|json|pdf)$/);
     assert.equal(await file.failure(), null);
     if (folder)
       await file.saveAs(folder + "/" + count + "-" + file.suggestedFilename());
@@ -522,21 +527,36 @@ export async function exerciseStudyExport({
     });
     assert.equal(selected, visible, "Copied text must match the JSON file");
     const file = await download("JSON", count);
-    assert.equal(
+    assert.equal(doc.website, "osu-course.kjch.net");
+    assert.match(
       file.suggestedFilename(),
-      "WahO-Study-Plan-" +
-        doc.terms[0].term +
-        "-" +
-        doc.terms.at(-1).term +
-        "-" +
-        version +
-        ".json",
+      new RegExp(
+        "^WahO-Study-Plan-" +
+          doc.terms[0].term +
+          "-" +
+          doc.terms.at(-1).term +
+          "-" +
+          version +
+          "_\\d{14}\\.json$",
+      ),
     );
     const bytes = await readFile(await file.path());
     assert.deepEqual(bytes, Buffer.from(visible));
     assert.deepEqual(parseStudyExport(JSON.parse(bytes.toString("utf8"))), doc);
     return doc;
   };
+  assert.equal(
+    await exportModal
+      .getByRole("radio", { name: "PDF", exact: true })
+      .getAttribute("aria-checked"),
+    "true",
+  );
+  if (locale === "zh")
+    await exportModal.locator("[data-pdf-retry]").waitFor({ timeout: 60000 });
+  else await pdfPage(exportModal, 1).waitFor({ timeout: 90000 });
+  const beforeJson = await page.evaluate(() => window.pdfProbe.pdf);
+  const fontsBeforeJson = audit.fonts();
+  await exportModal.getByText("JSON", { exact: true }).click();
   await exportModal.getByText(detailed, { exact: true }).waitFor();
   const v2 = await checkJson("v2", 0);
   if (!release02)
@@ -552,8 +572,8 @@ export async function exerciseStudyExport({
     ),
   );
   assert.equal(await page.evaluate(() => window.exportSheets), 0);
-  assert.equal(audit.fonts(), 0);
-  assert.deepEqual(await page.evaluate(() => window.pdfProbe.pdf), []);
+  assert.equal(audit.fonts(), fontsBeforeJson);
+  assert.deepEqual(await page.evaluate(() => window.pdfProbe.pdf), beforeJson);
   await exportModal.getByText(detailed, { exact: true }).click();
   await exportModal.getByText("PNG", { exact: true }).click();
   const retry = exportModal.getByRole("button", {
@@ -613,18 +633,17 @@ export async function exerciseStudyExport({
 
   await audit.stop();
   console.log("PASS formats + 20 switches", locale, width, downloads.length);
+  return JSON.stringify(v2, null, 2);
 }
 
 // Hold one actual PDF byte read at the boundary between PDF creation and
 // rendering. Neither a format change nor closing the dialog may publish it.
-async function checkCancellation(page, t) {
+async function checkCancellation(page, t, json) {
   const modal = page.getByRole("dialog", {
     name: t("Export preview", "导出预览"),
   });
   const open = page.locator("[data-study-export]");
   for (const close of [false, true]) {
-    await open.press("Enter");
-    const json = await modal.locator("pre").textContent();
     await page.evaluate(() => {
       const read = Blob.prototype.arrayBuffer;
       window.pdfRace = null;
@@ -636,7 +655,13 @@ async function checkCancellation(page, t) {
         return bytes;
       };
     });
-    await modal.getByText("PDF", { exact: true }).click();
+    await open.press("Enter");
+    assert.equal(
+      await modal
+        .getByRole("radio", { name: "PDF", exact: true })
+        .getAttribute("aria-checked"),
+      "true",
+    );
     await page.waitForFunction(() => typeof window.pdfRace === "function");
     assert.ok(
       await modal
@@ -764,6 +789,7 @@ async function checkFullSchedule(page, locale, t, output, width) {
     ]);
     assert.equal(await file.failure(), null);
     assert.ok(file.suggestedFilename().endsWith("." + format.toLowerCase()));
+    assert.match(file.suggestedFilename(), /_\d{14}\.(png|pdf|json)$/);
     return file;
   };
   const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -772,8 +798,26 @@ async function checkFullSchedule(page, locale, t, output, width) {
     "[data-semester-export]",
   ].entries()) {
     const trigger = page.locator(selector);
+    if (await trigger.evaluate((el) => !!el.closest("[inert]"))) {
+      await page.locator("[data-toolbar-switch]").press("Enter");
+      await page
+        .locator("[data-plan-slide]:not([inert]) " + selector)
+        .waitFor();
+    }
+    assert.equal(
+      await trigger.getAttribute("aria-label"),
+      index
+        ? t("Export saved schedule", "导出已排课表")
+        : t("Export recommendations", "导出推荐课表"),
+    );
     await trigger.press("Enter");
     await modal.waitFor();
+    assert.equal(
+      await modal
+        .getByRole("radio", { name: "PDF", exact: true })
+        .getAttribute("aria-checked"),
+      "true",
+    );
     await choose("JSON");
     const scope = modal.locator("[data-export-completed]");
     assert.equal(
@@ -802,7 +846,12 @@ async function checkFullSchedule(page, locale, t, output, width) {
     assert.equal(document.locale, changed);
     assert.equal(document.schema, "waho.semester-plan.v1");
     assert.equal(document.scope, "with-completed");
+    assert.equal(document.website, "osu-course.kjch.net");
     const records = document.terms.flatMap((r) => r.courses);
+    assert.equal(
+      records.find((c) => c.code === "PAST 1110").title,
+      "Public past course",
+    );
     assert.deepEqual(
       records
         .filter((c) => c.code === "PAST 1110")
@@ -833,6 +882,7 @@ async function checkFullSchedule(page, locale, t, output, width) {
         .map((i) => i.str)
         .join(" ");
       assert.equal(leaked(first), false);
+      assert.match(first, /Public past course/);
       assert(
         first.includes("PAST 1110") &&
           first.includes(changed === "zh" ? "已修" : "Completed"),
@@ -964,6 +1014,23 @@ async function synthetic() {
               expiresAt: null,
             },
           });
+        if (url.pathname === "/api/planning/export-titles") {
+          const { term, campus } = Object.fromEntries(url.searchParams);
+          assert.equal(url.searchParams.size, 2);
+          assert.equal(req.headers()["cookie"], undefined);
+          assert.equal(req.headers()["referer"], undefined);
+          return route.fulfill({
+            json: {
+              campus,
+              term,
+              observedTerm: term,
+              titles:
+                term === "1268" && campus === "MNS"
+                  ? [["PAST 1110", "Public past course"]]
+                  : [],
+            },
+          });
+        }
         if (url.pathname === "/api/planning/reference") {
           if (url.searchParams.get("view") === "tree") {
             // Only the academic affiliation is fictional, to exercise links.
@@ -1002,6 +1069,10 @@ async function synthetic() {
       await button(t("Preview schedule", "生成排课预览")).click();
       await page.locator('[data-study-tab="checks"]').click({ timeout: 60000 });
       await page.locator("[data-study-export]").click({ timeout: 60000 });
+      await page
+        .getByRole("dialog")
+        .getByRole("radio", { name: "JSON", exact: true })
+        .click();
       const race = page.getByRole("dialog").locator("pre");
       const frozen = await race.textContent();
       assert.equal(JSON.parse(frozen).risks.length, 0);
@@ -1015,8 +1086,15 @@ async function synthetic() {
       assert.equal(await race.textContent(), frozen);
       await page.keyboard.press("Escape");
       await race.waitFor({ state: "hidden" });
-      await exerciseStudyExport({ page, base, locale, width, output, t });
-      await checkCancellation(page, t);
+      const frozenJson = await exerciseStudyExport({
+        page,
+        base,
+        locale,
+        width,
+        output,
+        t,
+      });
+      await checkCancellation(page, t, frozenJson);
       if (width === 390 && locale === "en")
         await repeatedPreviews(page, t, output);
       await checkFullSchedule(page, locale, t, output, width);

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { runHistoryScreens } from "./session.browser.mjs";
-import { studyTab, readStudyTerms } from "../planning/study-pages.mjs";
+import {
+  studyTab,
+  readStudyTerms,
+  expandSettings,
+} from "../planning/study-pages.mjs";
 
 // The isolated synthetic reference provides DEV-INFO. The ordinary catalog,
 // reference calls and solver remain real. Only the history read is faulted.
@@ -49,6 +53,7 @@ await runHistoryScreens("fallback", async ({ page, origin, t, capture }) => {
   await status.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await capture("unavailable");
   const count = requests.length;
+  await expandSettings(page);
   await history.uncheck();
   await status.waitFor({ state: "detached", timeout: 60000 });
   assert.deepEqual(await codes(), fallback);

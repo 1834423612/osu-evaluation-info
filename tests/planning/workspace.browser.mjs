@@ -167,7 +167,9 @@ try {
     buffer: syntheticPdf(),
   });
   await page
-    .getByText("1 report imported.", { exact: true })
+    .getByText("1 report imported. Review campuses on the semester board.", {
+      exact: true,
+    })
     .waitFor({ timeout: 90000 });
   await page.getByRole("button", { name: "CSE 2111", exact: true }).waitFor();
   const move = page.getByRole("combobox", {
@@ -278,7 +280,10 @@ try {
     .getByRole("menuitem", { name: "Export backup", exact: true })
     .click();
   const backup = await download;
-  assert.equal(backup.suggestedFilename(), "course-atlas-plan.json");
+  assert.match(
+    backup.suggestedFilename(),
+    /^course-atlas-plan-osu-course\.kjch\.net_\d{14}\.json$/,
+  );
   assert.doesNotMatch(
     await readFile(await backup.path(), "utf8"),
     /Synthetic Private|private-student|rawText|filename/,

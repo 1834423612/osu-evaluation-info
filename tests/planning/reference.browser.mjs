@@ -328,7 +328,7 @@ try {
     }
     await run.click();
     if (!pool) {
-      const checks = programs.locator('[data-study-tab="checks"]');
+      const checks = page.locator('[data-study-tab="checks"]');
       await checks
         .or(
           programs.getByText(/No verified catalog publication|当前没有可核验/),
@@ -366,7 +366,7 @@ try {
       const ack = programs.getByRole("checkbox", {
         name: /I reviewed|我已核对将|我已查看限制/,
       });
-      const review = button(programs, t("Review and add", "复核后加入"));
+      const review = programs.locator("[data-study-review]");
       await review.click();
       await save.waitFor();
       assert.ok(await save.isDisabled());
@@ -374,7 +374,24 @@ try {
       assert.ok(await save.isEnabled());
       if (width === 1440) {
         behavior = "changed";
-        await save.click();
+        const pending = Promise.withResolvers();
+        const wait = /\/api\/planning\/reference\?view=catalog&/;
+        const hold = async (route) => {
+          await pending.promise;
+          await route.fallback();
+        };
+        await page.route(wait, hold);
+        try {
+          await save.click();
+          await page
+            .locator("[data-saving-indicator]")
+            .waitFor({ timeout: 5000 });
+          assert(await save.isDisabled());
+          await capture("saving");
+        } finally {
+          pending.resolve();
+          await page.unroute(wait, hold);
+        }
         await programs
           .getByText(
             /catalog or available space changed|方案、目录或可用空间已改变/,
@@ -383,6 +400,7 @@ try {
         assert.equal(await ack.isChecked(), false);
         assert.equal((await readPlan())?.scenarios?.length ?? 0, 0);
         behavior = "normal";
+        await page.locator("[data-edit-schedule]").click();
         await run.click();
         await jumps.waitFor({ timeout: 50000 });
         await review.click();
@@ -543,7 +561,7 @@ try {
       await programs.locator("#ref-program-918").click();
       await balance.click();
       await run.click();
-      await programs.locator('[data-study-tab="save"]').click();
+      await programs.locator("[data-study-review]").click();
       const matches = programs.locator("[data-match-options]");
       await matches.locator("summary").click();
       const match = matches.getByRole("checkbox", { name: /CSE 1223/ });

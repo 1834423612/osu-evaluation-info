@@ -76,7 +76,7 @@ try {
       0,
     );
     assert.deepEqual(reads, []);
-    await page.locator('[data-study-tab="save"]').click();
+    await page.locator("[data-study-review]").click();
     const blocked = page.locator("[data-study-save-paused]");
     await blocked.waitFor();
     assert(await blocked.getByRole("button").isDisabled());
@@ -121,7 +121,10 @@ try {
       await downloadButton.click();
       const download = await event;
       assert.equal(await download.failure(), null);
-      assert(download.suggestedFilename().endsWith(version + ".json"));
+      assert.match(
+        download.suggestedFilename(),
+        new RegExp("-" + version + "_[0-9]{14}\\.json$"),
+      );
       const text = await readFile(await download.path(), "utf8");
       assert.equal(text, visible);
       const doc = JSON.parse(text);

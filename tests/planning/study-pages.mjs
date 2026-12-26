@@ -1,10 +1,30 @@
 import assert from "node:assert/strict";
 
+export async function expandSettings(page) {
+  const more = page.locator("[data-settings-expand]");
+  if (await more.isVisible()) await more.click();
+}
+export async function reviewSave(page) {
+  const button = page.locator("[data-study-review]");
+  await button.waitFor({ timeout: 60000 });
+  assert.equal(await page.locator('[data-study-tab="save"]').count(), 0);
+  if ((await button.getAttribute("aria-expanded")) !== "true")
+    await button.press("Enter");
+  const target = await button.getAttribute("aria-controls");
+  assert(target);
+  await page.locator('[id="' + target + '"]:visible').waitFor();
+}
 export async function studyTab(page, name) {
+  if (name === "save") return reviewSave(page);
   const tab = page.locator('[data-study-tab="' + name + '"]');
   await tab.waitFor({ timeout: 60000 });
-  if ((await tab.getAttribute("aria-selected")) !== "true")
+  if ((await tab.getAttribute("aria-selected")) !== "true") {
+    if (await tab.evaluate((el) => !!el.closest("[inert]"))) {
+      await page.locator("[data-toolbar-switch]").press("Enter");
+      await page.locator('[data-plan-slide="results"]:not([inert])').waitFor();
+    }
     await tab.press("Enter");
+  }
   const panel = await tab.getAttribute("aria-controls");
   assert(panel, "A study tab must identify its panel");
   await page.locator('[role="tabpanel"][id="' + panel + '"]:visible').waitFor();

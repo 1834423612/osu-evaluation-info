@@ -1,6 +1,7 @@
 // DEV-INFO and release02 both use their own catalog and solver. Only section
 // times and seats are synthetic, keyed from the catalog the UI actually reads.
 import assert from "node:assert/strict";
+import { reviewSave } from "./study-pages.mjs";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
@@ -209,7 +210,9 @@ async function exercise(width, locale, mode) {
     await button(t("Preview schedule", "生成排课预览")).click();
     await page.locator("[data-study-export]").waitFor({ timeout: 60000 });
     const tab = (name) =>
-      page.locator('[data-study-tab="' + name + '"]').click();
+      name === "save"
+        ? reviewSave(page)
+        : page.locator('[data-study-tab="' + name + '"]').click();
     await tab("sections");
     const pane = page.locator("[data-study-sections]");
     assert.equal(await pane.count(), 1, "No opt-in for published sections");

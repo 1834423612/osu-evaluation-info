@@ -1,7 +1,12 @@
 // Run against the no-dump DEV sandbox. All inputs here are synthetic.
 // PLANNING_RISK_STRESS=1 exercises five warmups and thirty measured cancels.
 import assert from "node:assert/strict";
-import { studyTab, readStudyTerms, findStudyItem } from "./study-pages.mjs";
+import {
+  studyTab,
+  readStudyTerms,
+  findStudyItem,
+  expandSettings,
+} from "./study-pages.mjs";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
@@ -473,6 +478,7 @@ async function exercise(width, locale, limit) {
         );
         await shot("entry", guidance);
         if (campusTest) {
+          await expandSettings(page);
           await choice(across).evaluate((e) =>
             e.scrollIntoView({ block: "center", behavior: "instant" }),
           );
@@ -494,6 +500,7 @@ async function exercise(width, locale, limit) {
           await page.locator("[data-study-saved]").waitFor();
           await page.reload({ waitUntil: "domcontentloaded" });
           await restored();
+          await expandSettings(page);
           await page.locator('[data-visit-mode="compare"]').waitFor();
           assert.match(await choice(effective).innerText(), /2028/);
           await studyTab(page, "terms");
@@ -523,7 +530,8 @@ async function exercise(width, locale, limit) {
       await restored();
       await findStudyItem(page, excess);
       await excess.waitFor();
-      await page.locator("[data-study-preference] summary").press("Enter");
+      await expandSettings(page);
+      assert(await soft.isVisible(), "workload disclosure restored");
       assert.equal(await soft.inputValue(), "10");
       assert.match(await choice(entry).innerText(), /Current|在校/);
       assert.match(await choice(effective).innerText(), /2028/);
@@ -987,6 +995,7 @@ async function exercise(width, locale, limit) {
       await button(t("Switch to Chinese", "切换到英文")).press("Enter");
       await page.locator("[data-study-export]").press("Enter");
       const sheet = page.getByRole("dialog");
+      await sheet.getByText("JSON", { exact: true }).click();
       await sheet.locator("pre").waitFor();
       assert.ok((await sheet.locator("pre").innerText()).includes(first));
       await page.keyboard.press("Escape");
@@ -1066,7 +1075,7 @@ async function exercise(width, locale, limit) {
       const peer = await popup;
       peer.setDefaultTimeout(45000);
       await peer.locator("[data-study-restored]").waitFor();
-      await peer.locator("[data-study-preference] summary").press("Enter");
+      await expandSettings(peer);
       await peer
         .getByRole("spinbutton", {
           name: t("Preferred credits per term", "每学期希望不超过"),
@@ -1082,6 +1091,7 @@ async function exercise(width, locale, limit) {
       assert.deepEqual(await courseList(), chosen);
       await shot("conflict", conflict);
       await page.locator("[data-study-export]").press("Enter");
+      await sheet.getByText("JSON", { exact: true }).click();
       await sheet.locator("pre").waitFor();
       assert.ok((await sheet.locator("pre").innerText()).includes(first));
       await page.keyboard.press("Escape");
@@ -1091,7 +1101,7 @@ async function exercise(width, locale, limit) {
       await conflict.waitFor({ state: "hidden" });
       await studyTab(page, "terms");
       await root.waitFor({ timeout: 60000 });
-      await page.locator("[data-study-preference] summary").press("Enter");
+      await expandSettings(page);
       assert.equal(await soft.inputValue(), "11");
       console.log("PASS multi-tab conflict and reload", locale, width);
       console.log(

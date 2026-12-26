@@ -5,6 +5,7 @@ import {
   studyTab,
   readStudyTerms,
   findStudyItem,
+  expandSettings,
 } from "../planning/study-pages.mjs";
 
 await runHistoryScreens(
@@ -82,16 +83,18 @@ await runHistoryScreens(
     await semester(1).waitFor({ timeout: 4000 });
     await focused(semester(1));
     await capture("term");
-    const move = (index, action) =>
-      semester(index).locator('[data-term-jump="' + action + '"]');
-    assert(await move(0, "previous").isDisabled());
-    await move(1, "previous").press("Space");
+    const move = (action) =>
+      page.locator('[data-term-jump="' + action + '"]:visible');
+    assert(await move("previous").isDisabled());
+    await move("next").press("Enter");
+    await page.locator('[data-term-index="2"]:focus').waitFor();
+    await focused(semester(2));
+    await move("previous").press("Space");
     await page.locator('[data-term-index="0"]:focus').waitFor();
     await focused(semester(0));
-    await move(0, "next").press("Enter");
-    await page.locator('[data-term-index="1"]:focus').waitFor();
+    await terms.nth(1).press("Enter");
     await focused(semester(1));
-    await move(1, "load").press("Enter");
+    await move("load").press("Enter");
     await focused(terms.nth(1));
     const pages = await readStudyTerms(page, async (semester) => {
       assert.equal(
@@ -109,7 +112,7 @@ await runHistoryScreens(
       return semester.getAttribute("id");
     });
     assert.equal(new Set(pages).size, await terms.count());
-    assert(await move(pages.length - 1, "next").isDisabled());
+    assert(await move("next").isDisabled());
     await findStudyItem(page, suggested);
     assert(
       await suggested
@@ -184,6 +187,7 @@ await runHistoryScreens(
     });
     const before = reads.length;
     const adjustedRead = mnsRequest();
+    await expandSettings(page);
     await maxLoad.fill("14");
     await maxLoad.blur();
     await page.waitForFunction(
@@ -213,6 +217,7 @@ await runHistoryScreens(
         .locator("[data-study-restored][data-study-reused]")
         .waitFor({ timeout: 60000 }),
     ]);
+    await expandSettings(page);
     assert.equal(await history.isChecked(), true);
     assert.equal(await maxLoad.inputValue(), "14");
     assert(reads.length > count, "Reopening must fetch fresh evidence");
@@ -251,14 +256,15 @@ await runHistoryScreens(
       copyRead,
       page.locator("[data-study-restored]").waitFor({ timeout: 60000 }),
     ]);
+    await expandSettings(page);
     assert.equal(await history.isChecked(), true);
     assert.equal(await maxLoad.inputValue(), "14");
     // The saved copy can have no new suggestions or links to apply.
-    if (await page.locator('[data-study-tab="save"]').count()) {
+    if (await page.locator("[data-study-review]").count()) {
       await studyTab(page, "save");
       assert.equal(await ack.isChecked(), false);
     } else {
-      assert.equal(await button(t("Review and add", "复核后加入")).count(), 0);
+      assert.equal(await page.locator("[data-study-review]").count(), 0);
       assert.equal(await page.locator("[data-study-save-summary]").count(), 0);
       assert.equal(await ack.count(), 0);
       assert.equal(

@@ -1,6 +1,11 @@
 // Run against the local release02 dev catalog. Use anonymous browser storage only.
 import assert from "node:assert/strict";
-import { studyTab, readStudyTerms, findStudyItem } from "./study-pages.mjs";
+import {
+  studyTab,
+  readStudyTerms,
+  findStudyItem,
+  expandSettings,
+} from "./study-pages.mjs";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
 import {
@@ -279,6 +284,7 @@ async function run(browser, width, locale, withSelection) {
     await include.waitFor();
     await ack.check();
     assert.ok(await save.isEnabled());
+    await expandSettings(page);
     await box(move).click();
     await page.locator('[data-choice-value="1278"]').click();
     await jumps.waitFor({ state: "detached" });
@@ -400,6 +406,7 @@ async function run(browser, width, locale, withSelection) {
       t("Use preview without the cap", "取消门数上限，切换预览"),
     ).click();
     await button(t("Compare a typical pace", "对比常规安排")).waitFor();
+    await expandSettings(page);
     await studyTab(page, "save");
     assert.equal(
       await limits
@@ -493,6 +500,8 @@ async function run(browser, width, locale, withSelection) {
       saved.getByRole("button", { name: t("Check again", "重新核对") }),
     );
     await button(t("Plan remaining courses", "排剩下的课")).click();
+    await preview.or(page.locator("[data-settings-expand]")).waitFor();
+    await expandSettings(page);
     await preview.waitFor();
     await assertRoute();
     await assertChoice(move, autumn);

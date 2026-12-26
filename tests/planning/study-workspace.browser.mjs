@@ -6,7 +6,7 @@ await runHistoryScreens(
   async ({ page, origin, width, t, capture, choose }) => {
     const button = (name) => page.getByRole("button", { name, exact: true });
     await page.goto(
-      origin + "/planning?studyFormat=invalid&ref=workspace#plan",
+      origin + "/planning?studyTab=save&studyFormat=invalid&ref=workspace#plan",
       {
         waitUntil: "domcontentloaded",
         timeout: 60000,
@@ -57,6 +57,7 @@ await runHistoryScreens(
             document.querySelector("[data-study-assessment]")?.getClientRects()
               .length ?? 0,
           settings: top("[data-plan-settings]"),
+          region: top("[data-study-result]"),
           download: top("[data-study-export]"),
           height: innerHeight,
         };
@@ -71,14 +72,236 @@ await runHistoryScreens(
         "show the first term immediately",
       );
       assert.equal(p.check, 0, "inactive panels take no space");
-      assert.ok(p.settings < p.download, "settings stay ahead of the schedule");
+      assert.ok(p.settings < p.region, "settings stay ahead of the schedule");
       assert.ok(p.load >= 0, "term load is visible after explicit navigation");
     };
+    assert.equal(await page.locator('[data-study-tab="save"]').count(), 0);
+    const dock = page.locator("[data-plan-dock]");
+    await dock.waitFor();
+    const track = page.locator("[data-plan-track]");
+    const tabLine = await page
+      .locator("[data-study-tab]")
+      .evaluateAll((items) =>
+        items.map((b) => Math.round(b.getBoundingClientRect().top)),
+      );
+    assert.equal(tabLine.length, 6);
+    assert.equal(new Set(tabLine).size, 1, "all six views occupy one row");
+    assert(
+      (await track.boundingBox()).height <= 101,
+      "the schedule toolbar stays compact",
+    );
+    await page.waitForFunction(
+      () => document.querySelector("[data-plan-track]")?.scrollLeft > 40,
+    );
+    assert.equal(
+      await page.locator("[data-term-jump=previous]:visible").count(),
+      1,
+    );
+    assert.equal(
+      await page.locator("[data-term-jump=next]:visible").count(),
+      1,
+    );
+    assert(await page.locator("[data-study-save-footer]").isVisible());
     await capture("first");
     await check();
     const tab = (name) => page.locator('[data-study-tab="' + name + '"]');
     const terms = page.locator("[data-term-index]:visible");
     assert.ok((await terms.count()) <= 2);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const next = page.locator("[data-term-jump=next]:visible");
+    await next.press("Enter");
+    await page.locator('[data-term-index="2"]:focus').waitFor();
+    await page.evaluate(async () => {
+      const root = document.documentElement;
+      const sheet = document.querySelector("[data-term-index]").parentElement;
+      let frames = 0;
+      do {
+        if (root.scrollWidth !== root.clientWidth || window.scrollX)
+          throw Error(
+            "Term transition widens page by " +
+              (root.scrollWidth - root.clientWidth),
+          );
+        frames++;
+        await new Promise(requestAnimationFrame);
+      } while (sheet.getAnimations().length || frames < 4);
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const range = page.locator("[data-term-jump=load]");
+    assert.match(
+      await range.innerText(),
+      /(?:SP|AU|SU)\d\d–(?:SP|AU|SU)\d\d|\d\d[春夏秋]–\d\d[春夏秋]/,
+    );
+    await page.evaluate(() => scrollBy(0, 160));
+    await page.waitForFunction(
+      () =>
+        document.querySelector("[data-plan-dock]").getBoundingClientRect()
+          .top >= 0,
+    );
+    const top = (await dock.boundingBox()).y;
+    await page.evaluate(() => scrollBy(0, 180));
+    assert(Math.abs((await dock.boundingBox()).y - top) < 2);
+    const swap = page.locator("[data-toolbar-switch]");
+    if (width < 500) {
+      const picker = dock.locator("button[data-term-picker]");
+      const menu = page.locator("[data-term-menu]");
+      const entries = menu.getByRole("menuitemradio");
+      await picker.waitFor();
+      assert.equal(await dock.locator("[data-sticky-terms] select").count(), 0);
+      const hit = await picker.boundingBox();
+      const midX = hit.x + hit.width / 2,
+        midY = hit.y + hit.height / 2;
+      await page.mouse.move(midX - 4, midY);
+      await page.mouse.down();
+      await page.mouse.move(midX + 4, midY, { steps: 4 });
+      await page.mouse.up();
+      assert(
+        !(await menu.isVisible()),
+        "A short drag over the date is not a click",
+      );
+      await dock.locator("[data-sticky-jump=previous]").tap();
+      await page.locator('[data-term-index="0"]:focus').waitFor();
+      assert(await dock.locator("[data-sticky-jump=previous]").isDisabled());
+      await dock.locator("[data-sticky-jump=next]").tap();
+      await page.locator('[data-term-index="2"]:focus').waitFor();
+      assert(
+        (await range.innerText()).includes((await picker.innerText()).trim()),
+      );
+      await picker.tap();
+      await menu.waitFor();
+      assert.equal(
+        await menu
+          .locator("[aria-checked=true]")
+          .getAttribute("data-term-entry"),
+        "2",
+      );
+      assert.equal(
+        await entries.count(),
+        await page
+          .locator("[data-floating-obstacle][role=group] > button")
+          .count(),
+      );
+      await capture("term-menu");
+      await picker.tap();
+      await menu.waitFor({ state: "hidden" });
+      assert.equal(await picker.getAttribute("aria-expanded"), "false");
+      await picker.click();
+      await menu.waitFor();
+      await picker.click();
+      await menu.waitFor({ state: "hidden" });
+      await picker.tap();
+      await menu.waitFor();
+      await page.touchscreen.tap(width - 12, 460);
+      await menu.waitFor({ state: "hidden" });
+      await picker.tap();
+      await menu.waitFor();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+      await page.locator("[data-term-picker]:focus").waitFor();
+      await picker.press("Enter");
+      await menu.waitFor();
+      const lastIndex = (await entries.count()) - 1;
+      await page.keyboard.press("End");
+      await menu
+        .locator('[data-term-entry="' + lastIndex + '"]:focus')
+        .waitFor();
+      await page.keyboard.press("Enter");
+      await page
+        .locator('[data-term-index="' + lastIndex + '"]:focus')
+        .waitFor();
+      assert.equal(
+        new URL(page.url()).searchParams.get("studyPage"),
+        String(lastIndex + 1),
+      );
+      assert(await dock.locator("[data-sticky-jump=next]").isDisabled());
+      if (lastIndex % 2 === 0)
+        assert.doesNotMatch(await range.innerText(), /–|\//);
+      await picker.tap();
+      await entries.nth(2).tap();
+      await page.locator('[data-term-index="2"]:focus').waitFor();
+      await page.evaluate(() => scrollBy(0, 500));
+      assert(Math.abs((await dock.boundingBox()).y - top) < 2);
+      await capture("sticky-terms");
+    }
+    if (width < 500) {
+      const cdp = await page.context().newCDPSession(page);
+      const box = await track.boundingBox();
+      const drag = (type, x) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: x
+            ? [{ x: box.x + x, y: box.y + box.height * 0.25 }]
+            : [],
+        });
+      await drag("touchStart", 60);
+      for (let i = 1; i <= 6; i++) {
+        await drag("touchMove", 60 + i * 20);
+        await page.waitForTimeout(50);
+      }
+      assert(
+        await track.evaluate(
+          (el) => el.scrollLeft > 25 && el.scrollLeft < el.clientWidth - 40,
+        ),
+        "toolbar follows a slow swipe before release",
+      );
+      await capture("swipe");
+      await drag("touchMove", box.width - 8);
+      await drag("touchEnd");
+      await page.waitForFunction(
+        () => document.querySelector("[data-plan-track]").scrollLeft < 2,
+      );
+    } else await swap.press("Enter");
+    await page
+      .locator('[data-plan-slide="profile"]:not([inert]) [data-plan-library]')
+      .first()
+      .waitFor();
+    if (width < 500) {
+      const trigger = dock
+        .locator('[data-plan-library] [aria-haspopup="menu"]:visible')
+        .first();
+      const menu = page.getByRole("menu");
+      const box = await trigger.boundingBox();
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, dx = 0) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints:
+            type === "touchEnd"
+              ? []
+              : [{ x: box.x + box.width - 9 - dx, y: box.y + box.height / 2 }],
+        });
+      await touch("touchStart");
+      await page.waitForTimeout(100);
+      assert(
+        !(await menu.isVisible()),
+        "Touch-down must leave the swipe track free",
+      );
+      for (let dx = 5; dx <= Math.min(85, box.width - 12); dx += 5)
+        await touch("touchMove", dx);
+      assert(
+        await track.evaluate((el) => el.scrollLeft > 10),
+        "Swipe starts on the workspace name",
+      );
+      await page.waitForTimeout(175);
+      await touch("touchEnd");
+      await page.waitForFunction(
+        () => document.querySelector("[data-plan-track]").scrollLeft < 2,
+      );
+      assert(!(await menu.isVisible()));
+      await trigger.tap();
+      await menu.waitFor();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+      await trigger.press("Enter");
+      await menu.waitFor();
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "hidden" });
+    }
+    await swap.press("Enter");
+    await page.waitForFunction(
+      () => document.querySelector("[data-plan-track]").scrollLeft > 40,
+    );
+    await page.locator("[data-term-jump=previous]:visible").press("Enter");
+    await page.locator('[data-term-index="0"]:focus').waitFor();
     await tab("terms").press("ArrowRight");
     await page
       .locator('[data-study-tab="checks"][aria-selected="true"]:focus')
@@ -86,7 +309,24 @@ await runHistoryScreens(
     await page.locator("[data-study-assessment]").waitFor();
     assert.equal(await terms.count(), 0);
     await capture("checks");
-    await tab("checks").press("Home");
+    await tab("checks").press("End");
+    const last = page.locator('[data-study-tab="sections"]:focus');
+    await last.waitFor();
+    const inStrip = () =>
+      last.evaluate((el) => {
+        const list = el.parentElement.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return r.left >= list.left - 1 && r.right <= list.right + 1;
+      });
+    assert(
+      await inStrip(),
+      "keyboard focus brings the last view fully on screen",
+    );
+    if (width < 500) {
+      await last.tap();
+      assert.equal(await last.getAttribute("aria-selected"), "true");
+    }
+    await last.press("Home");
     await page.locator('[data-study-tab="terms"]:focus').waitFor();
     const bars = page.locator("[data-floating-obstacle][role=group] > button");
     await bars.nth(2).press("Enter");
@@ -102,6 +342,11 @@ await runHistoryScreens(
     await page.getByRole("dialog").waitFor();
     await capture("export");
     const dialog = page.getByRole("dialog");
+    assert.equal(
+      await dialog.getByText("PDF", { exact: true }).getAttribute("data-state"),
+      "on",
+    );
+    await dialog.getByText("JSON", { exact: true }).click();
     await dialog.locator("pre").waitFor();
     await dialog.getByText("PNG", { exact: true }).click();
     const params = () => new URL(page.url()).searchParams;
@@ -113,6 +358,19 @@ await runHistoryScreens(
     await page.locator("[data-edit-schedule]").press("Enter");
     await page.locator("[data-plan-settings]:focus").waitFor();
     assert.equal(params().get("studyPane"), "settings");
+    const collapse = page.locator("[data-settings-collapse]");
+    const limitBeforeFold = await maxLoad.inputValue();
+    await collapse.click();
+    assert.equal(
+      await page
+        .locator("[data-settings-expand]")
+        .getAttribute("aria-expanded"),
+      "false",
+    );
+    assert(!(await maxLoad.isVisible()));
+    await page.locator("[data-settings-expand]").press("Enter");
+    assert.equal(await maxLoad.inputValue(), limitBeforeFold);
+    assert.equal(await collapse.getAttribute("aria-expanded"), "true");
     const info = page.locator("[data-specialization-info]");
     await info.press("Enter");
     await page.getByText(/first term your program|从哪个学期开始/).waitFor();
@@ -171,7 +429,15 @@ await runHistoryScreens(
     );
     assert.equal(restored.scroll, loading.scroll);
     assert.ok(restored.focused);
+    await button(t("View results", "查看结果")).press("Enter");
+    await page.locator("[data-plan-slide=results] h3:focus").waitFor();
     await tab("terms").click();
+    await page.locator("[data-settings-expand]").waitFor();
+    assert(
+      !(await maxLoad.isVisible()),
+      "settings collapse when leaving the active field",
+    );
+    await page.locator("[data-settings-expand]").click();
     await maxLoad.focus();
     const previousLimit = await maxLoad.inputValue();
     await maxLoad.fill(previousLimit === "14" ? "15" : "14");
@@ -190,13 +456,14 @@ await runHistoryScreens(
     assert.equal(await page.locator("[data-study-reused]").count(), 0);
     const updated = await position();
     assert.ok(updated.focused);
+    console.log("edit refresh", { editing, updated });
     assert.equal(updated.scroll, editing.scroll);
     assert.ok(
       Math.abs(updated.input - editing.input) <= 1,
       "recalculation preserves the active input",
     );
     await button(t("View results", "查看结果")).press("Enter");
-    await page.locator("[data-study-result] h3:focus").waitFor();
+    await page.locator("[data-plan-slide=results] h3:focus").waitFor();
     await check();
     await capture("restored");
     const verifyFormat = async () => {
@@ -204,7 +471,7 @@ await runHistoryScreens(
       await dialog.getByText("PNG", { exact: true }).waitFor();
       assert.equal(
         await dialog
-          .getByText("PNG", { exact: true })
+          .getByText("PDF", { exact: true })
           .getAttribute("data-state"),
         "on",
       );
@@ -222,9 +489,14 @@ await runHistoryScreens(
     await settings.waitFor({ state: "hidden" });
     await button(t("Balance semesters", "多学期排课")).click();
     await settings.waitFor();
-    const returning = await position();
+    const editorPosition = () =>
+      settings.evaluate((form) => ({
+        editor: form.getBoundingClientRect().top + scrollY,
+        scroll: scrollY,
+      }));
+    const returning = await editorPosition();
     await overview.waitFor({ timeout: 60000 });
-    const returned = await position();
+    const returned = await editorPosition();
     assert.equal(
       returned.scroll,
       returning.scroll,
@@ -235,7 +507,7 @@ await runHistoryScreens(
       "returning to the planner keeps the settings above the preview",
     );
     const layout = await positions();
-    assert.ok(layout.settings < layout.download);
+    assert.ok(layout.settings < layout.region);
     await capture("returned");
     const views = page.getByRole("navigation", {
       name: t("Planning views", "规划视图"),
