@@ -62,7 +62,7 @@ export function PlanningToolbar({
       />
       <div
         ref={root}
-        className="[@media(min-height:32rem)]:sticky top-[calc(var(--app-header-height)+4px)] z-[35] mb-2 w-full min-w-0 rounded-lg border border-border bg-card px-1.5 py-1.5 data-stuck:border-transparent data-stuck:shadow-md max-[600px]:py-1"
+        className="top-[calc(var(--app-header-height)+4px)] z-[35] mb-2 w-full min-w-0 rounded-lg border border-border bg-card px-1.5 py-1.5 data-stuck:border-transparent data-stuck:shadow-md max-[600px]:py-1 max-[430px]:[&_[data-mobile-planning-tools]_button_>_span]:sr-only [@media(min-height:32rem)]:sticky"
         data-stuck={stuck || undefined}
         role="region"
         aria-label={text(locale, "Planning tools", "规划工具栏")}

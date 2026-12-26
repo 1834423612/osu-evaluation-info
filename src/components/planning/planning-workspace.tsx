@@ -1,7 +1,16 @@
 "use client";
 import { readStudyView, rememberStudyView } from "@/lib/planning/study-display";
+import { replaceDetailParams } from "@/lib/preferences/detail-route";
+import {
+  planChoice,
+  rememberPlanChoice,
+  type TransferScope,
+} from "@/lib/planning/plan-transfer";
+import { PlanTransferDialog, TransferButton } from "./plan-transfer";
+import { SemesterExport } from "./study-export";
 import {
   studyScope,
+  pruneStudyResults,
   forgetStudy,
   recentStudy,
   activeStudy,
@@ -158,12 +167,35 @@ function PlanningWorkspaceBody({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const workspace = usePlanningWorkspace(account);
   const { ready, storageError, persist } = workspace;
-  const [selectedPlan, selectPlan] = useState<string | null>(null);
-  const activePlan = workspace.plan.scenarios?.some(
-    (s) => s.id === selectedPlan,
-  )
-    ? selectedPlan
-    : null;
+  const [selectedPlan, setSelectedPlan] = useState<string | null>();
+  const [transferScope, setTransferScope] = useState<TransferScope | null>(
+    null,
+  );
+  function selectPlan(id: string | null) {
+    setSelectedPlan(id);
+    rememberPlanChoice(account, id);
+    // An old share/timetable link must not undo an explicit plan change.
+    const params = new URLSearchParams(location.search);
+    if (params.has("plan") || params.has("term")) {
+      params.delete("plan");
+      params.delete("term");
+      try {
+        replaceDetailParams(params);
+      } catch {
+        /* History can be read-only. */
+      }
+    }
+  }
+  const activePlan =
+    selectedPlan === undefined && ready
+      ? planChoice(
+          workspace.plan,
+          account,
+          new URLSearchParams(location.search),
+        )
+      : workspace.plan.scenarios?.some((s) => s.id === selectedPlan)
+        ? (selectedPlan ?? null)
+        : null;
   const plan = useMemo(
     () => scenarioPlan(workspace.plan, activePlan),
     [workspace.plan, activePlan],
@@ -195,6 +227,9 @@ function PlanningWorkspaceBody({
   }
   const [choice, choose] = useState<ProgramChoice | null>(null);
   const scope = studyScope(account, activePlan);
+  useLayoutEffect(() => {
+    if (ready) pruneStudyResults(workspace.plan, account);
+  }, [ready, workspace.plan, account]);
   const resume = useMemo(
     () => (ready && tab === "board" ? recentStudy(scope, plan) : null),
     [ready, scope, plan, tab],
@@ -269,13 +304,14 @@ function PlanningWorkspaceBody({
       const last = recentStudy(scope, scenarioPlan(workspace.plan, key));
       if (!last || !activeStudy(scope, last)) continue;
       queueMicrotask(() => {
-        selectPlan(key);
+        setSelectedPlan(key);
         resumeStudy(last, true);
       });
       return;
     }
     const parameters = new URLSearchParams(location.search);
     const id = parameters.get("plan");
+    const restored = planChoice(workspace.plan, account, parameters);
     const semester = parameters.get("term");
     if (
       semester &&
@@ -293,7 +329,9 @@ function PlanningWorkspaceBody({
             setReferenceMode(
               readStudyView(
                 "progressView",
-                workspace.plan.requirements.length ? "mine" : "catalog",
+                scenarioPlan(workspace.plan, restored).requirements.length
+                  ? "mine"
+                  : "catalog",
               ),
             );
           setTab(requestedView);
@@ -310,8 +348,7 @@ function PlanningWorkspaceBody({
         setJump(false);
         setTab("map");
       });
-    if (id && workspace.plan.scenarios?.some((s) => s.id === id))
-      queueMicrotask(() => selectPlan(id));
+    queueMicrotask(() => setSelectedPlan(restored));
   }, [ready, account, workspace.plan]);
   const {
     selected: inspected,
@@ -333,6 +370,22 @@ function PlanningWorkspaceBody({
     setBusy(false);
     setPlan((p) => pruneAllocations(fn(p)));
   }
+  function switchPlan(id: string | null) {
+    cancelAssignments();
+    guard.current.invalidate();
+    setRecovery(null);
+    setReferenceMode(null);
+    choose(null);
+    setExampleProgram(undefined);
+    setJump(true);
+    focusProgram(undefined);
+    selectPlan(id);
+    setTarget(undefined);
+    setEducationTarget(undefined);
+    setArrival(null);
+    closeInspection();
+  }
+  const canTransfer = ready && !busy && !!workspace.plan.scenarios?.length;
   async function importFiles(
     files: File[],
     autoSplit = false,
@@ -871,25 +924,25 @@ function PlanningWorkspaceBody({
               workspace={workspace.plan}
               update={workspace.setPlan}
               active={activePlan}
-              select={(id) => {
-                guard.current.invalidate();
-                setRecovery(null);
-                setReferenceMode(null);
-                choose(null);
-                setExampleProgram(undefined);
-                setJump(true);
-                focusProgram(undefined);
-                selectPlan(id);
-                setTarget(undefined);
-                setEducationTarget(undefined);
-                setArrival(null);
-                closeInspection();
-              }}
+              select={switchPlan}
+              locale={locale}
+              disabled={!ready || busy}
+            />
+            {canTransfer && (
+              <TransferButton
+                locale={locale}
+                scope={{ kind: "schedule" }}
+                onOpen={setTransferScope}
+              />
+            )}
+            <SemesterExport
+              key={"export:" + (activePlan ?? "")}
+              plan={plan}
               locale={locale}
               disabled={!ready || busy}
             />
             <PlanningExchange
-              key={activePlan ?? "personal"}
+              key={activePlan ?? ""}
               plan={plan}
               title={
                 workspace.plan.scenarios?.find((s) => s.id === activePlan)
@@ -901,6 +954,21 @@ function PlanningWorkspaceBody({
               disabled={!ready || busy}
             />
           </PlanningToolbar>
+          {transferScope && (
+            <PlanTransferDialog
+              locale={locale}
+              initial={transferScope}
+              active={activePlan}
+              workspace={workspace.plan}
+              commit={workspace.transfer}
+              backup={exportBackup}
+              onClose={() => setTransferScope(null)}
+              onApplied={(id) => {
+                switchPlan(id);
+                visitTab("board");
+              }}
+            />
+          )}
           <input
             ref={fileInput}
             type="file"
@@ -1207,6 +1275,7 @@ function PlanningWorkspaceBody({
               )}
               gpaTerms={grades.terms}
               arrival={arrival}
+              onTransfer={canTransfer ? setTransferScope : undefined}
               onArrive={setArrival}
               assignmentSignal={assignmentSignal}
               initialProgram={progressId}

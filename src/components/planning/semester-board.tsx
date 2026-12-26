@@ -1,5 +1,7 @@
 "use client";
 import { PlanAction } from "./plan-action";
+import { TransferButton } from "./plan-transfer";
+import type { TransferScope } from "@/lib/planning/plan-transfer";
 import { SemesterHeading, SemesterLine } from "./semester-lines";
 import { displayGpa, type GpaTerm } from "@/lib/gpa/calculation";
 import { assignmentCareer } from "@/lib/planning/reference-model";
@@ -632,6 +634,7 @@ function CourseCard({
   );
 }
 export function SemesterBoard({
+  onTransfer,
   initialProgram,
   onProgram,
   source,
@@ -659,6 +662,7 @@ export function SemesterBoard({
   onReview: () => void;
   onCatalogTermChange: (value: string) => void;
   onTermActions?: (term: string) => React.ReactNode;
+  onTransfer?: (scope: TransferScope) => void;
   arrival?: string | null;
   onArrive?: (term: null) => void;
 }) {
@@ -1530,6 +1534,13 @@ export function SemesterBoard({
                           )}
                         </span>
                         <span aria-hidden className="h-px flex-1 bg-border" />
+                        {onTransfer && (
+                          <TransferButton
+                            scope={{ kind: "year", year }}
+                            onOpen={onTransfer}
+                            locale={locale}
+                          />
+                        )}
                         <RemoveYear
                           plan={plan}
                           year={year}
@@ -1755,6 +1766,13 @@ export function SemesterBoard({
                                     />
                                     {t("Timetable", "课表")}
                                   </a>
+                                )}
+                                {onTransfer && (
+                                  <TransferButton
+                                    scope={{ kind: "term", term }}
+                                    onOpen={onTransfer}
+                                    locale={locale}
+                                  />
                                 )}
                                 <SemesterResults
                                   rows={termRows}

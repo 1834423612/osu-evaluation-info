@@ -5,8 +5,14 @@ import {
   PLANNING_EVENT,
   affectsPlanningStorage,
   planningState,
+  planningScope,
   savePlanningLocal,
+  updatePlanningLocal,
 } from "@/lib/planning/client-sync";
+import {
+  confirmTransfer,
+  type TransferPreview,
+} from "@/lib/planning/plan-transfer";
 import { reconcilePlans } from "@/lib/planning/reconcile";
 
 /** Keep a local editing base so incoming sync never overwrites a newer draft. */
@@ -77,9 +83,13 @@ export function usePlanningWorkspace(account: string | null) {
           JSON.stringify(value) === JSON.stringify(draft.base)
         )
           return;
-        draft.plan = draft.loaded
-          ? reconcilePlans(draft.base, draft.plan, value)
-          : value;
+        // A committed snapshot is already validated. Reconcile only real
+        // unsaved edits: normalizing untouched groups would invalidate undo.
+        draft.plan =
+          draft.loaded &&
+          JSON.stringify(draft.plan) !== JSON.stringify(draft.base)
+            ? reconcilePlans(draft.base, draft.plan, value)
+            : value;
         draft.base = value;
         draft.loaded = true;
         publish();
@@ -124,12 +134,37 @@ export function usePlanningWorkspace(account: string | null) {
     renderPlan(draft.plan);
     void flush.current();
   }
+  // Do not stage a replacement as a normal optimistic edit. It is safe to
+  // display only after the preview still matches under the shared write lock.
+  async function transfer(preview: TransferPreview, undo = false) {
+    const draft = editor.current;
+    if (!draft.active || !draft.loaded || !(await flush.current()))
+      throw Error("transfer_storage");
+    try {
+      await updatePlanningLocal(account, (current) => {
+        if (
+          !draft.active ||
+          draft.writing ||
+          planningScope() !== account ||
+          JSON.stringify(draft.plan) !== JSON.stringify(current)
+        )
+          throw Error("transfer_stale");
+        if (account && planningState(account).conflict)
+          throw Error("transfer_conflict");
+        return confirmTransfer(preview, current, undo);
+      });
+    } catch (error) {
+      if (draft.active) window.dispatchEvent(new Event(PLANNING_EVENT));
+      throw error;
+    }
+  }
   return {
     plan: loadedAccount === account ? plan : emptyPlan(),
     setPlan,
     ready: loadedAccount === account && ready,
     saved,
     storageError,
+    transfer,
     persist: () => flush.current(),
   };
 }

@@ -71,14 +71,14 @@ export function PlanLibrary({
             <strong>{t("Workspace", "规划工作区")}</strong>
             <ChoiceSelect
               className="border-0 bg-transparent px-1 font-semibold text-primary hover:bg-muted"
-              value={active ?? "personal"}
+              value={active ?? "__primary__"}
               disabled={disabled}
               onValueChange={(value) =>
-                select(value === "personal" ? null : value)
+                select(value === "__primary__" ? null : value)
               }
               aria-label={t("Choose planning workspace", "选择规划工作区")}
             >
-              <option value="personal">
+              <option value="__primary__">
                 {t("My academic plan", "我的学业规划")}
               </option>
               {workspace.scenarios?.map((s) => (
@@ -171,14 +171,14 @@ export function PlanLibrary({
                   data-telemetry-private
                 >
                   <DropdownMenu.RadioGroup
-                    value={active ?? "personal"}
+                    value={active ?? "__primary__"}
                     onValueChange={(value) =>
-                      select(value === "personal" ? null : value)
+                      select(value === "__primary__" ? null : value)
                     }
                   >
                     {[
                       {
-                        id: "personal",
+                        id: "__primary__",
                         title: t("My academic plan", "我的学业规划"),
                       },
                       ...(workspace.scenarios ?? []),
@@ -236,7 +236,7 @@ export function PlanLibrary({
             <Button
               variant="ghost"
               size="icon-sm"
-              className="shrink-0 text-primary"
+              className="shrink-0 text-primary max-[430px]:hidden"
               disabled={disabled}
               aria-label={t("Rename plan", "重命名方案")}
               title={t("Rename plan", "重命名方案")}
