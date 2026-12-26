@@ -156,16 +156,6 @@ export function StudySubjectPicker({
           />
           {label}
         </label>
-        <StudySubjectBrowser
-          id={id}
-          locale={locale}
-          label={label}
-          subjectsOnly={subjectsOnly}
-          courses={courses}
-          selection={browseSelection}
-          blocked={blocked}
-          toggle={toggle}
-        />
       </div>
       <span
         id={id + "-hint"}
@@ -298,9 +288,9 @@ export function StudySubjectPicker({
           </ul>
         )}
       </div>
-      {shortcuts.length > 0 && !atLimit && (
-        <div className="flex min-w-0 flex-wrap gap-1.5">
-          {shortcuts.map((code) => (
+      <div className="flex min-w-0 flex-wrap gap-1.5">
+        {!atLimit &&
+          shortcuts.map((code) => (
             <Button
               key={code}
               type="button"
@@ -326,8 +316,18 @@ export function StudySubjectPicker({
               />
             </Button>
           ))}
-        </div>
-      )}
+        <StudySubjectBrowser
+          id={id}
+          locale={locale}
+          label={label}
+          subjectsOnly={subjectsOnly}
+          courses={courses}
+          selection={browseSelection}
+          blocked={blocked}
+          toggle={toggle}
+          shortcuts={atLimit ? [] : shortcuts}
+        />
+      </div>
     </div>
   );
 }

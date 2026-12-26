@@ -1,7 +1,9 @@
 "use client";
 import { studyFeatures } from "@/lib/planning/study-features";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { browserStorage } from "@/lib/preferences/browser-storage";
+import { studyStamp } from "@/lib/planning/study-session";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Popover } from "radix-ui";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { CampusSelect } from "@/components/ui/campus-select";
@@ -152,12 +154,17 @@ function Check({
   );
 }
 function More({
+  fold,
   title,
   summary,
   icon,
   error,
   children,
 }: {
+  fold: {
+    open: boolean;
+    onToggle: (e: React.SyntheticEvent<HTMLDetailsElement>) => void;
+  };
   title: string;
   summary: string;
   icon: string;
@@ -165,7 +172,10 @@ function More({
   children: ReactNode;
 }) {
   return (
-    <details className="group/settings min-w-0 border-t border-border">
+    <details
+      {...fold}
+      className="group/settings min-w-0 border-t border-border"
+    >
       <summary className="grid min-h-14 cursor-pointer list-none grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-0.5 rounded-md py-3 text-control font-semibold hover:text-[#165c59] focus-visible:outline-2 focus-visible:outline-ring @min-[540px]/ref:grid-cols-[auto_1fr_auto_auto] [&::-webkit-details-marker]:hidden">
         <Iconify iconify={icon} size={18} className="text-muted-foreground" />
         <span>{title}</span>
@@ -327,6 +337,10 @@ const linkedFields = [
 type LinkedField = (typeof linkedFields)[number];
 
 export function StudySettings({
+  scope,
+  collapsed,
+  fieldsId,
+  children,
   locale,
   tree,
   plan,
@@ -348,8 +362,41 @@ export function StudySettings({
   recorded: number;
   active: boolean;
   invalid: boolean;
+  scope: string;
+  collapsed: boolean;
+  fieldsId: string;
+  children: ReactNode;
 }) {
   const id = useId();
+  const storageKey =
+    "course-atlas:study-disclosure:v1:" +
+    studyStamp([scope, tree.program.id, tree.version.id]);
+  const [initialOpen] = useState(() => {
+    try {
+      const value = Number(browserStorage().getItem(storageKey));
+      return Number.isInteger(value) && value >= 0 && value < 16 ? value : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const disclosure = useRef(initialOpen);
+  function fold(mask: number) {
+    return {
+      open: !!(initialOpen & mask),
+      onToggle(e: React.SyntheticEvent<HTMLDetailsElement>) {
+        if (e.target !== e.currentTarget) return;
+        const open = disclosure.current;
+        const next = e.currentTarget.open ? open | mask : open & ~mask;
+        if (open === next) return;
+        disclosure.current = next;
+        try {
+          browserStorage().setItem(storageKey, String(next));
+        } catch {
+          /* Keep the controls usable without storage. */
+        }
+      },
+    };
+  }
   const [changes, setChanges] = useState<LinkedField[]>([]);
   const t = (en: string, zh: string) => text(locale, en, zh);
   const label = (s: string) => localizedTermCode(s, locale);
@@ -589,753 +636,767 @@ export function StudySettings({
   return (
     <>
       <Itinerary locale={locale} periods={dates.periods} value={v} />
-      <div className="grid min-w-0 gap-3 py-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
-            <Iconify
-              iconify="lucide:calendar-days"
-              size={18}
-              className="text-[#165c59]"
-            />
-            {t("Terms and credits", "学期与学分")}
-          </h3>
-          <span className="text-meta text-muted-foreground">
-            {v.earned !== "" && !creditErrors.includes("earned")
-              ? t("Starting credits for this preview", "本次手填起始学分") +
-                " · " +
-                Number(v.earned)
-              : t("Already earned ", "已获得 ") +
-                recorded +
-                t(" credits on file", " 学分 · 来自当前方案")}
-          </span>
-        </div>
-        <div className="grid min-w-0 gap-3 @min-[400px]/ref:grid-cols-2 @min-[840px]/ref:grid-cols-[1fr_1fr_1fr_minmax(10rem,0.74fr)]">
-          <Choose
-            label={t("First term at Ohio State", "入学学期")}
-            value={v.entry}
-            options={terms(dates.entry)}
-            onChange={(entry) => date({ entry })}
-            disabled={active}
-          />
-          <Choose
-            label={t("Start planning in", "开始排课")}
-            value={v.start}
-            options={terms(dates.start)}
-            onChange={(start) => date({ start })}
-            disabled={active}
-          />
-          <Choose
-            label={t("Target graduation", "预计毕业")}
-            value={v.graduation}
-            options={terms(dates.graduation)}
-            onChange={(graduation) => date({ graduation })}
-            disabled={active}
-          />
-          {creditField("limit")}
-        </div>
-        <details
-          data-study-preference=""
-          className="group/preference -my-1.5 min-w-0"
-        >
-          <summary className="inline-flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 rounded-md text-control font-medium hover:text-[#165c59] focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-            <Iconify
-              iconify="lucide:chevron-right"
-              size={16}
-              className="text-muted-foreground group-open/preference:rotate-90"
-            />
-            {t("Workload preference", "学分偏好")}
-            <span
-              className={
-                creditErrors.includes("preferredLimit")
-                  ? "text-meta text-destructive"
-                  : "text-meta font-normal text-muted-foreground"
-              }
-            >
-              {creditErrors.includes("preferredLimit")
-                ? checkField
-                : v.preferredLimit
-                  ? t(
-                      "Aim for up to " + v.preferredLimit + " credits",
-                      "尽量不超过 " + v.preferredLimit + " 学分",
-                    )
-                  : t("Optional", "选填")}
-            </span>
-          </summary>
-          <div className="grid items-end gap-2 pb-3 @min-[540px]/ref:grid-cols-[minmax(10rem,1fr)_2fr]">
-            {creditField("preferredLimit", t("No preference", "不设偏好"))}
-            <p className={note}>
-              {t(
-                "The maximum applies from " +
-                  label(v.start) +
-                  ". The planner may go above your preference to fit a required course, up to that maximum.",
-                "从 " +
-                  label(v.start) +
-                  " 起执行学分上限。为了排入必修课，建议负荷可能超过偏好，但仍受上限约束。",
-              )}
-            </p>
-          </div>
-        </details>
-        <div
-          className="flex flex-wrap items-center gap-2"
-          role="group"
-          aria-label={t("Planning options", "排课选项")}
-        >
-          <Check
-            filter
-            label={t("Include summers", "包含暑期")}
-            value={v.summer}
-            onChange={(summer) => date({ summer })}
-          />
-          <Check
-            filter
-            label={t("Estimate unpublished terms", "预估未发布学期")}
-            value={v.forecast}
-            onChange={(forecast) => update({ forecast })}
-          />
-          {v.forecast && studyFeatures.historyEvidence && (
-            <Check
-              filter
-              label={t("Use same-season history", "参考历年同季记录")}
-              value={v.offeringHistory ?? false}
-              onChange={(offeringHistory) => update({ offeringHistory })}
-            />
-          )}
-        </div>
-        {v.forecast && v.offeringHistory && studyFeatures.historyEvidence && (
-          <p className={note}>
-            {t(
-              "Use recurring offerings at this campus to estimate future terms. Published schedules take priority.",
-              "根据本校区历年的开课规律推算未来学期，已公布的学期按正式课表安排。",
-            )}{" "}
-            <a
-              href="/methodology#offering-history"
-              target="_blank"
-              rel="noreferrer"
-              className={referenceLink}
-            >
-              {t("How records are used", "历史记录的使用方式")}
-            </a>
-          </p>
-        )}
-        {changes.length === 1 && changes[0] === "graduation" ? (
-          <p role="status" className={note}>
-            {t(
-              "Target graduation updated to " + label(v.graduation) + ".",
-              "预计毕业学期已调整为 " + label(v.graduation) + "。",
-            )}
-          </p>
-        ) : (
-          changes.length > 0 && (
-            <div
-              role="status"
-              className="rounded-md bg-warning-soft p-3 text-control leading-relaxed text-warning"
-            >
-              <strong className="font-semibold">
-                {t("Review related changes", "请核对自动调整的设置")}
-              </strong>
-              <ul className="m-0 grid list-disc gap-x-8 ps-5 @min-[840px]/ref:grid-cols-2">
-                {changes.map((field) => (
-                  <li key={field}>{adjustedLabels[field]}</li>
-                ))}
-              </ul>
-            </div>
-          )
-        )}
-      </div>
-      <div
-        className={
-          "grid min-w-0 border-t border-border " +
-          (policy.bachelor ? "@min-[1060px]/ref:grid-cols-2" : "")
-        }
-      >
-        <div className="grid min-w-0 content-start gap-3 py-4 @min-[1060px]/ref:pe-5">
-          <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
-            <Iconify
-              iconify="lucide:map-pin"
-              size={18}
-              className="text-[#165c59]"
-            />
-            {t("Campus choices", "校区安排")}
-          </h3>
-          <div className={grid}>
-            <Field label={campusLabel}>
-              <CampusSelect
-                className={control}
-                locale={locale}
-                aria-label={campusLabel}
-                value={v.campus}
-                disabled={active}
-                onValueChange={(c) => date({ campus: c as Campus })}
-              />
-            </Field>
-            {v.campus !== "COL" ? (
-              <Choose
-                label={t("Move to Columbus", "从何时转到主校")}
-                value={v.move}
-                onChange={(move) => date({ move })}
-                options={[
-                  ["", t("Stay here through graduation", "一直留在该校区")],
-                  ...terms(dates.periods),
-                ]}
-                disabled={active}
-              />
-            ) : (
-              <p className={note + " self-end pb-1"}>
-                {t(
-                  "Columbus is your main campus. Add other campuses below for individual courses.",
-                  "默认在主校上课。可在下方勾选分校，只到分校修个别课程。",
-                )}
-              </p>
-            )}
-          </div>
-          <StudyRouteWarning
-            plan={plan}
-            route={v}
-            locale={locale}
-            edit={(next) => {
-              setChanges(
-                linkedFields.filter(
-                  (field) =>
-                    field !== "move" &&
-                    v[field] !== next[field] &&
-                    (field !== "regional" || v.regional.length > 0),
-                ),
-              );
-              onChange(next);
-            }}
-          />
-          {v.campus !== "COL" && !v.move && !dates.col.length && (
-            <p className={note}>
-              {t(
-                "We’ll check each requirement here through graduation. Columbus is for comparison only.",
-                "将逐项核对该校区从现在到毕业的课程。主校只用于对照，不会自动跨校排课。",
-              )}
-            </p>
-          )}
-          {v.move === v.start && !changes.includes("move") && (
-            <p className={note}>
-              {t(
-                "Your first planned term is already at Columbus. Confirm the move with your advisor.",
-                "从排课的第一个学期起就在主校上课，请和顾问确认转校安排。",
-              )}
-            </p>
-          )}
-          {!!v.move &&
-            !Object.entries(v.campusChoices ?? {}).some(
-              ([term, location]) =>
-                location !== (term >= v.move ? "COL" : v.campus),
-            ) && (
-              <Check
-                label={t(
-                  "My campus change has been approved",
-                  "我已获准转到主校",
-                )}
-                value={v.campusApproved}
-                onChange={(campusApproved) => update({ campusApproved })}
-              />
-            )}
-          {program.career === "UGRD" &&
-            v.campus !== "COL" &&
-            v.move > v.start && (
-              <div className="grid min-w-0 gap-1.5">
-                <Choose
-                  label={t(
-                    "Columbus courses before the move",
-                    "转校前的主校课程",
-                  )}
-                  value={visitMode}
-                  options={(
-                    [
-                      ["strict", t("One course at most", "每学期最多一门")],
-                      [
-                        "compare",
-                        t(
-                          "Compare courses needing approval",
-                          "比较需批准的跨校安排",
-                        ),
-                      ],
-                      ["no_col", t("No Columbus courses", "不选主校开设的课")],
-                      [
-                        "no_travel",
-                        t("No travel to Columbus", "不到主校现场上课"),
-                      ],
-                    ] as Pair[]
-                  ).filter(
-                    ([key]) =>
-                      key !== "compare" ||
-                      studyFeatures.visitScenarios ||
-                      visitMode === "compare",
-                  )}
-                  disabled={active}
-                  onChange={(value) =>
-                    update({ visitMode: value as StudyForm["visitMode"] })
-                  }
-                />
-                <p data-visit-mode={visitMode} role="status" className={note}>
-                  {visitHelp[visitMode]}
-                </p>
-              </div>
-            )}
-          {dates.col.length > 0 && (
-            <details className="rounded-md bg-muted px-3 text-control">
-              <summary className="min-h-11 cursor-pointer rounded-sm py-2.5 font-medium focus-visible:outline-2 focus-visible:outline-ring">
-                {t(
-                  "Also consider individual regional courses",
-                  "允许在分校修个别课程",
-                )}
-                {v.regional.length > 0
-                  ? " · " +
-                    v.regional
-                      .map((c) => localizedCampus(c, locale))
-                      .join(" / ")
-                  : ""}
-              </summary>
-              <div className="flex flex-wrap gap-x-5">
-                {referenceCampuses
-                  .filter((c) => c !== "COL")
-                  .map((c) => (
-                    <Check
-                      key={c}
-                      label={localizedCampus(c, locale)}
-                      value={v.regional.includes(c)}
-                      onChange={(allow) => {
-                        const regional = allow
-                          ? [...v.regional, c]
-                          : v.regional.filter((other) => other !== c);
-                        update({
-                          regional,
-                          regionalFrom: regional.length
-                            ? v.regionalFrom || dates.col[0]
-                            : "",
-                        });
-                      }}
-                    />
-                  ))}
-              </div>
-              {!!v.regional.length && (
-                <div className="mb-3 max-w-sm">
-                  <Choose
-                    disabled={active}
-                    label={t(
-                      "Allow regional courses from",
-                      "从此学期起允许跨校修课",
-                    )}
-                    value={v.regionalFrom || dates.col[0]}
-                    options={terms(dates.col)}
-                    onChange={(regionalFrom) => update({ regionalFrom })}
-                  />
-                </div>
-              )}
-              <p className={note + " pb-3"}>
-                {t(
-                  "Columbus takes priority after the move. Check permission, travel and class times for any secondary campus.",
-                  "在主校就读时优先使用主校课程。跨校修课还需确认许可、通勤和上课时间。",
-                )}
-              </p>
-            </details>
-          )}
-        </div>
-
-        {policy.bachelor && (
-          <div className="grid min-w-0 content-start gap-3 border-t border-border py-4 @min-[1060px]/ref:border-s @min-[1060px]/ref:border-t-0 @min-[1060px]/ref:ps-5">
+      <div id={fieldsId} data-settings-fields="" hidden={collapsed}>
+        <div className="grid min-w-0 gap-3 py-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
               <Iconify
-                iconify="lucide:graduation-cap"
-                size={19}
+                iconify="lucide:calendar-days"
+                size={18}
                 className="text-[#165c59]"
               />
-              {t("Program and admission", "专业与录取")}
+              {t("Terms and credits", "学期与学分")}
             </h3>
-            <div className={grid}>
-              <Choose
-                label={t("Application path", "申请身份")}
-                value={v.entryPath ?? "unknown"}
-                options={[
-                  [
-                    "unknown",
-                    t("Compare both paths", "还不确定，对比两种身份"),
-                  ],
-                  ["current_osu", t("Current OSU student", "OSU 在校生")],
-                  [
-                    "external_transfer",
-                    t("Transferring from another school", "从其他学校转入"),
-                  ],
-                ]}
-                disabled={active}
-                onChange={(value) =>
-                  update({ entryPath: value as StudyForm["entryPath"] })
+            <span className="text-meta text-muted-foreground">
+              {v.earned !== "" && !creditErrors.includes("earned")
+                ? t("Starting credits for this preview", "本次手填起始学分") +
+                  " · " +
+                  Number(v.earned)
+                : t("Already earned ", "已获得 ") +
+                  recorded +
+                  t(" credits on file", " 学分 · 来自当前方案")}
+            </span>
+          </div>
+          <div className="grid min-w-0 gap-3 @min-[400px]/ref:grid-cols-2 @min-[840px]/ref:grid-cols-[1fr_1fr_1fr_minmax(10rem,0.74fr)]">
+            <Choose
+              label={t("First term at Ohio State", "入学学期")}
+              value={v.entry}
+              options={terms(dates.entry)}
+              onChange={(entry) => date({ entry })}
+              disabled={active}
+            />
+            <Choose
+              label={t("Start planning in", "开始排课")}
+              value={v.start}
+              options={terms(dates.start)}
+              onChange={(start) => date({ start })}
+              disabled={active}
+            />
+            <Choose
+              label={t("Target graduation", "预计毕业")}
+              value={v.graduation}
+              options={terms(dates.graduation)}
+              onChange={(graduation) => date({ graduation })}
+              disabled={active}
+            />
+            {creditField("limit")}
+          </div>
+          <details
+            {...fold(1)}
+            data-study-preference=""
+            className="group/preference -my-1.5 min-w-0"
+          >
+            <summary className="inline-flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 rounded-md text-control font-medium hover:text-[#165c59] focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+              <Iconify
+                iconify="lucide:chevron-right"
+                size={16}
+                className="text-muted-foreground group-open/preference:rotate-90"
+              />
+              {t("Workload preference", "学分偏好")}
+              <span
+                className={
+                  creditErrors.includes("preferredLimit")
+                    ? "text-meta text-destructive"
+                    : "text-meta font-normal text-muted-foreground"
                 }
-              />
-              <Choose
-                label={t("College admission", "学院录取时间")}
-                value={v.admission}
-                options={[
-                  ["pending", t("Not sure yet", "还不确定")],
-                  ["admitted", t("Already admitted", "已经录取")],
-                  ...terms(dates.periods),
-                ]}
-                disabled={active}
-                onChange={(admission) => update({ admission })}
-              />
-              <Choose
-                label={t("Specialization takes effect", "专业方向生效时间")}
-                help={t(
-                  "Choose the first term your program officially recognizes your specialization for restricted courses, or leave it unconfirmed if you don't know yet.",
-                  "这是学院从哪个学期开始正式承认你的专业方向，决定何时能选仅向该方向开放的课。",
+              >
+                {creditErrors.includes("preferredLimit")
+                  ? checkField
+                  : v.preferredLimit
+                    ? t(
+                        "Aim for up to " + v.preferredLimit + " credits",
+                        "尽量不超过 " + v.preferredLimit + " 学分",
+                      )
+                    : t("Optional", "选填")}
+              </span>
+            </summary>
+            <div className="grid items-end gap-2 pb-3 @min-[540px]/ref:grid-cols-[minmax(10rem,1fr)_2fr]">
+              {creditField("preferredLimit", t("No preference", "不设偏好"))}
+              <p className={note}>
+                {t(
+                  "The maximum applies from " +
+                    label(v.start) +
+                    ". The planner may go above your preference to fit a required course, up to that maximum.",
+                  "从 " +
+                    label(v.start) +
+                    " 起执行学分上限。为了排入必修课，建议负荷可能超过偏好，但仍受上限约束。",
                 )}
-                value={v.specialization ?? "pending"}
-                options={[
-                  ["pending", t("Not yet confirmed", "尚未确认")],
-                  ["admitted", t("Already effective", "已经生效")],
-                  ...terms(dates.periods),
-                ]}
-                disabled={active}
-                onChange={(specialization) => update({ specialization })}
-              />
-              {tracks.map((tr, i) => (
-                <Choose
-                  key={tr.path}
-                  disabled={active}
-                  label={tr.label}
-                  value={tr.selected.path}
-                  options={tr.choices.map((c) => [c.path, c.title])}
-                  onChange={(path) =>
-                    update({
-                      tracks: {
-                        ...Object.fromEntries(
-                          tracks
-                            .slice(0, i)
-                            .map((a) => [a.path, a.selected.path]),
-                        ),
-                        [tr.path]: path,
-                      },
-                    })
-                  }
-                />
-              ))}
-              {language && (
-                <Choose
-                  label={t("World language", "外语选择")}
-                  value={v.language}
-                  disabled={active}
-                  options={[
-                    [
-                      "",
-                      t(
-                        "Use existing work or review later",
-                        "沿用已修课程或稍后确认",
-                      ),
-                    ],
-                    [
-                      "proficiency",
-                      t("Check placement or exemption", "需核对分级或免修"),
-                    ],
-                    ...[
-                      "SPANISH",
-                      "FRENCH",
-                      "GERMAN",
-                      "CHINESE",
-                      "JAPANSE",
-                      "ITALIAN",
-                      "KOREAN",
-                      "ARABIC",
-                      "RUSSIAN",
-                      "ASL",
-                    ].map((c) => [c, c] as Pair),
-                  ]}
-                  onChange={(language) => update({ language })}
-                />
-              )}
-              {policy.newGE && (
-                <Choose
-                  label={t("Second GE theme", "自选通识主题")}
-                  value={v.theme}
-                  disabled={active}
-                  options={[
-                    [
-                      "",
-                      t(
-                        "Continue existing theme or find a fit",
-                        "优先接续已选主题",
-                      ),
-                    ],
-                    ...["T2", "T3", "T4", "T5", "T6", "T7", "T8"].map(
-                      (key) => [key, t(...areas[key])] as Pair,
-                    ),
-                  ]}
-                  onChange={(theme) => update({ theme })}
-                />
-              )}
+              </p>
             </div>
-            {tracks.length > 0 && (
-              <p className={note}>
-                {t(
-                  "Change the suggested track to match your specialization. Your major declaration will stay as it is.",
-                  "专业方向可以更换，预览选择不会修改你的专业登记。",
-                )}
-              </p>
-            )}
-            {policy.fisherChange && (
-              <p className={note}>
-                {t(
-                  "Fisher changes its curriculum in autumn 2027. Check your admission term and audit version.",
-                  "Fisher 将从 2027 秋季调整课程要求，请核对正式录取学期与审核版本。",
-                )}{" "}
-                <a
-                  href="https://fisher.osu.edu/undergraduate/academics/curriculum-requirements"
-                  target="_blank"
-                  rel="noreferrer"
-                  className={referenceLink}
-                >
-                  {t("Fisher curriculum", "查看学院说明")} ↗
-                </a>
-              </p>
-            )}
-            {checkEarth && (
-              <div className="grid min-w-0 gap-1">
-                <Check
-                  label={t(
-                    "I took EARTHSC 1121 in autumn 2021 or later. Check whether I can add the lab.",
-                    "我在 2021 年秋季或之后修读了 EARTHSC 1121，检查能否补修实验课。",
-                  )}
-                  value={v.recentEarthScience}
-                  onChange={(recentEarthScience) =>
-                    update({ recentEarthScience })
-                  }
-                />
-                <p className={note}>
-                  {t(
-                    "Check your original course date. If eligible, the 1-credit lab may complete Natural Science without another 4-credit course.",
-                    "请核对原课修读日期。如果符合条件，可以尝试补 1 学分实验课，避免重修一门 4 学分的自然科学课。",
-                  )}{" "}
-                  <a
-                    className={referenceLink}
-                    href="https://earthsciences.osu.edu/academics/courses/earthsc1200"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    EARTHSC 1200 ↗
-                  </a>
-                </p>
-              </div>
+          </details>
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label={t("Planning options", "排课选项")}
+          >
+            <Check
+              filter
+              label={t("Include summers", "包含暑期")}
+              value={v.summer}
+              onChange={(summer) => date({ summer })}
+            />
+            <Check
+              filter
+              label={t("Estimate unpublished terms", "预估未发布学期")}
+              value={v.forecast}
+              onChange={(forecast) => update({ forecast })}
+            />
+            {v.forecast && studyFeatures.historyEvidence && (
+              <Check
+                filter
+                label={t("Use same-season history", "参考历年同季记录")}
+                value={v.offeringHistory ?? false}
+                onChange={(offeringHistory) => update({ offeringHistory })}
+              />
             )}
           </div>
-        )}
-      </div>
-      <More
-        icon="lucide:layers"
-        title={t("Workload and interests", "偏科、学习负担与兴趣")}
-        error={paceErrors.length ? checkField : undefined}
-        summary={
-          pace.challenge || pace.interests || adjusted || pace.maxHeavy !== 20
-            ? t("Customized", "已调整")
-            : t("Tell us what feels hard", "标出较吃力的课，尽量分开排")
-        }
-      >
-        <StudyPace
-          tree={tree}
-          idPrefix={id}
-          locale={locale}
-          value={pace}
-          onChange={onPace}
-        />
-      </More>
-      <More
-        icon="lucide:list-checks"
-        title={t("Credits and exceptions", "学分与特殊情况")}
-        error={
-          creditErrors.some((field) => field === "earned" || field === "target")
-            ? checkField
-            : undefined
-        }
-        summary={
-          policy.bachelor
-            ? t(
-                (v.target || goal.hours) + " credit target",
-                "目标 " + (v.target || goal.hours) + " 学分",
-              )
-            : t("More options", "更多设置")
-        }
-      >
-        <div className={grid}>
-          {program.career === "UGRD" && (
-            <div className="grid min-w-0 gap-2">
-              {creditField("earned", String(recorded))}
-              <p className={note}>
-                {t(
-                  "Leave blank to use " +
-                    recorded +
-                    " credits on file. Enter the full total to replace this estimate for this preview only.",
-                  "默认使用记录中的 " +
-                    recorded +
-                    " 学分。填写总数仅替换本次预览的起点。",
-                )}
-              </p>
-            </div>
+          {v.forecast && v.offeringHistory && studyFeatures.historyEvidence && (
+            <p className={note}>
+              {t(
+                "Use recurring offerings at this campus to estimate future terms. Published schedules take priority.",
+                "根据本校区历年的开课规律推算未来学期，已公布的学期按正式课表安排。",
+              )}{" "}
+              <a
+                href="/methodology#offering-history"
+                target="_blank"
+                rel="noreferrer"
+                className={referenceLink}
+              >
+                {t("How records are used", "历史记录的使用方式")}
+              </a>
+            </p>
           )}
-          {policy.bachelor && (
-            <div className="grid min-w-0 gap-2">
-              {creditField("target", String(goal.hours))}
-              <p className={note}>
-                {locale === "zh" ? goal.notesZh : goal.notes}{" "}
-                {goal.source && (
-                  <a
-                    href={goal.source}
-                    rel="noreferrer"
-                    target="_blank"
-                    className={referenceLink}
-                  >
-                    {t("Source", "来源")} ↗
-                  </a>
-                )}
-              </p>
-            </div>
-          )}
-          {policy.bachelor && (
-            <Choose
-              label={t("General education (GE)", "通识要求版本")}
-              value={v.education}
-              disabled={active}
-              options={[
-                [
-                  "auto",
-                  t("By entry term", "按入学学期判断") + " · " + degreeName,
-                ],
-                ["new", t("New GE", "新版通识")],
-                [
-                  "legacy",
-                  t("Legacy GE (manual review)", "旧版通识，需人工核实"),
-                ],
-              ]}
-              onChange={(education) =>
-                update({
-                  education: education as StudyForm["education"],
-                  connection: false,
-                })
-              }
-            />
-          )}
-        </div>
-        <div className="grid min-w-0 gap-x-5 @min-[640px]/ref:grid-cols-2">
-          {policy.bachelor && (
-            <Check
-              label={t(
-                "Suggest electives toward the credit target",
-                "推荐可补足目标学分的选修课",
+          {changes.length === 1 && changes[0] === "graduation" ? (
+            <p role="status" className={note}>
+              {t(
+                "Target graduation updated to " + label(v.graduation) + ".",
+                "预计毕业学期已调整为 " + label(v.graduation) + "。",
               )}
-              value={v.complete}
-              onChange={(complete) => update({ complete })}
-            />
-          )}
-          <Check
-            label={t("Include Honors options", "包含荣誉课程选项")}
-            value={v.honors}
-            onChange={(honors) => update({ honors, tracks: {} })}
-          />
-          {policy.bachelor && (
-            <Check
-              label={t(
-                "My placement allows college-level math and writing",
-                "我的分级允许直接修读大学数学和写作",
-              )}
-              value={v.entryReady}
-              onChange={(entryReady) => update({ entryReady })}
-            />
-          )}
-          {policy.newGE && (
-            <Check
-              label={t(
-                "My transfer audit uses GE Connection",
-                "我的转学审核要求 GE Connection 衔接课",
-              )}
-              value={v.connection}
-              onChange={(connection) => update({ connection })}
-            />
-          )}
-          {policy.civic && (
-            <Check
-              label={t(
-                "Ohio State confirmed my civic literacy exemption",
-                "学校已确认我豁免州公民素养要求",
-              )}
-              value={v.civicExempt}
-              onChange={(civicExempt) => update({ civicExempt })}
-            />
-          )}
-        </div>
-      </More>
-      {short && (
-        <div
-          role="status"
-          className="mb-2 rounded-md bg-warning-soft p-3 text-control leading-relaxed text-warning"
-        >
-          {t(
-            "Even at " +
-              v.limit +
-              " credits for " +
-              dates.periods.length +
-              " terms, you would be " +
-              Number(deficit.toFixed(2)) +
-              " credits short. Try an extra term" +
-              (!v.summer ? " or include summers." : "."),
-            "按 " +
-              dates.periods.length +
-              " 个学期、每学期 " +
-              v.limit +
-              " 学分算，即使排满仍差 " +
-              Number(deficit.toFixed(2)) +
-              " 学分。可以延后毕业" +
-              (!v.summer ? "或加入暑期。" : "。"),
-          )}
-        </div>
-      )}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-4 text-meta">
-        <span className="flex min-w-0 items-start gap-2 font-medium text-foreground">
-          <Iconify
-            iconify="lucide:book-open"
-            size={17}
-            className="shrink-0 text-muted-foreground"
-          />
-          {mandatory}
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <Iconify iconify="lucide:lock-keyhole" size={15} />
-          {t("Keeps courses in place", "保留已有安排")}
-        </span>
-      </div>
-      {invalid && (
-        <div
-          role="alert"
-          className="mt-3 grid min-w-0 gap-1 text-control text-destructive"
-        >
-          {fields.length ? (
-            <>
-              <span className="font-medium">
-                {t(
-                  "Review these fields before previewing",
-                  "请先修正以下项目，再生成预览",
-                )}
-              </span>
-              {fields.map((field) => (
-                <button
-                  key={field}
-                  type="button"
-                  aria-controls={id + field}
-                  className="min-h-11 w-fit max-w-full rounded-sm text-start underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-                  onClick={() => revealField(id + field)}
-                >
-                  {fieldLabels[field]}
-                </button>
-              ))}
-            </>
+            </p>
           ) : (
-            t(
-              "Check your dates, campuses and workload settings.",
-              "请检查学期、校区及学习负担设置。",
+            changes.length > 0 && (
+              <div
+                role="status"
+                className="rounded-md bg-warning-soft p-3 text-control leading-relaxed text-warning"
+              >
+                <strong className="font-semibold">
+                  {t("Review related changes", "请核对自动调整的设置")}
+                </strong>
+                <ul className="m-0 grid list-disc gap-x-8 ps-5 @min-[840px]/ref:grid-cols-2">
+                  {changes.map((field) => (
+                    <li key={field}>{adjustedLabels[field]}</li>
+                  ))}
+                </ul>
+              </div>
             )
           )}
         </div>
-      )}
+        <div
+          className={
+            "grid min-w-0 border-t border-border " +
+            (policy.bachelor ? "@min-[1060px]/ref:grid-cols-2" : "")
+          }
+        >
+          <div className="grid min-w-0 content-start gap-3 py-4 @min-[1060px]/ref:pe-5">
+            <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
+              <Iconify
+                iconify="lucide:map-pin"
+                size={18}
+                className="text-[#165c59]"
+              />
+              {t("Campus choices", "校区安排")}
+            </h3>
+            <div className={grid}>
+              <Field label={campusLabel}>
+                <CampusSelect
+                  className={control}
+                  locale={locale}
+                  aria-label={campusLabel}
+                  value={v.campus}
+                  disabled={active}
+                  onValueChange={(c) => date({ campus: c as Campus })}
+                />
+              </Field>
+              {v.campus !== "COL" ? (
+                <Choose
+                  label={t("Move to Columbus", "从何时转到主校")}
+                  value={v.move}
+                  onChange={(move) => date({ move })}
+                  options={[
+                    ["", t("Stay here through graduation", "一直留在该校区")],
+                    ...terms(dates.periods),
+                  ]}
+                  disabled={active}
+                />
+              ) : (
+                <p className={note + " self-end pb-1"}>
+                  {t(
+                    "Columbus is your main campus. Add other campuses below for individual courses.",
+                    "默认在主校上课。可在下方勾选分校，只到分校修个别课程。",
+                  )}
+                </p>
+              )}
+            </div>
+            <StudyRouteWarning
+              plan={plan}
+              route={v}
+              locale={locale}
+              edit={(next) => {
+                setChanges(
+                  linkedFields.filter(
+                    (field) =>
+                      field !== "move" &&
+                      v[field] !== next[field] &&
+                      (field !== "regional" || v.regional.length > 0),
+                  ),
+                );
+                onChange(next);
+              }}
+            />
+            {v.campus !== "COL" && !v.move && !dates.col.length && (
+              <p className={note}>
+                {t(
+                  "We’ll check each requirement here through graduation. Columbus is for comparison only.",
+                  "将逐项核对该校区从现在到毕业的课程。主校只用于对照，不会自动跨校排课。",
+                )}
+              </p>
+            )}
+            {v.move === v.start && !changes.includes("move") && (
+              <p className={note}>
+                {t(
+                  "Your first planned term is already at Columbus. Confirm the move with your advisor.",
+                  "从排课的第一个学期起就在主校上课，请和顾问确认转校安排。",
+                )}
+              </p>
+            )}
+            {!!v.move &&
+              !Object.entries(v.campusChoices ?? {}).some(
+                ([term, location]) =>
+                  location !== (term >= v.move ? "COL" : v.campus),
+              ) && (
+                <Check
+                  label={t(
+                    "My campus change has been approved",
+                    "我已获准转到主校",
+                  )}
+                  value={v.campusApproved}
+                  onChange={(campusApproved) => update({ campusApproved })}
+                />
+              )}
+            {program.career === "UGRD" &&
+              v.campus !== "COL" &&
+              v.move > v.start && (
+                <div className="grid min-w-0 gap-1.5">
+                  <Choose
+                    label={t(
+                      "Columbus courses before the move",
+                      "转校前的主校课程",
+                    )}
+                    value={visitMode}
+                    options={(
+                      [
+                        ["strict", t("One course at most", "每学期最多一门")],
+                        [
+                          "compare",
+                          t(
+                            "Compare courses needing approval",
+                            "比较需批准的跨校安排",
+                          ),
+                        ],
+                        [
+                          "no_col",
+                          t("No Columbus courses", "不选主校开设的课"),
+                        ],
+                        [
+                          "no_travel",
+                          t("No travel to Columbus", "不到主校现场上课"),
+                        ],
+                      ] as Pair[]
+                    ).filter(
+                      ([key]) =>
+                        key !== "compare" ||
+                        studyFeatures.visitScenarios ||
+                        visitMode === "compare",
+                    )}
+                    disabled={active}
+                    onChange={(value) =>
+                      update({ visitMode: value as StudyForm["visitMode"] })
+                    }
+                  />
+                  <p data-visit-mode={visitMode} role="status" className={note}>
+                    {visitHelp[visitMode]}
+                  </p>
+                </div>
+              )}
+            {dates.col.length > 0 && (
+              <details
+                {...fold(2)}
+                className="rounded-md bg-muted px-3 text-control"
+              >
+                <summary className="min-h-11 cursor-pointer rounded-sm py-2.5 font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                  {t(
+                    "Also consider individual regional courses",
+                    "允许在分校修个别课程",
+                  )}
+                  {v.regional.length > 0
+                    ? " · " +
+                      v.regional
+                        .map((c) => localizedCampus(c, locale))
+                        .join(" / ")
+                    : ""}
+                </summary>
+                <div className="flex flex-wrap gap-x-5">
+                  {referenceCampuses
+                    .filter((c) => c !== "COL")
+                    .map((c) => (
+                      <Check
+                        key={c}
+                        label={localizedCampus(c, locale)}
+                        value={v.regional.includes(c)}
+                        onChange={(allow) => {
+                          const regional = allow
+                            ? [...v.regional, c]
+                            : v.regional.filter((other) => other !== c);
+                          update({
+                            regional,
+                            regionalFrom: regional.length
+                              ? v.regionalFrom || dates.col[0]
+                              : "",
+                          });
+                        }}
+                      />
+                    ))}
+                </div>
+                {!!v.regional.length && (
+                  <div className="mb-3 max-w-sm">
+                    <Choose
+                      disabled={active}
+                      label={t(
+                        "Allow regional courses from",
+                        "从此学期起允许跨校修课",
+                      )}
+                      value={v.regionalFrom || dates.col[0]}
+                      options={terms(dates.col)}
+                      onChange={(regionalFrom) => update({ regionalFrom })}
+                    />
+                  </div>
+                )}
+                <p className={note + " pb-3"}>
+                  {t(
+                    "Columbus takes priority after the move. Check permission, travel and class times for any secondary campus.",
+                    "在主校就读时优先使用主校课程。跨校修课还需确认许可、通勤和上课时间。",
+                  )}
+                </p>
+              </details>
+            )}
+          </div>
+
+          {policy.bachelor && (
+            <div className="grid min-w-0 content-start gap-3 border-t border-border py-4 @min-[1060px]/ref:border-s @min-[1060px]/ref:border-t-0 @min-[1060px]/ref:ps-5">
+              <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
+                <Iconify
+                  iconify="lucide:graduation-cap"
+                  size={19}
+                  className="text-[#165c59]"
+                />
+                {t("Program and admission", "专业与录取")}
+              </h3>
+              <div className={grid}>
+                <Choose
+                  label={t("Application path", "申请身份")}
+                  value={v.entryPath ?? "unknown"}
+                  options={[
+                    [
+                      "unknown",
+                      t("Compare both paths", "还不确定，对比两种身份"),
+                    ],
+                    ["current_osu", t("Current OSU student", "OSU 在校生")],
+                    [
+                      "external_transfer",
+                      t("Transferring from another school", "从其他学校转入"),
+                    ],
+                  ]}
+                  disabled={active}
+                  onChange={(value) =>
+                    update({ entryPath: value as StudyForm["entryPath"] })
+                  }
+                />
+                <Choose
+                  label={t("College admission", "学院录取时间")}
+                  value={v.admission}
+                  options={[
+                    ["pending", t("Not sure yet", "还不确定")],
+                    ["admitted", t("Already admitted", "已经录取")],
+                    ...terms(dates.periods),
+                  ]}
+                  disabled={active}
+                  onChange={(admission) => update({ admission })}
+                />
+                <Choose
+                  label={t("Specialization takes effect", "专业方向生效时间")}
+                  help={t(
+                    "Choose the first term your program officially recognizes your specialization for restricted courses, or leave it unconfirmed if you don't know yet.",
+                    "这是学院从哪个学期开始正式承认你的专业方向，决定何时能选仅向该方向开放的课。",
+                  )}
+                  value={v.specialization ?? "pending"}
+                  options={[
+                    ["pending", t("Not yet confirmed", "尚未确认")],
+                    ["admitted", t("Already effective", "已经生效")],
+                    ...terms(dates.periods),
+                  ]}
+                  disabled={active}
+                  onChange={(specialization) => update({ specialization })}
+                />
+                {tracks.map((tr, i) => (
+                  <Choose
+                    key={tr.path}
+                    disabled={active}
+                    label={tr.label}
+                    value={tr.selected.path}
+                    options={tr.choices.map((c) => [c.path, c.title])}
+                    onChange={(path) =>
+                      update({
+                        tracks: {
+                          ...Object.fromEntries(
+                            tracks
+                              .slice(0, i)
+                              .map((a) => [a.path, a.selected.path]),
+                          ),
+                          [tr.path]: path,
+                        },
+                      })
+                    }
+                  />
+                ))}
+                {language && (
+                  <Choose
+                    label={t("World language", "外语选择")}
+                    value={v.language}
+                    disabled={active}
+                    options={[
+                      [
+                        "",
+                        t(
+                          "Use existing work or review later",
+                          "沿用已修课程或稍后确认",
+                        ),
+                      ],
+                      [
+                        "proficiency",
+                        t("Check placement or exemption", "需核对分级或免修"),
+                      ],
+                      ...[
+                        "SPANISH",
+                        "FRENCH",
+                        "GERMAN",
+                        "CHINESE",
+                        "JAPANSE",
+                        "ITALIAN",
+                        "KOREAN",
+                        "ARABIC",
+                        "RUSSIAN",
+                        "ASL",
+                      ].map((c) => [c, c] as Pair),
+                    ]}
+                    onChange={(language) => update({ language })}
+                  />
+                )}
+                {policy.newGE && (
+                  <Choose
+                    label={t("Second GE theme", "自选通识主题")}
+                    value={v.theme}
+                    disabled={active}
+                    options={[
+                      [
+                        "",
+                        t(
+                          "Continue existing theme or find a fit",
+                          "优先接续已选主题",
+                        ),
+                      ],
+                      ...["T2", "T3", "T4", "T5", "T6", "T7", "T8"].map(
+                        (key) => [key, t(...areas[key])] as Pair,
+                      ),
+                    ]}
+                    onChange={(theme) => update({ theme })}
+                  />
+                )}
+              </div>
+              {tracks.length > 0 && (
+                <p className={note}>
+                  {t(
+                    "Change the suggested track to match your specialization. Your major declaration will stay as it is.",
+                    "专业方向可以更换，预览选择不会修改你的专业登记。",
+                  )}
+                </p>
+              )}
+              {policy.fisherChange && (
+                <p className={note}>
+                  {t(
+                    "Fisher changes its curriculum in autumn 2027. Check your admission term and audit version.",
+                    "Fisher 将从 2027 秋季调整课程要求，请核对正式录取学期与审核版本。",
+                  )}{" "}
+                  <a
+                    href="https://fisher.osu.edu/undergraduate/academics/curriculum-requirements"
+                    target="_blank"
+                    rel="noreferrer"
+                    className={referenceLink}
+                  >
+                    {t("Fisher curriculum", "查看学院说明")} ↗
+                  </a>
+                </p>
+              )}
+              {checkEarth && (
+                <div className="grid min-w-0 gap-1">
+                  <Check
+                    label={t(
+                      "I took EARTHSC 1121 in autumn 2021 or later. Check whether I can add the lab.",
+                      "我在 2021 年秋季或之后修读了 EARTHSC 1121，检查能否补修实验课。",
+                    )}
+                    value={v.recentEarthScience}
+                    onChange={(recentEarthScience) =>
+                      update({ recentEarthScience })
+                    }
+                  />
+                  <p className={note}>
+                    {t(
+                      "Check your original course date. If eligible, the 1-credit lab may complete Natural Science without another 4-credit course.",
+                      "请核对原课修读日期。如果符合条件，可以尝试补 1 学分实验课，避免重修一门 4 学分的自然科学课。",
+                    )}{" "}
+                    <a
+                      className={referenceLink}
+                      href="https://earthsciences.osu.edu/academics/courses/earthsc1200"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      EARTHSC 1200 ↗
+                    </a>
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <More
+          fold={fold(4)}
+          icon="lucide:layers"
+          title={t("Workload and interests", "偏科、学习负担与兴趣")}
+          error={paceErrors.length ? checkField : undefined}
+          summary={
+            pace.challenge || pace.interests || adjusted || pace.maxHeavy !== 20
+              ? t("Customized", "已调整")
+              : t("Tell us what feels hard", "标出较吃力的课，尽量分开排")
+          }
+        >
+          <StudyPace
+            tree={tree}
+            idPrefix={id}
+            locale={locale}
+            value={pace}
+            onChange={onPace}
+          />
+        </More>
+        <More
+          fold={fold(8)}
+          icon="lucide:list-checks"
+          title={t("Credits and exceptions", "学分与特殊情况")}
+          error={
+            creditErrors.some(
+              (field) => field === "earned" || field === "target",
+            )
+              ? checkField
+              : undefined
+          }
+          summary={
+            policy.bachelor
+              ? t(
+                  (v.target || goal.hours) + " credit target",
+                  "目标 " + (v.target || goal.hours) + " 学分",
+                )
+              : t("More options", "更多设置")
+          }
+        >
+          <div className={grid}>
+            {program.career === "UGRD" && (
+              <div className="grid min-w-0 gap-2">
+                {creditField("earned", String(recorded))}
+                <p className={note}>
+                  {t(
+                    "Leave blank to use " +
+                      recorded +
+                      " credits on file. Enter the full total to replace this estimate for this preview only.",
+                    "默认使用记录中的 " +
+                      recorded +
+                      " 学分。填写总数仅替换本次预览的起点。",
+                  )}
+                </p>
+              </div>
+            )}
+            {policy.bachelor && (
+              <div className="grid min-w-0 gap-2">
+                {creditField("target", String(goal.hours))}
+                <p className={note}>
+                  {locale === "zh" ? goal.notesZh : goal.notes}{" "}
+                  {goal.source && (
+                    <a
+                      href={goal.source}
+                      rel="noreferrer"
+                      target="_blank"
+                      className={referenceLink}
+                    >
+                      {t("Source", "来源")} ↗
+                    </a>
+                  )}
+                </p>
+              </div>
+            )}
+            {policy.bachelor && (
+              <Choose
+                label={t("General education (GE)", "通识要求版本")}
+                value={v.education}
+                disabled={active}
+                options={[
+                  [
+                    "auto",
+                    t("By entry term", "按入学学期判断") + " · " + degreeName,
+                  ],
+                  ["new", t("New GE", "新版通识")],
+                  [
+                    "legacy",
+                    t("Legacy GE (manual review)", "旧版通识，需人工核实"),
+                  ],
+                ]}
+                onChange={(education) =>
+                  update({
+                    education: education as StudyForm["education"],
+                    connection: false,
+                  })
+                }
+              />
+            )}
+          </div>
+          <div className="grid min-w-0 gap-x-5 @min-[640px]/ref:grid-cols-2">
+            {policy.bachelor && (
+              <Check
+                label={t(
+                  "Suggest electives toward the credit target",
+                  "推荐可补足目标学分的选修课",
+                )}
+                value={v.complete}
+                onChange={(complete) => update({ complete })}
+              />
+            )}
+            <Check
+              label={t("Include Honors options", "包含荣誉课程选项")}
+              value={v.honors}
+              onChange={(honors) => update({ honors, tracks: {} })}
+            />
+            {policy.bachelor && (
+              <Check
+                label={t(
+                  "My placement allows college-level math and writing",
+                  "我的分级允许直接修读大学数学和写作",
+                )}
+                value={v.entryReady}
+                onChange={(entryReady) => update({ entryReady })}
+              />
+            )}
+            {policy.newGE && (
+              <Check
+                label={t(
+                  "My transfer audit uses GE Connection",
+                  "我的转学审核要求 GE Connection 衔接课",
+                )}
+                value={v.connection}
+                onChange={(connection) => update({ connection })}
+              />
+            )}
+            {policy.civic && (
+              <Check
+                label={t(
+                  "Ohio State confirmed my civic literacy exemption",
+                  "学校已确认我豁免州公民素养要求",
+                )}
+                value={v.civicExempt}
+                onChange={(civicExempt) => update({ civicExempt })}
+              />
+            )}
+          </div>
+        </More>
+        {short && (
+          <div
+            role="status"
+            className="mb-2 rounded-md bg-warning-soft p-3 text-control leading-relaxed text-warning"
+          >
+            {t(
+              "Even at " +
+                v.limit +
+                " credits for " +
+                dates.periods.length +
+                " terms, you would be " +
+                Number(deficit.toFixed(2)) +
+                " credits short. Try an extra term" +
+                (!v.summer ? " or include summers." : "."),
+              "按 " +
+                dates.periods.length +
+                " 个学期、每学期 " +
+                v.limit +
+                " 学分算，即使排满仍差 " +
+                Number(deficit.toFixed(2)) +
+                " 学分。可以延后毕业" +
+                (!v.summer ? "或加入暑期。" : "。"),
+            )}
+          </div>
+        )}
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-4 text-meta">
+          <span className="flex min-w-0 items-start gap-2 font-medium text-foreground">
+            <Iconify
+              iconify="lucide:book-open"
+              size={17}
+              className="shrink-0 text-muted-foreground"
+            />
+            {mandatory}
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <Iconify iconify="lucide:lock-keyhole" size={15} />
+            {t("Keeps courses in place", "保留已有安排")}
+          </span>
+        </div>
+        {invalid && (
+          <div
+            role="alert"
+            className="mt-3 grid min-w-0 gap-1 text-control text-destructive"
+          >
+            {fields.length ? (
+              <>
+                <span className="font-medium">
+                  {t(
+                    "Review these fields before previewing",
+                    "请先修正以下项目，再生成预览",
+                  )}
+                </span>
+                {fields.map((field) => (
+                  <button
+                    key={field}
+                    type="button"
+                    aria-controls={id + field}
+                    className="min-h-11 w-fit max-w-full rounded-sm text-start underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={() => revealField(id + field)}
+                  >
+                    {fieldLabels[field]}
+                  </button>
+                ))}
+              </>
+            ) : (
+              t(
+                "Check your dates, campuses and workload settings.",
+                "请检查学期、校区及学习负担设置。",
+              )
+            )}
+          </div>
+        )}
+        {children}
+      </div>
     </>
   );
 }

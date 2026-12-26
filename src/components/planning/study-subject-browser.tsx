@@ -20,6 +20,7 @@ export function StudySubjectBrowser({
   label,
   id,
   toggle,
+  shortcuts,
 }: {
   locale: Locale;
   subjectsOnly: boolean;
@@ -29,6 +30,7 @@ export function StudySubjectBrowser({
   label: string;
   id: string;
   toggle: (code: string) => void;
+  shortcuts: string[];
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [open, setOpen] = useState(false);
@@ -45,6 +47,10 @@ export function StudySubjectBrowser({
   const selected = new Set(selection);
   const cursor = options.includes(focused) ? focused : options[0];
   const full = selected.size >= 40;
+  const more = all.filter(
+    (code) =>
+      !selected.has(code) && !blocked.has(code) && !shortcuts.includes(code),
+  ).length;
   function focusRow(i: number) {
     const row = list.current?.children[i] as HTMLButtonElement | undefined;
     row?.focus({ preventScroll: true });
@@ -55,18 +61,20 @@ export function StudySubjectBrowser({
       <Button
         type="button"
         data-study-browse={subjectsOnly ? "interests" : "challenge"}
-        variant="ghost"
+        variant="outline"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="h-auto min-h-11 shrink-0 gap-1.5 px-1.5 text-meta font-medium text-[#165c59] hover:bg-[#e8f4f0] hover:text-[#165c59]"
+        className="h-auto min-h-11 max-w-full gap-1.5 border-[#89bcb4] bg-[#eaf6f2] px-2.5 py-1 text-meta font-semibold text-[#125951] hover:border-[#165c59] hover:bg-[#d5eee7] hover:text-[#114b49]"
         onClick={() => {
           setFilter("");
           setFocused("");
           setOpen(true);
         }}
       >
-        <Iconify iconify="lucide:list-checks" size={17} />
-        {t("Browse all " + all.length, "全部 " + all.length + " 个学科")}
+        <Iconify iconify="lucide:plus" size={18} />
+        {full
+          ? t("Manage subjects", "管理学科")
+          : t(more + " more subjects", more + " 更多学科")}
       </Button>
       <WorkspaceDialog
         open={open}

@@ -1,4 +1,6 @@
 "use client";
+import { authClient } from "@/lib/auth/client";
+import { archiveFilename } from "@/lib/timetable/export-name";
 import { readStudyView, rememberStudyView } from "@/lib/planning/study-display";
 import { replaceDetailParams } from "@/lib/preferences/detail-route";
 import {
@@ -107,7 +109,9 @@ import {
 } from "@/lib/planning/client-sync";
 import { usePlanningWorkspace } from "./use-planning-workspace";
 import { PlanLibrary } from "./plan-library";
-import { PlanningToolbar } from "./planning-toolbar";
+import { PlanRecoveryNotice } from "./plan-recovery";
+import { useProgressProgram } from "./use-progress-program";
+import { PlanningBarProvider, PlanningToolbar } from "./planning-toolbar";
 import { PlanningExchange } from "./planning-exchange";
 import {
   scenarioPlan,
@@ -166,7 +170,12 @@ function PlanningWorkspaceBody({
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => text(locale, en, zh);
   const workspace = usePlanningWorkspace(account);
-  const { ready, storageError, persist } = workspace;
+  const { storageError, persist } = workspace;
+  const auth = authClient.useSession();
+  // A guest is also the transient scope while SyncProvider resolves the
+  // account. Never prune a user's results using that temporary board.
+  const verified = auth.data?.user.emailVerified ? auth.data.user.id : null;
+  const ready = workspace.ready && !auth.isPending && account === verified;
   const [selectedPlan, setSelectedPlan] = useState<string | null>();
   const [transferScope, setTransferScope] = useState<TransferScope | null>(
     null,
@@ -228,8 +237,8 @@ function PlanningWorkspaceBody({
   const [choice, choose] = useState<ProgramChoice | null>(null);
   const scope = studyScope(account, activePlan);
   useLayoutEffect(() => {
-    if (ready) pruneStudyResults(workspace.plan, account);
-  }, [ready, workspace.plan, account]);
+    if (ready && !storageError) pruneStudyResults(workspace.plan, account);
+  }, [ready, storageError, workspace.plan, account]);
   const resume = useMemo(
     () => (ready && tab === "board" ? recentStudy(scope, plan) : null),
     [ready, scope, plan, tab],
@@ -246,7 +255,7 @@ function PlanningWorkspaceBody({
   }
   const [exampleProgram, setExampleProgram] = useState<number>();
   const [jump, setJump] = useState(true);
-  const [progressId, focusProgram] = useState<string>();
+  const [progressId, focusProgram] = useProgressProgram(scope, plan, ready);
   const [arrival, setArrival] = useState<string | null>(null);
   const mine = referenceMode
     ? referenceMode === "mine"
@@ -259,11 +268,7 @@ function PlanningWorkspaceBody({
     (p) => p.reference && !plan.hiddenPrograms?.includes(p.code ?? ""),
   )?.reference;
   function openPrograms(balance = false, program?: Plan["programs"][number]) {
-    const selected =
-      program?.reference ?? (!program ? savedReference : undefined);
-    if (selected)
-      choose({ id: selected.programId, version: selected.versionId });
-    else choose(null);
+    choose(null);
     if (program) focusProgram(program.id);
     setJump(balance);
     visitProgress("catalog");
@@ -295,23 +300,20 @@ function PlanningWorkspaceBody({
     selectedFromLink.current = true;
     // A different incoming link always wins. Some embedded browsers have
     // no navigation timing entry, so match the saved address directly.
-    for (const key of [
-      null,
-      ...(workspace.plan.scenarios ?? []).map((s) => s.id),
-    ]) {
-      const scope = studyScope(account, key);
-      if (!activeStudy(scope)) continue;
-      const last = recentStudy(scope, scenarioPlan(workspace.plan, key));
-      if (!last || !activeStudy(scope, last)) continue;
+    const parameters = new URLSearchParams(location.search);
+    const id = parameters.get("plan");
+    const restored = planChoice(workspace.plan, account, parameters);
+    const currentScope = studyScope(account, restored);
+    const last = activeStudy(currentScope)
+      ? recentStudy(currentScope, scenarioPlan(workspace.plan, restored))
+      : null;
+    if (last && activeStudy(currentScope, last)) {
       queueMicrotask(() => {
-        setSelectedPlan(key);
+        setSelectedPlan(restored);
         resumeStudy(last, true);
       });
       return;
     }
-    const parameters = new URLSearchParams(location.search);
-    const id = parameters.get("plan");
-    const restored = planChoice(workspace.plan, account, parameters);
     const semester = parameters.get("term");
     if (
       semester &&
@@ -378,7 +380,6 @@ function PlanningWorkspaceBody({
     choose(null);
     setExampleProgram(undefined);
     setJump(true);
-    focusProgram(undefined);
     selectPlan(id);
     setTarget(undefined);
     setEducationTarget(undefined);
@@ -612,7 +613,7 @@ function PlanningWorkspaceBody({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "course-atlas-plan.json";
+    link.download = archiveFilename("course-atlas-plan.json");
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -803,756 +804,771 @@ function PlanningWorkspaceBody({
         data-analytics-area="planning"
       >
         <AppHeader active="planning" />
-        <PlanningShell
-          id="main-content"
-          tabIndex={-1}
-          className="max-w-[1600px]"
-        >
-          <PageHeader
-            className="mb-2 gap-x-2 gap-y-1 sm:mb-3 max-sm:[&>div:first-child]:contents sm:[&>div:first-child]:flex sm:[&>div:first-child]:max-w-full sm:[&>div:first-child]:flex-wrap sm:[&>div:first-child]:items-center sm:[&>div:first-child]:gap-x-5 max-sm:[&>div>p]:order-3 max-sm:[&>div>p]:basis-full sm:[&>div>p]:mt-0"
-            title={
-              <span className="flex items-center gap-2 sm:gap-3 max-[350px]:[&>svg]:hidden">
-                <PlannerArtwork />
-                {t("Semester planning", "学期规划")}
-              </span>
-            }
-            description={
-              <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground [&_>span]:inline-flex [&_>span]:items-center [&_>span]:gap-1">
-                <FeatureSyncStatus feature="planning" locale={locale} />
-                <span>
-                  <Iconify iconify="lucide:shield-check" size={15} />
-                  {storageError
-                    ? t("Local save unavailable", "本地保存不可用")
-                    : saved === fingerprint
-                      ? t("Saved on this device", "已自动保存到此设备")
-                      : t("Private workspace", "私密工作区")}
-                </span>
-              </span>
-            }
-            actions={
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="max-sm:gap-1 max-sm:has-[>svg]:px-1"
-                    title={t("Backup and import", "备份与导入")}
-                    aria-label={t("Backup and import", "备份与导入")}
-                  >
-                    <Iconify iconify="lucide:folder-input" size={16} />
-                    <span className="max-[510px]:hidden">
-                      {t("Backup and import", "备份与导入")}
-                    </span>
-                    <span className="max-[410px]:hidden min-[511px]:hidden">
-                      {t("Backup", "备份与导入")}
-                    </span>
-                    <Iconify iconify="lucide:chevron-down" size={14} />
-                  </Button>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <PlanningSurface>
-                    <DropdownMenu.Content
-                      align="end"
-                      sideOffset={5}
-                      collisionPadding={12}
-                      className="z-[8500] grid min-w-48 rounded-md border border-border bg-card p-1 text-control shadow-md [&_[data-disabled]]:opacity-50 [&_[data-highlighted]]:bg-muted [&_[role=menuitem]]:flex [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:items-center [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:rounded-sm [&_[role=menuitem]]:px-3"
-                    >
-                      <DropdownMenu.Item
-                        data-analytics-action="planning_backup_export"
-                        disabled={!ready}
-                        onSelect={exportBackup}
-                      >
-                        <Iconify iconify="lucide:download" size={16} />
-                        {t("Export backup", "导出备份")}
-                      </DropdownMenu.Item>
-                      <DropdownMenu.Item
-                        data-analytics-action="planning_backup_import"
-                        disabled={!ready || busy}
-                        onSelect={() => backupInput.current?.click()}
-                      >
-                        <FileUp size={16} />
-                        {t("Import backup", "导入备份")}
-                      </DropdownMenu.Item>
-                      <DropdownMenu.Item
-                        data-analytics-action="planning_pdf_import"
-                        disabled={busy}
-                        onSelect={() => {
-                          profile.current = null;
-                          fileInput.current?.click();
-                        }}
-                      >
-                        <FileUp size={16} />
-                        {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
-                      </DropdownMenu.Item>
-                    </DropdownMenu.Content>
-                  </PlanningSurface>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
-            }
-          />
-          {process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1" && (
-            <p
-              data-dev-reference
-              className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l-2 border-teal-600 pl-2 text-meta text-[#285b52]"
-            >
-              <strong className="font-semibold">
-                DEV ·{" "}
-                {process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE === "archive"
-                  ? "release02"
-                  : t("Sample data", "样例数据")}
-              </strong>
-              <span>
-                {process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE === "archive"
-                  ? t(
-                      "Dec 2026 reference library with selected catalog entries. Sections and progress are simulated.",
-                      "使用 2026 年 12 月资料库和部分目录。班次与学习进度为模拟数据。",
-                    )
-                  : t(
-                      "DEV programs, GE rules, course offerings and progress are simulated.",
-                      "DEV 专业、通识规则、开课信息和学习进度均为模拟数据。",
-                    )}
-              </span>
-            </p>
-          )}
-          <PlanningToolbar
-            title={
-              workspace.plan.scenarios?.find((s) => s.id === activePlan)
-                ?.title ?? t("My academic plan", "我的学业规划")
-            }
-            locale={locale}
+        <PlanningBarProvider>
+          <PlanningShell
+            id="main-content"
+            tabIndex={-1}
+            className="max-w-[1600px]"
           >
-            <PlanLibrary
-              workspace={workspace.plan}
-              update={workspace.setPlan}
-              active={activePlan}
-              select={switchPlan}
-              locale={locale}
-              disabled={!ready || busy}
-            />
-            {canTransfer && (
-              <TransferButton
-                locale={locale}
-                scope={{ kind: "schedule" }}
-                onOpen={setTransferScope}
-              />
-            )}
-            <SemesterExport
-              key={"export:" + (activePlan ?? "")}
-              plan={plan}
-              locale={locale}
-              disabled={!ready || busy}
-            />
-            <PlanningExchange
-              key={activePlan ?? ""}
-              plan={plan}
+            <PageHeader
+              className="mb-2 gap-x-2 gap-y-1 sm:mb-3 max-sm:[&>div:first-child]:contents sm:[&>div:first-child]:flex sm:[&>div:first-child]:max-w-full sm:[&>div:first-child]:flex-wrap sm:[&>div:first-child]:items-center sm:[&>div:first-child]:gap-x-5 max-sm:[&>div>p]:order-3 max-sm:[&>div>p]:basis-full sm:[&>div>p]:mt-0"
               title={
-                workspace.plan.scenarios?.find((s) => s.id === activePlan)
-                  ?.title ?? t("My semester plan", "我的学期规划")
+                <span className="flex items-center gap-2 sm:gap-3 max-[350px]:[&>svg]:hidden">
+                  <PlannerArtwork />
+                  {t("Semester planning", "学期规划")}
+                </span>
               }
-              account={account}
-              locale={locale}
-              update={update}
-              disabled={!ready || busy}
-            />
-          </PlanningToolbar>
-          {transferScope && (
-            <PlanTransferDialog
-              locale={locale}
-              initial={transferScope}
-              active={activePlan}
-              workspace={workspace.plan}
-              commit={workspace.transfer}
-              backup={exportBackup}
-              onClose={() => setTransferScope(null)}
-              onApplied={(id) => {
-                switchPlan(id);
-                visitTab("board");
-              }}
-            />
-          )}
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".pdf"
-            multiple
-            hidden
-            aria-label={t("Import BDP reports", "导入 BDP 报告")}
-            onChange={(e) => void importFiles(Array.from(e.target.files ?? []))}
-          />
-          <input
-            ref={backupInput}
-            type="file"
-            accept=".json,application/json"
-            hidden
-            aria-label={t("Import planning backup", "导入规划备份")}
-            onChange={(e) => void previewBackup(e.target.files?.[0])}
-          />
-          {busy && (
-            <div
-              className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
-              role="status"
-            >
-              {t("Reading reports on your device…", "正在此设备上读取报告…")}{" "}
-              {progress}
-              <Button
-                variant="outline"
-                onClick={() => {
-                  guard.current.invalidate();
-                  setBusy(false);
-                }}
-              >
-                {t("Cancel", "取消")}
-              </Button>
-            </div>
-          )}
-          {message && (
-            <p
-              className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
-              role="status"
-            >
-              {message}
-            </p>
-          )}
-          {recovery && recovery.target === activePlan && !busy && (
-            <ImportRecovery
-              state={recovery}
-              locale={locale}
-              onDismiss={() => setRecovery(null)}
-              onBatch={(files, selected) =>
-                void importFiles(files, true, selected)
-              }
-              canCreate={(workspace.plan.scenarios?.length ?? 0) < 20}
-              create={(incoming) => {
-                const titles = new Set(
-                  workspace.plan.scenarios?.map((s) => s.title),
-                );
-                let ordinal = 1;
-                const titleFor = (n: number) =>
-                  t("BDP report " + n, "BDP 报告 " + n);
-                while (titles.has(titleFor(ordinal))) ordinal++;
-                const title = titleFor(ordinal);
-                const id = browserUuid();
-                workspace.setPlan((current) =>
-                  createScenario(current, title, id, incoming),
-                );
-                return title;
-              }}
-            />
-          )}
-          {storageError && (
-            <p
-              role="alert"
-              className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
-            >
-              {t(
-                "Your browser could not save this plan. Export a backup to keep your changes.",
-                "浏览器暂时无法保存规划，请导出备份保留修改。",
-              )}
-            </p>
-          )}
-          <nav
-            className="mb-3 flex border-b border-border sm:mb-4 [&>div]:flex [&>div]:w-full [&>div]:gap-1 max-[700px]:[&>div]:grid max-[700px]:[&>div]:grid-cols-[1fr_1fr_1.25fr_1.16fr] max-[700px]:[&>div]:gap-0"
-            aria-label={t("Planning views", "规划视图")}
-          >
-            <div>
-              {(
-                [
-                  {
-                    id: "board",
-                    en: "Plans",
-                    zh: "学期规划",
-                    Icon: CalendarDays,
-                  },
-                  {
-                    id: "map",
-                    en: "Progress",
-                    zh: "学业进度",
-                    Icon: GitBranch,
-                  },
-                  {
-                    id: "official",
-                    en: "Four-year examples",
-                    zh: "四年示例",
-                    Icon: BookOpen,
-                  },
-                  {
-                    id: "import",
-                    en: "Reports",
-                    zh: "导入与报告",
-                    Icon: FileUp,
-                  },
-                ] as const
-              ).map((item) => (
-                <Button
-                  variant="ghost"
-                  className="h-auto min-h-11 min-w-0 rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary max-[700px]:gap-0 max-[700px]:text-meta max-[700px]:leading-tight max-[700px]:whitespace-normal max-[700px]:has-[>svg]:px-0.5 max-[700px]:[&_svg]:hidden"
-                  key={item.id}
-                  disabled={!ready}
-                  data-analytics-action="planning_view"
-                  data-analytics-label={item.id}
-                  aria-current={tab === item.id ? "page" : undefined}
-                  onClick={() => {
-                    if (item.id === "official")
-                      setExampleProgram(
-                        choice?.id ?? savedReference?.programId,
-                      );
-                    visitTab(item.id);
-                  }}
-                >
-                  <item.Icon size={17} />
-                  {t(item.en, item.zh)}
-                </Button>
-              ))}
-            </div>
-          </nav>
-          {ready && tab === "board" && (
-            <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-control">
-              {shown && (
-                <div
-                  className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta font-medium text-muted-foreground"
-                  data-telemetry-private
-                >
-                  <AuditRole plan={plan} program={shown} locale={locale} />
-                  <span className="min-w-0 wrap-anywhere">
-                    {shown.reference && "BDP · "}
-                    {auditName(shown, locale)}
-                    {shown.reference && " · " + shown.reference.label}
+              description={
+                <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground [&_>span]:inline-flex [&_>span]:items-center [&_>span]:gap-1">
+                  <FeatureSyncStatus feature="planning" locale={locale} />
+                  <span>
+                    <Iconify iconify="lucide:shield-check" size={15} />
+                    {storageError
+                      ? t("Local save unavailable", "本地保存不可用")
+                      : saved === fingerprint
+                        ? t("Saved on this device", "已自动保存到此设备")
+                        : t("Private workspace", "私密工作区")}
                   </span>
-                </div>
-              )}
-              <Button
-                asChild
-                variant="ghost"
-                className="text-teal-800 tabular-nums hover:bg-teal-50 hover:text-teal-950"
-              >
-                <a
-                  href={activePlan ? "/gpa#plan=" + activePlan : "/gpa"}
-                  className="rr-block"
-                  data-telemetry-private
-                  data-planning-gpa
-                  title={t(
-                    "GPA calculator · based on recorded grades",
-                    "GPA 计算器 · 根据已有成绩估算",
-                  )}
-                >
-                  <Iconify iconify="lucide:calculator" size={16} />
-                  {grades.total.gpa === null
-                    ? t("GPA calculator", "GPA 计算器")
-                    : t("Cumulative GPA", "累计 GPA") +
-                      " " +
-                      displayGpa(grades.total.gpa)}
-                  <Iconify iconify="lucide:arrow-up-right" size={14} />
-                </a>
-              </Button>
-              <Button variant="ghost" onClick={() => openPrograms()}>
-                <Iconify iconify="lucide:git-branch" size={16} />
-                {t("Browse requirements", "查找专业要求")}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => openPrograms(true, shown)}
-              >
-                <Iconify iconify="lucide:calendar-days" size={16} />
-                {t("Balance semesters", "多学期排课")}
-              </Button>
-              {resume && (
-                <Button
-                  data-resume-study=""
-                  variant="ghost"
-                  className="h-auto min-h-11 max-w-full whitespace-normal text-primary"
-                  onClick={() => resumeStudy(resume)}
-                >
-                  <Iconify iconify="lucide:history" size={16} />
-                  {t("Resume preview", "继续上次预览")} · {resume.code}
-                </Button>
-              )}
-            </div>
-          )}
-          {(!!rows.length || !!plan.programs.length) && tab === "board" && (
-            <details
-              className="mb-3 border-b border-border pb-2"
-              aria-label={t("Plan overview", "规划概览")}
-            >
-              <summary className="group flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 text-control font-semibold hover:bg-muted sm:gap-x-3 [&::-webkit-details-marker]:hidden">
-                <span
-                  aria-hidden="true"
-                  className="d-radial-progress text-primary ring-2 ring-border/50 ring-inset"
-                  style={
-                    {
-                      "--d-value": Math.round(
-                        (100 * counts.completed) / Math.max(1, rows.length),
-                      ),
-                      "--d-size": "2rem",
-                      "--d-thickness": "3px",
-                    } as CSSProperties
-                  }
-                >
-                  <BookOpen size={14} />
                 </span>
-                <span className="whitespace-nowrap">
-                  {t("Plan overview", "规划概览")}
-                </span>
-                <span className="text-meta font-normal text-muted-foreground tabular-nums">
-                  {t(
-                    `${counts.completed} of ${rows.length} ${rows.length === 1 ? "course" : "courses"} completed`,
-                    `${counts.completed}/${rows.length} 门课程已完成`,
-                  )}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="mx-3 hidden h-1.5 flex-1 overflow-hidden rounded-full bg-border/60 sm:flex"
-                >
-                  <span
-                    className="bg-[#267063]"
-                    style={{
-                      width: `${(counts.completed * 100) / Math.max(1, rows.length)}%`,
-                    }}
-                  />
-                  <span
-                    className="bg-[#d38a30]"
-                    style={{
-                      width: `${(counts["in-progress"] * 100) / Math.max(1, rows.length)}%`,
-                    }}
-                  />
-                  <span
-                    className="bg-[#7767a7]"
-                    style={{
-                      width: `${(counts.planned * 100) / Math.max(1, rows.length)}%`,
-                    }}
-                  />
-                </span>
-                <Iconify
-                  iconify="lucide:chevron-down"
-                  size={16}
-                  className="ms-auto shrink-0 group-open:rotate-180 motion-safe:transition-transform"
-                />
-              </summary>
-              <AuditOverview
-                plan={plan}
-                locale={locale}
-                setHidden={(code, hidden) =>
-                  update((current) => ({
-                    ...current,
-                    hiddenPrograms: hidden
-                      ? [...(current.hiddenPrograms ?? []), code]
-                      : current.hiddenPrograms?.filter((c) => c !== code),
-                  }))
-                }
-              />
-              <div className="flex h-1.5 overflow-hidden rounded-full bg-border/60 sm:hidden [&_[data-status=completed]]:bg-[#267063] [&_[data-status=in-progress]]:bg-[#d38a30] [&_[data-status=planned]]:bg-[#7767a7]">
-                {(
-                  ["completed", "in-progress", "planned", "unknown"] as const
-                ).map((status) => (
-                  <span
-                    key={status}
-                    data-status={status}
-                    style={{
-                      width: `${(counts[status] / Math.max(1, rows.length)) * 100}%`,
-                    }}
-                  />
-                ))}
-              </div>
-              <div className="filter-match-count mt-2.5 flex flex-wrap gap-5 text-meta text-muted-foreground [&_[data-status='completed']_i]:[background:#267063] [&_[data-status='in-progress']_i]:[background:#d38a30] [&_[data-status='planned']_i]:[background:#7767a7] [&_i]:h-1.5 [&_i]:w-1.5 [&_i]:rounded-full [&_span]:flex [&_span]:items-center [&_span]:gap-[5px]">
-                {(
-                  [
-                    ["completed", "Completed", "已完成"],
-                    ["in-progress", "In progress", "正在修读"],
-                    ["planned", "Planned", "已安排"],
-                  ] as const
-                ).map(([key, en, zh]) => (
-                  <span key={key} data-status={key}>
-                    <i />
-                    {counts[key]} {t(en, zh)}
-                  </span>
-                ))}
-              </div>
-            </details>
-          )}
-          {tab === "board" && (
-            <SemesterBoard
-              key={activePlan ?? ""}
-              source={workspace.plan.scenarios?.find(
-                (s) => s.id === activePlan,
-              )}
-              gpaTerms={grades.terms}
-              arrival={arrival}
-              onTransfer={canTransfer ? setTransferScope : undefined}
-              onArrive={setArrival}
-              assignmentSignal={assignmentSignal}
-              initialProgram={progressId}
-              onProgram={(id) => {
-                focusProgram(id);
-                if (id) setReferenceMode("mine");
-              }}
-              plan={plan}
-              locale={locale}
-              update={update}
-              persist={persist}
-              onCatalogTermChange={onCatalogTermChange}
-              onReview={() => visitTab("import")}
-              onTermActions={(term) => (
-                <PlanningExchange
-                  key={(activePlan ?? "personal") + term}
-                  plan={plan}
-                  title={
-                    workspace.plan.scenarios?.find((s) => s.id === activePlan)
-                      ?.title ?? t("My semester plan", "我的学期规划")
-                  }
-                  account={account}
-                  locale={locale}
-                  update={update}
-                  disabled={!ready || busy}
-                  contextTerm={term}
-                />
-              )}
-            />
-          )}
-          {tab === "map" && (
-            <ProgressNavigation
-              locale={locale}
-              view={mine ? "mine" : education ? "education" : "catalog"}
-              change={(view) => {
-                if (view === "catalog" && (mine || education)) {
-                  const recent = recentStudy(scope, plan);
-                  if (
-                    recent &&
-                    choice?.id === recent.id &&
-                    choice.version === recent.version
-                  )
-                    resumeStudy(recent);
-                  else openPrograms(true, shown);
-                } else visitProgress(view);
-              }}
-            >
-              {mine && (
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                  <Button
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => openPrograms(true, shown)}
-                  >
-                    <Iconify iconify="lucide:calendar-days" size={16} />
-                    {t("Plan remaining courses", "排剩下的课")}
-                  </Button>
-                  {targetControl}
-                </div>
-              )}
-            </ProgressNavigation>
-          )}
-          {education && (
-            <EducationBrowser
-              key={activePlan ?? "personal"}
-              locale={locale}
-              plan={plan}
-              onCourse={(code, term, campus) => {
-                setEducationTarget({
-                  term: periodLabel(term),
-                  campus: parseCampus(campus),
-                });
-                inspect(code);
-              }}
-            />
-          )}
-          {tab === "map" && !mine && !education && (
-            <ReferenceBrowser
-              scope={scope}
-              key={activePlan ?? "personal"}
-              selection={choice}
-              initialQuery={
-                jump && !choice
-                  ? (plan.programs.find((p) => p.id === progressId)?.code ?? "")
-                  : ""
               }
-              choose={choose}
-              locale={locale}
-              plan={plan}
-              backToReports={() => {
-                focusProgram(
-                  plan.programs.find(
-                    (p) =>
-                      p.reference &&
-                      p.reference.programId === choice?.id &&
-                      (!choice?.version ||
-                        p.reference?.versionId === choice.version),
-                  )?.id,
-                );
-                setReferenceMode("mine");
-              }}
-              jumpToBuilder={jump}
-              examples={(program) => {
-                setExampleProgram(program);
-                visitTab("official");
-              }}
-              attach={(p) => {
-                focusProgram(
-                  p.programs.find(
-                    (a) => !plan.programs.some((b) => b.id === a.id),
-                  )?.id,
-                );
-                update(() => p);
-                setReferenceMode("mine");
-                setMessage(
-                  t(
-                    "Program requirements added. Your course history is unchanged.",
-                    "已加入专业要求，原有课程记录不变。",
-                  ),
-                );
-              }}
-              updateGoal={(next) => {
-                guard.current.invalidate();
-                setBusy(false);
-                setPlan(next);
-                setMessage(
-                  t(
-                    "Goal saved to this plan. Courses and links are unchanged.",
-                    "目标已更新，现有课程与关联保持不变。",
-                  ),
-                );
-              }}
-              save={(p, copy, title, settings) => {
-                let settingsSaved = true;
-                if (copy) {
-                  const id = browserUuid();
-                  const next = createScenario(workspace.plan, title, id, p);
-                  workspace.setPlan(next);
-                  settingsSaved = rememberStudyCopy(
-                    studyScope(account, id),
-                    scenarioPlan(next, id),
-                    settings,
-                  );
-                  selectPlan(id);
-                } else update(() => p);
-                focusProgram(
-                  p.programs.find(
-                    (a) =>
-                      a.reference &&
-                      a.reference.programId === choice?.id &&
-                      (!choice?.version ||
-                        a.reference.versionId === choice.version),
-                  )?.id,
-                );
-                const before = new Set(rows.map((r) => r.course.id));
-                const destination = boardCourses(p)
-                  .filter(
-                    (r) =>
-                      !before.has(r.course.id) &&
-                      r.course.status === "planned" &&
-                      /^(Spring|Summer|Autumn)20\d{2}$/.test(r.term),
-                  )
-                  .sort((a, b) =>
-                    semesterCatalogCode(a.term).localeCompare(
-                      semesterCatalogCode(b.term),
-                    ),
-                  )[0];
-                setArrival(destination?.term ?? null);
-                setReferenceMode("mine");
-                visitTab("board");
-                setMessage(
-                  !settingsSaved
+              actions={
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="max-sm:gap-1 max-sm:has-[>svg]:px-1"
+                      title={t("Backup and import", "备份与导入")}
+                      aria-label={t("Backup and import", "备份与导入")}
+                    >
+                      <Iconify iconify="lucide:folder-input" size={16} />
+                      <span className="max-[510px]:hidden">
+                        {t("Backup and import", "备份与导入")}
+                      </span>
+                      <span className="max-[410px]:hidden min-[511px]:hidden">
+                        {t("Backup", "备份与导入")}
+                      </span>
+                      <Iconify iconify="lucide:chevron-down" size={14} />
+                    </Button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <PlanningSurface>
+                      <DropdownMenu.Content
+                        align="end"
+                        sideOffset={5}
+                        collisionPadding={12}
+                        className="z-[8500] grid min-w-48 rounded-md border border-border bg-card p-1 text-control shadow-md [&_[data-disabled]]:opacity-50 [&_[data-highlighted]]:bg-muted [&_[role=menuitem]]:flex [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:items-center [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:rounded-sm [&_[role=menuitem]]:px-3"
+                      >
+                        <DropdownMenu.Item
+                          data-analytics-action="planning_backup_export"
+                          disabled={!ready}
+                          onSelect={exportBackup}
+                        >
+                          <Iconify iconify="lucide:download" size={16} />
+                          {t("Export backup", "导出备份")}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item
+                          data-analytics-action="planning_backup_import"
+                          disabled={!ready || busy}
+                          onSelect={() => backupInput.current?.click()}
+                        >
+                          <FileUp size={16} />
+                          {t("Import backup", "导入备份")}
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item
+                          data-analytics-action="planning_pdf_import"
+                          disabled={busy}
+                          onSelect={() => {
+                            profile.current = null;
+                            fileInput.current?.click();
+                          }}
+                        >
+                          <FileUp size={16} />
+                          {busy
+                            ? progress
+                            : t("Import BDP PDFs", "导入 BDP PDF")}
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Content>
+                    </PlanningSurface>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              }
+            />
+            {process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1" && (
+              <p
+                data-dev-reference
+                className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l-2 border-teal-600 pl-2 text-meta text-[#285b52]"
+              >
+                <strong className="font-semibold">
+                  DEV ·{" "}
+                  {process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE === "archive"
+                    ? "release02"
+                    : t("Sample data", "样例数据")}
+                </strong>
+                <span>
+                  {process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE === "archive"
                     ? t(
-                        "Plan created. This browser could not save its scheduling preferences.",
-                        "已创建方案。此浏览器未能保存排课偏好。",
+                        "Dec 2026 reference library with selected catalog entries. Sections and progress are simulated.",
+                        "使用 2026 年 12 月资料库和部分目录。班次与学习进度为模拟数据。",
                       )
-                    : copy
-                      ? t("Separate plan created.", "已创建独立方案。")
-                      : t("Proposed courses added.", "课程已加入计划。"),
-                );
-              }}
-            />
-          )}
-          {tab === "map" && mine && (
-            <RequirementMap
-              key={activePlan ?? "primary"}
-              plan={plan}
-              initialProgram={shown?.id}
-              onProgram={focusProgram}
-              locale={locale}
-              addCourse={addCourse}
-              targetLabel={destinationLabel(progressTarget, progressCampus)}
-              inspectCourse={inspect}
-              onReview={() => visitTab("import")}
-            />
-          )}
-          {inspected && (
-            <CourseInspector
-              code={inspected.code}
-              blockedReason={
-                inspected.requirementId ? undefined : obstacle(inspected.code)
-              }
-              requirementId={inspected.requirementId}
-              plan={plan}
-              locale={locale}
-              back={closeInspection}
-              destination={destinationLabel(inspectionTerm, inspectionCampus)}
-              opener={inspectionOpener}
-              add={(course) => addCourse(course, inspected.requirementId)}
-              inspect={navigate}
-            />
-          )}
-          {tab === "official" && (
-            <SampleGallery
-              locale={locale}
-              addCourse={addCourse}
-              programId={exampleProgram}
-              destination={{
-                control: targetControl,
-                label: destinationLabel(progressTarget, progressCampus),
-                existing: new Map(
-                  rows
-                    .filter(
-                      (r) =>
-                        r.course.kind === "course" &&
-                        !["withdrawn", "dropped", "failed"].includes(
-                          r.course.status,
-                        ),
-                    )
-                    .map((r) => [
-                      r.course.subject + " " + r.course.number,
-                      semesterLabel(r.term, locale),
-                    ]),
-                ),
-              }}
-              onPlanProgram={(id) => {
-                setExampleProgram(id);
-                choose(choice?.id === id ? choice : { id, version: 0 });
-                setJump(true);
-                visitProgress("catalog");
-                visitTab("map");
-              }}
-              onProgram={(id, version) => {
-                setExampleProgram(id);
-                choose(
-                  version
-                    ? { id, version }
-                    : choice?.id === id
-                      ? choice
-                      : { id, version: 0 },
-                );
-                setJump(false);
-                visitProgress("catalog");
-                visitTab("map");
-              }}
-            />
-          )}
-          {tab === "import" && (
-            <ImportGuide
-              key={activePlan ?? "personal"}
-              plan={plan}
-              account={account}
-              disabled={!ready || busy}
+                    : t(
+                        "DEV programs, GE rules, course offerings and progress are simulated.",
+                        "DEV 专业、通识规则、开课信息和学习进度均为模拟数据。",
+                      )}
+                </span>
+              </p>
+            )}
+            <PlanningToolbar
               title={
                 workspace.plan.scenarios?.find((s) => s.id === activePlan)
                   ?.title ?? t("My academic plan", "我的学业规划")
               }
               locale={locale}
-              backup={exportBackup}
-              onRemove={removeFromActivePlan}
-              choose={(value) => {
-                profile.current = value;
-                fileInput.current?.click();
-              }}
+            >
+              <PlanLibrary
+                recovery={workspace.recovery}
+                workspace={workspace.plan}
+                update={workspace.setPlan}
+                active={activePlan}
+                select={switchPlan}
+                locale={locale}
+                disabled={!ready || busy}
+              />
+              {canTransfer && (
+                <TransferButton
+                  locale={locale}
+                  scope={{ kind: "schedule" }}
+                  onOpen={setTransferScope}
+                />
+              )}
+              <SemesterExport
+                key={"export:" + (activePlan ?? "")}
+                plan={plan}
+                locale={locale}
+                disabled={!ready || busy}
+              />
+              <PlanningExchange
+                key={activePlan ?? ""}
+                plan={plan}
+                title={
+                  workspace.plan.scenarios?.find((s) => s.id === activePlan)
+                    ?.title ?? t("My semester plan", "我的学期规划")
+                }
+                account={account}
+                locale={locale}
+                update={update}
+                disabled={!ready || busy}
+              />
+            </PlanningToolbar>
+            <PlanRecoveryNotice
+              recovery={workspace.recovery}
+              select={switchPlan}
+              locale={locale}
+              disabled={!ready || busy || !!transferScope}
             />
-          )}
-        </PlanningShell>
+            {transferScope && (
+              <PlanTransferDialog
+                locale={locale}
+                initial={transferScope}
+                active={activePlan}
+                workspace={workspace.plan}
+                commit={workspace.transfer}
+                temporary={!!workspace.recovery.temporary}
+                backup={exportBackup}
+                onClose={() => setTransferScope(null)}
+                onApplied={(id) => {
+                  switchPlan(id);
+                  visitTab("board");
+                }}
+              />
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".pdf"
+              multiple
+              hidden
+              aria-label={t("Import BDP reports", "导入 BDP 报告")}
+              onChange={(e) =>
+                void importFiles(Array.from(e.target.files ?? []))
+              }
+            />
+            <input
+              ref={backupInput}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              aria-label={t("Import planning backup", "导入规划备份")}
+              onChange={(e) => void previewBackup(e.target.files?.[0])}
+            />
+            {busy && (
+              <div
+                className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
+                role="status"
+              >
+                {t("Reading reports on your device…", "正在此设备上读取报告…")}{" "}
+                {progress}
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    guard.current.invalidate();
+                    setBusy(false);
+                  }}
+                >
+                  {t("Cancel", "取消")}
+                </Button>
+              </div>
+            )}
+            {message && (
+              <p
+                className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
+                role="status"
+              >
+                {message}
+              </p>
+            )}
+            {recovery && recovery.target === activePlan && !busy && (
+              <ImportRecovery
+                state={recovery}
+                locale={locale}
+                onDismiss={() => setRecovery(null)}
+                onBatch={(files, selected) =>
+                  void importFiles(files, true, selected)
+                }
+                canCreate={(workspace.plan.scenarios?.length ?? 0) < 20}
+                create={(incoming) => {
+                  const titles = new Set(
+                    workspace.plan.scenarios?.map((s) => s.title),
+                  );
+                  let ordinal = 1;
+                  const titleFor = (n: number) =>
+                    t("BDP report " + n, "BDP 报告 " + n);
+                  while (titles.has(titleFor(ordinal))) ordinal++;
+                  const title = titleFor(ordinal);
+                  const id = browserUuid();
+                  workspace.setPlan((current) =>
+                    createScenario(current, title, id, incoming),
+                  );
+                  return title;
+                }}
+              />
+            )}
+            {storageError && (
+              <p
+                role="alert"
+                className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
+              >
+                {t(
+                  "Your browser could not save this plan. Export a backup to keep your changes.",
+                  "浏览器暂时无法保存规划，请导出备份保留修改。",
+                )}
+              </p>
+            )}
+            <nav
+              className="mb-3 flex border-b border-border sm:mb-4 [&>div]:flex [&>div]:w-full [&>div]:gap-1 max-[700px]:[&>div]:grid max-[700px]:[&>div]:grid-cols-[1fr_1fr_1.25fr_1.16fr] max-[700px]:[&>div]:gap-0"
+              data-planning-views=""
+              aria-label={t("Planning views", "规划视图")}
+            >
+              <div>
+                {(
+                  [
+                    {
+                      id: "board",
+                      en: "Plans",
+                      zh: "学期规划",
+                      Icon: CalendarDays,
+                    },
+                    {
+                      id: "map",
+                      en: "Progress",
+                      zh: "学业进度",
+                      Icon: GitBranch,
+                    },
+                    {
+                      id: "official",
+                      en: "Four-year examples",
+                      zh: "四年示例",
+                      Icon: BookOpen,
+                    },
+                    {
+                      id: "import",
+                      en: "Reports",
+                      zh: "导入与报告",
+                      Icon: FileUp,
+                    },
+                  ] as const
+                ).map((item) => (
+                  <Button
+                    variant="ghost"
+                    className="h-auto min-h-11 min-w-0 rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary max-[700px]:gap-0 max-[700px]:text-meta max-[700px]:leading-tight max-[700px]:whitespace-normal max-[700px]:has-[>svg]:px-0.5 max-[700px]:[&_svg]:hidden"
+                    key={item.id}
+                    disabled={!ready}
+                    data-analytics-action="planning_view"
+                    data-analytics-label={item.id}
+                    aria-current={tab === item.id ? "page" : undefined}
+                    onClick={() => {
+                      if (item.id === "official")
+                        setExampleProgram(
+                          choice?.id ?? savedReference?.programId,
+                        );
+                      visitTab(item.id);
+                    }}
+                  >
+                    <item.Icon size={17} />
+                    {t(item.en, item.zh)}
+                  </Button>
+                ))}
+              </div>
+            </nav>
+            {ready && tab === "board" && (
+              <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-control">
+                {shown && (
+                  <div
+                    className="mr-auto flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta font-medium text-muted-foreground"
+                    data-telemetry-private
+                  >
+                    <AuditRole plan={plan} program={shown} locale={locale} />
+                    <span className="min-w-0 wrap-anywhere">
+                      {shown.reference && "BDP · "}
+                      {auditName(shown, locale)}
+                      {shown.reference && " · " + shown.reference.label}
+                    </span>
+                  </div>
+                )}
+                <Button
+                  asChild
+                  variant="ghost"
+                  className="text-teal-800 tabular-nums hover:bg-teal-50 hover:text-teal-950"
+                >
+                  <a
+                    href={activePlan ? "/gpa#plan=" + activePlan : "/gpa"}
+                    className="rr-block"
+                    data-telemetry-private
+                    data-planning-gpa
+                    title={t(
+                      "GPA calculator · based on recorded grades",
+                      "GPA 计算器 · 根据已有成绩估算",
+                    )}
+                  >
+                    <Iconify iconify="lucide:calculator" size={16} />
+                    {grades.total.gpa === null
+                      ? t("GPA calculator", "GPA 计算器")
+                      : t("Cumulative GPA", "累计 GPA") +
+                        " " +
+                        displayGpa(grades.total.gpa)}
+                    <Iconify iconify="lucide:arrow-up-right" size={14} />
+                  </a>
+                </Button>
+                <Button variant="ghost" onClick={() => openPrograms()}>
+                  <Iconify iconify="lucide:git-branch" size={16} />
+                  {t("Browse requirements", "查找专业要求")}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => openPrograms(true, shown)}
+                >
+                  <Iconify iconify="lucide:calendar-days" size={16} />
+                  {t("Balance semesters", "多学期排课")}
+                </Button>
+                {resume && (
+                  <Button
+                    data-resume-study=""
+                    variant="ghost"
+                    className="h-auto min-h-11 max-w-full whitespace-normal text-primary"
+                    onClick={() => resumeStudy(resume)}
+                  >
+                    <Iconify iconify="lucide:history" size={16} />
+                    {t("Resume preview", "继续上次预览")} · {resume.code}
+                  </Button>
+                )}
+              </div>
+            )}
+            {(!!rows.length || !!plan.programs.length) && tab === "board" && (
+              <details
+                className="mb-3 border-b border-border pb-2"
+                aria-label={t("Plan overview", "规划概览")}
+              >
+                <summary className="group flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 text-control font-semibold hover:bg-muted sm:gap-x-3 [&::-webkit-details-marker]:hidden">
+                  <span
+                    aria-hidden="true"
+                    className="d-radial-progress text-primary ring-2 ring-border/50 ring-inset"
+                    style={
+                      {
+                        "--d-value": Math.round(
+                          (100 * counts.completed) / Math.max(1, rows.length),
+                        ),
+                        "--d-size": "2rem",
+                        "--d-thickness": "3px",
+                      } as CSSProperties
+                    }
+                  >
+                    <BookOpen size={14} />
+                  </span>
+                  <span className="whitespace-nowrap">
+                    {t("Plan overview", "规划概览")}
+                  </span>
+                  <span className="text-meta font-normal text-muted-foreground tabular-nums">
+                    {t(
+                      `${counts.completed} of ${rows.length} ${rows.length === 1 ? "course" : "courses"} completed`,
+                      `${counts.completed}/${rows.length} 门课程已完成`,
+                    )}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="mx-3 hidden h-1.5 flex-1 overflow-hidden rounded-full bg-border/60 sm:flex"
+                  >
+                    <span
+                      className="bg-[#267063]"
+                      style={{
+                        width: `${(counts.completed * 100) / Math.max(1, rows.length)}%`,
+                      }}
+                    />
+                    <span
+                      className="bg-[#d38a30]"
+                      style={{
+                        width: `${(counts["in-progress"] * 100) / Math.max(1, rows.length)}%`,
+                      }}
+                    />
+                    <span
+                      className="bg-[#7767a7]"
+                      style={{
+                        width: `${(counts.planned * 100) / Math.max(1, rows.length)}%`,
+                      }}
+                    />
+                  </span>
+                  <Iconify
+                    iconify="lucide:chevron-down"
+                    size={16}
+                    className="ms-auto shrink-0 group-open:rotate-180 motion-safe:transition-transform"
+                  />
+                </summary>
+                <AuditOverview
+                  plan={plan}
+                  locale={locale}
+                  setHidden={(code, hidden) =>
+                    update((current) => ({
+                      ...current,
+                      hiddenPrograms: hidden
+                        ? [...(current.hiddenPrograms ?? []), code]
+                        : current.hiddenPrograms?.filter((c) => c !== code),
+                    }))
+                  }
+                />
+                <div className="flex h-1.5 overflow-hidden rounded-full bg-border/60 sm:hidden [&_[data-status=completed]]:bg-[#267063] [&_[data-status=in-progress]]:bg-[#d38a30] [&_[data-status=planned]]:bg-[#7767a7]">
+                  {(
+                    ["completed", "in-progress", "planned", "unknown"] as const
+                  ).map((status) => (
+                    <span
+                      key={status}
+                      data-status={status}
+                      style={{
+                        width: `${(counts[status] / Math.max(1, rows.length)) * 100}%`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="filter-match-count mt-2.5 flex flex-wrap gap-5 text-meta text-muted-foreground [&_[data-status='completed']_i]:[background:#267063] [&_[data-status='in-progress']_i]:[background:#d38a30] [&_[data-status='planned']_i]:[background:#7767a7] [&_i]:h-1.5 [&_i]:w-1.5 [&_i]:rounded-full [&_span]:flex [&_span]:items-center [&_span]:gap-[5px]">
+                  {(
+                    [
+                      ["completed", "Completed", "已完成"],
+                      ["in-progress", "In progress", "正在修读"],
+                      ["planned", "Planned", "已安排"],
+                    ] as const
+                  ).map(([key, en, zh]) => (
+                    <span key={key} data-status={key}>
+                      <i />
+                      {counts[key]} {t(en, zh)}
+                    </span>
+                  ))}
+                </div>
+              </details>
+            )}
+            {tab === "board" && (
+              <SemesterBoard
+                key={activePlan ?? ""}
+                source={workspace.plan.scenarios?.find(
+                  (s) => s.id === activePlan,
+                )}
+                gpaTerms={grades.terms}
+                arrival={arrival}
+                onTransfer={canTransfer ? setTransferScope : undefined}
+                onArrive={setArrival}
+                assignmentSignal={assignmentSignal}
+                initialProgram={progressId}
+                onProgram={(id) => {
+                  focusProgram(id);
+                  if (id) setReferenceMode("mine");
+                }}
+                plan={plan}
+                locale={locale}
+                update={update}
+                persist={persist}
+                onCatalogTermChange={onCatalogTermChange}
+                onReview={() => visitTab("import")}
+                onTermActions={(term) => (
+                  <PlanningExchange
+                    key={(activePlan ?? "personal") + term}
+                    plan={plan}
+                    title={
+                      workspace.plan.scenarios?.find((s) => s.id === activePlan)
+                        ?.title ?? t("My semester plan", "我的学期规划")
+                    }
+                    account={account}
+                    locale={locale}
+                    update={update}
+                    disabled={!ready || busy}
+                    contextTerm={term}
+                  />
+                )}
+              />
+            )}
+            {tab === "map" && (
+              <ProgressNavigation
+                locale={locale}
+                view={mine ? "mine" : education ? "education" : "catalog"}
+                change={(view) => {
+                  if (view === "catalog") openPrograms(true, shown);
+                  else visitProgress(view);
+                }}
+              >
+                {mine && (
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    <Button
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => {
+                        // This action targets the record currently being checked.
+                        // The separate Plan by major tab always opens the full directory.
+                        const ref = shown?.reference;
+                        if (ref)
+                          resumeStudy({
+                            id: ref.programId,
+                            version: ref.versionId,
+                          });
+                        else openPrograms(true, shown);
+                      }}
+                    >
+                      <Iconify iconify="lucide:calendar-days" size={16} />
+                      {t("Plan remaining courses", "排剩下的课")}
+                    </Button>
+                    {targetControl}
+                  </div>
+                )}
+              </ProgressNavigation>
+            )}
+            {education && (
+              <EducationBrowser
+                key={activePlan ?? "personal"}
+                locale={locale}
+                plan={plan}
+                onCourse={(code, term, campus) => {
+                  setEducationTarget({
+                    term: periodLabel(term),
+                    campus: parseCampus(campus),
+                  });
+                  inspect(code);
+                }}
+              />
+            )}
+            {tab === "map" && !mine && !education && (
+              <ReferenceBrowser
+                scope={scope}
+                key={scope}
+                selection={choice}
+                choose={choose}
+                locale={locale}
+                plan={plan}
+                backToReports={() => {
+                  focusProgram(
+                    plan.programs.find(
+                      (p) =>
+                        p.reference &&
+                        p.reference.programId === choice?.id &&
+                        (!choice?.version ||
+                          p.reference?.versionId === choice.version),
+                    )?.id,
+                  );
+                  setReferenceMode("mine");
+                }}
+                jumpToBuilder={jump}
+                examples={(program) => {
+                  setExampleProgram(program);
+                  visitTab("official");
+                }}
+                attach={(p) => {
+                  focusProgram(
+                    p.programs.find(
+                      (a) => !plan.programs.some((b) => b.id === a.id),
+                    )?.id,
+                  );
+                  update(() => p);
+                  setReferenceMode("mine");
+                  setMessage(
+                    t(
+                      "Program requirements added. Your course history is unchanged.",
+                      "已加入专业要求，原有课程记录不变。",
+                    ),
+                  );
+                }}
+                updateGoal={(next) => {
+                  guard.current.invalidate();
+                  setBusy(false);
+                  setPlan(next);
+                  setMessage(
+                    t(
+                      "Goal saved to this plan. Courses and links are unchanged.",
+                      "目标已更新，现有课程与关联保持不变。",
+                    ),
+                  );
+                }}
+                save={(p, copy, title, settings) => {
+                  let settingsSaved = true;
+                  let destinationScope = scope;
+                  if (copy) {
+                    const id = browserUuid();
+                    const next = createScenario(workspace.plan, title, id, p);
+                    workspace.setPlan(next);
+                    destinationScope = studyScope(account, id);
+                    settingsSaved = rememberStudyCopy(
+                      studyScope(account, id),
+                      scenarioPlan(next, id),
+                      settings,
+                    );
+                    selectPlan(id);
+                  } else update(() => p);
+                  focusProgram(
+                    p.programs.find(
+                      (a) =>
+                        a.reference &&
+                        a.reference.programId === choice?.id &&
+                        (!choice?.version ||
+                          a.reference.versionId === choice.version),
+                    )?.id,
+                    destinationScope,
+                  );
+                  const before = new Set(rows.map((r) => r.course.id));
+                  const destination = boardCourses(p)
+                    .filter(
+                      (r) =>
+                        !before.has(r.course.id) &&
+                        r.course.status === "planned" &&
+                        /^(Spring|Summer|Autumn)20\d{2}$/.test(r.term),
+                    )
+                    .sort((a, b) =>
+                      semesterCatalogCode(a.term).localeCompare(
+                        semesterCatalogCode(b.term),
+                      ),
+                    )[0];
+                  setArrival(destination?.term ?? null);
+                  setReferenceMode("mine");
+                  visitTab("board");
+                  setMessage(
+                    !settingsSaved
+                      ? t(
+                          "Plan created. This browser could not save its scheduling preferences.",
+                          "已创建方案。此浏览器未能保存排课偏好。",
+                        )
+                      : copy
+                        ? t("Separate plan created.", "已创建独立方案。")
+                        : t("Proposed courses added.", "课程已加入计划。"),
+                  );
+                }}
+              />
+            )}
+            {tab === "map" && mine && (
+              <RequirementMap
+                key={scope}
+                plan={plan}
+                initialProgram={shown?.id}
+                onProgram={focusProgram}
+                locale={locale}
+                addCourse={addCourse}
+                targetLabel={destinationLabel(progressTarget, progressCampus)}
+                inspectCourse={inspect}
+                onReview={() => visitTab("import")}
+              />
+            )}
+            {inspected && (
+              <CourseInspector
+                code={inspected.code}
+                blockedReason={
+                  inspected.requirementId ? undefined : obstacle(inspected.code)
+                }
+                requirementId={inspected.requirementId}
+                plan={plan}
+                locale={locale}
+                back={closeInspection}
+                destination={destinationLabel(inspectionTerm, inspectionCampus)}
+                opener={inspectionOpener}
+                add={(course) => addCourse(course, inspected.requirementId)}
+                inspect={navigate}
+              />
+            )}
+            {tab === "official" && (
+              <SampleGallery
+                locale={locale}
+                addCourse={addCourse}
+                programId={exampleProgram}
+                destination={{
+                  control: targetControl,
+                  label: destinationLabel(progressTarget, progressCampus),
+                  existing: new Map(
+                    rows
+                      .filter(
+                        (r) =>
+                          r.course.kind === "course" &&
+                          !["withdrawn", "dropped", "failed"].includes(
+                            r.course.status,
+                          ),
+                      )
+                      .map((r) => [
+                        r.course.subject + " " + r.course.number,
+                        semesterLabel(r.term, locale),
+                      ]),
+                  ),
+                }}
+                onPlanProgram={(id) => {
+                  setExampleProgram(id);
+                  choose(choice?.id === id ? choice : { id, version: 0 });
+                  setJump(true);
+                  visitProgress("catalog");
+                  visitTab("map");
+                }}
+                onProgram={(id, version) => {
+                  setExampleProgram(id);
+                  choose(
+                    version
+                      ? { id, version }
+                      : choice?.id === id
+                        ? choice
+                        : { id, version: 0 },
+                  );
+                  setJump(false);
+                  visitProgress("catalog");
+                  visitTab("map");
+                }}
+              />
+            )}
+            {tab === "import" && (
+              <ImportGuide
+                key={activePlan ?? "personal"}
+                plan={plan}
+                account={account}
+                disabled={!ready || busy}
+                title={
+                  workspace.plan.scenarios?.find((s) => s.id === activePlan)
+                    ?.title ?? t("My academic plan", "我的学业规划")
+                }
+                locale={locale}
+                backup={exportBackup}
+                onRemove={removeFromActivePlan}
+                choose={(value) => {
+                  profile.current = value;
+                  fileInput.current?.click();
+                }}
+              />
+            )}
+          </PlanningShell>
+        </PlanningBarProvider>
         <PlanningDialog
           open={backup !== null}
           onOpenChange={(open) => {

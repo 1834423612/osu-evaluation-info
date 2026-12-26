@@ -1,5 +1,12 @@
 "use client";
-import { useEffectEvent, useId, useMemo, useRef, useEffect } from "react";
+import {
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+} from "react";
 import { StudyResultTabs, type ResultNavigation } from "./study-result-tabs";
 import { PlanningEvidence } from "./planning-evidence";
 import { HistoryGaps } from "./study-course-history";
@@ -7,6 +14,7 @@ import { StudyCourseRow } from "./study-course-row";
 import { studyPools } from "@/lib/planning/study-adjustments";
 import type { TryStudyEdit } from "./study-choices";
 import { StudyComparison, type ComparisonTools } from "./study-comparison";
+import { StudyTermPicker } from "./study-term-picker";
 import { StudyExport } from "./study-export";
 import { CollegeEntry } from "./college-entry";
 import { CollegeHourReview } from "./college-hour-review";
@@ -303,6 +311,17 @@ export function StudyPreview({
   const position =
     navigation.position < preview.terms.length ? navigation.position : 0;
   const first = position - (position % 2);
+  const range = preview.terms
+    .slice(first, first + 2)
+    .map(({ term: code }) => {
+      const year = code.slice(1, 3);
+      return code.endsWith("8")
+        ? t("AU" + year, year + "秋")
+        : code.endsWith("2")
+          ? t("SP" + year, year + "春")
+          : t("SU" + year, year + "夏");
+    })
+    .join("–");
   const jump = (section: string) => {
     if (section === "campus") navigation.visit("campus");
     else
@@ -316,6 +335,68 @@ export function StudyPreview({
       el?.scrollIntoView({ block: "start" });
     });
   };
+  const pair = useRef<HTMLDivElement>(null);
+  const previousPage = useRef(first);
+  useLayoutEffect(() => {
+    const direction = Math.sign(first - previousPage.current);
+    previousPage.current = first;
+    if (!direction || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const animation = pair.current?.animate(
+      [
+        { opacity: 0.65, transform: "translateX(" + direction * 24 + "px)" },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 210, easing: "cubic-bezier(.18,.78,.22,1)" },
+    );
+    return () => animation?.cancel();
+  }, [first]);
+  const turnPage = (previous: boolean, place: "sticky" | "cards" | "load") => {
+    const target = preview.terms[first + (previous ? -2 : 2)];
+    const label =
+      (previous
+        ? t("Previous terms", "前两个学期")
+        : t("Next terms", "后两个学期")) +
+      (target ? " · " + term(target.term) : "");
+    return (
+      <button
+        type="button"
+        disabled={!target}
+        data-term-jump={
+          place === "sticky" ? undefined : previous ? "previous" : "next"
+        }
+        data-sticky-jump={
+          place === "sticky" ? (previous ? "previous" : "next") : undefined
+        }
+        aria-label={label}
+        title={label}
+        onClick={() => target && jump(target.term)}
+        className={
+          "shrink-0 cursor-pointer place-items-center text-[#174f49] hover:bg-[#e2f2ed] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current disabled:cursor-default disabled:opacity-35 dark:text-foreground " +
+          (place === "sticky"
+            ? "grid h-9 w-9 rounded-md @max-[254px]/ref:w-8"
+            : "size-10 rounded-full border border-current/15 bg-card shadow-xs " +
+              (place === "cards"
+                ? "hidden min-[870px]:grid"
+                : "grid min-[870px]:hidden"))
+        }
+      >
+        <Iconify
+          iconify={previous ? "lucide:chevron-left" : "lucide:chevron-right"}
+          size={20}
+        />
+      </button>
+    );
+  };
+  function backToLoad() {
+    const source = document
+      .getElementById(id + "terms")
+      ?.querySelectorAll<HTMLButtonElement>('[role="group"] > button')[
+      position
+    ];
+    source?.focus({ preventScroll: true });
+    source?.scrollIntoView({ block: "center" });
+  }
   const terms = useMemo(
     () => studyTerms(input, preview, locale),
     [input, preview, locale],
@@ -482,50 +563,95 @@ export function StudyPreview({
     credits(n) + t(credits(n) === 1 ? " credit" : " credits", " 学分");
   return (
     <>
-      <div className="grid min-w-0 gap-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {toolbar}
-          <StudyExport input={input} preview={enriched} locale={locale} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta font-medium text-muted-foreground">
-          <span className="font-semibold text-[#165c59] dark:text-foreground">
-            {tree.program.code}
-          </span>
-          {options.adjustments?.length ? (
-            <span>{t("Edited", "已调整")}</span>
-          ) : null}
-          <span className="inline-flex items-center gap-1">
-            <Iconify iconify="lucide:map-pin" size={14} />
-            {campus}
-          </span>
-          {changes?.map(({ home, terms }) => (
-            <span key={terms[0]} className="inline-flex items-center gap-1">
-              <Iconify iconify="lucide:arrow-right" size={14} />
-              {localizedCampus(home, locale)} · {term(terms[0])}
-            </span>
-          ))}
-        </div>
-      </div>
-      {!!historicalScenarios.length && (
-        <div
-          data-history-scenario=""
-          className="grid min-w-0 gap-0.5 rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed wrap-anywhere text-warning"
-        >
-          <strong>
-            {t("Comparison only", "仅供比较")} ·{" "}
-            {historicalScenarios.join(", ")}
-          </strong>
-          <span>
-            {t(
-              "Recent offerings are uncertain. Open a course to test what happens if it isn’t offered. This schedule cannot be applied.",
-              "近期缺少可靠的开课依据。可在课程条件中试算停开的影响，当前方案不能应用。",
-            )}
-          </span>
-        </div>
-      )}
-      {controls}
       <StudyResultTabs
         navigation={navigation}
+        header={(tab) => {
+          const showPicker = !!range && tab === "terms";
+          return (
+            <div
+              className={
+                "flex min-w-0 items-center gap-1 pb-1 @min-[690px]/ref:gap-2" +
+                (showPicker
+                  ? " max-[870px]:[&>[data-route-summary]]:hidden max-[870px]:[&>h3]:sr-only"
+                  : "")
+              }
+            >
+              {showPicker && (
+                <div
+                  data-sticky-terms=""
+                  className="mr-auto flex h-9 min-w-0 flex-1 items-center rounded-lg bg-[#e6f2ee] text-[#174f49] min-[870px]:hidden dark:bg-muted dark:text-foreground"
+                >
+                  {turnPage(true, "sticky")}
+                  <StudyTermPicker
+                    locale={locale}
+                    range={range}
+                    position={position}
+                    onJump={jump}
+                    entries={preview.terms.map((row) => ({
+                      code: row.term,
+                      name: term(row.term),
+                      campus: localizedCampus(homeFor(input, row.term), locale),
+                      load:
+                        creditLabel(row.load + (row.reservedHours ?? 0)) +
+                        (row.blocked ? "+" : ""),
+                      fraction:
+                        (row.load + (row.reservedHours ?? 0)) / options.limit,
+                    }))}
+                  />
+                  {turnPage(false, "sticky")}
+                </div>
+              )}
+              {toolbar}
+              <StudyExport input={input} preview={enriched} locale={locale} />
+              <div
+                data-route-summary=""
+                className="order-1 mr-auto hidden min-w-0 [scrollbar-width:none] items-center gap-x-2 overflow-x-auto border-l border-border pl-2 text-meta font-medium whitespace-nowrap text-muted-foreground @min-[690px]/ref:flex"
+              >
+                <span className="font-semibold text-[#165c59] dark:text-foreground">
+                  {tree.program.code}
+                </span>
+                {options.adjustments?.length ? (
+                  <span>{t("Edited", "已调整")}</span>
+                ) : null}
+                <span className="inline-flex shrink-0 items-center gap-1">
+                  <Iconify iconify="lucide:map-pin" size={14} />
+                  {campus}
+                </span>
+                {changes?.map(({ home, terms }) => (
+                  <span
+                    key={terms[0]}
+                    className="inline-flex items-center gap-1"
+                  >
+                    <Iconify iconify="lucide:arrow-right" size={14} />
+                    {localizedCampus(home, locale)} · {term(terms[0])}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        }}
+        notices={
+          <>
+            {!!historicalScenarios.length && (
+              <div
+                data-history-scenario=""
+                className="grid min-w-0 gap-0.5 rounded-md bg-warning-soft px-3 py-2 text-meta leading-relaxed wrap-anywhere text-warning"
+              >
+                <strong>
+                  {t("Comparison only", "仅供比较")} ·{" "}
+                  {historicalScenarios.join(", ")}
+                </strong>
+                <span>
+                  {t(
+                    "Recent offerings are uncertain. Open a course to test what happens if it isn’t offered. This schedule cannot be applied.",
+                    "近期缺少可靠的开课依据。可在课程条件中试算停开的影响，当前方案不能应用。",
+                  )}
+                </span>
+              </div>
+            )}
+            {controls}
+          </>
+        }
         locale={locale}
         panels={[
           {
@@ -553,7 +679,7 @@ export function StudyPreview({
                     <div
                       id={id + "terms"}
                       tabIndex={-1}
-                      className="min-w-0 scroll-mt-[4.75rem] bg-card focus-visible:outline-2 focus-visible:outline-ring"
+                      className="min-w-0 scroll-mt-[var(--planning-tools-offset,4.75rem)] bg-card focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <div className="flex flex-wrap justify-between gap-x-2 px-3 pt-3 text-meta font-semibold text-foreground">
                         <span>
@@ -684,494 +810,465 @@ export function StudyPreview({
                   )}
                 </div>
                 {preview.terms.length > 0 && (
-                  <div className="grid min-w-0 grid-cols-1 items-start gap-4 rounded-xl @min-[790px]/ref:grid-cols-2 @min-[790px]/ref:[&>section:last-child:nth-child(odd)]:col-span-2">
-                    {preview.terms.map((row, index) => {
-                      if (index < first || index >= first + 2) return null;
-                      const workload = row.load + (row.reservedHours ?? 0);
-                      const visit = visits.find(
-                        (r) => r.term === row.term && r.visitCount,
-                      );
-                      const items = preview.picks.filter(
-                        (p) => p.term === row.term,
-                      );
-                      const home = homeFor(input, row.term);
-                      const fixed = recorded.filter(
-                        (r) => r.term === periodLabel(row.term),
-                      );
-                      const estimated = !catalog.terms.includes(row.term);
-                      const known = Math.max(
-                        0,
-                        Math.min(100, (row.knownCredits / options.limit) * 100),
-                      );
-                      const extra = Math.max(
-                        0,
-                        Math.min(
-                          100 - known,
-                          ((workload - row.knownCredits) / options.limit) * 100,
-                        ),
-                      );
-                      return (
-                        <section
-                          key={row.term}
-                          id={id + row.term}
-                          tabIndex={-1}
-                          data-term-index={index}
-                          className="@container/term grid min-w-0 scroll-mt-[4.75rem] content-start gap-2.5 rounded-xl border border-border bg-card p-2 focus:outline-2 focus:-outline-offset-2 focus:outline-[#287970] @min-[600px]/ref:p-3"
-                          aria-label={term(row.term)}
-                        >
-                          <header
-                            className={
-                              "-mx-2 -mt-2 grid gap-2 rounded-t-xl p-3 @min-[600px]/ref:-mx-3 @min-[600px]/ref:-mt-3 @min-[600px]/ref:p-4 " +
-                              (row.term.endsWith("8")
-                                ? "bg-[#faebdc] text-[#763e1b]"
-                                : row.term.endsWith("4")
-                                  ? "bg-[#e3effa] text-[#214f78]"
-                                  : "bg-[#deeee8] text-[#164947]")
-                            }
+                  <div className="grid min-w-0 gap-2 overflow-x-clip">
+                    <div className="flex min-w-0 items-center justify-between gap-1 px-1 min-[390px]:px-6 min-[870px]:justify-center">
+                      {turnPage(true, "load")}
+                      <button
+                        type="button"
+                        data-term-jump="load"
+                        title={t("Return to term load", "返回学期负荷")}
+                        onClick={backToLoad}
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-meta font-medium text-[#215954] hover:bg-muted dark:text-foreground"
+                      >
+                        <Iconify iconify="lucide:chart-column" size={16} />
+                        {t("Term load", "学期负荷")}{" "}
+                        <span className="tabular-nums">{range}</span>
+                      </button>
+                      {turnPage(false, "load")}
+                    </div>
+                    <div
+                      ref={pair}
+                      className="grid min-w-0 grid-cols-1 items-start gap-4 rounded-xl min-[870px]:grid-cols-2 min-[870px]:[&>section:last-child:nth-child(odd)]:col-span-2"
+                    >
+                      {preview.terms.map((row, index) => {
+                        if (index < first || index >= first + 2) return null;
+                        const workload = row.load + (row.reservedHours ?? 0);
+                        const visit = visits.find(
+                          (r) => r.term === row.term && r.visitCount,
+                        );
+                        const items = preview.picks.filter(
+                          (p) => p.term === row.term,
+                        );
+                        const home = homeFor(input, row.term);
+                        const fixed = recorded.filter(
+                          (r) => r.term === periodLabel(row.term),
+                        );
+                        const estimated = !catalog.terms.includes(row.term);
+                        const known = Math.max(
+                          0,
+                          Math.min(
+                            100,
+                            (row.knownCredits / options.limit) * 100,
+                          ),
+                        );
+                        const extra = Math.max(
+                          0,
+                          Math.min(
+                            100 - known,
+                            ((workload - row.knownCredits) / options.limit) *
+                              100,
+                          ),
+                        );
+                        return (
+                          <section
+                            key={row.term}
+                            id={id + row.term}
+                            tabIndex={-1}
+                            data-term-index={index}
+                            className="@container/term grid min-w-0 scroll-mt-[var(--planning-tools-offset)] content-start gap-2.5 rounded-xl border border-border bg-card p-2 focus:outline-2 focus:-outline-offset-2 focus:outline-[#287970] @min-[600px]/ref:p-3"
+                            aria-label={term(row.term)}
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
-                              <h4 className="flex min-w-0 flex-1 items-center gap-2 text-card-title leading-tight font-semibold text-current @min-[380px]/term:text-section-title">
-                                <SeasonMark term={row.term} size={32} />
-                                <span>
-                                  {term(row.term)}
-                                  <span className="sr-only">
-                                    {" "}
-                                    · {localizedCampus(home, locale)}
+                            <header
+                              className={
+                                "-mx-2 -mt-2 grid gap-2 rounded-t-xl p-3 @min-[600px]/ref:-mx-3 @min-[600px]/ref:-mt-3 @min-[600px]/ref:p-4 " +
+                                (row.term.endsWith("8")
+                                  ? "bg-[#faebdc] text-[#763e1b]"
+                                  : row.term.endsWith("4")
+                                    ? "bg-[#e3effa] text-[#214f78]"
+                                    : "bg-[#deeee8] text-[#164947]")
+                              }
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-x-1 gap-y-2">
+                                {index === first && turnPage(true, "cards")}
+                                <h4 className="flex min-w-0 flex-1 items-center gap-2 text-card-title leading-tight font-semibold text-current @min-[380px]/term:text-section-title">
+                                  <SeasonMark term={row.term} size={32} />
+                                  <span>
+                                    {term(row.term)}
+                                    <span className="sr-only">
+                                      {" "}
+                                      · {localizedCampus(home, locale)}
+                                    </span>
                                   </span>
+                                </h4>
+                                {(index !== first ||
+                                  index === preview.terms.length - 1) &&
+                                  turnPage(false, "cards")}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+                                <span className="inline-flex items-center gap-1 font-medium">
+                                  <Iconify iconify="lucide:map-pin" size={15} />
+                                  {localizedCampus(home, locale)}
                                 </span>
-                              </h4>
-                              <div className="flex items-center gap-0.5 rounded-lg bg-white/65 p-0.5">
-                                {(["previous", "load", "next"] as const).map(
-                                  (action) => {
-                                    const adjacent =
-                                      preview.terms[
-                                        index + (action === "previous" ? -1 : 1)
-                                      ];
-                                    const back = action === "load";
-                                    const target = back ? row : adjacent;
-                                    const label =
-                                      (back
-                                        ? t(
-                                            "Return to term load",
-                                            "返回学期负荷",
-                                          )
-                                        : action === "previous"
-                                          ? t("Previous term", "上一学期")
-                                          : t("Next term", "下一学期")) +
-                                      (target ? " · " + term(target.term) : "");
-                                    return (
-                                      <button
-                                        key={action}
-                                        type="button"
-                                        disabled={!target}
-                                        data-term-jump={action}
-                                        aria-label={label}
-                                        title={label}
-                                        aria-controls={
-                                          back
-                                            ? id + "terms"
-                                            : target
-                                              ? id + target.term
+                                {estimated && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Iconify
+                                      iconify="lucide:calendar-clock"
+                                      size={15}
+                                    />
+                                    {t("Forecast", "预测开课")}
+                                  </span>
+                                )}
+                                {row.heavy > 0 && (
+                                  <span className="text-meta text-[#774912]">
+                                    {t("Demanding ", "吃力课程 ")}
+                                    {row.heavy}
+                                  </span>
+                                )}
+                                <span
+                                  data-floating-obstacle
+                                  className="ml-auto text-control font-semibold tabular-nums"
+                                >
+                                  {row.blocked
+                                    ? creditLabel(row.knownCredits) +
+                                      " · " +
+                                      t("Partial", "小计")
+                                    : workload > row.knownCredits ||
+                                        (estimated && items.length)
+                                      ? t("Est. load ", "预估负荷 ") +
+                                        credits(workload)
+                                      : creditLabel(row.knownCredits)}
+                                </span>
+                              </div>
+                              <div
+                                aria-hidden="true"
+                                className="flex h-1.5 overflow-hidden rounded-full bg-white/90"
+                              >
+                                <span
+                                  className="bg-[#397a69]"
+                                  style={{ width: known + "%" }}
+                                />
+                                <span
+                                  className="bg-[#b77c30]"
+                                  style={{ width: extra + "%" }}
+                                />
+                              </div>
+                            </header>
+                            {visit && (
+                              <div
+                                data-term-campuses=""
+                                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md bg-muted/70 px-2 py-1.5 text-meta tabular-nums"
+                              >
+                                {Object.entries(visit.byOfferingCampus).map(
+                                  ([campus, hours]) => (
+                                    <span key={campus}>
+                                      {campus === home
+                                        ? t("Home", "本校")
+                                        : localizedCampus(campus, locale)}{" "}
+                                      ·{" "}
+                                      {hours === null
+                                        ? t("Check credits", "学分待核")
+                                        : creditLabel(hours)}
+                                    </span>
+                                  ),
+                                )}
+                                {visit.knownHours > 0 && (
+                                  <span className="text-muted-foreground">
+                                    {t("Published load ", "已公布负荷 ")}
+                                    {creditLabel(visit.knownHours)}
+                                  </span>
+                                )}
+                                {visit.forecastHours > 0 && (
+                                  <span className="text-warning">
+                                    {t("Forecast ", "预计 ")}
+                                    {creditLabel(visit.forecastHours)}
+                                  </span>
+                                )}
+                                {visit.decision !== "allow" && (
+                                  <button
+                                    type="button"
+                                    className="min-h-11 cursor-pointer font-medium text-primary underline"
+                                    onClick={() => jump("campus")}
+                                  >
+                                    {t("Check permission", "核对许可")}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            {!row.blocked && !!row.abovePreference && (
+                              <p
+                                data-study-above-preference=""
+                                className="m-0 inline-flex items-center gap-1.5 text-meta font-medium text-warning tabular-nums"
+                              >
+                                <Iconify
+                                  iconify="lucide:calendar-clock"
+                                  size={16}
+                                  className="shrink-0"
+                                />
+                                {t(
+                                  creditLabel(row.abovePreference) +
+                                    " over preference",
+                                  "超过偏好 " +
+                                    creditLabel(row.abovePreference),
+                                )}
+                              </p>
+                            )}
+                            <TermTiming
+                              preview={preview}
+                              term={row.term}
+                              locale={locale}
+                            />
+                            {row.practicum && (
+                              <p className="m-0 rounded-lg bg-amber-50 px-2 py-1.5 text-meta leading-relaxed text-amber-950">
+                                <strong>{row.practicum.code}</strong>
+                                {" · "}
+                                {t(
+                                  "Reserve " +
+                                    row.reservedHours +
+                                    " hours alongside " +
+                                    row.practicum.seminar +
+                                    ". Confirm the placement before adding it. ",
+                                  "与 " +
+                                    row.practicum.seminar +
+                                    " 同修，已预留 " +
+                                    row.reservedHours +
+                                    " 学分的负荷。确认实习后再添加。",
+                                )}
+                                <a
+                                  className="font-medium underline underline-offset-2"
+                                  href={fieldHandbook}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {t("Field handbook", "实习手册")}
+                                </a>
+                              </p>
+                            )}
+                            {!!fixed.length && (
+                              <div className="grid min-w-0 gap-2">
+                                <h5 className="mt-1 flex flex-wrap items-center gap-1.5 text-meta font-semibold text-[#17604f]">
+                                  <Iconify
+                                    iconify="lucide:calendar-days"
+                                    size={16}
+                                  />
+                                  {t("Already scheduled", "已有安排")} ·{" "}
+                                  {row.locked > 0
+                                    ? creditLabel(row.locked)
+                                    : t("Check hours", "核对学分")}
+                                </h5>
+                                <div className="grid min-w-0 gap-2 @min-[760px]/term:grid-cols-2">
+                                  {fixed.map(
+                                    ({ course, term: placed, semester }, i) => {
+                                      const at = academicCampus(
+                                        input.plan,
+                                        course,
+                                        placed,
+                                        semester,
+                                      );
+                                      const code =
+                                        course.subject && course.number
+                                          ? course.subject + " " + course.number
+                                          : (course.title ??
+                                            t("Existing course", "已有课程"));
+                                      const reserved =
+                                        preview.reservations?.find(
+                                          (r) =>
+                                            r.code === code &&
+                                            r.term === row.term &&
+                                            r.campus === at,
+                                        );
+                                      const offering =
+                                        courses.get(
+                                          [
+                                            code,
+                                            reserved?.offeringHistory
+                                              ?.curriculumTerm ??
+                                              reserved?.observedTerm ??
+                                              row.term,
+                                            at,
+                                          ].join("|"),
+                                        ) ??
+                                        (reserved?.history &&
+                                          historicalCourse?.(
+                                            code,
+                                            row.term,
+                                            at,
+                                          ));
+                                      const status =
+                                        course.userStatus === "registered"
+                                          ? t("Registered", "已注册")
+                                          : course.status === "completed"
+                                            ? t("Completed", "已修")
+                                            : course.status === "in-progress"
+                                              ? t("In progress", "在修")
+                                              : t("Planned", "已计划");
+                                      const existing = terms[
+                                        index
+                                      ]?.courses.filter(
+                                        (c) =>
+                                          c.source === "existing" &&
+                                          c.code === code &&
+                                          c.campus === at,
+                                      );
+                                      const hours =
+                                        existing?.length === 1
+                                          ? (existing[0].credits ??
+                                            existing[0].estimatedHours)
+                                          : course.status === "planned"
+                                            ? null
+                                            : course.credits;
+                                      return (
+                                        <StudyCourseRow
+                                          key={course.id ?? i}
+                                          career={tree.program.career}
+                                          locale={locale}
+                                          code={code}
+                                          tools={
+                                            course.status === "planned" &&
+                                            course.subject &&
+                                            course.number
+                                              ? tools
                                               : undefined
-                                        }
-                                        className="grid size-9 cursor-pointer place-items-center rounded-md hover:bg-white focus-visible:outline-2 focus-visible:outline-current disabled:cursor-default disabled:opacity-35 @min-[380px]/term:size-10"
-                                        onClick={() => {
-                                          if (!back) return jump(target.term);
-                                          const source = document
-                                            .getElementById(id + "terms")
-                                            ?.querySelectorAll<HTMLButtonElement>(
-                                              '[role="group"] > button',
-                                            )[index];
-                                          source?.focus({
-                                            preventScroll: true,
-                                          });
-                                          source?.scrollIntoView({
-                                            block: "center",
-                                          });
-                                        }}
-                                      >
-                                        <Iconify
-                                          size={18}
-                                          iconify={
-                                            back
-                                              ? "lucide:chart-column"
-                                              : action === "previous"
-                                                ? "lucide:chevron-left"
-                                                : "lucide:chevron-right"
+                                          }
+                                          scheduled={row.term}
+                                          at={at}
+                                          home={home}
+                                          title={
+                                            offering?.title ?? course.title
+                                          }
+                                          hours={hours}
+                                          observed={
+                                            reserved?.observedTerm ??
+                                            offering?.term
+                                          }
+                                          history={reserved?.history}
+                                          offeringHistory={
+                                            reserved?.offeringHistory
+                                          }
+                                          source={historySource(at)}
+                                          course={offering}
+                                          status={status}
+                                          options={choices(code, row.term)}
+                                          adjust={adjust}
+                                          busy={active}
+                                          from={
+                                            draft?.code === code
+                                              ? draft.from
+                                              : undefined
                                           }
                                         />
-                                      </button>
-                                    );
-                                  },
-                                )}
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-                              <span className="inline-flex items-center gap-1 font-medium">
-                                <Iconify iconify="lucide:map-pin" size={15} />
-                                {localizedCampus(home, locale)}
-                              </span>
-                              {estimated && (
-                                <span className="inline-flex items-center gap-1">
-                                  <Iconify
-                                    iconify="lucide:calendar-clock"
-                                    size={15}
-                                  />
-                                  {t("Forecast", "预测开课")}
-                                </span>
-                              )}
-                              {row.heavy > 0 && (
-                                <span className="text-meta text-[#774912]">
-                                  {t("Demanding ", "吃力课程 ")}
-                                  {row.heavy}
-                                </span>
-                              )}
-                              <span
-                                data-floating-obstacle
-                                className="ml-auto text-control font-semibold tabular-nums"
-                              >
-                                {row.blocked
-                                  ? creditLabel(row.knownCredits) +
-                                    " · " +
-                                    t("Partial", "小计")
-                                  : workload > row.knownCredits ||
-                                      (estimated && items.length)
-                                    ? t("Est. load ", "预估负荷 ") +
-                                      credits(workload)
-                                    : creditLabel(row.knownCredits)}
-                              </span>
-                            </div>
-                            <div
-                              aria-hidden="true"
-                              className="flex h-1.5 overflow-hidden rounded-full bg-white/90"
-                            >
-                              <span
-                                className="bg-[#397a69]"
-                                style={{ width: known + "%" }}
-                              />
-                              <span
-                                className="bg-[#b77c30]"
-                                style={{ width: extra + "%" }}
-                              />
-                            </div>
-                          </header>
-                          {visit && (
-                            <div
-                              data-term-campuses=""
-                              className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md bg-muted/70 px-2 py-1.5 text-meta tabular-nums"
-                            >
-                              {Object.entries(visit.byOfferingCampus).map(
-                                ([campus, hours]) => (
-                                  <span key={campus}>
-                                    {campus === home
-                                      ? t("Home", "本校")
-                                      : localizedCampus(campus, locale)}{" "}
-                                    ·{" "}
-                                    {hours === null
-                                      ? t("Check credits", "学分待核")
-                                      : creditLabel(hours)}
-                                  </span>
-                                ),
-                              )}
-                              {visit.knownHours > 0 && (
-                                <span className="text-muted-foreground">
-                                  {t("Published load ", "已公布负荷 ")}
-                                  {creditLabel(visit.knownHours)}
-                                </span>
-                              )}
-                              {visit.forecastHours > 0 && (
-                                <span className="text-warning">
-                                  {t("Forecast ", "预计 ")}
-                                  {creditLabel(visit.forecastHours)}
-                                </span>
-                              )}
-                              {visit.decision !== "allow" && (
-                                <button
-                                  type="button"
-                                  className="min-h-11 cursor-pointer font-medium text-primary underline"
-                                  onClick={() => jump("campus")}
-                                >
-                                  {t("Check permission", "核对许可")}
-                                </button>
-                              )}
-                            </div>
-                          )}
-                          {!row.blocked && !!row.abovePreference && (
-                            <p
-                              data-study-above-preference=""
-                              className="m-0 inline-flex items-center gap-1.5 text-meta font-medium text-warning tabular-nums"
-                            >
-                              <Iconify
-                                iconify="lucide:calendar-clock"
-                                size={16}
-                                className="shrink-0"
-                              />
-                              {t(
-                                creditLabel(row.abovePreference) +
-                                  " over preference",
-                                "超过偏好 " + creditLabel(row.abovePreference),
-                              )}
-                            </p>
-                          )}
-                          <TermTiming
-                            preview={preview}
-                            term={row.term}
-                            locale={locale}
-                          />
-                          {row.practicum && (
-                            <p className="m-0 rounded-lg bg-amber-50 px-2 py-1.5 text-meta leading-relaxed text-amber-950">
-                              <strong>{row.practicum.code}</strong>
-                              {" · "}
-                              {t(
-                                "Reserve " +
-                                  row.reservedHours +
-                                  " hours alongside " +
-                                  row.practicum.seminar +
-                                  ". Confirm the placement before adding it. ",
-                                "与 " +
-                                  row.practicum.seminar +
-                                  " 同修，已预留 " +
-                                  row.reservedHours +
-                                  " 学分的负荷。确认实习后再添加。",
-                              )}
-                              <a
-                                className="font-medium underline underline-offset-2"
-                                href={fieldHandbook}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {t("Field handbook", "实习手册")}
-                              </a>
-                            </p>
-                          )}
-                          {!!fixed.length && (
-                            <div className="grid min-w-0 gap-2">
-                              <h5 className="mt-1 flex flex-wrap items-center gap-1.5 text-meta font-semibold text-[#17604f]">
-                                <Iconify
-                                  iconify="lucide:calendar-days"
-                                  size={16}
-                                />
-                                {t("Already scheduled", "已有安排")} ·{" "}
-                                {row.locked > 0
-                                  ? creditLabel(row.locked)
-                                  : t("Check hours", "核对学分")}
-                              </h5>
-                              <div className="grid min-w-0 gap-2 @min-[760px]/term:grid-cols-2">
-                                {fixed.map(
-                                  ({ course, term: placed, semester }, i) => {
-                                    const at = academicCampus(
-                                      input.plan,
-                                      course,
-                                      placed,
-                                      semester,
-                                    );
-                                    const code =
-                                      course.subject && course.number
-                                        ? course.subject + " " + course.number
-                                        : (course.title ??
-                                          t("Existing course", "已有课程"));
-                                    const reserved = preview.reservations?.find(
-                                      (r) =>
-                                        r.code === code &&
-                                        r.term === row.term &&
-                                        r.campus === at,
-                                    );
-                                    const offering =
-                                      courses.get(
-                                        [
-                                          code,
-                                          reserved?.offeringHistory
-                                            ?.curriculumTerm ??
-                                            reserved?.observedTerm ??
-                                            row.term,
-                                          at,
-                                        ].join("|"),
-                                      ) ??
-                                      (reserved?.history &&
-                                        historicalCourse?.(code, row.term, at));
-                                    const status =
-                                      course.userStatus === "registered"
-                                        ? t("Registered", "已注册")
-                                        : course.status === "completed"
-                                          ? t("Completed", "已修")
-                                          : course.status === "in-progress"
-                                            ? t("In progress", "在修")
-                                            : t("Planned", "已计划");
-                                    const existing = terms[
-                                      index
-                                    ]?.courses.filter(
-                                      (c) =>
-                                        c.source === "existing" &&
-                                        c.code === code &&
-                                        c.campus === at,
-                                    );
-                                    const hours =
-                                      existing?.length === 1
-                                        ? (existing[0].credits ??
-                                          existing[0].estimatedHours)
-                                        : course.status === "planned"
-                                          ? null
-                                          : course.credits;
-                                    return (
-                                      <StudyCourseRow
-                                        key={course.id ?? i}
-                                        career={tree.program.career}
-                                        locale={locale}
-                                        code={code}
-                                        tools={
-                                          course.status === "planned" &&
-                                          course.subject &&
-                                          course.number
-                                            ? tools
-                                            : undefined
-                                        }
-                                        scheduled={row.term}
-                                        at={at}
-                                        home={home}
-                                        title={offering?.title ?? course.title}
-                                        hours={hours}
-                                        observed={
-                                          reserved?.observedTerm ??
-                                          offering?.term
-                                        }
-                                        history={reserved?.history}
-                                        offeringHistory={
-                                          reserved?.offeringHistory
-                                        }
-                                        source={historySource(at)}
-                                        course={offering}
-                                        status={status}
-                                        options={choices(code, row.term)}
-                                        adjust={adjust}
-                                        busy={active}
-                                        from={
-                                          draft?.code === code
-                                            ? draft.from
-                                            : undefined
-                                        }
-                                      />
-                                    );
-                                  },
-                                )}
-                              </div>
-                            </div>
-                          )}
-                          {!!items.length && (
-                            <h5 className="mt-1 flex items-center gap-1.5 text-meta font-semibold text-[#36577a]">
-                              <Iconify iconify="lucide:list-plus" size={16} />
-                              {t("Suggested", "本次建议")} · {items.length}
-                            </h5>
-                          )}
-                          <div className="grid min-w-0 items-start gap-2.5 @min-[760px]/term:grid-cols-2">
-                            {items.map((p) => {
-                              const at = p.campus ?? home;
-                              const course =
-                                courses.get(
-                                  [
-                                    p.code,
-                                    p.offeringHistory?.curriculumTerm ??
-                                      p.observedTerm,
-                                    at,
-                                  ].join("|"),
-                                ) ??
-                                (p.history &&
-                                  historicalCourse?.(p.code, p.term, at));
-                              const node = nodes.get(p.path);
-                              const subjectMatch = affinity.interest(p.code);
-                              const topic =
-                                p.path.startsWith("degree/") &&
-                                !p.path.startsWith("degree/prepare/") &&
-                                affinity.topic(course?.title ?? "");
-                              return (
-                                <StudyCourseRow
-                                  key={p.code}
-                                  career={tree.program.career}
-                                  locale={locale}
-                                  code={p.code}
-                                  tools={tools}
-                                  scheduled={row.term}
-                                  at={at}
-                                  home={home}
-                                  course={course}
-                                  source={historySource(at)}
-                                  proposal={{
-                                    ...p,
-                                    review: p.review.map((note) =>
-                                      reviewText(note, locale),
-                                    ),
-                                  }}
-                                  title={course?.title}
-                                  hours={p.credits ?? p.estimatedHours}
-                                  observed={p.observedTerm}
-                                  options={choices(p.code, row.term)}
-                                  adjust={adjust}
-                                  busy={active}
-                                  locks={options.adjustments?.flatMap<
-                                    "pool" | "term" | "campus" | "place"
-                                  >((edit) =>
-                                    edit.kind === "pool"
-                                      ? edit.codes.includes(p.code)
-                                        ? ["pool" as const]
-                                        : []
-                                      : edit.code === p.code &&
-                                          edit.kind !== "draft"
-                                        ? [edit.kind]
-                                        : [],
+                                      );
+                                    },
                                   )}
-                                  pool={pools.get(p.code)}
-                                  from={
-                                    options.adjustments?.flatMap((e) =>
-                                      e.kind === "place" && e.code === p.code
-                                        ? [e.from]
-                                        : [],
-                                    )[0]
-                                  }
-                                  reason={[
-                                    node?.parent
-                                      ? nodes.get(node.parent)?.title
-                                      : undefined,
-                                    reason(p.path),
-                                  ]
-                                    .filter(
-                                      (label, i, parts) =>
-                                        label &&
-                                        (!i || !parts[0]?.includes(label)),
-                                    )
-                                    .join(" · ")}
-                                  detail={
-                                    subjectMatch
-                                      ? t(
-                                          "One of your interests",
-                                          "符合你选的兴趣",
-                                        ) +
-                                        " · " +
-                                        p.code.split(" ")[0]
-                                      : topic
+                                </div>
+                              </div>
+                            )}
+                            {!!items.length && (
+                              <h5 className="mt-1 flex items-center gap-1.5 text-meta font-semibold text-[#36577a]">
+                                <Iconify iconify="lucide:list-plus" size={16} />
+                                {t("Suggested", "本次建议")} · {items.length}
+                              </h5>
+                            )}
+                            <div className="grid min-w-0 items-start gap-2.5 @min-[760px]/term:grid-cols-2">
+                              {items.map((p) => {
+                                const at = p.campus ?? home;
+                                const course =
+                                  courses.get(
+                                    [
+                                      p.code,
+                                      p.offeringHistory?.curriculumTerm ??
+                                        p.observedTerm,
+                                      at,
+                                    ].join("|"),
+                                  ) ??
+                                  (p.history &&
+                                    historicalCourse?.(p.code, p.term, at));
+                                const node = nodes.get(p.path);
+                                const subjectMatch = affinity.interest(p.code);
+                                const topic =
+                                  p.path.startsWith("degree/") &&
+                                  !p.path.startsWith("degree/prepare/") &&
+                                  affinity.topic(course?.title ?? "");
+                                return (
+                                  <StudyCourseRow
+                                    key={p.code}
+                                    career={tree.program.career}
+                                    locale={locale}
+                                    code={p.code}
+                                    tools={tools}
+                                    scheduled={row.term}
+                                    at={at}
+                                    home={home}
+                                    course={course}
+                                    source={historySource(at)}
+                                    proposal={{
+                                      ...p,
+                                      review: p.review.map((note) =>
+                                        reviewText(note, locale),
+                                      ),
+                                    }}
+                                    title={course?.title}
+                                    hours={p.credits ?? p.estimatedHours}
+                                    observed={p.observedTerm}
+                                    options={choices(p.code, row.term)}
+                                    adjust={adjust}
+                                    busy={active}
+                                    locks={options.adjustments?.flatMap<
+                                      "pool" | "term" | "campus" | "place"
+                                    >((edit) =>
+                                      edit.kind === "pool"
+                                        ? edit.codes.includes(p.code)
+                                          ? ["pool" as const]
+                                          : []
+                                        : edit.code === p.code &&
+                                            edit.kind !== "draft"
+                                          ? [edit.kind]
+                                          : [],
+                                    )}
+                                    pool={pools.get(p.code)}
+                                    from={
+                                      options.adjustments?.flatMap((e) =>
+                                        e.kind === "place" && e.code === p.code
+                                          ? [e.from]
+                                          : [],
+                                      )[0]
+                                    }
+                                    reason={[
+                                      node?.parent
+                                        ? nodes.get(node.parent)?.title
+                                        : undefined,
+                                      reason(p.path),
+                                    ]
+                                      .filter(
+                                        (label, i, parts) =>
+                                          label &&
+                                          (!i || !parts[0]?.includes(label)),
+                                      )
+                                      .join(" · ")}
+                                    detail={
+                                      subjectMatch
                                         ? t(
-                                            "Topic related to your major",
-                                            "专业相关主题",
+                                            "One of your interests",
+                                            "符合你选的兴趣",
                                           ) +
                                           " · " +
-                                          t(topic[2], topic[3])
-                                        : undefined
-                                  }
-                                  load={p.demands
-                                    ?.map((d) => demands[d])
-                                    .join(" · ")}
-                                />
-                              );
-                            })}
-                          </div>
-                          {!row.locked && !items.length && !row.blocked && (
-                            <p className="m-0 text-meta text-muted-foreground">
-                              {estimated && !options.forecast
-                                ? t("Forecast disabled", "未启用预测")
-                                : t("No new placement", "未安排新课")}
-                            </p>
-                          )}
-                        </section>
-                      );
-                    })}
+                                          p.code.split(" ")[0]
+                                        : topic
+                                          ? t(
+                                              "Topic related to your major",
+                                              "专业相关主题",
+                                            ) +
+                                            " · " +
+                                            t(topic[2], topic[3])
+                                          : undefined
+                                    }
+                                    load={p.demands
+                                      ?.map((d) => demands[d])
+                                      .join(" · ")}
+                                  />
+                                );
+                              })}
+                            </div>
+                            {!row.locked && !items.length && !row.blocked && (
+                              <p className="m-0 text-meta text-muted-foreground">
+                                {estimated && !options.forecast
+                                  ? t("Forecast disabled", "未启用预测")
+                                  : t("No new placement", "未安排新课")}
+                              </p>
+                            )}
+                          </section>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </>
@@ -1188,7 +1285,7 @@ export function StudyPreview({
               <>
                 <div
                   id={id + "checks"}
-                  className="grid min-w-0 scroll-mt-[4.75rem] gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="grid min-w-0 scroll-mt-[var(--planning-tools-offset,4.75rem)] gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   tabIndex={-1}
                 >
                   <h4 className="mt-3 flex flex-wrap items-center gap-x-3 text-section-title font-semibold">
@@ -1472,7 +1569,7 @@ export function StudyPreview({
                       {comparison && (
                         <div
                           id={id + "compare"}
-                          className="grid min-w-0 scroll-mt-[4.75rem] gap-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="grid min-w-0 scroll-mt-[var(--planning-tools-offset,4.75rem)] gap-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           tabIndex={-1}
                         >
                           <StudyComparison
@@ -1499,7 +1596,7 @@ export function StudyPreview({
                         <div
                           id={id + "campus"}
                           tabIndex={-1}
-                          className="min-w-0 scroll-mt-[4.75rem] focus-visible:outline-2 focus-visible:outline-ring"
+                          className="min-w-0 scroll-mt-[var(--planning-tools-offset,4.75rem)] focus-visible:outline-2 focus-visible:outline-ring"
                         >
                           <CampusReview
                             input={input}
@@ -1527,7 +1624,7 @@ export function StudyPreview({
                         <div
                           id={id + "degree"}
                           tabIndex={-1}
-                          className="min-w-0 scroll-mt-[4.75rem] rounded-lg border border-border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring @min-[600px]/ref:p-4"
+                          className="min-w-0 scroll-mt-[var(--planning-tools-offset,4.75rem)] rounded-lg border border-border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring @min-[600px]/ref:p-4"
                         >
                           <DegreeChecklist
                             rows={preview.degree}
@@ -1581,18 +1678,9 @@ export function StudyPreview({
                 },
               ]
             : []),
-          ...(savePanel
-            ? [
-                {
-                  tab: "save" as const,
-                  label: t("Save", "保存"),
-                  icon: "lucide:save",
-                  body: savePanel,
-                },
-              ]
-            : []),
         ]}
       />
+      {savePanel}
     </>
   );
 }
