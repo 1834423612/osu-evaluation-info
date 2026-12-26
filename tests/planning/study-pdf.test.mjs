@@ -183,14 +183,23 @@ async function parse(doc) {
         typeof dest === "string" ? await pdf.getDestination(dest) : dest;
       assert.ok(target?.length, "internal links need a real target");
       const n = await pdf.getPageIndex(target[0]);
-      assert.match(pages[n], /Review checklist|复核清单/);
+      assert.match(pages[n], /Planning notes|规划须知/);
     }
     assert.deepEqual(
       rows.map((r) => r.code),
       courses.map((c) => c.code),
     );
     for (const [i, c] of courses.entries()) {
-      assert.ok(rows[i].content.includes(c.evidenceLevel), rows[i].content);
+      assert.doesNotMatch(
+        rows[i].content,
+        /known_hours|estimated_hours|unknown|evidence|证据|来源|catalog|目录/i,
+      );
+      const status = {
+        suggested: /Suggested|本次建议/,
+        existing: /Existing|已有安排/,
+        practicum: /Practicum|实习预留/,
+      }[c.source];
+      assert.match(rows[i].content, status);
       const hours = c.credits ?? c.estimatedHours;
       assert.ok(
         rows[i].content.includes(hours === null ? "—" : String(hours)),
@@ -226,7 +235,11 @@ test("the local Chinese font fails closed, can retry and never fetches private d
   assert.equal(pages.length, 1);
   assert.match(text, /春季/);
   assert.match(text, /信息系统/);
-  assert.ok(links.some((l) => l.url === url));
+  assert.equal(
+    links.length,
+    0,
+    "the schedule needs no source appendix or catalog URLs",
+  );
   assert.doesNotMatch(text, /复核清单/);
 });
 for (const locale of ["en", "zh"]) {
@@ -262,9 +275,28 @@ for (const locale of ["en", "zh"]) {
       assert.ok(pages.length >= 2 && pages.length <= 5);
       assert.match(text, /AU2026/);
       assert.match(text, /1\.5/);
-      assert.match(text, /known_hours/);
-      assert.match(text, locale === "zh" ? /复核清单/ : /Review checklist/);
-      assert.equal(text.match(/rule_conflict/g)?.length, 1);
+      assert.doesNotMatch(
+        text,
+        /known_hours|estimated_hours|Evidence & source|证据与来源|classes\.osu\.edu/,
+      );
+      const coursePages = new Set(
+        doc.terms
+          .flatMap((t) => t.courses)
+          .map((c) => pages.findIndex((p) => p.includes(c.code))),
+      );
+      const guidancePage = pages.findIndex((p) => p.includes("BUSADM 1200"));
+      assert.ok(
+        guidancePage > Math.max(...coursePages),
+        "advising guidance must start on a separate page",
+      );
+      assert.match(
+        pages[guidancePage],
+        locale === "zh" ? /规划须知/ : /Planning notes/,
+      );
+      assert.equal(
+        text.match(/Two rules disagree|核对适用的规则版本/g)?.length,
+        1,
+      );
       assert.match(
         text,
         locale === "zh" ? /查看课程详情/ : /Inspect course details/,
@@ -331,8 +363,8 @@ for (const locale of ["en", "zh"]) {
       assert.match(
         text,
         locale === "zh"
-          ? /CSE 2100 · 1272 · 指定学期 1278/
-          : /CSE 2100 · 1272 · Fixed term 1278/,
+          ? /CSE 2100 · 2027 春季 · 指定学期 2027 秋季/
+          : /CSE 2100 · Spring 2027 · Fixed term Autumn 2027/,
       );
       assert.match(
         text,
@@ -409,20 +441,26 @@ for (const locale of ["en", "zh"]) {
       });
       const doc = studyExportV2Schema.parse(sample);
       const { text, links } = await parse(doc);
-      for (const f of doc.findings) assert.ok(text.includes(f.code), f.code);
+      assert.match(text, /Two rules disagree|核对适用的规则版本/);
+      assert.match(text, /Estimated from past offerings|根据历史开课记录预排/);
+      assert.match(text, /Check missing credits|补充未确认的学分/);
       assert.ok(links.some((l) => l.url === official));
       assert.ok(links.filter((l) => l.dest).length >= 3);
-      assert.match(text, /1242 unknown/);
-      assert.match(text, /1252 absent/);
-      assert.match(text, /1262 offered/);
-      assert.match(text, /CSE 2101 · 1272 · missed · incomplete/);
+      assert.doesNotMatch(
+        text,
+        /1242 unknown|1252 absent|1262 offered|missed · incomplete/,
+      );
+      assert.match(
+        text,
+        /CSE 2101 · (Spring 2027 · Missed course · Unresolved|2027 春季 · 错过课程 · 尚无结论)/,
+      );
       assert.match(
         text,
         locale === "zh" ? /预计总负荷 待核/ : /Projected load pending/,
       );
       assert.doesNotMatch(text, /missing_evidence|forecast_hours|\bbeam\b/);
-      assert.match(text, /s1 MNS 1272 catalog/);
-      assert.match(text, /s2 MNS 1262 history/);
+      assert.doesNotMatch(text, /s1 MNS 1272 catalog|s2 MNS 1262 history/);
+      assert.ok(!links.some((l) => l.url === url));
     },
   );
   test(
@@ -455,7 +493,8 @@ for (const locale of ["en", "zh"]) {
       const { pages, text } = await parse(studyExportV2Schema.parse(doc));
       assert.equal(pages.length, 1);
       assert.doesNotMatch(text, /0\/0/);
-      assert.match(text, locale === "zh" ? /历史不足/ : /No verified history/);
+      assert.doesNotMatch(text, /历史不足|No verified history|unavailable ·/);
+      assert.match(text, /~1\.125/);
       assert.doesNotMatch(text, /复核清单|Review checklist/);
       assert.match(
         text,

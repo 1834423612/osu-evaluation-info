@@ -1,4 +1,9 @@
 import type { StudyDocumentV2 } from "./study-export-v2.ts";
+import {
+  checkedSchedule,
+  scheduleForStudy,
+  type ScheduleDocument,
+} from "./semester-export.ts";
 import { readSyllabusAssetBytes } from "../syllabus/asset-policy.ts";
 import { pdfFontHeightRatio } from "../syllabus/pdf-typography.ts";
 import { studyPdfLayout, needsStudyCjk } from "./study-pdf-layout.ts";
@@ -52,7 +57,7 @@ async function registerCjk(engine: Engine, signal?: AbortSignal) {
 /** Only public projection data reaches the typesetter. The shared pdfmake
  * instance keeps its other fonts and table layouts, including syllabi. */
 export async function createStudyPdf(
-  doc: StudyDocumentV2,
+  document: StudyDocumentV2 | ScheduleDocument,
   signal?: AbortSignal,
 ): Promise<Blob> {
   signal?.throwIfAborted();
@@ -73,6 +78,10 @@ export async function createStudyPdf(
     });
     latinReady = true;
   }
+  const doc =
+    document.schema === "waho.study-plan.v2"
+      ? scheduleForStudy(document)
+      : checkedSchedule(document);
   if (needsStudyCjk(doc)) await registerCjk(engine, signal);
   signal?.throwIfAborted();
   const { measure, finish } = studyPdfLayout(doc);

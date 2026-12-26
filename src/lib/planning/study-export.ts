@@ -185,15 +185,14 @@ export function studyExport(
 }
 
 export type StudyDocument = ReturnType<typeof studyExport>;
-type Section = StudyDocument["terms"][number] & { continued: boolean };
 
 // Each term has two lines for its heading and at least one line of content.
 // Split only a semester that cannot fit on a fresh US Letter sheet.
-export function studyPages(
-  terms: StudyDocument["terms"],
-  lines: (course: ExportCourse) => 1 | 2 = () => 1,
+export function studyPages<T extends { courses: unknown[] }>(
+  terms: T[],
+  lines: (course: T["courses"][number]) => 1 | 2 = () => 1,
 ) {
-  const pages: Section[][] = [];
+  const pages: (T & { continued: boolean })[][] = [];
   const capacity = 22;
   let free = 0;
   for (const row of terms) {

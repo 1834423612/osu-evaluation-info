@@ -5,11 +5,16 @@ import {
   pageImage,
   pageLine,
 } from "../timetable/export.ts";
-import { studyPages, type StudyDocument } from "./study-export.ts";
+import {
+  courseStatus,
+  termPalette,
+  type ScheduleDocument,
+} from "./semester-export.ts";
+import { studyPages } from "./study-export.ts";
 
 // The PNG export retains its landscape Letter canvas.
 export async function studyImages(
-  plan: StudyDocument,
+  plan: ScheduleDocument,
   locale: Locale,
   signal?: AbortSignal,
 ) {
@@ -17,7 +22,7 @@ export async function studyImages(
   await document.fonts.ready;
   signal?.throwIfAborted();
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const { program, degreeTarget, terms, review } = plan;
+  const { program, degreeTarget, terms, notes } = plan;
   const ink = "#282331",
     muted = "#615a64",
     scarlet = "#ba0c2f",
@@ -46,7 +51,49 @@ export async function studyImages(
       titles.set(title, [title.slice(0, split), title.slice(split).trim()]);
       return 2;
     });
-    return pages.map((sections, index) => {
+    const notesPages: { title: string; lines: string[]; number: number }[][] =
+      [];
+    let used = 0;
+    for (const [i, note] of notes.entries()) {
+      ctx.font = pageFont(15);
+      const detail = note.detail;
+      const lines: string[] = [];
+      let active = "";
+      for (const char of detail) {
+        if (ctx.measureText(active + char).width > 918) {
+          const cut = active.lastIndexOf(" ");
+          const end = cut > active.length / 2 ? cut : active.length;
+          lines.push(active.slice(0, end));
+          active = active.slice(end).trimStart();
+        }
+        active += char;
+      }
+      if (active) lines.push(active);
+      let start = 0;
+      do {
+        const part = lines.slice(start, start + 23);
+        const height = 54 + part.length * 24;
+        if (!notesPages.length || used + height > 655) {
+          notesPages.push([]);
+          used = 0;
+        }
+        notesPages.at(-1)!.push({
+          number: i + 1,
+          title: note.title + (start ? t(" (cont.)", "（续）") : ""),
+          lines: part,
+        });
+        used += height;
+        start += part.length;
+      } while (start < lines.length);
+    }
+    const count = pages.length + notesPages.length;
+    if (count > 128) throw Error("too_many_schedule_pages");
+    return Array.from({ length: count }, (_, index) => {
+      signal?.throwIfAborted();
+      const sections = pages[index];
+      const studyTitle = program
+        ? t("Study plan", "学业规划")
+        : t("Semester plan", "学期规划");
       const line = pageLine.bind(null, ctx);
       function band(y: number, height: number, color: string) {
         ctx.fillStyle = color;
@@ -54,7 +101,15 @@ export async function studyImages(
       }
       ctx.fillStyle = "white";
       ctx.fillRect(0, 0, 1100, 850);
-      line(t("Study plan", "学业规划"), 34, 48, 205, 27, true, ink);
+      line(
+        sections ? studyTitle : t("Planning notes", "规划须知"),
+        34,
+        48,
+        205,
+        27,
+        true,
+        ink,
+      );
       line(
         terms[0].label + " – " + terms[terms.length - 1].label,
         240,
@@ -65,7 +120,13 @@ export async function studyImages(
         muted,
       );
       line(
-        program.title + "  ·  " + program.code + "  ·  " + program.version,
+        program
+          ? program.title + "  ·  " + program.code + "  ·  " + program.version
+          : terms.length +
+              t(" terms", " 个学期") +
+              "  ·  " +
+              terms.reduce((n, r) => n + r.courses.length, 0) +
+              t(" courses", " 门课程"),
         34,
         76,
         650,
@@ -84,181 +145,194 @@ export async function studyImages(
           scarlet,
           "right",
         );
-      line(
-        t("Term limit", "每学期上限") +
-          "  " +
-          plan.termCreditLimit +
-          t(" credits", " 学分"),
-        1066,
-        76,
-        320,
-        14,
-        false,
-        muted,
-        "right",
-      );
-      band(92, 3, scarlet);
-      const heads = [
-        [t("Course", "课程"), 46, 180],
-        [t("Catalog title", "目录名称"), 238, 418],
-        [t("Campus", "授课校区"), 672, 125],
-        [t("Placement", "课程安排"), 810, 130],
-      ] as const;
-      for (const [name, x, w] of heads) line(name, x, 118, w, 13, true, muted);
-      line(t("Credits", "学分"), 1054, 118, 102, 13, true, muted, "right");
-      let y = 121;
-      for (const row of sections) {
-        const { totalLoad, knownCredits, homeCampus, courses } = row;
-        const [fill, accent] = row.term.endsWith("8")
-          ? ["#ffead9", "#843b0b"]
-          : row.term.endsWith("2")
-            ? ["#d7f6e8", "#155c49"]
-            : ["#daedff", "#235899"];
-        band(y + 10, 38, fill);
+      if (plan.termCreditLimit !== null)
         line(
-          row.label + (row.continued ? t(" (cont.)", "（续）") : ""),
-          46,
-          y + 35,
-          180,
-          16,
-          true,
-          accent,
-        );
-        line(
-          [
-            localizedCampus(homeCampus, locale),
-            !row.published && t("Unpublished", "未发布"),
-          ]
-            .filter(Boolean)
-            .join("  ·  "),
-          238,
-          y + 34,
+          t("Term limit", "每学期上限") +
+            "  " +
+            plan.termCreditLimit +
+            t(" credits", " 学分"),
+          1066,
+          76,
           320,
+          14,
+          false,
+          muted,
+          "right",
+        );
+      band(92, 3, scarlet);
+      if (!sections) {
+        let y = 120;
+        for (const note of notesPages[index - pages.length]) {
+          const height = 42 + 24 * note.lines.length;
+          band(y, height, "#f7f7f3");
+          ctx.fillStyle = "#d7f6e8";
+          ctx.fillRect(34, y, 64, height);
+          line(
+            String(note.number).padStart(2, "0"),
+            50,
+            y + 26,
+            42,
+            17,
+            true,
+            "#165c59",
+          );
+          line(note.title, 116, y + 26, 925, 16, true, ink);
+          note.lines.forEach((s, i) =>
+            line(s, 116, y + 50 + 24 * i, 925, 15, false, muted),
+          );
+          y += height + 12;
+        }
+      } else {
+        const heads = [
+          [t("Course", "课程"), 46, 180],
+          [t("Catalog title", "目录名称"), 238, 418],
+          [t("Campus", "授课校区"), 672, 125],
+          [t("Placement", "课程安排"), 810, 130],
+        ] as const;
+        for (const [name, x, w] of heads)
+          line(name, x, 118, w, 13, true, muted);
+        line(t("Credits", "学分"), 1054, 118, 102, 13, true, muted, "right");
+        let y = 121;
+        for (const row of sections) {
+          const { totalLoad, knownCredits, homeCampus, courses } = row;
+          const { fill, ink: accent } = termPalette(row.term);
+          band(y + 10, 38, fill);
+          line(
+            row.label + (row.continued ? t(" (cont.)", "（续）") : ""),
+            46,
+            y + 35,
+            180,
+            16,
+            true,
+            accent,
+          );
+          line(
+            [
+              homeCampus ? localizedCampus(homeCampus, locale) : null,
+              courses.length + t(" courses", " 门课"),
+            ]
+              .filter(Boolean)
+              .join("  ·  "),
+            238,
+            y + 34,
+            320,
+            14,
+            false,
+            ink,
+          );
+          const load =
+            totalLoad === null
+              ? t("Load to verify", "负荷待核对")
+              : totalLoad === knownCredits
+                ? totalLoad +
+                  t(totalLoad === 1 ? " credit" : " credits", " 学分")
+                : (knownCredits
+                    ? t("Known ", "已知 ") + knownCredits + "   ·   "
+                    : "") +
+                  t("Estimated load ", "预估负荷 ") +
+                  totalLoad;
+          line(
+            load,
+            1054,
+            y + 35,
+            452,
+            15,
+            true,
+            totalLoad === null ||
+              (plan.termCreditLimit !== null &&
+                totalLoad > plan.termCreditLimit)
+              ? amber
+              : accent,
+            "right",
+          );
+          y += 52;
+          if (!courses.length) {
+            line(
+              row.totalLoad === null
+                ? t("Check existing courses", "请核对已有安排")
+                : t("No courses scheduled", "本学期未排课"),
+              46,
+              y + 18,
+              960,
+              14,
+              false,
+              muted,
+            );
+            y += 26;
+          }
+          for (const c of courses) {
+            const source = courseStatus(c.status, locale);
+            const amount =
+              c.credits !== null
+                ? String(c.credits)
+                : c.estimatedHours !== null
+                  ? "≈ " + c.estimatedHours
+                  : "—";
+            line(c.code, 46, y + 18, 180, 13.5, true, ink);
+            const title = c.title ?? "—";
+            const parts = titles.get(title) ?? [title];
+            parts.forEach((part, i) =>
+              line(part, 238, y + 18 + 19 * i, 418, 14, false, ink),
+            );
+            line(
+              c.campus ? localizedCampus(c.campus, locale) : "—",
+              672,
+              y + 18,
+              125,
+              14,
+              c.campus !== homeCampus,
+              ink,
+            );
+            line(
+              source + (c.needsReview ? " *" : ""),
+              810,
+              y + 18,
+              130,
+              14,
+              false,
+              c.needsReview ? amber : muted,
+            );
+            line(
+              amount,
+              1054,
+              y + 18,
+              102,
+              14,
+              true,
+              c.credits === null ? amber : ink,
+              "right",
+            );
+            y += 26 * parts.length;
+            band(y, 1, "#e5e0db");
+          }
+        }
+        band(714, 1, "#ded8d1");
+        line(
+          t(
+            "* Check conditions before enrolling.   ≈ Estimated workload only.   — Unavailable.",
+            "* 选课前请核对条件。   ≈ 仅估算负荷。   — 暂无数据。",
+          ),
+          34,
+          739,
+          1010,
           14,
           false,
           ink,
         );
-        const load =
-          totalLoad === null
-            ? t("Load to verify", "负荷待核对")
-            : totalLoad === knownCredits
-              ? totalLoad + t(totalLoad === 1 ? " credit" : " credits", " 学分")
-              : t("Known ", "已知 ") +
-                knownCredits +
-                t("   ·   Estimated load ", "   ·   预估负荷 ") +
-                totalLoad;
-        line(
-          load,
-          1054,
-          y + 35,
-          452,
-          15,
-          true,
-          totalLoad === null || totalLoad > plan.termCreditLimit
-            ? amber
-            : accent,
-          "right",
-        );
-        y += 52;
-        if (!courses.length) {
+        if (notes.length)
           line(
-            row.blocked
-              ? t("Check existing courses", "请核对已有安排")
-              : t("No courses scheduled", "本学期未排课"),
-            46,
-            y + 18,
-            960,
-            14,
-            false,
-            muted,
-          );
-          y += 26;
-        }
-        for (const c of courses) {
-          const source =
-            c.source === "existing"
-              ? t("Existing", "已有安排")
-              : c.source === "practicum"
-                ? t("Field reserve", "实习预留")
-                : t("Suggested", "本次建议");
-          const amount =
-            c.credits !== null
-              ? String(c.credits)
-              : c.estimatedHours !== null
-                ? "≈ " + c.estimatedHours
-                : "—";
-          line(c.code, 46, y + 18, 180, 13.5, true, ink);
-          const title = c.title ?? "—";
-          const parts = titles.get(title) ?? [title];
-          parts.forEach((part, i) =>
-            line(part, 238, y + 18 + 19 * i, 418, 14, false, ink),
-          );
-          line(
-            localizedCampus(c.campus, locale),
-            672,
-            y + 18,
-            125,
-            14,
-            c.campus !== homeCampus,
-            ink,
-          );
-          line(
-            source + (c.needsReview ? " *" : ""),
-            810,
-            y + 18,
-            130,
-            14,
-            false,
-            c.needsReview ? amber : muted,
-          );
-          line(
-            amount,
-            1054,
-            y + 18,
-            102,
+            t("Planning notes start on page ", "规划须知见第 ") +
+              (pages.length + 1) +
+              t("", " 页"),
+            34,
+            768,
+            1032,
             14,
             true,
-            c.credits === null ? amber : ink,
-            "right",
+            muted,
           );
-          y += 26 * parts.length;
-          band(y, 1, "#e5e0db");
-        }
       }
-      band(714, 1, "#ded8d1");
-      line(
-        t(
-          "* Check conditions before enrolling.   ≈ Estimated workload only.   — Unavailable.",
-          "* 选课前请核对条件。   ≈ 仅估算负荷。   — 暂无数据。",
-        ),
-        34,
-        739,
-        1010,
-        14,
-        false,
-        ink,
-      );
-      const reviewNote = review.blockedByExisting
-        ? t(
-            "Resolve existing conflicts before using this plan.",
-            "请先处理已有课程冲突。",
-          )
-        : review.limited
-          ? t(
-              "Search incomplete. Check remaining requirements.",
-              "搜索尚未完成，请核对剩余要求。",
-            )
-          : t(
-              "Confirm remaining requirements with your advisor.",
-              "请与学业顾问确认剩余要求。",
-            );
-      line(reviewNote, 34, 762, 1010, 14, false, muted);
-      const note = plan.entryGuidance[0];
-      if (note) {
-        const source =
-          note.source.length > 85 ? new URL(note.source).hostname : note.source;
-        line(note.title + "   ·   " + source, 34, 785, 1032, 13, false, ink);
-      }
+      band(791, 1, "#ded8d1");
       line(
         t("WahO!    ·    Planning draft only", "蛙O！   ·   仅供规划参考"),
         34,
@@ -268,16 +342,7 @@ export async function studyImages(
         true,
         muted,
       );
-      line(
-        index + 1 + " / " + pages.length,
-        1066,
-        818,
-        145,
-        14,
-        true,
-        ink,
-        "right",
-      );
+      line(index + 1 + " / " + count, 1066, 818, 145, 14, true, ink, "right");
       return pageImage(canvas);
     });
   } finally {

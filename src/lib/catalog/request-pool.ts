@@ -96,15 +96,22 @@ export function createRequestPool<T>({
     }
   }
 
+  // Read an existing public result without touching the queue or extending its lifetime.
+  function fresh(key: string) {
+    const saved = cache.get(key);
+    return !cacheBypassed() && saved && saved.expires > Date.now()
+      ? saved
+      : undefined;
+  }
+
   function read(
     key: string,
     run: Job<T>["run"],
     { signal, priority = 0 }: { signal?: AbortSignal; priority?: number } = {},
   ): Promise<T> {
     if (signal?.aborted) return Promise.reject(signal.reason);
-    const saved = cache.get(key);
-    if (!cacheBypassed() && saved && saved.expires > Date.now())
-      return Promise.resolve(saved.value);
+    const saved = fresh(key);
+    if (saved) return Promise.resolve(saved.value);
     cache.delete(key);
     let job = pending.get(key);
     if (job?.controller.signal.aborted) job = undefined;
@@ -164,6 +171,7 @@ export function createRequestPool<T>({
 
   return {
     read,
+    peek: (key: string) => fresh(key)?.value,
     cancelBackground() {
       for (const job of pending.values()) if (job.priority > 0) cancel(job);
     },

@@ -62,6 +62,10 @@ export function createPlanningCatalog(fetcher: typeof fetch) {
     cacheMs: 10 * 60_000,
   });
   return {
+    peek(query: CourseLookup) {
+      const found = queue.peek(catalogKey(query));
+      return found && matchesOffering(query, found.course) ? found : undefined;
+    },
     read(query: CourseLookup, signal: AbortSignal) {
       const url = catalogDetailUrl(query);
       return queue.read(
