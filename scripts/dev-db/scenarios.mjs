@@ -53,7 +53,7 @@ export const scenarios = [
   {
     seed: "catalog",
     routes:
-      "catalog/availability catalog/changes catalog/course catalog/facets catalog catalog/search catalog/search/suggestions catalog/subjects course-conversions syllabus/assets syllabus/revisions syllabus",
+      "catalog/availability catalog/changes catalog/course catalog/facets catalog catalog/search catalog/search/suggestions catalog/subjects course-conversions planning/export-titles syllabus/assets syllabus/revisions syllabus",
     minimum: {
       "osu_catalog.snapshot_versions": 6,
       "osu_catalog.search_artifacts": 4,

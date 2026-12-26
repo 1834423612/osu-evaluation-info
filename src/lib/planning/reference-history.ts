@@ -55,6 +55,8 @@ function seasons(terms: string[]) {
 
 // Anchor on the catalog's own publication in PostgreSQL, preserving
 // microsecond precision that a round-trip through Date would lose.
+// term_archives also considers pending future releases. Read each term at
+// the same cutoff as latest() so that release cannot hide an approved run.
 const vectorSql =
   "/* history-vector */ " +
   String.raw`
@@ -62,7 +64,7 @@ WITH anchor AS (
  SELECT published_at FROM osu_catalog.snapshot_versions WHERE run_id=$1 AND published_at<=transaction_timestamp()
 )
 SELECT requested.term, snapshot.run_id, snapshot.published_at,
- coalesce(snapshot.valid AND a.run_id=snapshot.run_id,false) AS complete
+ coalesce(snapshot.valid,false) AS complete
 FROM unnest($2::text[]) AS requested(term)
 CROSS JOIN anchor
 LEFT JOIN LATERAL (
@@ -78,7 +80,6 @@ LEFT JOIN LATERAL (
    AND v.published_at IS NOT NULL AND v.published_at<=anchor.published_at
  ORDER BY v.published_at DESC,r.id DESC LIMIT 1
 ) snapshot ON true
-LEFT JOIN osu_catalog.term_archives a ON a.term_code=requested.term
 ORDER BY requested.term`;
 
 // Both views include hot rows and dated archive blocks. Membership counts

@@ -521,6 +521,83 @@ test(
     assert.equal(new Set(keys).size, keys.length);
     assert.deepEqual([...keys].sort(), keys);
     await snapshot(db, 10, "1268", "9999-01-01T00:00:00Z", base);
-    await assert.rejects(reader.history("COL", "UGRD", 0), /unavailable/);
+    // A future publication must neither replace nor hide the accepted page.
+    const unchanged = await reader.history("COL", "UGRD", 0);
+    assert.equal(unchanged.publication, page.publication);
+    assert.equal(unchanged.version, page.version);
+    assert.equal(unchanged.entries.length, page.entries.length);
+    for (const [i, row] of page.entries.entries()) {
+      assert.deepEqual(unchanged.entries[i], row);
+    }
+    // Published versions are immutable. Check the future-only case in
+    // its own database instead of rewriting any accepted publication.
+    const futureOnly = await local.database();
+    const futurePool = new pg.Pool({
+      connectionString: futureOnly.env.DATABASE_URL,
+      max: 1,
+    });
+    try {
+      await setup(futureOnly.db);
+      await snapshot(futureOnly.db, 1, "1268", "9999-01-01T00:00:00Z", base);
+      await assert.rejects(
+        referenceReader(futurePool).history("COL", "UGRD", 0),
+        /unavailable/,
+      );
+    } finally {
+      await futurePool.end();
+      await futureOnly.db.end();
+    }
   },
 );
+
+test("export title pages isolate exact approved semesters, campuses, and conflicting course identities", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "waho-title-"));
+  const local = await cluster(root, { reference: true });
+  const primary = await local.database();
+  t.after(async () => {
+    await primary.db.end();
+    await local.stop();
+    await rm(root, { recursive: true, force: true });
+  });
+  const db = primary.db;
+  await setup(db);
+  await snapshot(db, 1, "1268", "2026-10-10T03:04:05Z", [
+    [1, "1010", "Open"],
+    [2, "1010", "Open", { campus: "MNS", title: "Regional" }],
+    [3, "1020", "Open"],
+    [4, "1020", "Closed", { title: "Other" }],
+  ]);
+  const { readExportTitles } =
+    await import("../../src/lib/planning/export-title-reader.ts");
+  const page = (query) =>
+    readExportTitles(
+      new Request("http://localhost/api/planning/export-titles?" + query),
+      () => db,
+    );
+  const response = await page("campus=COL&term=1268");
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).titles, [
+    ["TEST 1010", "Example 1010"],
+  ]);
+  assert.deepEqual((await (await page("campus=MNS&term=1268")).json()).titles, [
+    ["TEST 1010", "Regional"],
+  ]);
+  assert.deepEqual(
+    (await (await page("campus=MNS&term=1258")).json()).titles,
+    [],
+  );
+  await snapshot(db, 2, "1268", "9999-01-01T00:00:00Z", [
+    [1, "1010", "Open", { campus: "MNS", title: "Future title" }],
+  ]);
+  const future = await (await page("campus=MNS&term=1288")).json();
+  assert.equal(future.observedTerm, "1268");
+  assert.deepEqual(future.titles, [["TEST 1010", "Regional"]]);
+  for (const query of [
+    "term=1268&campus=BAD",
+    "term=1268&campus=COL&campus=MNS",
+    "term=1268&campus=COL&codes=CSE1223",
+    "term=1267&campus=COL",
+  ]) {
+    assert.equal((await page(query)).status, 400);
+  }
+});
