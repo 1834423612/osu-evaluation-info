@@ -23,7 +23,7 @@ def require(condition, message):
 
 @contextmanager
 def writer(*args):
-    cmd = ["pnpm", "history", *args]
+    cmd = ["node", "scripts/history/cli.mjs", *args]
     print("+", *cmd, flush=True)
     start = time.monotonic()
     with tempfile.TemporaryFile(mode="w+") as output:

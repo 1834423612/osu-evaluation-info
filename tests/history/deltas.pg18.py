@@ -213,7 +213,7 @@ class Deltas(unittest.TestCase):
 
     @classmethod
     def command(cls, action, name=None, contents=None, *extra, fail=None):
-        cmd = ["pnpm", "history", action]
+        cmd = ["node", "scripts/history/cli.mjs", action]
         if name:
             cmd.extend(["--batch", name])
         if contents:
