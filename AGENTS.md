@@ -46,6 +46,14 @@ base and browser behavior. Keep actions concise and explanations contextual.
 
 ## Data contracts
 
+- **Investigate each historical class conflict.** Keep both source strings and
+  leading and trailing zeros. Match term, campus and class number against the
+  original files. Open the OSU schedule and linked details, then check effective
+  dates in Registrar changes and bulletins. Never infer aliases from titles,
+  credit exclusions or numeric similarity. Record the evidence and decision in
+  the [history review log](docs/catalog/history.md#reviewing-conflicting-classes).
+  Restore a verified class once for display only. Recheck changed evidence.
+  Keep unresolved cases isolated and review decisions out of planning and audits.
 - Keep browser favorites in one IndexedDB workspace transaction via
   `withSavedMutation`. Re-read synchronously inside it, preserve all four kinds
   and v2 collection metadata, and acknowledge only after commit. Sync callbacks
