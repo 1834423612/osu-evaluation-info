@@ -4,6 +4,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { CampusSelect } from "@/components/ui/campus-select";
+import { CampusIcon } from "@/components/ui/campus-label";
 import { Iconify } from "@/components/ui/icons";
 import {
   localizedCampus,
@@ -31,19 +32,22 @@ import {
 import type { Plan } from "@/lib/planning/model";
 import { invalidPaceCodes, StudyPace, type PaceSettings } from "./study-pace";
 import { StudyRouteWarning } from "./study-route-warning";
+import { SeasonMark } from "./semester-visuals";
 import { areas } from "./degree-checklist";
 
 const control =
-  "min-h-11 w-full min-w-0 justify-between text-control font-normal text-foreground";
+  "min-h-11 w-full min-w-0 justify-between border-muted-foreground/55 text-control font-normal text-foreground hover:border-[#165c59] data-[size=default]:min-h-11 max-sm:data-[size=default]:min-h-11";
 const numberControl =
-  "h-11 min-w-0 rounded-md border border-border bg-background px-3 text-control text-foreground tabular-nums aria-invalid:border-destructive";
+  "h-11 w-full min-w-0 rounded-md border border-muted-foreground/55 bg-card px-3 text-control text-foreground tabular-nums hover:border-[#165c59] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-invalid:border-destructive";
+const referenceLink =
+  "rounded-sm text-[#165c59] underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 const grid = "grid min-w-0 items-start gap-3 @min-[530px]/ref:grid-cols-2";
 const note = "m-0 text-meta leading-relaxed text-muted-foreground";
 const row =
   "flex min-h-11 min-w-0 cursor-pointer items-center gap-2 py-1.5 text-control leading-snug has-[:disabled]:cursor-default";
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid min-w-0 gap-1.5 text-meta font-medium text-muted-foreground">
+    <label className="grid min-w-0 gap-1.5 text-meta font-medium text-foreground">
       {label}
       {children}
     </label>
@@ -68,6 +72,11 @@ function Choose({
       <ChoiceSelect
         aria-label={label}
         className={control}
+        optionIcon={(term) =>
+          /^1\d{2}[248]$/.test(term) ? (
+            <SeasonMark term={term} size={22} />
+          ) : null
+        }
         value={value}
         disabled={disabled}
         onValueChange={onChange}
@@ -85,14 +94,26 @@ function Check({
   label,
   value,
   onChange,
+  filter,
 }: {
   label: string;
   value: boolean;
   onChange: (v: boolean) => void;
+  filter?: boolean;
 }) {
   return (
-    <label className={row}>
-      <Checkbox checked={value} onCheckedChange={onChange} />
+    <label
+      className={
+        filter
+          ? "flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-control leading-snug hover:border-[#165c59] has-[:disabled]:cursor-default has-[[data-state=checked]]:border-[#165c59]/35 has-[[data-state=checked]]:bg-[#e8f4f0] has-[[data-state=checked]]:text-[#165c59]"
+          : row
+      }
+    >
+      <Checkbox
+        checked={value}
+        onCheckedChange={onChange}
+        className="hover:border-[#165c59] data-[state=checked]:border-[#165c59] data-[state=checked]:bg-[#165c59]"
+      />
       {label}
     </label>
   );
@@ -100,34 +121,149 @@ function Check({
 function More({
   title,
   summary,
+  icon,
   error,
   children,
 }: {
   title: string;
   summary: string;
+  icon: string;
   error?: string;
   children: ReactNode;
 }) {
   return (
     <details className="group/settings min-w-0 border-t border-border">
-      <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 py-3 text-control font-medium [&::-webkit-details-marker]:hidden">
-        <Iconify
-          iconify="lucide:chevron-right"
-          size={16}
-          className="shrink-0 text-muted-foreground group-open/settings:rotate-90"
-        />
-        {title}
+      <summary className="grid min-h-14 cursor-pointer list-none grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-0.5 rounded-md py-3 text-control font-semibold hover:text-[#165c59] focus-visible:outline-2 focus-visible:outline-ring @min-[540px]/ref:grid-cols-[auto_1fr_auto_auto] [&::-webkit-details-marker]:hidden">
+        <Iconify iconify={icon} size={18} className="text-muted-foreground" />
+        <span>{title}</span>
         <span
           className={
-            "ml-auto text-meta font-normal " +
+            "col-start-2 row-start-2 text-meta font-normal @min-[540px]/ref:col-start-3 @min-[540px]/ref:row-start-1 " +
             (error ? "text-destructive" : "text-muted-foreground")
           }
         >
           {error || summary}
         </span>
+        <Iconify
+          iconify="lucide:chevron-down"
+          size={16}
+          className="col-start-3 row-span-2 row-start-1 text-muted-foreground group-open/settings:rotate-180 @min-[540px]/ref:col-start-4 @min-[540px]/ref:row-span-1"
+        />
       </summary>
       <div className="grid min-w-0 gap-3 pb-4">{children}</div>
     </details>
+  );
+}
+
+/** Contiguous runs preserve one-off campus choices as well as transfer dates. */
+function Itinerary({
+  locale,
+  value,
+  periods,
+}: {
+  locale: Locale;
+  value: StudyForm;
+  periods: string[];
+}) {
+  if (!periods.length) return null;
+  const runs: { campus: Campus; terms: string[] }[] = [];
+  for (const term of periods) {
+    const campus =
+      value.campusChoices?.[term] ??
+      (value.move && term >= value.move ? "COL" : value.campus);
+    const last = runs.at(-1);
+    if (last?.campus === campus) last.terms.push(term);
+    else runs.push({ campus, terms: [term] });
+  }
+  const label = (term: string) => localizedTermCode(term, locale);
+  return (
+    <figure
+      data-study-itinerary=""
+      className="m-0 grid min-w-0 scroll-mt-44 items-center gap-x-5 gap-y-2 rounded-xl bg-[#114b49] px-4 py-3.5 text-[#fff7e1] @min-[800px]/ref:grid-cols-[minmax(9rem,auto)_1fr] @min-[800px]/ref:px-5"
+    >
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 @min-[800px]/ref:grid">
+        <span className="text-card-title font-semibold">
+          {text(locale, "Planned route", "排课路线")}
+        </span>
+        <span className="text-meta font-medium text-[#c5e9df] tabular-nums">
+          {text(
+            locale,
+            periods.length + (periods.length === 1 ? " term" : " terms"),
+            periods.length + " 个学期",
+          )}
+        </span>
+      </figcaption>
+      <ol className="m-0 grid min-w-0 list-none divide-y divide-white/20 border-t border-white/20 p-0 @min-[800px]/ref:border-s @min-[800px]/ref:border-t-0 @min-[800px]/ref:ps-5">
+        {runs.map(({ campus, terms }) => (
+          <li
+            key={terms[0]}
+            className="grid min-w-0 items-center gap-x-4 gap-y-2 py-2 last:pb-0 @min-[590px]/ref:grid-cols-[15rem_minmax(0,1fr)] @min-[800px]/ref:first:pt-0"
+          >
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 @min-[590px]/ref:grid">
+              <span className="inline-flex items-center gap-1.5 font-semibold [&_svg]:text-[#9ae6d3]">
+                <CampusIcon value={campus} />
+                {localizedCampus(campus, locale)}
+              </span>
+              <span className="text-meta text-[#c5e9df] tabular-nums">
+                {label(terms[0])}
+                {terms.length > 1 && " – " + label(terms.at(-1)!)}
+              </span>
+            </div>
+            <ol
+              key={terms.join("-")}
+              className="@container/rail m-0 flex min-w-0 list-none items-center p-0"
+            >
+              {terms.map((term) => (
+                <li
+                  key={term}
+                  data-route-term={term}
+                  data-route-campus={campus}
+                  title={label(term)}
+                  className="relative grid min-w-0 flex-1 justify-items-center gap-1 text-meta tabular-nums before:absolute before:inset-x-0 before:top-3 before:h-px before:bg-[#87bcb3] first:before:start-1/2 last:before:end-1/2"
+                >
+                  <span
+                    className={
+                      terms.length > 8
+                        ? "relative grid h-6 place-items-center @max-[308px]/rail:[&>span]:size-4!"
+                        : "relative grid"
+                    }
+                  >
+                    <SeasonMark term={term} size={24} />
+                  </span>
+                  <span className="sr-only">{label(term)}</span>
+                  <span
+                    aria-hidden="true"
+                    className={
+                      terms.length <= 4
+                        ? "hidden @min-[208px]/rail:block"
+                        : terms.length <= 8
+                          ? "hidden @min-[416px]/rail:block"
+                          : "hidden @min-[624px]/rail:block"
+                    }
+                  >
+                    {locale === "zh"
+                      ? term.slice(1, 3) +
+                        "年" +
+                        (term.endsWith("2")
+                          ? "春"
+                          : term.endsWith("4")
+                            ? "夏"
+                            : "秋")
+                      : (term.endsWith("2")
+                          ? "SP"
+                          : term.endsWith("4")
+                            ? "SU"
+                            : "AU") +
+                        " " +
+                        term.slice(1, 3)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </li>
+        ))}
+      </ol>
+    </figure>
   );
 }
 
@@ -419,10 +555,16 @@ export function StudySettings({
     : t("Selected program only", "仅此项目");
   return (
     <>
-      <div className="grid min-w-0 gap-3 pb-3">
+      <Itinerary locale={locale} periods={dates.periods} value={v} />
+      <div className="grid min-w-0 gap-3 py-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 className="m-0 text-card-title font-semibold">
-            {t("When do you want to study?", "从哪学期开始排课？")}
+          <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
+            <Iconify
+              iconify="lucide:calendar-days"
+              size={18}
+              className="text-[#165c59]"
+            />
+            {t("Terms and credits", "学期与学分")}
           </h3>
           <span className="text-meta text-muted-foreground">
             {v.earned !== "" && !creditErrors.includes("earned")
@@ -434,7 +576,7 @@ export function StudySettings({
                 t(" credits on file", " 学分 · 来自当前方案")}
           </span>
         </div>
-        <div className="grid min-w-0 gap-3 @min-[480px]/ref:grid-cols-2 @min-[840px]/ref:grid-cols-[1fr_1fr_1fr_minmax(8rem,0.66fr)]">
+        <div className="grid min-w-0 gap-3 @min-[400px]/ref:grid-cols-2 @min-[840px]/ref:grid-cols-[1fr_1fr_1fr_minmax(10rem,0.74fr)]">
           <Choose
             label={t("First term at Ohio State", "入学学期")}
             value={v.entry}
@@ -458,8 +600,11 @@ export function StudySettings({
           />
           {creditField("limit")}
         </div>
-        <details data-study-preference="" className="group/preference min-w-0">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 text-control font-medium [&::-webkit-details-marker]:hidden">
+        <details
+          data-study-preference=""
+          className="group/preference -my-1.5 min-w-0"
+        >
+          <summary className="inline-flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-2 rounded-md text-control font-medium hover:text-[#165c59] focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             <Iconify
               iconify="lucide:chevron-right"
               size={16}
@@ -497,19 +642,26 @@ export function StudySettings({
             </p>
           </div>
         </details>
-        <div className="-my-2 flex flex-wrap items-center gap-x-6 gap-y-0">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label={t("Planning options", "排课选项")}
+        >
           <Check
+            filter
             label={t("Include summers", "包含暑期")}
             value={v.summer}
             onChange={(summer) => date({ summer })}
           />
           <Check
+            filter
             label={t("Estimate unpublished terms", "预估未发布学期")}
             value={v.forecast}
             onChange={(forecast) => update({ forecast })}
           />
           {v.forecast && studyFeatures.historyEvidence && (
             <Check
+              filter
               label={t("Use same-season history", "参考历年同季记录")}
               value={v.offeringHistory ?? false}
               onChange={(offeringHistory) => update({ offeringHistory })}
@@ -526,7 +678,7 @@ export function StudySettings({
               href="/methodology#offering-history"
               target="_blank"
               rel="noreferrer"
-              className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+              className={referenceLink}
             >
               {t("How records are used", "历史记录的使用方式")}
             </a>
@@ -543,7 +695,7 @@ export function StudySettings({
           changes.length > 0 && (
             <div
               role="status"
-              className="rounded-md border-s-2 border-amber-600 bg-amber-50 p-3 text-control leading-relaxed text-amber-950"
+              className="rounded-md bg-warning-soft p-3 text-control leading-relaxed text-warning"
             >
               <strong className="font-semibold">
                 {t("Review related changes", "请核对自动调整的设置")}
@@ -563,7 +715,15 @@ export function StudySettings({
           (policy.bachelor ? "@min-[1060px]/ref:grid-cols-2" : "")
         }
       >
-        <div className="grid min-w-0 content-start gap-2 py-3 @min-[1060px]/ref:pe-5">
+        <div className="grid min-w-0 content-start gap-3 py-4 @min-[1060px]/ref:pe-5">
+          <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
+            <Iconify
+              iconify="lucide:map-pin"
+              size={18}
+              className="text-[#165c59]"
+            />
+            {t("Campus choices", "校区安排")}
+          </h3>
           <div className={grid}>
             <Field label={campusLabel}>
               <CampusSelect
@@ -587,17 +747,12 @@ export function StudySettings({
                 disabled={active}
               />
             ) : (
-              <div className="grid min-w-0 gap-1">
-                <strong className="text-meta font-medium">
-                  {t("Campus plan", "校区安排")}
-                </strong>
-                <p className={note}>
-                  {t(
-                    "Columbus is your main campus. Add other campuses below for individual courses.",
-                    "默认在主校上课。可在下方勾选分校，只到分校修个别课程。",
-                  )}
-                </p>
-              </div>
+              <p className={note + " self-end pb-1"}>
+                {t(
+                  "Columbus is your main campus. Add other campuses below for individual courses.",
+                  "默认在主校上课。可在下方勾选分校，只到分校修个别课程。",
+                )}
+              </p>
             )}
           </div>
           <StudyRouteWarning
@@ -689,8 +844,8 @@ export function StudySettings({
               </div>
             )}
           {dates.col.length > 0 && (
-            <details className="rounded-md bg-[var(--subtle-surface)] px-3 text-control">
-              <summary className="min-h-11 cursor-pointer py-2.5 font-medium">
+            <details className="rounded-md bg-muted px-3 text-control">
+              <summary className="min-h-11 cursor-pointer rounded-sm py-2.5 font-medium focus-visible:outline-2 focus-visible:outline-ring">
                 {t(
                   "Also consider individual regional courses",
                   "允许在分校修个别课程",
@@ -749,7 +904,15 @@ export function StudySettings({
         </div>
 
         {policy.bachelor && (
-          <div className="grid min-w-0 content-start gap-3 border-t border-border py-3 @min-[1060px]/ref:border-s @min-[1060px]/ref:border-t-0 @min-[1060px]/ref:ps-5">
+          <div className="grid min-w-0 content-start gap-3 border-t border-border py-4 @min-[1060px]/ref:border-s @min-[1060px]/ref:border-t-0 @min-[1060px]/ref:ps-5">
+            <h3 className="m-0 flex items-center gap-2 text-card-title font-semibold">
+              <Iconify
+                iconify="lucide:graduation-cap"
+                size={19}
+                className="text-[#165c59]"
+              />
+              {t("Program and admission", "专业与录取")}
+            </h3>
             <div className={grid}>
               <Choose
                 label={t("Application path", "申请身份")}
@@ -885,7 +1048,7 @@ export function StudySettings({
                   href="https://fisher.osu.edu/undergraduate/academics/curriculum-requirements"
                   target="_blank"
                   rel="noreferrer"
-                  className="text-primary underline underline-offset-4"
+                  className={referenceLink}
                 >
                   {t("Fisher curriculum", "查看学院说明")} ↗
                 </a>
@@ -909,7 +1072,7 @@ export function StudySettings({
                     "请核对原课修读日期。如果符合条件，可以尝试补 1 学分实验课，避免重修一门 4 学分的自然科学课。",
                   )}{" "}
                   <a
-                    className="text-primary underline underline-offset-4"
+                    className={referenceLink}
                     href="https://earthsciences.osu.edu/academics/courses/earthsc1200"
                     target="_blank"
                     rel="noreferrer"
@@ -923,6 +1086,7 @@ export function StudySettings({
         )}
       </div>
       <More
+        icon="lucide:layers"
         title={t("Workload and interests", "偏科、学习负担与兴趣")}
         error={paceErrors.length ? checkField : undefined}
         summary={
@@ -940,6 +1104,7 @@ export function StudySettings({
         />
       </More>
       <More
+        icon="lucide:list-checks"
         title={t("Credits and exceptions", "学分与特殊情况")}
         error={
           creditErrors.some((field) => field === "earned" || field === "target")
@@ -981,7 +1146,7 @@ export function StudySettings({
                     href={goal.source}
                     rel="noreferrer"
                     target="_blank"
-                    className="text-primary underline underline-offset-4"
+                    className={referenceLink}
                   >
                     {t("Source", "来源")} ↗
                   </a>
@@ -1065,7 +1230,7 @@ export function StudySettings({
       {short && (
         <div
           role="status"
-          className="mb-2 rounded-md border-l-2 border-amber-600 bg-amber-50 p-3 text-control leading-relaxed text-amber-950"
+          className="mb-2 rounded-md bg-warning-soft p-3 text-control leading-relaxed text-warning"
         >
           {t(
             "Even at " +
@@ -1087,10 +1252,17 @@ export function StudySettings({
           )}
         </div>
       )}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border pt-3 text-meta">
-        <span className="font-medium text-[#205e54]">{mandatory}</span>
-        <span>
-          {dates.periods.length} {t("terms", "个学期")} ·{" "}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-4 text-meta">
+        <span className="flex min-w-0 items-start gap-2 font-medium text-foreground">
+          <Iconify
+            iconify="lucide:book-open"
+            size={17}
+            className="shrink-0 text-muted-foreground"
+          />
+          {mandatory}
+        </span>
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <Iconify iconify="lucide:lock-keyhole" size={15} />
           {t("Keeps courses in place", "保留已有安排")}
         </span>
       </div>

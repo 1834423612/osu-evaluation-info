@@ -883,17 +883,18 @@ export function StudyBuilder({
       className="rr-block grid min-w-0 items-start gap-5"
     >
       <form
+        data-plan-settings=""
         onSubmit={(e) => {
           e.preventDefault();
           void generate();
         }}
-        className="min-w-0 rounded-lg border border-border bg-card p-3 @min-[540px]/ref:p-4"
+        className="min-w-0 rounded-xl border border-border bg-card p-3 @min-[540px]/ref:p-4 @min-[1060px]/ref:p-5"
       >
         {conflict && (
           <div
             role="alert"
             data-study-conflict=""
-            className="mb-3 scroll-mt-36 rounded-md border border-amber-600 p-3 text-control"
+            className="mb-3 grid scroll-mt-36 items-center gap-3 rounded-lg bg-warning-soft p-3 text-control text-warning @min-[620px]/ref:grid-cols-[1fr_auto]"
           >
             <p>
               {t(
@@ -929,15 +930,19 @@ export function StudyBuilder({
           </div>
         )}
         {remember && cached !== null && (
-          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-[var(--subtle-surface)] px-3 py-1 text-meta">
+          <div className="-mt-1 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
             <span
               role="status"
-              className="flex min-w-0 flex-auto items-center gap-1.5"
+              className={
+                cached
+                  ? "flex min-w-0 flex-auto items-center gap-1.5 text-muted-foreground"
+                  : "flex min-w-0 flex-auto items-center gap-1.5 text-warning"
+              }
               data-study-saved={cached ? "" : undefined}
               data-study-restored={current?.restored ? "" : undefined}
             >
               <Iconify
-                iconify={cached ? "lucide:history" : "lucide:alert-triangle"}
+                iconify={cached ? "lucide:hard-drive" : "lucide:alert-triangle"}
                 size={16}
                 className="shrink-0"
               />
@@ -960,7 +965,7 @@ export function StudyBuilder({
               <Button
                 type="button"
                 variant="link"
-                className="min-h-10 px-0"
+                className="min-h-11 px-1 text-[#165c59]"
                 onClick={showPreview}
               >
                 {t("View results", "查看结果")}
@@ -970,7 +975,7 @@ export function StudyBuilder({
               type="button"
               disabled={active}
               variant="ghost"
-              className="min-h-10 px-1"
+              className="min-h-11 gap-1.5 px-1.5 text-meta text-[#165c59] hover:bg-[#e8f4f0] hover:text-[#165c59]"
               onClick={async () => {
                 setResetting(true);
                 const result = await session.forget();
@@ -997,6 +1002,7 @@ export function StudyBuilder({
                 setCached(null);
               }}
             >
+              <Iconify iconify="lucide:rotate-ccw" size={15} />
               {t("Reset settings", "清空排课设置")}
             </Button>
           </div>
@@ -1034,19 +1040,19 @@ export function StudyBuilder({
             active={inputsBusy}
             invalid={!request}
           />
-          <label className="mt-3 flex min-h-11 items-start gap-2 py-1 text-control">
+          <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-control has-[:disabled]:cursor-default">
             <Checkbox
               checked={useSequence}
               disabled={inputsBusy}
-              className="mt-1"
+              className="mt-1 hover:border-[#165c59] data-[state=checked]:border-[#165c59] data-[state=checked]:bg-[#165c59]"
               onCheckedChange={(value) => {
                 setUseSequence(value === true);
                 edit();
               }}
             />
-            <span className="grid gap-1">
+            <span className="grid gap-0.5 font-medium">
               {t("Use reviewed course order", "参考已审核的课程顺序")}
-              <span className="text-meta text-muted-foreground">
+              <span className="text-meta font-normal text-muted-foreground">
                 {t(
                   "Use public examples to break timing ties. If none match, keep the usual order.",
                   "排课条件相同时参考公开样例。没有匹配的样例时保留原顺序。",
@@ -1054,8 +1060,19 @@ export function StudyBuilder({
               </span>
             </span>
           </label>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-meta text-muted-foreground">
+          <div className="mt-2 grid min-w-0 items-center gap-3 border-t border-border pt-4 @min-[600px]/ref:grid-cols-[minmax(0,1fr)_auto]">
+            <span
+              className={
+                pending
+                  ? "flex min-w-0 items-center gap-2 text-control font-medium text-warning"
+                  : "flex min-w-0 items-center gap-2 text-meta text-muted-foreground"
+              }
+            >
+              <Iconify
+                iconify={pending ? "lucide:alert-triangle" : "lucide:info"}
+                size={16}
+                className="shrink-0"
+              />
               {pending
                 ? t(
                     "Choose the term campuses above first.",
@@ -1068,11 +1085,12 @@ export function StudyBuilder({
             </span>
             <Button
               disabled={!request || inputsBusy || pending > 0}
-              className="min-h-11 w-full @min-[600px]/ref:w-auto"
+              className="min-h-12 w-full gap-2 px-5 font-semibold @min-[600px]/ref:w-auto"
               type="submit"
             >
-              <Iconify iconify="lucide:calendar-days" size={17} />
+              <Iconify iconify="lucide:calendar-days" size={18} />
               {t("Preview schedule", "生成排课预览")}
+              <Iconify iconify="lucide:arrow-right" size={16} />
             </Button>
           </div>
           {!current && goalControl && <div className="mt-3">{goalControl}</div>}
@@ -1083,9 +1101,24 @@ export function StudyBuilder({
           </span>
         )}
         {active && !resetting && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-meta">
-            <span role="status">{busyLabel}</span>
-            <Button type="button" variant="link" onClick={cancel}>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 text-control">
+            <span
+              role="status"
+              className="inline-flex min-w-0 items-center gap-2"
+            >
+              <Iconify
+                iconify="lucide:loader-circle"
+                size={17}
+                className="shrink-0 motion-safe:animate-spin"
+              />
+              {busyLabel}
+            </span>
+            <Button
+              type="button"
+              variant="link"
+              className="text-[#165c59]"
+              onClick={cancel}
+            >
               {t("Cancel", "取消")}
             </Button>
           </div>
@@ -1105,7 +1138,7 @@ export function StudyBuilder({
               <Button
                 type="button"
                 variant="link"
-                className="px-0"
+                className="px-0 text-[#165c59]"
                 disabled={active}
                 onClick={() => {
                   review.current?.focus({ preventScroll: true });
@@ -1374,6 +1407,7 @@ export function StudyBuilder({
                       <Button
                         type="button"
                         variant="link"
+                        className="text-[#165c59]"
                         disabled={active}
                         onClick={async () => {
                           const error = await applyEdits([]);
@@ -1437,7 +1471,7 @@ export function StudyBuilder({
                   />
                 )}
                 {(changedBoard || custom) && (
-                  <p className="m-0 text-meta font-medium text-primary">
+                  <p className="m-0 text-meta font-medium text-[#165c59]">
                     {changedBoard
                       ? t(
                           "Only the new plan will use the changed campuses. Recheck sections in those terms.",
