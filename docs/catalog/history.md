@@ -14,6 +14,12 @@ Class number and STRM locate a section. Compare campus, subject, full catalog st
 
 `POST /api/catalog/history` takes up to 200 public course codes in 48 KiB. Use one course for detail. The API separates a compact card, on-demand distributions and a publication-bound planning batch. Package projections use a bounded, per-pool cache. The reader checks current authorizations, archive heads, active evaluations and collisions even on a cache hit. A past timestamp cannot reconstruct earlier activation state, so historical as-of requests fail closed. Service failure displays a retry and planning retains the standard solver. Set `NEXT_PUBLIC_WAHO_STUDY_DISABLED=historyEvidence` at build time to disable planning evidence.
 
+## Reading a history
+
+Search results show the latest earlier term. Open **Past terms** and select a campus, year and season for counts, provenance and released grades. The year grid marks gaps separately from zero enrollment. The methodology page collects source policies and release windows. Course conditions link to the documents that contributed to the estimate.
+
+In **Balance semesters**, the itinerary follows the transfer setting. A load bar opens the corresponding semester. Previous and next move between semesters and the chart button returns focus to that term in the graph. The credit breakdown separates known hours from estimates and reservations. Check eligibility and degree gaps even if the projected sum reaches the target. Opt-in seasonal evidence separates otherwise tied eligible forecasts. An unverified publication date does not qualify for a strict historical backtest.
+
 ## Fresh local project
 
 Use Linux or WSL, Node 24, the pinned pnpm, Python 3.11+ with psycopg 3 and PostgreSQL 18 client tools. Set `HISTORY_ZIP` to the external full archive and `WORK` to an existing private directory outside Git. Do not combine v1 or Clean with v2. The ZIP SHA-256 is `b9fd1df984247c5f95501ec18edc1a184aa609145b7d4bbeaca828c1ad9d9ae0`. An extracted input uses the SHA256SUMS digest. Validation checks all files offline without running package code. Stop development before using the local launcher. It opens a marked project sandbox, never an implicit remote URL. Schema or fixture changes may select a new generation.
@@ -41,6 +47,8 @@ pnpm history local verify --input "$HISTORY_ZIP" --batch osu-v2
 
 For reviewed title enrichment see the [replay guide](../../tests/history/README.md). Include `--titles "$TITLES" --titles-sha256 "$TITLES_SHA"` consistently on dry-run, apply and verify. Store backups and manifests privately. Never edit a batch in place.
 
+The external JSON report keeps per-term rows in `links` and `facts`, plus aggregate counts in `summary.links` and `summary.facts`. Identity conflicts are recorded separately from field conflicts. A section disputed at import stays excluded if a later evaluation disappears or a snapshot is replaced. Live conflicts invalidate previously cached evidence. Roll back and re-import a reviewed correction to resolve a dispute.
+
 ## Existing database
 
 Rehearse on an isolated copy first. Export `DATABASE_URL` via a secret manager, use verified TLS and the appropriate `PGSSLROOTCERT`. The initial migration needs schema creation and read access to published catalog and evaluation tables. Use a dedicated owner for DDL and a runtime role with schema usage and read access only. Grant the importer temporary table rights, history DML and sequence access. It does not need Catalog or evaluation writes. Obtain `TARGET` from inspect on the intended host and set a unique `BATCH`. Keep fingerprints and database addresses private.
@@ -66,6 +74,8 @@ Rollback is limited to the newest active batch. Reapply the original verified de
 
 ```sh
 pnpm history rollback --production --target "$TARGET" --batch "$BATCH"
+pnpm history apply --production --target "$TARGET" --input "$HISTORY_ZIP" --batch "$BATCH"
+pnpm history verify --production --target "$TARGET" --input "$HISTORY_ZIP" --batch "$BATCH"
 ```
 
 Each write holds a transaction advisory lock with fail-fast contention, a 3-second lock timeout and a 100-second per-statement deadline. Invalid facts or failed comparisons roll back the transaction. Interrupted COPY may leave reusable dead pages until autovacuum. Keep the input, the latest verified backup and undo chain while any batch is active. Never prune these facts with Catalog snapshots. Wait for a writer to finish before inspecting and reissuing a failed command.

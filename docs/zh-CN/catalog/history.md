@@ -14,6 +14,12 @@
 
 `POST /api/catalog/history` 接收至多 200 个公开课号和 48 KiB 请求。详情一次查询一门。卡片取摘要，详情按需取分布，规划批次绑定发布版本。历史投影缓存按连接池隔离且限制容量。命中缓存也会重查权限、归档头、有效评价和冲突。过去的启用状态无法重建，过往时间戳请求保守返回空结果。服务失败显示重试，规划沿用原求解器。构建时设置 `NEXT_PUBLIC_WAHO_STUDY_DISABLED=historyEvidence` 可停用规划历史依据。
 
+## 查看记录与规划
+
+搜索结果显示上一个有记录的学期。点开**历年记录**，选择校区、年份和季节，即可核对具体人数、来源及已公开成绩。学期图区分缺记录与零注册。数据与方法页集中说明来源政策和公开范围，课程条件按实际贡献提供原始文档链接。
+
+**多学期排课**中的路线跟随转校设置变化。点击学期负荷柱可定位到对应学期，用前后箭头切换学期，点图表按钮可返回原柱并恢复键盘焦点。明细区分已知学分、预测及预留课时。即使学分总量达到目标，仍要核对资格和毕业要求。参考同季记录需主动开启，只在其他条件相当的可行预测之间择优。无法确认公开日期的记录不参加严格回测。
+
 ## 新建本地开发库
 
 使用 Linux 或 WSL、Node 24、项目指定 pnpm、带 psycopg 3 的 Python 3.11+ 和 PostgreSQL 18 客户端工具。将 `HISTORY_ZIP` 设为外部完整包路径，`WORK` 设为仓库外已创建的私有目录。不叠加 v1 或精简包。ZIP 的 SHA-256 为 `b9fd1df984247c5f95501ec18edc1a184aa609145b7d4bbeaca828c1ad9d9ae0`。解压目录使用 SHA256SUMS 文件摘要。离线核验所有文件，不运行包内代码。使用本地启动器前先关闭开发服务。它只打开带标记的项目沙箱。结构或种子变更可能选中新一代数据库。
@@ -41,6 +47,8 @@ pnpm history local verify --input "$HISTORY_ZIP" --batch osu-v2
 
 标题补充参见[独立复验](../../../tests/history/README.md)。试算、导入和复核均带相同的 `--titles "$TITLES" --titles-sha256 "$TITLES_SHA"`。备份和清单需私存，禁止原位修改已发布批次。
 
+外部 JSON 报告在 `links`、`facts` 保留逐校区和学期的明细，`summary.links`、`summary.facts` 提供汇总。身份冲突和字段冲突单列。导入时隔离的班次在评价失活或快照替换后仍保持隔离。新发现的实时冲突也会让相应缓存失效。核实纠正依据后，通过回滚和重新导入解决冲突。
+
 ## 已有项目库
 
 先在隔离副本演练。通过机密管理器提供 `DATABASE_URL`，启用严格 TLS 并设置对应 `PGSSLROOTCERT`。首次迁移需要建域权限和已发布目录及评价表的读权限。DDL 由专用所有者管理，运行账号仅授予域使用和必要读权限。导入账号需要临时表、历史域增删改查与序列权限，无需修改目录或评价。先在目标主机执行 inspect 取得 `TARGET` 并设置唯一 `BATCH`，指纹和地址留在私有环境。
@@ -66,6 +74,8 @@ pnpm history verify --production --target "$TARGET" --input "$HISTORY_ZIP" --bat
 
 ```sh
 pnpm history rollback --production --target "$TARGET" --batch "$BATCH"
+pnpm history apply --production --target "$TARGET" --input "$HISTORY_ZIP" --batch "$BATCH"
+pnpm history verify --production --target "$TARGET" --input "$HISTORY_ZIP" --batch "$BATCH"
 ```
 
 写入采用事务级互斥锁，并发冲突立即返回。锁等待 3 秒，单条语句限时 100 秒。输入错误或核对失败自动回滚。COPY 中断产生的废弃页可由自动清理回收。有效批次期间保留输入、最近一份核验通过的备份及撤销链。目录快照清理不得带走历史事实。写入冲突时待前一任务结束，核查后再执行失败命令。

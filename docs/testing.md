@@ -22,6 +22,9 @@ node --test tests/history/api.http.mjs
 node tests/history/course.browser.mjs
 node tests/history/edge.browser.mjs
 node tests/history/planning.browser.mjs
+node tests/history/plan-settings.browser.mjs
+node tests/history/review-design.browser.mjs
+node tests/history/visual.browser.mjs
 node tests/history/fallback.browser.mjs
 ```
 
