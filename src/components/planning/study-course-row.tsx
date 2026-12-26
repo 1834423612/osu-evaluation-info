@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+import { CourseGradeSummary } from "@/components/catalog/course-grade-summary";
 import { Iconify } from "@/components/ui/icons";
 import { localizedCampus, text, type Locale } from "@/lib/i18n";
 import { HistoryRecord, HistorySummary } from "./study-course-history";
@@ -43,6 +44,7 @@ function Detail({
 
 export function StudyCourseRow({
   tools,
+  career,
   locale,
   code,
   scheduled,
@@ -67,6 +69,7 @@ export function StudyCourseRow({
   busy,
   from,
 }: {
+  career?: string;
   locale: Locale;
   tools?: RiskTools;
   code: string;
@@ -95,7 +98,8 @@ export function StudyCourseRow({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const term = (code: string) => semesterLabel(periodLabel(code), locale);
   const p = proposal;
-  const forecast = !!observed && observed !== scheduled;
+  const forecast =
+    !!offeringHistory?.curriculumTerm || (!!observed && observed !== scheduled);
   const away = home !== at;
   const basis = localizedCampus(at, locale) + " (" + at + ")";
   const hoursLabel =
@@ -190,11 +194,19 @@ export function StudyCourseRow({
             <span className="col-span-full grid min-w-0 gap-1.5 wrap-anywhere">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span
+                  title={
+                    forecast
+                      ? t(
+                          "Forecast from previous offerings",
+                          "根据往年开课情况预测",
+                        )
+                      : undefined
+                  }
                   className={
                     "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-meta font-medium " +
                     (p
                       ? forecast || p.conditional
-                        ? "bg-[#fff0d4] text-[#784508]"
+                        ? "bg-[#e6eef8] text-[#30557d]"
                         : "bg-[#e8f1fa] text-[#284d75]"
                       : "bg-[#cff0de] text-[#155845]")
                   }
@@ -211,7 +223,11 @@ export function StudyCourseRow({
                             : "lucide:bookmark"
                     }
                   />
-                  {state}
+                  {forecast && !status ? (
+                    <span className="sr-only">{state}</span>
+                  ) : (
+                    state
+                  )}
                 </span>
                 {locks?.map((kind) => (
                   <span
@@ -236,22 +252,22 @@ export function StudyCourseRow({
                   </span>
                 )}
               </span>
-              {history && <HistorySummary evidence={history} locale={locale} />}
+              {history && !offeringHistory && (
+                <HistorySummary evidence={history} locale={locale} />
+              )}
               {offeringHistory && (
                 <span
                   data-seasonal-choice=""
-                  className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta font-medium text-[#165c59] tabular-nums"
+                  className="inline-flex flex-wrap items-center gap-1 text-meta font-medium text-[#165c59] tabular-nums dark:text-foreground"
                 >
-                  <Iconify iconify="lucide:history" size={15} />
-                  {offeringHistory.alternative
-                    ? t("Changed by same-season records", "同季记录影响了选择")
-                    : t("Same-season records", "历年同季记录")}{" "}
-                  <span>{offeringHistory.season}</span>
-                  {offeringHistory.years.map((year) => (
-                    <span key={year} className="rounded bg-[#e8f4f0] px-1.5">
-                      {year}
-                    </span>
-                  ))}
+                  <Iconify iconify="lucide:history" size={14} />
+                  {offeringHistory.season} ·{" "}
+                  {t(
+                    "Observed in " +
+                      offeringHistory.years.length +
+                      (offeringHistory.years.length === 1 ? " year" : " years"),
+                    offeringHistory.years.length + " 个同季有记录",
+                  )}
                 </span>
               )}
               {away && (
@@ -282,6 +298,11 @@ export function StudyCourseRow({
               </span>
             </div>
           </div>
+          <CourseGradeSummary
+            campus={at}
+            term={scheduled}
+            {...{ code, locale, career }}
+          />
           {issue && (
             <section className="mb-4 grid gap-2 rounded-xl bg-[#fff3dd] p-3 text-[#70400a]">
               <h4 className="flex items-center gap-2 font-semibold">
@@ -373,7 +394,7 @@ export function StudyCourseRow({
               locale={locale}
             />
           )}
-          {history && (
+          {history && !offeringHistory?.curriculumTerm && (
             <Detail
               icon="lucide:history"
               title={t("Same-season offering history", "同季开课记录")}
@@ -416,9 +437,14 @@ export function StudyCourseRow({
             title={t("Catalog basis", "目录依据")}
           >
             <strong className="font-medium">
-              {observed
-                ? term(observed) + " · " + basis
-                : t("No matching catalog evidence.", "没有匹配的开课记录。")}
+              {offeringHistory?.curriculumTerm
+                ? t("Course rules from ", "课程规则取自 ") +
+                  term(offeringHistory.curriculumTerm) +
+                  " · " +
+                  basis
+                : observed
+                  ? term(observed) + " · " + basis
+                  : t("No matching catalog evidence.", "没有匹配的开课记录。")}
             </strong>
             {course?.fetchedAt && (
               <span className="text-meta text-muted-foreground">

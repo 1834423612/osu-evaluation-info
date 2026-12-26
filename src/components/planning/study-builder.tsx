@@ -1,4 +1,5 @@
 "use client";
+import { readStudyView, rememberStudyView } from "@/lib/planning/study-display";
 import { studyFeatures, studyActions } from "@/lib/planning/study-features";
 import { assessStudy } from "@/lib/planning/study-assessment";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -166,6 +167,19 @@ export function StudyBuilder({
   const [failure, setFailure] = useState("");
   const controller = useRef<AbortController | null>(null);
   const head = useRef<HTMLHeadingElement>(null);
+  const settings = useRef<HTMLFormElement>(null);
+  const [resultsFirst, setResultsFirst] = useState(
+    () =>
+      !!draft?.mode && readStudyView("studyPane", "schedule") === "schedule",
+  );
+  function editSettings() {
+    rememberStudyView("studyPane", "settings");
+    setResultsFirst(false);
+    requestAnimationFrame(() => {
+      settings.current?.focus({ preventScroll: true });
+      settings.current?.scrollIntoView({ block: "start" });
+    });
+  }
   const [separate, setCopy] = useState(true);
   const [cached, setCached] = useState<boolean | null>(null);
   const [selectedLinks, setSelectedLinks] = useState<string[] | null>(null);
@@ -314,6 +328,8 @@ export function StudyBuilder({
     setStatus("idle");
   }
   function showPreview() {
+    rememberStudyView("studyPane", "schedule");
+    setResultsFirst(true);
     requestAnimationFrame(() => {
       if (!head.current?.getClientRects().length) return;
       head.current.focus({ preventScroll: true });
@@ -877,811 +893,844 @@ export function StudyBuilder({
       : status === "saving"
         ? t("Rechecking before adding…", "加入前正在复核…")
         : t("Balancing terms on this device…", "正在本机计算学期负荷…");
+  const editor = (
+    <form
+      key="settings"
+      ref={settings}
+      tabIndex={-1}
+      aria-label={t("Schedule settings", "排课设置")}
+      data-plan-settings=""
+      onSubmit={(e) => {
+        e.preventDefault();
+        void generate();
+      }}
+      className="min-w-0 scroll-mt-[4.75rem] rounded-xl border border-border bg-card p-3 focus-visible:outline-2 focus-visible:outline-ring @min-[540px]/ref:p-4 @min-[1060px]/ref:p-5"
+    >
+      {current && (
+        <h3 className="mb-2 flex items-center gap-2 text-card-title font-semibold">
+          <Iconify iconify="lucide:sliders-horizontal" size={18} />
+          {t("Schedule settings", "排课设置")}
+        </h3>
+      )}
+      {conflict && (
+        <div
+          role="alert"
+          data-study-conflict=""
+          className="mb-3 grid scroll-mt-36 items-center gap-3 rounded-lg bg-warning-soft p-3 text-control text-warning @min-[620px]/ref:grid-cols-[1fr_auto]"
+        >
+          <p>
+            {t(
+              "Settings changed in another tab. This preview is still available for export. Reload to replace these local edits.",
+              "其他标签页更新了设置。当前预览仍可导出，重新载入会替换本页的修改。",
+            )}
+          </p>
+          <Button
+            type="button"
+            onClick={() => {
+              controller.current?.abort();
+              const other = session.reload(plan);
+              setJob(null);
+              setHistory([]);
+              setSelectedLinks(null);
+              setAcknowledge(false);
+              setFailure("");
+              setStatus("idle");
+              setConflict(false);
+              setRemember(!!other);
+              setCached(null);
+              setEdits(other?.adjustments ?? []);
+              setOptionId(other?.optionId);
+              setUseSequence(other?.useSequence ?? false);
+              setMode(other?.mode ?? null);
+              setForm(other?.form ?? initialStudy(plan, new Date(), tree));
+              setPace(other?.pace ?? initialPace);
+              rerun((n) => n + 1);
+            }}
+          >
+            {t("Load saved settings", "载入最新设置")}
+          </Button>
+        </div>
+      )}
+      {remember && cached !== null && (
+        <div className="-mt-1 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+          <span
+            role="status"
+            className={
+              cached
+                ? "flex min-w-0 flex-auto items-center gap-1.5 text-muted-foreground"
+                : "flex min-w-0 flex-auto items-center gap-1.5 text-warning"
+            }
+            data-study-saved={cached ? "" : undefined}
+            data-study-restored={current?.restored ? "" : undefined}
+          >
+            <Iconify
+              iconify={cached ? "lucide:hard-drive" : "lucide:alert-triangle"}
+              size={16}
+              className="shrink-0"
+            />
+            {!cached
+              ? t(
+                  "Storage unavailable. Settings may be lost on refresh.",
+                  "设备存储不可用，刷新后可能丢失设置。",
+                )
+              : current?.restored
+                ? t(
+                    "Settings restored · results recalculated",
+                    "已恢复设置并重新排课",
+                  )
+                : t("Settings saved on this device", "排课设置已保存在此设备")}
+          </span>
+          {current && (
+            <Button
+              type="button"
+              variant="link"
+              className="min-h-11 px-1 text-[#165c59]"
+              onClick={showPreview}
+            >
+              {t("View results", "查看结果")}
+            </Button>
+          )}
+          <Button
+            type="button"
+            disabled={active}
+            variant="ghost"
+            className="min-h-11 gap-1.5 px-1.5 text-meta text-[#165c59] hover:bg-[#e8f4f0] hover:text-[#165c59]"
+            onClick={async () => {
+              setResetting(true);
+              const result = await session.forget();
+              setResetting(false);
+              if (result !== "saved") {
+                if (result === "conflict") setConflict(true);
+                else setCached(false);
+                return;
+              }
+              setOptionId(undefined);
+              setRemember(false);
+              setEdits([]);
+              setHistory([]);
+              setMode(null);
+              setForm(initialStudy(plan, new Date(), tree));
+              setPace(initialPace);
+              setUseSequence(false);
+              setSelectedLinks(null);
+              setPublishedOnly(false);
+              setCopy(true);
+              setJob(null);
+              setAcknowledge(false);
+              setFailure("");
+              setCached(null);
+            }}
+          >
+            <Iconify iconify="lucide:rotate-ccw" size={15} />
+            {t("Reset settings", "清空排课设置")}
+          </Button>
+        </div>
+      )}
+      <fieldset className="m-0 grid min-w-0 border-0 p-0" disabled={inputsBusy}>
+        <StudySettings
+          locale={locale}
+          plan={plan}
+          tree={tree}
+          value={form}
+          onChange={(next) => {
+            setForm(next);
+            edit();
+          }}
+          pace={
+            current?.uncap
+              ? { ...pace, maxHeavy: current.input.options.heavyLimit }
+              : pace
+          }
+          onPace={(next) => {
+            // The selected trial is visible in the form. Editing another
+            // field must not persist its temporary limit as a default.
+            if (current?.uncap) {
+              if (next.maxHeavy === current.input.options.heavyLimit)
+                next = { ...next, maxHeavy: pace.maxHeavy };
+              rerun((n) => n + 1);
+            }
+            setPace(next);
+            edit();
+          }}
+          recorded={recorded}
+          active={inputsBusy}
+          invalid={!request}
+        />
+        <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-control has-[:disabled]:cursor-default">
+          <Checkbox
+            checked={useSequence}
+            disabled={inputsBusy}
+            className="mt-1 hover:border-[#165c59] data-[state=checked]:border-[#165c59] data-[state=checked]:bg-[#165c59]"
+            onCheckedChange={(value) => {
+              setUseSequence(value === true);
+              edit();
+            }}
+          />
+          <span className="grid gap-0.5 font-medium">
+            {t("Use reviewed course order", "参考已审核的课程顺序")}
+            <span className="text-meta font-normal text-muted-foreground">
+              {t(
+                "Use public examples to break timing ties. If none match, keep the usual order.",
+                "排课条件相同时参考公开样例。没有匹配的样例时保留原顺序。",
+              )}
+            </span>
+          </span>
+        </label>
+        <div className="mt-2 grid min-w-0 items-center gap-3 border-t border-border pt-4 @min-[600px]/ref:grid-cols-[minmax(0,1fr)_auto]">
+          <span
+            className={
+              pending
+                ? "flex min-w-0 items-center gap-2 text-control font-medium text-warning"
+                : "flex min-w-0 items-center gap-2 text-meta text-muted-foreground"
+            }
+          >
+            <Iconify
+              iconify={pending ? "lucide:alert-triangle" : "lucide:info"}
+              size={16}
+              className="shrink-0"
+            />
+            {pending
+              ? t(
+                  "Choose the term campuses above first.",
+                  "请先核对上方学期校区。",
+                )
+              : t(
+                  "Settings stay on this device. Reopening or editing a preview recalculates it.",
+                  "设置保存在此设备。重新打开或修改排课条件后会自动重算。",
+                )}
+          </span>
+          <Button
+            disabled={!request || inputsBusy || pending > 0}
+            className="min-h-12 w-full gap-2 px-5 font-semibold @min-[600px]/ref:w-auto"
+            type="submit"
+          >
+            <Iconify iconify="lucide:calendar-days" size={18} />
+            {t("Preview schedule", "生成排课预览")}
+            <Iconify iconify="lucide:arrow-right" size={16} />
+          </Button>
+        </div>
+        {!move && goalControl && <div className="mt-3">{goalControl}</div>}
+      </fieldset>
+      {resetting && (
+        <span role="status" data-study-resetting="" className="text-meta">
+          {t("Resetting settings…", "正在清空排课设置…")}
+        </span>
+      )}
+      {active && !resetting && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 text-control">
+          <span
+            role="status"
+            className="inline-flex min-w-0 items-center gap-2"
+          >
+            <Iconify
+              iconify="lucide:loader-circle"
+              size={17}
+              className="shrink-0 motion-safe:animate-spin"
+            />
+            {busyLabel}
+          </span>
+          <Button
+            type="button"
+            variant="link"
+            className="text-[#165c59]"
+            onClick={cancel}
+          >
+            {t("Cancel", "取消")}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+  const results = (
+    <section
+      key="schedule"
+      data-study-result=""
+      className="grid min-w-0 scroll-mt-[4.75rem] gap-3 empty:hidden"
+      aria-busy={active}
+    >
+      {!current && failure && (
+        <h3
+          ref={head}
+          tabIndex={-1}
+          className="scroll-mt-[4.75rem] font-semibold"
+        >
+          {period(start)} – {period(form.graduation)}
+        </h3>
+      )}
+      {failure && (
+        <p
+          role="alert"
+          className="m-0 rounded-md border-l-2 border-amber-600 bg-card p-3 text-control"
+        >
+          {failure === "changed_sections"
+            ? t(
+                "The section check changed or expired and has been cleared. Check again or save a course-only draft. No changes were saved.",
+                "班次或席位已变化，或核验已过期。旧结果已清除。请重新核验，也可只保存课程草案。尚未写入。",
+              )
+            : failure === "changed"
+              ? t(
+                  "Catalog or settings changed. Generate a fresh preview.",
+                  "目录或条件已更新，请重新生成预览。",
+                )
+              : failure === "catalog" && !current
+                ? t(
+                    "No verified catalog publication is available. Retry later or inspect the rules.",
+                    "当前没有可核验的完整目录批次。请稍后重试，或先查阅规则。",
+                  )
+                : status === "idle" && current
+                  ? t(
+                      "The plan, catalog or available space changed. Check the current plan and run again.",
+                      "方案、目录或可用空间已改变。请检查方案并重新计算。",
+                    )
+                  : t(
+                      "Unable to finish the local search. Reduce the horizon or retry.",
+                      "本地计算未能完成。请缩短规划期限或重试。",
+                    )}
+        </p>
+      )}
+      {runnable && job && !current && (
+        <p role="status" className="m-0 text-meta text-muted-foreground">
+          {t("Settings changed. Recalculating…", "排课条件已变化，正在重算…")}
+        </p>
+      )}
+      {current && preview && (
+        <>
+          {mode === "later" && move && !explicitDraft && (
+            <Button
+              type="button"
+              onClick={() => generate("auto")}
+              disabled={active}
+              variant="outline"
+              className="h-auto min-h-11 w-fit whitespace-normal"
+            >
+              <Iconify iconify="lucide:route" size={16} />
+              {t(
+                "Recheck cross-campus and later options",
+                "重新比较跨校与延后方案",
+              )}
+            </Button>
+          )}
+          {move && (
+            <div
+              data-study-draft-move={move.visit ? "visit" : "later"}
+              className="grid min-w-0 gap-2 rounded-xl border border-[#cadbeb] bg-[#f1f6fc] p-3 text-control text-[#253f65] sm:p-4"
+            >
+              <strong className="flex flex-wrap items-center gap-x-2 gap-y-1 text-card-title font-semibold wrap-anywhere">
+                <Iconify iconify="lucide:arrow-right-left" size={18} />
+                {move.visit
+                  ? t(
+                      "Cross-campus draft · approval pending",
+                      "跨校修读 · 待确认",
+                    )
+                  : t("Proposed draft move", "建议延后修读")}{" "}
+                · {move.code} · {period(move.from)}{" "}
+                {move.visit
+                  ? "· " +
+                    localizedCampus(campus, locale) +
+                    " → " +
+                    localizedCampus("COL", locale) +
+                    " (COL)"
+                  : "→ " + period(move.to)}
+              </strong>
+              <p className="m-0 leading-relaxed">
+                {move.visit
+                  ? t(
+                      "Your home campus stays the same. Columbus requires campus-change eligibility even for Distance Learning. Check sections and confirm permission with your advisor.",
+                      "本学期仍以分校为主。哥伦布线上班（Distance Learning）也要求具备转校区资格，请核对班次并向顾问确认。",
+                    )
+                  : t(
+                      "The original campus has no matching same-season listing. A later term leaves room for prerequisites. Check earlier cross-campus or online sections when the schedule opens.",
+                      "原校区缺少同季开课记录。延后这门课可为先修课腾出位置。你也可以在班次公布后核对更早的跨校或线上选择。",
+                    )}
+              </p>
+              {move.visit && mode === "later" && !explicitDraft && (
+                <p className="m-0 rounded-lg bg-white/70 px-3 py-2 font-medium">
+                  {t(
+                    "No later term worked as well with your current settings. The cross-campus suggestion is still shown.",
+                    "按当前条件，延后修读无法排出同样完整的课表。已保留跨校建议。",
+                  )}
+                </p>
+              )}
+              {move.visit && mode !== "later" && !explicitDraft && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 w-fit whitespace-normal"
+                  disabled={active}
+                  onClick={() => generate("later")}
+                >
+                  {t("Try a later term", "改为延后修读")}
+                </Button>
+              )}
+              <details
+                data-study-original-conflict=""
+                className="border-t border-[#cadbeb]"
+              >
+                <summary className="cursor-pointer rounded-sm py-3 font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                  {t("Why adjust this course?", "为什么要调整这门课？")}
+                </summary>
+                <div className="grid min-w-0 gap-1 pb-1 leading-relaxed">
+                  <strong className="font-semibold">
+                    {t("Original schedule", "原安排")} · {move.code} ·{" "}
+                    {period(move.from)} ·{" "}
+                    {localizedCampus(homeFor(current.input, move.from), locale)}
+                  </strong>
+                  <p className="m-0">
+                    {t(
+                      "The original campus has no matching same-season offering. Without a credit estimate for this course, the planner could not schedule the remaining courses.",
+                      "原校区缺少这门课的同季开课记录。学分无法估算，系统就无法继续安排后续课程。",
+                    )}
+                  </p>
+                  {!!current.originalPrerequisites?.length && (
+                    <p className="m-0">
+                      {t(
+                        "Prerequisites to check in the original schedule",
+                        "原安排中先修条件待核对的课程",
+                      )}{" "}
+                      ·{" "}
+                      {current.originalPrerequisites.join(
+                        locale === "zh" ? "、" : ", ",
+                      )}
+                    </p>
+                  )}
+                  <p className="m-0 text-meta">
+                    {t(
+                      "Only the preview has changed. Your original plan is unchanged.",
+                      "调整只用于本次预览，原课表保持不变。",
+                    )}
+                  </p>
+                </div>
+              </details>
+            </div>
+          )}
+          {preview.blockedByExisting && (
+            <p
+              role="alert"
+              className="m-0 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-control text-amber-950"
+            >
+              {t(
+                "A course already in the plan conflicts with a requirement. Review its term or prerequisites before adding this schedule.",
+                "已排课程与要求冲突。请先核对该课所在学期和先修条件，再加入本方案。",
+              )}
+            </p>
+          )}
+          {current.uncap && (
+            <p
+              role="status"
+              className="rounded-lg border border-amber-600 p-3 text-meta"
+            >
+              {t(
+                current.input.options.heavyLimit === 20
+                  ? "What-if preview without the difficult-course cap. Your defaults are unchanged."
+                  : `What-if preview with up to ${current.input.options.heavyLimit} demanding courses. Your defaults are unchanged.`,
+                current.input.options.heavyLimit === 20
+                  ? "假设方案已放开高难度门数限制。默认偏好保持原样。"
+                  : `本次试算允许最多 ${current.input.options.heavyLimit} 门高负荷课程，默认偏好保持原样。`,
+              )}
+            </p>
+          )}
+          {current.unapplied && (
+            <div
+              role="alert"
+              className="rounded-lg border border-amber-600 p-3 text-meta"
+            >
+              {t(
+                "Your last selection could not be verified. The automatic preview cannot be applied until you choose again.",
+                "上次选择无法复核。当前为自动试算，请重新选择再应用。",
+              )}
+              <Button
+                type="button"
+                disabled={active || conflict}
+                onClick={() => {
+                  void applyEdits([], undefined, true).then((error) => {
+                    if (error) setFailure("changed");
+                  });
+                }}
+              >
+                {t("Return to automatic", "恢复自动")}
+              </Button>
+            </div>
+          )}
+          <StudyPreview
+            toolbar={
+              <>
+                <h3
+                  className="m-0 mr-auto flex scroll-mt-[4.75rem] items-center gap-2 text-card-title font-semibold tracking-tight outline-none @max-[580px]/ref:basis-full"
+                  tabIndex={-1}
+                  ref={head}
+                >
+                  <Iconify
+                    iconify="lucide:calendar-days"
+                    size={19}
+                    className="text-[#21665d]"
+                  />
+                  {period(start)} – {period(form.graduation)}
+                </h3>
+                <Button
+                  type="button"
+                  data-edit-schedule=""
+                  variant="ghost"
+                  aria-label={t("Settings", "排课设置")}
+                  title={t("Settings", "排课设置")}
+                  className="min-h-11 px-2 text-control @max-[490px]/ref:w-11"
+                  onClick={editSettings}
+                >
+                  <Iconify iconify="lucide:sliders-horizontal" size={16} />
+                  <span className="@max-[490px]/ref:sr-only">
+                    {t("Settings", "排课设置")}
+                  </span>
+                </Button>
+                {(n > 0 || tentative > 0 || matches.length > 0) && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-1 text-control text-[#165c59]"
+                    disabled={active}
+                    onClick={() => {
+                      review.current?.focus({ preventScroll: true });
+                      review.current?.scrollIntoView({ block: "center" });
+                    }}
+                  >
+                    {t("Review and add", "复核后加入")}
+                    <Iconify iconify="lucide:arrow-down" size={16} />
+                  </Button>
+                )}
+              </>
+            }
+            comparison={
+              !actions.compare
+                ? undefined
+                : {
+                    readOnly: conflict || (active && status !== "comparing"),
+                    portfolio: sectionPortfolio(
+                      current.portfolio,
+                      current.sections,
+                    ),
+                    activeId: scenarioId(current.preview),
+                    changed: current.changed,
+                    loading: status === "comparing",
+                    compare,
+                    select,
+                    adjust: applyEdits,
+                    edits,
+                    undo,
+                    canUndo,
+                    cancel,
+                    unavailable: current.unavailable,
+                  }
+            }
+            riskRemaining={active ? 0 : current.riskRemaining}
+            adjust={adjust}
+            draft={move}
+            controls={
+              (!!edits.length || !!history.length) && (
+                <div
+                  className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-control"
+                  data-study-changes=""
+                >
+                  <span className="flex-1 basis-48" role="status">
+                    {current.unapplied
+                      ? t(
+                          "Saved choices no longer fit. Showing the automatic plan. Your choices are still saved.",
+                          "已选条件与当前课表冲突，暂时展示自动方案。选择仍保留。",
+                        )
+                      : t("Custom selections", "自选调整") +
+                        " · " +
+                        edits.length}
+                  </span>
+                  {canUndo && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      data-study-undo=""
+                      disabled={active}
+                      onClick={undo}
+                    >
+                      <Iconify iconify="lucide:rotate-ccw" size={15} />
+                      {t("Undo", "撤销")}
+                    </Button>
+                  )}
+                  {!!edits.length && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="text-[#165c59]"
+                      disabled={active}
+                      onClick={async () => {
+                        const error = await applyEdits([]);
+                        if (error) setFailure("changed");
+                      }}
+                    >
+                      {t("Clear choices", "清除自选调整")}
+                    </Button>
+                  )}
+                </div>
+              )
+            }
+            locale={locale}
+            input={current.input}
+            preview={preview}
+            active={active}
+            onUncap={switchPreview}
+          />
+          {studyFeatures.sections && (
+            <StudySections
+              key={id + ":" + scenarioId(current.preview)}
+              locale={locale}
+              input={current.input}
+              preview={current.preview}
+              active={active || conflict}
+              portfolio={current.portfolio}
+              value={current.sections}
+              onBusy={setCheckingSections}
+              onChange={(sections) => {
+                setJob((old) =>
+                  old?.preview === current.preview ? { ...old, sections } : old,
+                );
+                setAcknowledge(false);
+                setFailure("");
+              }}
+              select={select}
+            />
+          )}
+          {(n > 0 || tentative > 0 || matches.length > 0) && (
+            <div
+              ref={review}
+              data-study-save-paused={!actions.apply ? "" : undefined}
+              tabIndex={-1}
+              className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-4 text-control"
+            >
+              {matches.length > 0 && (
+                <StudyCourseLinks
+                  automatic={automatic}
+                  locale={locale}
+                  matches={matches}
+                  selected={selected}
+                  copy={copy}
+                  disabled={active}
+                  nodes={tree.nodes}
+                  onChange={(ids) => {
+                    setSelectedLinks(ids);
+                    setAcknowledge(false);
+                  }}
+                />
+              )}
+              {(changedBoard || custom) && (
+                <p className="m-0 text-meta font-medium text-[#165c59]">
+                  {changedBoard
+                    ? t(
+                        "Only the new plan will use the changed campuses. Recheck sections in those terms.",
+                        "仅在新方案中更改校区，改动学期需重新选择班次。",
+                      )
+                    : t(
+                        "Using your term campuses. Check the route again for future schedules.",
+                        "本次按所选学期校区排课。下次排课时请复核路线。",
+                      )}
+                </p>
+              )}
+              {tentative > 0 && (
+                <section
+                  data-study-save-summary=""
+                  className="grid min-w-0 gap-2 rounded-xl bg-[#edf5f2] p-3 text-[#174e43]"
+                >
+                  <h4 className="flex items-center gap-2 text-card-title font-semibold">
+                    <Iconify iconify="lucide:calendar-days" size={18} />
+                    {t("What gets saved", "将保存哪些课程")}
+                  </h4>
+                  <p className="m-0 leading-relaxed">
+                    {t(
+                      "The new plan includes all " +
+                        (exact + tentative) +
+                        " suggestions by default. " +
+                        tentative +
+                        " still depend on future offerings or eligibility. Check those before registration.",
+                      "默认将 " +
+                        (exact + tentative) +
+                        " 门建议课全部排进新方案。其中 " +
+                        tentative +
+                        " 门要等开课信息或修读条件确认，选课前再核对即可。",
+                    )}
+                  </p>
+                  <p className="m-0 text-meta leading-relaxed">
+                    {t(
+                      "They reserve space in the schedule. They do not add earned credits or enroll you.",
+                      "这些课会预留学期负荷，不增加已获学分，也不会替你注册。",
+                    )}
+                  </p>
+                  {exact > 0 && !move && (
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 border-t border-[#c6dfd7] pt-2 text-control">
+                      <Checkbox
+                        checked={publishedOnly}
+                        disabled={active}
+                        onCheckedChange={(v) => {
+                          setPublishedOnly(v);
+                          setCopy(true);
+                          if (!copy) setSelectedLinks(null);
+                          setAcknowledge(false);
+                        }}
+                      />
+                      {t(
+                        "Only add the " +
+                          exact +
+                          " courses with confirmed offerings",
+                        "只添加已有明确开课依据的 " + exact + " 门课",
+                      )}
+                    </label>
+                  )}
+                </section>
+              )}
+              {copy && (drafts || changedBoard || !!move) ? (
+                <p className="m-0 flex items-center gap-2 font-medium">
+                  <Iconify iconify="lucide:copy" size={17} />
+                  {t(
+                    "Save a separate plan. Your original stays unchanged.",
+                    "另存为新方案，原方案保持不变。",
+                  )}
+                </p>
+              ) : (
+                <label className="flex items-start gap-2">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={copy}
+                    disabled={active || drafts || changedBoard || !!move}
+                    onCheckedChange={(nextChecked) => {
+                      setCopy(nextChecked);
+                      setSelectedLinks(null);
+                      setAcknowledge(false);
+                    }}
+                  />
+                  {t(
+                    "Save as a separate plan and keep the original",
+                    "保存为独立方案，保留原方案",
+                  )}
+                </label>
+              )}
+              {!actions.apply && (
+                <p role="status" className="text-meta font-medium">
+                  {actions.unavailable
+                    ? t(
+                        "This saved scenario is unavailable. Check the choices before using another preview.",
+                        "已保存的情景暂不可用，采用其他预览前请先核对条件。",
+                      )
+                    : t(
+                        "Saving schedules is paused. You can still view and export this draft.",
+                        "暂时无法保存排课结果，仍可查看和导出草案。",
+                      )}
+                </p>
+              )}
+              <p data-study-apply-counts="" className="text-meta font-medium">
+                {t(
+                  "Add " +
+                    n +
+                    " · Move " +
+                    Number(!!move) +
+                    " · Remove 0 · Review " +
+                    (drafts ? tentative : 0),
+                  "新增 " +
+                    n +
+                    " 门 · 移动 " +
+                    Number(!!move) +
+                    " 门 · 移除 0 门 · 待确认 " +
+                    (drafts ? tentative : 0) +
+                    " 门",
+                )}
+                {" · "}
+                {copy
+                  ? t("Separate copy", "仅另存副本")
+                  : t("Current plan", "当前方案")}
+              </p>
+              <label className="flex items-start gap-2">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={acknowledge}
+                  disabled={active || !canSave}
+                  onCheckedChange={setAcknowledge}
+                />
+                {move?.visit
+                  ? t(
+                      "I reviewed the Columbus visit for " +
+                        move.code +
+                        " and the other drafts. Save a separate plan only. This does not register classes or certify graduation.",
+                      "我已核对将 " +
+                        move.code +
+                        " 暂排到哥伦布跨校修读及其余草稿的建议。仅另存方案，不会选课注册或确认毕业资格。",
+                    )
+                  : move
+                    ? t(
+                        "I reviewed the move of " +
+                          move.code +
+                          " to " +
+                          period(move.to) +
+                          " and the other drafts. Save a separate plan only. This does not register classes or certify graduation.",
+                        "我已核对将 " +
+                          move.code +
+                          " 暂排到 " +
+                          period(move.to) +
+                          " 及其余草稿的建议。仅另存方案，不会选课注册或确认毕业资格。",
+                      )
+                    : t(
+                        "I reviewed the conditions. This adds draft courses only and does not enroll me or certify graduation.",
+                        "我已查看限制条件。仅加入计划，不会选课注册或确认毕业资格。",
+                      )}
+              </label>
+              <Button
+                disabled={active || !canSave || !acknowledge}
+                className="h-auto min-h-11 w-full whitespace-normal"
+                onClick={() => void accept()}
+              >
+                {!actions.apply
+                  ? t("Preview only", "仅供预览")
+                  : checkingSections
+                    ? t("Checking sections…", "正在核验班次…")
+                    : conflict || current.unapplied
+                      ? t("Review changed settings first", "请先复核变动的条件")
+                      : !canSave
+                        ? t(
+                            "Choose an existing course to count",
+                            "请选择要计入要求的已有课程",
+                          )
+                        : n > 0
+                          ? copy
+                            ? t(
+                                "Create plan with " +
+                                  n +
+                                  (n === 1
+                                    ? " proposed course"
+                                    : " proposed courses"),
+                                "新建方案并加入 " + n + " 门课",
+                              )
+                            : t(
+                                "Add " +
+                                  n +
+                                  (n === 1 ? " course" : " courses") +
+                                  " to current plan",
+                                "向当前方案加入 " + n + " 门课",
+                              )
+                          : copy
+                            ? t(
+                                "Save requirement choices in a new plan",
+                                "把所选课程的归类保存到新方案",
+                              )
+                            : t("Save requirement choices", "保存课程归类")}
+                {n > 0 && links.length > 0
+                  ? t(
+                      " · count " + links.length + " existing",
+                      " · 归类已有 " + links.length + " 门",
+                    )
+                  : ""}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
   return (
     <div
       data-telemetry-private=""
       className="rr-block grid min-w-0 items-start gap-5"
     >
-      <form
-        data-plan-settings=""
-        onSubmit={(e) => {
-          e.preventDefault();
-          void generate();
-        }}
-        className="min-w-0 rounded-xl border border-border bg-card p-3 @min-[540px]/ref:p-4 @min-[1060px]/ref:p-5"
-      >
-        {conflict && (
-          <div
-            role="alert"
-            data-study-conflict=""
-            className="mb-3 grid scroll-mt-36 items-center gap-3 rounded-lg bg-warning-soft p-3 text-control text-warning @min-[620px]/ref:grid-cols-[1fr_auto]"
-          >
-            <p>
-              {t(
-                "Settings changed in another tab. This preview is still available for export. Reload to replace these local edits.",
-                "其他标签页更新了设置。当前预览仍可导出，重新载入会替换本页的修改。",
-              )}
-            </p>
-            <Button
-              type="button"
-              onClick={() => {
-                controller.current?.abort();
-                const other = session.reload(plan);
-                setJob(null);
-                setHistory([]);
-                setSelectedLinks(null);
-                setAcknowledge(false);
-                setFailure("");
-                setStatus("idle");
-                setConflict(false);
-                setRemember(!!other);
-                setCached(null);
-                setEdits(other?.adjustments ?? []);
-                setOptionId(other?.optionId);
-                setUseSequence(other?.useSequence ?? false);
-                setMode(other?.mode ?? null);
-                setForm(other?.form ?? initialStudy(plan, new Date(), tree));
-                setPace(other?.pace ?? initialPace);
-                rerun((n) => n + 1);
-              }}
-            >
-              {t("Load saved settings", "载入最新设置")}
-            </Button>
-          </div>
-        )}
-        {remember && cached !== null && (
-          <div className="-mt-1 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-            <span
-              role="status"
-              className={
-                cached
-                  ? "flex min-w-0 flex-auto items-center gap-1.5 text-muted-foreground"
-                  : "flex min-w-0 flex-auto items-center gap-1.5 text-warning"
-              }
-              data-study-saved={cached ? "" : undefined}
-              data-study-restored={current?.restored ? "" : undefined}
-            >
-              <Iconify
-                iconify={cached ? "lucide:hard-drive" : "lucide:alert-triangle"}
-                size={16}
-                className="shrink-0"
-              />
-              {!cached
-                ? t(
-                    "Storage unavailable. Settings may be lost on refresh.",
-                    "设备存储不可用，刷新后可能丢失设置。",
-                  )
-                : current?.restored
-                  ? t(
-                      "Settings restored · results recalculated",
-                      "已恢复设置并重新排课",
-                    )
-                  : t(
-                      "Settings saved on this device",
-                      "排课设置已保存在此设备",
-                    )}
-            </span>
-            {current && (
-              <Button
-                type="button"
-                variant="link"
-                className="min-h-11 px-1 text-[#165c59]"
-                onClick={showPreview}
-              >
-                {t("View results", "查看结果")}
-              </Button>
-            )}
-            <Button
-              type="button"
-              disabled={active}
-              variant="ghost"
-              className="min-h-11 gap-1.5 px-1.5 text-meta text-[#165c59] hover:bg-[#e8f4f0] hover:text-[#165c59]"
-              onClick={async () => {
-                setResetting(true);
-                const result = await session.forget();
-                setResetting(false);
-                if (result !== "saved") {
-                  if (result === "conflict") setConflict(true);
-                  else setCached(false);
-                  return;
-                }
-                setOptionId(undefined);
-                setRemember(false);
-                setEdits([]);
-                setHistory([]);
-                setMode(null);
-                setForm(initialStudy(plan, new Date(), tree));
-                setPace(initialPace);
-                setUseSequence(false);
-                setSelectedLinks(null);
-                setPublishedOnly(false);
-                setCopy(true);
-                setJob(null);
-                setAcknowledge(false);
-                setFailure("");
-                setCached(null);
-              }}
-            >
-              <Iconify iconify="lucide:rotate-ccw" size={15} />
-              {t("Reset settings", "清空排课设置")}
-            </Button>
-          </div>
-        )}
-        <fieldset
-          className="m-0 grid min-w-0 border-0 p-0"
-          disabled={inputsBusy}
-        >
-          <StudySettings
-            locale={locale}
-            plan={plan}
-            tree={tree}
-            value={form}
-            onChange={(next) => {
-              setForm(next);
-              edit();
-            }}
-            pace={
-              current?.uncap
-                ? { ...pace, maxHeavy: current.input.options.heavyLimit }
-                : pace
-            }
-            onPace={(next) => {
-              // The selected trial is visible in the form. Editing another
-              // field must not persist its temporary limit as a default.
-              if (current?.uncap) {
-                if (next.maxHeavy === current.input.options.heavyLimit)
-                  next = { ...next, maxHeavy: pace.maxHeavy };
-                rerun((n) => n + 1);
-              }
-              setPace(next);
-              edit();
-            }}
-            recorded={recorded}
-            active={inputsBusy}
-            invalid={!request}
-          />
-          <label className="mt-2 flex min-h-11 cursor-pointer items-start gap-2.5 py-2 text-control has-[:disabled]:cursor-default">
-            <Checkbox
-              checked={useSequence}
-              disabled={inputsBusy}
-              className="mt-1 hover:border-[#165c59] data-[state=checked]:border-[#165c59] data-[state=checked]:bg-[#165c59]"
-              onCheckedChange={(value) => {
-                setUseSequence(value === true);
-                edit();
-              }}
-            />
-            <span className="grid gap-0.5 font-medium">
-              {t("Use reviewed course order", "参考已审核的课程顺序")}
-              <span className="text-meta font-normal text-muted-foreground">
-                {t(
-                  "Use public examples to break timing ties. If none match, keep the usual order.",
-                  "排课条件相同时参考公开样例。没有匹配的样例时保留原顺序。",
-                )}
-              </span>
-            </span>
-          </label>
-          <div className="mt-2 grid min-w-0 items-center gap-3 border-t border-border pt-4 @min-[600px]/ref:grid-cols-[minmax(0,1fr)_auto]">
-            <span
-              className={
-                pending
-                  ? "flex min-w-0 items-center gap-2 text-control font-medium text-warning"
-                  : "flex min-w-0 items-center gap-2 text-meta text-muted-foreground"
-              }
-            >
-              <Iconify
-                iconify={pending ? "lucide:alert-triangle" : "lucide:info"}
-                size={16}
-                className="shrink-0"
-              />
-              {pending
-                ? t(
-                    "Choose the term campuses above first.",
-                    "请先核对上方学期校区。",
-                  )
-                : t(
-                    "Settings stay on this device. Reopening or editing a preview recalculates it.",
-                    "设置保存在此设备。重新打开或修改排课条件后会自动重算。",
-                  )}
-            </span>
-            <Button
-              disabled={!request || inputsBusy || pending > 0}
-              className="min-h-12 w-full gap-2 px-5 font-semibold @min-[600px]/ref:w-auto"
-              type="submit"
-            >
-              <Iconify iconify="lucide:calendar-days" size={18} />
-              {t("Preview schedule", "生成排课预览")}
-              <Iconify iconify="lucide:arrow-right" size={16} />
-            </Button>
-          </div>
-          {!current && goalControl && <div className="mt-3">{goalControl}</div>}
-        </fieldset>
-        {resetting && (
-          <span role="status" data-study-resetting="" className="text-meta">
-            {t("Resetting settings…", "正在清空排课设置…")}
-          </span>
-        )}
-        {active && !resetting && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 text-control">
-            <span
-              role="status"
-              className="inline-flex min-w-0 items-center gap-2"
-            >
-              <Iconify
-                iconify="lucide:loader-circle"
-                size={17}
-                className="shrink-0 motion-safe:animate-spin"
-              />
-              {busyLabel}
-            </span>
-            <Button
-              type="button"
-              variant="link"
-              className="text-[#165c59]"
-              onClick={cancel}
-            >
-              {t("Cancel", "取消")}
-            </Button>
-          </div>
-        )}
-      </form>
-      <section className="grid min-w-0 gap-3" aria-busy={active}>
-        {(current || failure) && (
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <h3
-              className="m-0 scroll-mt-[calc(var(--app-header-height)+8rem)] text-card-title font-semibold tracking-tight outline-none"
-              tabIndex={-1}
-              ref={head}
-            >
-              {period(start)} – {period(form.graduation)}
-            </h3>
-            {(n > 0 || tentative > 0 || matches.length > 0) && (
-              <Button
-                type="button"
-                variant="link"
-                className="px-0 text-[#165c59]"
-                disabled={active}
-                onClick={() => {
-                  review.current?.focus({ preventScroll: true });
-                  review.current?.scrollIntoView({ block: "center" });
-                }}
-              >
-                {t("Review and add", "复核后加入")}
-                <Iconify iconify="lucide:arrow-down" size={16} />
-              </Button>
-            )}
-          </div>
-        )}
-        {failure && (
-          <p
-            role="alert"
-            className="m-0 rounded-md border-l-2 border-amber-600 bg-card p-3 text-control"
-          >
-            {failure === "changed_sections"
-              ? t(
-                  "The section check changed or expired and has been cleared. Check again or save a course-only draft. No changes were saved.",
-                  "班次或席位已变化，或核验已过期。旧结果已清除。请重新核验，也可只保存课程草案。尚未写入。",
-                )
-              : failure === "changed"
-                ? t(
-                    "Catalog or settings changed. Generate a fresh preview.",
-                    "目录或条件已更新，请重新生成预览。",
-                  )
-                : failure === "catalog" && !current
-                  ? t(
-                      "No verified catalog publication is available. Retry later or inspect the rules.",
-                      "当前没有可核验的完整目录批次。请稍后重试，或先查阅规则。",
-                    )
-                  : status === "idle" && current
-                    ? t(
-                        "The plan, catalog or available space changed. Check the current plan and run again.",
-                        "方案、目录或可用空间已改变。请检查方案并重新计算。",
-                      )
-                    : t(
-                        "Unable to finish the local search. Reduce the horizon or retry.",
-                        "本地计算未能完成。请缩短规划期限或重试。",
-                      )}
-          </p>
-        )}
-        {runnable && job && !current && (
-          <p role="status" className="m-0 text-meta text-muted-foreground">
-            {t("Settings changed. Recalculating…", "排课条件已变化，正在重算…")}
-          </p>
-        )}
-        {current && preview && (
-          <>
-            {!move && goalControl}
-            {mode === "later" && move && !explicitDraft && (
-              <Button
-                type="button"
-                onClick={() => generate("auto")}
-                disabled={active}
-                variant="outline"
-                className="h-auto min-h-11 w-fit whitespace-normal"
-              >
-                <Iconify iconify="lucide:route" size={16} />
-                {t(
-                  "Recheck cross-campus and later options",
-                  "重新比较跨校与延后方案",
-                )}
-              </Button>
-            )}
-            {move && (
-              <div
-                data-study-draft-move={move.visit ? "visit" : "later"}
-                className="grid min-w-0 gap-2 rounded-xl border border-[#cadbeb] bg-[#f1f6fc] p-3 text-control text-[#253f65] sm:p-4"
-              >
-                <strong className="flex flex-wrap items-center gap-x-2 gap-y-1 text-card-title font-semibold wrap-anywhere">
-                  <Iconify iconify="lucide:arrow-right-left" size={18} />
-                  {move.visit
-                    ? t(
-                        "Cross-campus draft · approval pending",
-                        "跨校修读 · 待确认",
-                      )
-                    : t("Proposed draft move", "建议延后修读")}{" "}
-                  · {move.code} · {period(move.from)}{" "}
-                  {move.visit
-                    ? "· " +
-                      localizedCampus(campus, locale) +
-                      " → " +
-                      localizedCampus("COL", locale) +
-                      " (COL)"
-                    : "→ " + period(move.to)}
-                </strong>
-                <p className="m-0 leading-relaxed">
-                  {move.visit
-                    ? t(
-                        "Your home campus stays the same. Columbus requires campus-change eligibility even for Distance Learning. Check sections and confirm permission with your advisor.",
-                        "本学期仍以分校为主。哥伦布线上班（Distance Learning）也要求具备转校区资格，请核对班次并向顾问确认。",
-                      )
-                    : t(
-                        "The original campus has no matching same-season listing. A later term leaves room for prerequisites. Check earlier cross-campus or online sections when the schedule opens.",
-                        "原校区缺少同季开课记录。延后这门课可为先修课腾出位置。你也可以在班次公布后核对更早的跨校或线上选择。",
-                      )}
-                </p>
-                {move.visit && mode === "later" && !explicitDraft && (
-                  <p className="m-0 rounded-lg bg-white/70 px-3 py-2 font-medium">
-                    {t(
-                      "No later term worked as well with your current settings. The cross-campus suggestion is still shown.",
-                      "按当前条件，延后修读无法排出同样完整的课表。已保留跨校建议。",
-                    )}
-                  </p>
-                )}
-                {move.visit && mode !== "later" && !explicitDraft && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-auto min-h-11 w-fit whitespace-normal"
-                    disabled={active}
-                    onClick={() => generate("later")}
-                  >
-                    {t("Try a later term", "改为延后修读")}
-                  </Button>
-                )}
-                <details
-                  data-study-original-conflict=""
-                  className="border-t border-[#cadbeb]"
-                >
-                  <summary className="cursor-pointer rounded-sm py-3 font-medium focus-visible:outline-2 focus-visible:outline-ring">
-                    {t("Why adjust this course?", "为什么要调整这门课？")}
-                  </summary>
-                  <div className="grid min-w-0 gap-1 pb-1 leading-relaxed">
-                    <strong className="font-semibold">
-                      {t("Original schedule", "原安排")} · {move.code} ·{" "}
-                      {period(move.from)} ·{" "}
-                      {localizedCampus(
-                        homeFor(current.input, move.from),
-                        locale,
-                      )}
-                    </strong>
-                    <p className="m-0">
-                      {t(
-                        "The original campus has no matching same-season offering. Without a credit estimate for this course, the planner could not schedule the remaining courses.",
-                        "原校区缺少这门课的同季开课记录。学分无法估算，系统就无法继续安排后续课程。",
-                      )}
-                    </p>
-                    {!!current.originalPrerequisites?.length && (
-                      <p className="m-0">
-                        {t(
-                          "Prerequisites to check in the original schedule",
-                          "原安排中先修条件待核对的课程",
-                        )}{" "}
-                        ·{" "}
-                        {current.originalPrerequisites.join(
-                          locale === "zh" ? "、" : ", ",
-                        )}
-                      </p>
-                    )}
-                    <p className="m-0 text-meta">
-                      {t(
-                        "Only the preview has changed. Your original plan is unchanged.",
-                        "调整只用于本次预览，原课表保持不变。",
-                      )}
-                    </p>
-                  </div>
-                </details>
-              </div>
-            )}
-            {preview.blockedByExisting && (
-              <p
-                role="alert"
-                className="m-0 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-control text-amber-950"
-              >
-                {t(
-                  "A course already in the plan conflicts with a requirement. Review its term or prerequisites before adding this schedule.",
-                  "已排课程与要求冲突。请先核对该课所在学期和先修条件，再加入本方案。",
-                )}
-              </p>
-            )}
-            {current.uncap && (
-              <p
-                role="status"
-                className="rounded-lg border border-amber-600 p-3 text-meta"
-              >
-                {t(
-                  current.input.options.heavyLimit === 20
-                    ? "What-if preview without the difficult-course cap. Your defaults are unchanged."
-                    : `What-if preview with up to ${current.input.options.heavyLimit} demanding courses. Your defaults are unchanged.`,
-                  current.input.options.heavyLimit === 20
-                    ? "假设方案已放开高难度门数限制。默认偏好保持原样。"
-                    : `本次试算允许最多 ${current.input.options.heavyLimit} 门高负荷课程，默认偏好保持原样。`,
-                )}
-              </p>
-            )}
-            {current.unapplied && (
-              <div
-                role="alert"
-                className="rounded-lg border border-amber-600 p-3 text-meta"
-              >
-                {t(
-                  "Your last selection could not be verified. The automatic preview cannot be applied until you choose again.",
-                  "上次选择无法复核。当前为自动试算，请重新选择再应用。",
-                )}
-                <Button
-                  type="button"
-                  disabled={active || conflict}
-                  onClick={() => {
-                    void applyEdits([], undefined, true).then((error) => {
-                      if (error) setFailure("changed");
-                    });
-                  }}
-                >
-                  {t("Return to automatic", "恢复自动")}
-                </Button>
-              </div>
-            )}
-            <StudyPreview
-              comparison={
-                !actions.compare
-                  ? undefined
-                  : {
-                      readOnly: conflict || (active && status !== "comparing"),
-                      portfolio: sectionPortfolio(
-                        current.portfolio,
-                        current.sections,
-                      ),
-                      activeId: scenarioId(current.preview),
-                      changed: current.changed,
-                      loading: status === "comparing",
-                      compare,
-                      select,
-                      adjust: applyEdits,
-                      edits,
-                      undo,
-                      canUndo,
-                      cancel,
-                      unavailable: current.unavailable,
-                    }
-              }
-              riskRemaining={active ? 0 : current.riskRemaining}
-              adjust={adjust}
-              draft={move}
-              controls={
-                (!!edits.length || !!history.length) && (
-                  <div
-                    className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-control"
-                    data-study-changes=""
-                  >
-                    <span className="flex-1 basis-48" role="status">
-                      {current.unapplied
-                        ? t(
-                            "Saved choices no longer fit. Showing the automatic plan. Your choices are still saved.",
-                            "已选条件与当前课表冲突，暂时展示自动方案。选择仍保留。",
-                          )
-                        : t("Custom selections", "自选调整") +
-                          " · " +
-                          edits.length}
-                    </span>
-                    {canUndo && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        data-study-undo=""
-                        disabled={active}
-                        onClick={undo}
-                      >
-                        <Iconify iconify="lucide:rotate-ccw" size={15} />
-                        {t("Undo", "撤销")}
-                      </Button>
-                    )}
-                    {!!edits.length && (
-                      <Button
-                        type="button"
-                        variant="link"
-                        className="text-[#165c59]"
-                        disabled={active}
-                        onClick={async () => {
-                          const error = await applyEdits([]);
-                          if (error) setFailure("changed");
-                        }}
-                      >
-                        {t("Clear choices", "清除自选调整")}
-                      </Button>
-                    )}
-                  </div>
-                )
-              }
-              locale={locale}
-              input={current.input}
-              preview={preview}
-              active={active}
-              onUncap={switchPreview}
-            />
-            {studyFeatures.sections && (
-              <StudySections
-                key={id + ":" + scenarioId(current.preview)}
-                locale={locale}
-                input={current.input}
-                preview={current.preview}
-                active={active || conflict}
-                portfolio={current.portfolio}
-                value={current.sections}
-                onBusy={setCheckingSections}
-                onChange={(sections) => {
-                  setJob((old) =>
-                    old?.preview === current.preview
-                      ? { ...old, sections }
-                      : old,
-                  );
-                  setAcknowledge(false);
-                  setFailure("");
-                }}
-                select={select}
-              />
-            )}
-            {(n > 0 || tentative > 0 || matches.length > 0) && (
-              <div
-                ref={review}
-                data-study-save-paused={!actions.apply ? "" : undefined}
-                tabIndex={-1}
-                className="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-4 text-control"
-              >
-                {matches.length > 0 && (
-                  <StudyCourseLinks
-                    automatic={automatic}
-                    locale={locale}
-                    matches={matches}
-                    selected={selected}
-                    copy={copy}
-                    disabled={active}
-                    nodes={tree.nodes}
-                    onChange={(ids) => {
-                      setSelectedLinks(ids);
-                      setAcknowledge(false);
-                    }}
-                  />
-                )}
-                {(changedBoard || custom) && (
-                  <p className="m-0 text-meta font-medium text-[#165c59]">
-                    {changedBoard
-                      ? t(
-                          "Only the new plan will use the changed campuses. Recheck sections in those terms.",
-                          "仅在新方案中更改校区，改动学期需重新选择班次。",
-                        )
-                      : t(
-                          "Using your term campuses. Check the route again for future schedules.",
-                          "本次按所选学期校区排课。下次排课时请复核路线。",
-                        )}
-                  </p>
-                )}
-                {tentative > 0 && (
-                  <section
-                    data-study-save-summary=""
-                    className="grid min-w-0 gap-2 rounded-xl bg-[#edf5f2] p-3 text-[#174e43]"
-                  >
-                    <h4 className="flex items-center gap-2 text-card-title font-semibold">
-                      <Iconify iconify="lucide:calendar-days" size={18} />
-                      {t("What gets saved", "将保存哪些课程")}
-                    </h4>
-                    <p className="m-0 leading-relaxed">
-                      {t(
-                        "The new plan includes all " +
-                          (exact + tentative) +
-                          " suggestions by default. " +
-                          tentative +
-                          " still depend on future offerings or eligibility. Check those before registration.",
-                        "默认将 " +
-                          (exact + tentative) +
-                          " 门建议课全部排进新方案。其中 " +
-                          tentative +
-                          " 门要等开课信息或修读条件确认，选课前再核对即可。",
-                      )}
-                    </p>
-                    <p className="m-0 text-meta leading-relaxed">
-                      {t(
-                        "They reserve space in the schedule. They do not add earned credits or enroll you.",
-                        "这些课会预留学期负荷，不增加已获学分，也不会替你注册。",
-                      )}
-                    </p>
-                    {exact > 0 && !move && (
-                      <label className="flex min-h-11 cursor-pointer items-center gap-2 border-t border-[#c6dfd7] pt-2 text-control">
-                        <Checkbox
-                          checked={publishedOnly}
-                          disabled={active}
-                          onCheckedChange={(v) => {
-                            setPublishedOnly(v);
-                            setCopy(true);
-                            if (!copy) setSelectedLinks(null);
-                            setAcknowledge(false);
-                          }}
-                        />
-                        {t(
-                          "Only add the " +
-                            exact +
-                            " courses with confirmed offerings",
-                          "只添加已有明确开课依据的 " + exact + " 门课",
-                        )}
-                      </label>
-                    )}
-                  </section>
-                )}
-                {copy && (drafts || changedBoard || !!move) ? (
-                  <p className="m-0 flex items-center gap-2 font-medium">
-                    <Iconify iconify="lucide:copy" size={17} />
-                    {t(
-                      "Save a separate plan. Your original stays unchanged.",
-                      "另存为新方案，原方案保持不变。",
-                    )}
-                  </p>
-                ) : (
-                  <label className="flex items-start gap-2">
-                    <Checkbox
-                      className="mt-0.5"
-                      checked={copy}
-                      disabled={active || drafts || changedBoard || !!move}
-                      onCheckedChange={(nextChecked) => {
-                        setCopy(nextChecked);
-                        setSelectedLinks(null);
-                        setAcknowledge(false);
-                      }}
-                    />
-                    {t(
-                      "Save as a separate plan and keep the original",
-                      "保存为独立方案，保留原方案",
-                    )}
-                  </label>
-                )}
-                {!actions.apply && (
-                  <p role="status" className="text-meta font-medium">
-                    {actions.unavailable
-                      ? t(
-                          "This saved scenario is unavailable. Check the choices before using another preview.",
-                          "已保存的情景暂不可用，采用其他预览前请先核对条件。",
-                        )
-                      : t(
-                          "Saving schedules is paused. You can still view and export this draft.",
-                          "暂时无法保存排课结果，仍可查看和导出草案。",
-                        )}
-                  </p>
-                )}
-                <p data-study-apply-counts="" className="text-meta font-medium">
-                  {t(
-                    "Add " +
-                      n +
-                      " · Move " +
-                      Number(!!move) +
-                      " · Remove 0 · Review " +
-                      (drafts ? tentative : 0),
-                    "新增 " +
-                      n +
-                      " 门 · 移动 " +
-                      Number(!!move) +
-                      " 门 · 移除 0 门 · 待确认 " +
-                      (drafts ? tentative : 0) +
-                      " 门",
-                  )}
-                  {" · "}
-                  {copy
-                    ? t("Separate copy", "仅另存副本")
-                    : t("Current plan", "当前方案")}
-                </p>
-                <label className="flex items-start gap-2">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={acknowledge}
-                    disabled={active || !canSave}
-                    onCheckedChange={setAcknowledge}
-                  />
-                  {move?.visit
-                    ? t(
-                        "I reviewed the Columbus visit for " +
-                          move.code +
-                          " and the other drafts. Save a separate plan only. This does not register classes or certify graduation.",
-                        "我已核对将 " +
-                          move.code +
-                          " 暂排到哥伦布跨校修读及其余草稿的建议。仅另存方案，不会选课注册或确认毕业资格。",
-                      )
-                    : move
-                      ? t(
-                          "I reviewed the move of " +
-                            move.code +
-                            " to " +
-                            period(move.to) +
-                            " and the other drafts. Save a separate plan only. This does not register classes or certify graduation.",
-                          "我已核对将 " +
-                            move.code +
-                            " 暂排到 " +
-                            period(move.to) +
-                            " 及其余草稿的建议。仅另存方案，不会选课注册或确认毕业资格。",
-                        )
-                      : t(
-                          "I reviewed the conditions. This adds draft courses only and does not enroll me or certify graduation.",
-                          "我已查看限制条件。仅加入计划，不会选课注册或确认毕业资格。",
-                        )}
-                </label>
-                <Button
-                  disabled={active || !canSave || !acknowledge}
-                  className="h-auto min-h-11 w-full whitespace-normal"
-                  onClick={() => void accept()}
-                >
-                  {!actions.apply
-                    ? t("Preview only", "仅供预览")
-                    : checkingSections
-                      ? t("Checking sections…", "正在核验班次…")
-                      : conflict || current.unapplied
-                        ? t(
-                            "Review changed settings first",
-                            "请先复核变动的条件",
-                          )
-                        : !canSave
-                          ? t(
-                              "Choose an existing course to count",
-                              "请选择要计入要求的已有课程",
-                            )
-                          : n > 0
-                            ? copy
-                              ? t(
-                                  "Create plan with " +
-                                    n +
-                                    (n === 1
-                                      ? " proposed course"
-                                      : " proposed courses"),
-                                  "新建方案并加入 " + n + " 门课",
-                                )
-                              : t(
-                                  "Add " +
-                                    n +
-                                    (n === 1 ? " course" : " courses") +
-                                    " to current plan",
-                                  "向当前方案加入 " + n + " 门课",
-                                )
-                            : copy
-                              ? t(
-                                  "Save requirement choices in a new plan",
-                                  "把所选课程的归类保存到新方案",
-                                )
-                              : t("Save requirement choices", "保存课程归类")}
-                  {n > 0 && links.length > 0
-                    ? t(
-                        " · count " + links.length + " existing",
-                        " · 归类已有 " + links.length + " 门",
-                      )
-                    : ""}
-                </Button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
+      {resultsFirst && !conflict ? [results, editor] : [editor, results]}
     </div>
   );
 }

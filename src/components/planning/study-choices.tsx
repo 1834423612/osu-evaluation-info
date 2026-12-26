@@ -1,4 +1,9 @@
 "use client";
+import {
+  supportedView,
+  readStudyView,
+  rememberStudyView,
+} from "@/lib/planning/study-display";
 import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -71,7 +76,18 @@ function Picker({
 }: Props & { multi: boolean; close: () => void }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [query, search] = useState("");
-  const [mode, filter] = useState("all");
+  const [mode, setMode] = useState(() => {
+    const selected = readStudyView("studyChoices", "all");
+    if (selected === "bundle" && !multi) return "all";
+    if (selected === "observed" && !pool.items.some((i) => i.published))
+      return "all";
+    return selected;
+  });
+  function filter(value: string) {
+    if (!supportedView("studyChoices", value)) return;
+    rememberStudyView("studyChoices", value);
+    setMode(value);
+  }
   const [limit, more] = useState(20);
   const [error, fail] = useState("");
   const [codes, select] = useState(pool.active);

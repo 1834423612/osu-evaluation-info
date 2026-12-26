@@ -1,3 +1,4 @@
+import { studyAddress } from "./study-view-keys.ts";
 import type { Plan } from "./model.ts";
 import type { RefTree } from "./reference-model.ts";
 import type { StudyPlan } from "./reference-solver.ts";
@@ -445,7 +446,11 @@ export function markActiveStudy(scope: string, tree: RefTree) {
   try {
     sessionStorage.setItem(
       key,
-      studyStamp([location.search, tree.program.id, tree.version.id]),
+      studyStamp([
+        studyAddress(location.search),
+        tree.program.id,
+        tree.version.id,
+      ]),
     );
     return () => {
       try {
@@ -465,7 +470,12 @@ export function activeStudy(
   try {
     const value = sessionStorage.getItem(scope + ":active");
     return program
-      ? value === studyStamp([location.search, program.id, program.version])
+      ? value ===
+          studyStamp([
+            studyAddress(location.search),
+            program.id,
+            program.version,
+          ])
       : !!value;
   } catch {
     return false;

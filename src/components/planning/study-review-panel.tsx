@@ -1,4 +1,5 @@
 "use client";
+import { readStudyView, rememberStudyView } from "@/lib/planning/study-display";
 import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -62,32 +63,20 @@ function conclusion(model: StudyAssessment, locale: Locale) {
           "当前学期范围内，这条路线排不下",
         );
   if (coverage === "partial")
-    return t("Some requirements remain unresolved", "仍有要求未排入或待确认");
+    return t("Requirements outside this schedule", "课表外的专业要求");
   if (end && (coverage === "unknown" || certainty === "insufficient")) {
     const when = termLabel(end, locale);
-    return t(
-      "Known courses fit through " + when + ". Check full degree requirements.",
-      "已知课程可排到 " + when + "，完整学位要求待核对",
-    );
+    return t("Draft through " + when, "课表预排至 " + when);
   }
   if (coverage === "unknown" || certainty === "insufficient")
-    return t(
-      "The available records do not confirm full coverage",
-      "资料不足，暂无法确认完整覆盖",
-    );
+    return t("Schedule and degree coverage", "课表与学位要求");
   if (certainty === "conditional" && end) {
     const when = termLabel(end, locale);
-    return t(
-      "Courses fit through " + when + " if the checks below hold",
-      "按当前假设可排到 " + when + "，仍需核实",
-    );
+    return t("Tentative schedule through " + when, "预排至 " + when);
   }
   if (coverage === "covered" && certainty === "verified_in_scope")
     return t("The checked requirements are covered", "已覆盖本次核对范围");
-  return t(
-    "Review the assumptions behind this schedule",
-    "请核对这份安排的成立条件",
-  );
+  return t("Scheduling assumptions", "安排依据");
 }
 
 export type ReviewJump = (
@@ -110,11 +99,26 @@ export function StudyReviewPanel({
 }) {
   const id = useId();
   const { pending } = useRiskActivity(tools, "automatic");
-  const [open, setOpen] = useState(false);
-  const [critical, setCritical] = useState(false);
+  const [open, changeOpen] = useState(
+    () => readStudyView("studyChecks", "closed") === "open",
+  );
+  const [critical, changeCritical] = useState(
+    () => readStudyView("studyFocus", "all") === "critical",
+  );
+  const setOpen = (active: boolean) => {
+    rememberStudyView("studyChecks", active ? "open" : "closed");
+    changeOpen(active);
+  };
+  const setCritical = (active: boolean) => {
+    rememberStudyView("studyFocus", active ? "critical" : "all");
+    changeCritical(active);
+  };
   const [term, setTerm] = useState("");
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const { counts, search, limits, findings } = model;
+  const { counts, search, limits } = model;
+  // A forecast is useful context on the course. Keep it in the evidence
+  // and exports without turning it into a separate task for every term.
+  const findings = model.findings.filter((f) => f.code !== "forecast_only");
   const bounded =
     preview.limited ||
     search.outputTruncated ||
@@ -217,35 +221,13 @@ export function StudyReviewPanel({
               onClick={() => setOpen(!open)}
               className="@container/summary flex min-h-11 min-w-0 flex-1 basis-96 cursor-pointer flex-wrap items-baseline gap-y-2 rounded-md py-1 text-left text-meta text-muted-foreground tabular-nums hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <span className="flex w-full max-w-md items-start gap-2 @min-[440px]/summary:gap-4">
-                <span className="flex min-w-0 flex-[1.25] flex-col text-pretty @min-[440px]/summary:flex-row @min-[440px]/summary:items-baseline @min-[440px]/summary:gap-1.5">
-                  <strong className="text-section-title font-semibold text-foreground">
-                    {counts.flaggedCourses}
-                  </strong>
-                  {t(
-                    counts.flaggedCourses === 1
-                      ? "course to check"
-                      : "courses to check",
-                    "门课需核实",
-                  )}
+              <span className="inline-flex flex-wrap items-center gap-2 font-medium">
+                <span className="rounded-md bg-background px-2 py-1">
+                  {t("Conditions", "课程条件")} · {counts.checks}
                 </span>
-                {counts.checks > 0 && (
-                  <span className="flex min-w-0 flex-1 flex-col text-pretty @min-[440px]/summary:flex-row @min-[440px]/summary:items-baseline @min-[440px]/summary:gap-1.5">
-                    <strong className="text-section-title font-semibold text-foreground">
-                      {counts.checks}
-                    </strong>
-                    {t(
-                      counts.checks === 1 ? "rule check" : "rule checks",
-                      "条条件检查",
-                    )}
-                  </span>
-                )}
-                {!!counts.gaps && (
-                  <span className="flex min-w-0 flex-1 flex-col text-pretty @min-[440px]/summary:flex-row @min-[440px]/summary:items-baseline @min-[440px]/summary:gap-1.5">
-                    <strong className="text-section-title font-semibold text-warning">
-                      {counts.gaps}
-                    </strong>
-                    {t("unresolved", "项待解决")}
+                {counts.gaps > 0 && (
+                  <span className="rounded-md bg-warning-soft px-2 py-1 text-warning">
+                    {t("Open items", "未排入")} · {counts.gaps}
                   </span>
                 )}
               </span>
@@ -278,7 +260,7 @@ export function StudyReviewPanel({
                 ? t("Hide checks", "收起核对项")
                 : t("Review issues", "查看核对项")}
               <span className="rounded-sm bg-[#e5f3ef] px-1.5 py-0.5 text-meta font-semibold tabular-nums">
-                {counts.distinctIssues}
+                {findings.length}
               </span>
               <Iconify
                 iconify={open ? "lucide:chevron-up" : "lucide:chevron-down"}
@@ -350,30 +332,47 @@ export function StudyReviewPanel({
             </h5>
             <div className="divide-y divide-border/70">
               {impacts.map((r) => (
-                <button
+                <div
                   key={[r.course, r.term, r.event, r.destinationTerm].join("/")}
-                  type="button"
-                  data-review-risk-term={r.term}
-                  onClick={(event) =>
-                    jump("timing", event.currentTarget, r.course)
-                  }
-                  className="grid min-h-11 w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-2 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @min-[680px]/review:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_auto]"
+                  className="grid min-w-0 items-center gap-x-3 @min-[620px]/review:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]"
                 >
-                  <span className="font-semibold tabular-nums">
-                    {r.course} · {termLabel(r.term, locale)}
-                  </span>
-                  <span className="col-start-1 text-meta text-muted-foreground @min-[680px]/review:col-auto">
-                    {eventLabel(r.event, locale)}
-                    {r.destinationTerm &&
-                      " " + termLabel(r.destinationTerm, locale)}
-                  </span>
-                  <RiskOutcome row={r} locale={locale} />
-                  <Iconify
-                    iconify="lucide:chevron-right"
-                    className="col-start-2 row-span-3 row-start-1 text-[#155e55] @min-[680px]/review:col-auto @min-[680px]/review:row-auto"
-                    size={16}
-                  />
-                </button>
+                  <button
+                    type="button"
+                    data-review-course={r.course}
+                    className="inline-flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-[#155e55] tabular-nums hover:bg-[#e5f3ef] focus-visible:outline-2 focus-visible:outline-ring"
+                    onClick={(e) => jump(r.term, e.currentTarget, r.course)}
+                  >
+                    <Iconify
+                      iconify="lucide:arrow-up-right"
+                      size={15}
+                      className="shrink-0"
+                    />
+                    <span>
+                      <strong>{r.course}</strong> · {termLabel(r.term, locale)}
+                    </span>
+                  </button>
+                  <button
+                    aria-label={r.course + " · " + eventLabel(r.event, locale)}
+                    type="button"
+                    data-review-risk-term={r.term}
+                    onClick={(event) =>
+                      jump("timing", event.currentTarget, r.course)
+                    }
+                    className="grid min-h-11 w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @min-[680px]/review:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]"
+                  >
+                    <span className="col-start-1 text-meta text-muted-foreground @min-[680px]/review:col-auto">
+                      {eventLabel(r.event, locale)}
+                      {r.destinationTerm &&
+                        " " + termLabel(r.destinationTerm, locale)}
+                    </span>
+                    <RiskOutcome row={r} locale={locale} />
+                    <Iconify
+                      iconify="lucide:chevron-right"
+                      className="col-start-2 row-span-3 row-start-1 text-[#155e55] @min-[680px]/review:col-auto @min-[680px]/review:row-auto"
+                      size={16}
+                    />
+                  </button>
+                </div>
               ))}
             </div>
           </section>
@@ -450,7 +449,7 @@ export function StudyReviewPanel({
                             {!f.terms.length &&
                               " · " + termLabel(r.term, locale)}
                             <Iconify
-                              iconify="lucide:arrow-down-right"
+                              iconify="lucide:arrow-up-right"
                               size={14}
                               className="shrink-0"
                             />

@@ -2,6 +2,7 @@
 import { studyFeatures } from "@/lib/planning/study-features";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useId, useMemo, useState, type ReactNode } from "react";
+import { Popover } from "radix-ui";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { CampusSelect } from "@/components/ui/campus-select";
 import { CampusIcon } from "@/components/ui/campus-label";
@@ -55,12 +56,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 type Pair = [string, string];
 function Choose({
+  help,
   label,
   value,
   options,
   disabled,
   onChange,
 }: {
+  help?: string;
   label: string;
   value: string;
   options: Pair[];
@@ -68,7 +71,37 @@ function Choose({
   onChange: (s: string) => void;
 }) {
   return (
-    <Field label={label}>
+    <div className="grid min-w-0 gap-1.5 text-meta font-medium text-foreground">
+      <span className="flex items-center gap-1">
+        {label}
+        {help && (
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <button
+                data-specialization-info=""
+                type="button"
+                aria-label={label + " ?"}
+                className="-my-2 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#165c59] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring dark:text-foreground"
+              >
+                <Iconify iconify="lucide:info" size={16} />
+              </button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                aria-label={label}
+                side="top"
+                align="center"
+                sideOffset={6}
+                collisionPadding={16}
+                className="z-[8600] w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-border bg-card p-3 text-control leading-relaxed text-foreground shadow-lg"
+              >
+                {help}
+                <Popover.Arrow className="fill-card" />
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+        )}
+      </span>
       <ChoiceSelect
         aria-label={label}
         className={control}
@@ -87,7 +120,7 @@ function Choose({
           </option>
         ))}
       </ChoiceSelect>
-    </Field>
+    </div>
   );
 }
 function Check({
@@ -671,8 +704,8 @@ export function StudySettings({
         {v.forecast && v.offeringHistory && studyFeatures.historyEvidence && (
           <p className={note}>
             {t(
-              "Compare eligible choices using recent records for this campus and season. Published sections take priority.",
-              "按同校区、同季节的近期记录比较合格选项。已发布学期以正式课表为准。",
+              "Use recurring offerings at this campus to estimate future terms. Published schedules take priority.",
+              "根据本校区历年的开课规律推算未来学期，已公布的学期按正式课表安排。",
             )}{" "}
             <a
               href="/methodology#offering-history"
@@ -946,6 +979,10 @@ export function StudySettings({
               />
               <Choose
                 label={t("Specialization takes effect", "专业方向生效时间")}
+                help={t(
+                  "Choose the first term your program officially recognizes your specialization for restricted courses, or leave it unconfirmed if you don't know yet.",
+                  "这是学院从哪个学期开始正式承认你的专业方向，决定何时能选仅向该方向开放的课。",
+                )}
                 value={v.specialization ?? "pending"}
                 options={[
                   ["pending", t("Not yet confirmed", "尚未确认")],

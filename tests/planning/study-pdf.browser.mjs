@@ -611,7 +611,17 @@ async function checkCancellation(page, t) {
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       );
     });
-    if (close) await open.press("Enter");
+    if (close) {
+      await open.press("Enter");
+      // The view survives dismissal, the cancelled renderer must not.
+      assert.equal(
+        await modal
+          .getByText("PDF", { exact: true })
+          .getAttribute("data-state"),
+        "on",
+      );
+      await modal.getByText("JSON", { exact: true }).click();
+    }
     assert.equal(await modal.locator("pre").textContent(), json);
     assert.equal(
       await modal.locator("[data-study-pdf-page],[data-pdf-retry]").count(),
@@ -640,7 +650,9 @@ async function repeatedPreviews(page, t, output) {
     const workers = page.workers().length;
     for (let cycle = 1; cycle <= 20; cycle++) {
       await open.press("Enter");
-      await modal.getByText("PDF", { exact: true }).press("Enter");
+      const pdfChoice = modal.getByRole("radio", { name: "PDF", exact: true });
+      if (cycle === 1) await pdfChoice.press("Enter");
+      assert.equal(await pdfChoice.getAttribute("aria-checked"), "true");
       await pdfPage(modal, 1).waitFor();
       await modal.evaluate((node) => {
         window.pdfProbe.previews.push([

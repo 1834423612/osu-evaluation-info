@@ -1,4 +1,5 @@
 "use client";
+import { readStudyView, rememberStudyView } from "@/lib/planning/study-display";
 
 import Image from "next/image.js";
 import { scenarioId } from "@/lib/planning/study-session";
@@ -27,8 +28,7 @@ export function StudyExport({ input, preview, locale }: Props) {
       <Button
         data-study-export
         type="button"
-        variant="outline"
-        size="sm"
+        className="min-h-11 gap-2 rounded-lg bg-[#165c59] px-4 text-control font-semibold text-white shadow-sm hover:bg-[#114c48] focus-visible:ring-2 focus-visible:ring-ring @max-[580px]/ref:ml-auto @max-[360px]/ref:px-2"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
@@ -98,9 +98,17 @@ function Formats({
   );
   const t = (en: string, zh: string) => text(locale, en, zh);
 
-  const [format, setFormat] = useState<Format>("json");
+  const [format, setFormat] = useState<Format>(() => {
+    const preferred = readStudyView("studyFormat", "json");
+    if (
+      !plan.terms.length ||
+      (preferred === "pdf" && !studyFeatures.nativeStudyPdf)
+    )
+      return "json";
+    return preferred;
+  });
   const [request, setRequest] = useState<{ version: Version }>({
-    version: "v2",
+    version: readStudyView("studyJson", "v2"),
   });
   const { version } = request;
   const [saves, setSaves] = useState<
@@ -218,6 +226,7 @@ function Formats({
                 setPage(0);
                 setZoom(false);
                 setViewed(undefined);
+                rememberStudyView("studyFormat", value);
                 setFormat(value);
               }
             }
@@ -243,8 +252,10 @@ function Formats({
             value={version}
             aria-label={t("JSON version", "JSON 版本")}
             onValueChange={(value) => {
-              if (value === "v1" || value === "v2")
+              if (value === "v1" || value === "v2") {
+                rememberStudyView("studyJson", value);
                 setRequest({ version: value });
+              }
             }}
             className="max-sm:w-full"
           >

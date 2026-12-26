@@ -1,4 +1,5 @@
 "use client";
+import { readStudyView, rememberStudyView } from "@/lib/planning/study-display";
 import {
   studyScope,
   forgetStudy,
@@ -182,15 +183,27 @@ function PlanningWorkspaceBody({
   const [referenceMode, setReferenceMode] = useState<
     "catalog" | "mine" | "education" | null
   >(null);
+  function visitTab(next: typeof tab) {
+    rememberStudyView("planView", next);
+    setTab(next);
+  }
+  function visitProgress(next: NonNullable<typeof referenceMode>) {
+    rememberStudyView("progressView", next);
+    setReferenceMode(next);
+  }
   const [choice, choose] = useState<ProgramChoice | null>(null);
   const scope = studyScope(account, activePlan);
   const resume = useMemo(
     () => (ready && tab === "board" ? recentStudy(scope, plan) : null),
     [ready, scope, plan, tab],
   );
-  function resumeStudy(program: ProgramChoice) {
+  function resumeStudy(program: ProgramChoice, restore = false) {
     choose({ id: program.id, version: program.version });
     setJump(true);
+    if (!restore) {
+      rememberStudyView("progressView", "catalog");
+      rememberStudyView("planView", "map");
+    }
     setReferenceMode("catalog");
     setTab("map");
   }
@@ -216,8 +229,8 @@ function PlanningWorkspaceBody({
     else choose(null);
     if (program) focusProgram(program.id);
     setJump(balance);
-    setReferenceMode("catalog");
-    setTab("map");
+    visitProgress("catalog");
+    visitTab("map");
   }
   const catalog = usePlanningCatalog();
   const [busy, setBusy] = useState(false),
@@ -255,7 +268,7 @@ function PlanningWorkspaceBody({
       if (!last || !activeStudy(scope, last)) continue;
       queueMicrotask(() => {
         selectPlan(key);
-        resumeStudy(last);
+        resumeStudy(last, true);
       });
       return;
     }
@@ -268,6 +281,20 @@ function PlanningWorkspaceBody({
       (!id || workspace.plan.scenarios?.some((s) => s.id === id))
     )
       queueMicrotask(() => setArrival(semester));
+    if (!semester && !id && !parameters.has("tool")) {
+      const requestedView = readStudyView("planView", "board");
+      if (requestedView !== "board")
+        queueMicrotask(() => {
+          if (requestedView === "map")
+            setReferenceMode(
+              readStudyView(
+                "progressView",
+                workspace.plan.requirements.length ? "mine" : "catalog",
+              ),
+            );
+          setTab(requestedView);
+        });
+    }
     if (parameters.get("tool") === "education")
       queueMicrotask(() => {
         setReferenceMode("education");
@@ -370,7 +397,7 @@ function PlanningWorkspaceBody({
       if (imported) {
         setPlan(result.plan);
         if (result.plan.requirements.length) setReferenceMode("mine");
-        setTab("board");
+        visitTab("board");
       }
       trackUmamiEvent("planning_import", {
         area: "planning_reports",
@@ -680,7 +707,7 @@ function PlanningWorkspaceBody({
       });
       closeInspection();
       setArrival(target.term);
-      setTab("board");
+      visitTab("board");
     } catch (err) {
       if (signal.aborted) return;
       setMessage(
@@ -996,7 +1023,7 @@ function PlanningWorkspaceBody({
                       setExampleProgram(
                         choice?.id ?? savedReference?.programId,
                       );
-                    setTab(item.id);
+                    visitTab(item.id);
                   }}
                 >
                   <item.Icon size={17} />
@@ -1188,7 +1215,7 @@ function PlanningWorkspaceBody({
               update={update}
               persist={persist}
               onCatalogTermChange={onCatalogTermChange}
-              onReview={() => setTab("import")}
+              onReview={() => visitTab("import")}
               onTermActions={(term) => (
                 <PlanningExchange
                   key={(activePlan ?? "personal") + term}
@@ -1220,7 +1247,7 @@ function PlanningWorkspaceBody({
                   )
                     resumeStudy(recent);
                   else openPrograms(true, shown);
-                } else setReferenceMode(view);
+                } else visitProgress(view);
               }}
             >
               {mine && (
@@ -1280,7 +1307,7 @@ function PlanningWorkspaceBody({
               jumpToBuilder={jump}
               examples={(program) => {
                 setExampleProgram(program);
-                setTab("official");
+                visitTab("official");
               }}
               attach={(p) => {
                 focusProgram(
@@ -1339,7 +1366,7 @@ function PlanningWorkspaceBody({
                   )[0];
                 setArrival(destination?.term ?? null);
                 setReferenceMode("mine");
-                setTab("board");
+                visitTab("board");
                 setMessage(
                   copy
                     ? t("Separate plan created.", "已创建独立方案。")
@@ -1358,7 +1385,7 @@ function PlanningWorkspaceBody({
               addCourse={addCourse}
               targetLabel={destinationLabel(progressTarget, progressCampus)}
               inspectCourse={inspect}
-              onReview={() => setTab("import")}
+              onReview={() => visitTab("import")}
             />
           )}
           {inspected && (
@@ -1404,8 +1431,8 @@ function PlanningWorkspaceBody({
                 setExampleProgram(id);
                 choose(choice?.id === id ? choice : { id, version: 0 });
                 setJump(true);
-                setReferenceMode("catalog");
-                setTab("map");
+                visitProgress("catalog");
+                visitTab("map");
               }}
               onProgram={(id, version) => {
                 setExampleProgram(id);
@@ -1417,8 +1444,8 @@ function PlanningWorkspaceBody({
                       : { id, version: 0 },
                 );
                 setJump(false);
-                setReferenceMode("catalog");
-                setTab("map");
+                visitProgress("catalog");
+                visitTab("map");
               }}
             />
           )}
@@ -1474,7 +1501,7 @@ function PlanningWorkspaceBody({
                 workspace.setPlan(backup);
                 selectPlan(null);
                 setBackup(null);
-                setTab("board");
+                visitTab("board");
                 setMessage(t("Planning backup restored.", "规划备份已恢复。"));
               }}
             >

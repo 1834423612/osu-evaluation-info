@@ -48,9 +48,16 @@ function summary({ evidence, locale }: Props) {
   return scope + t(" · Last offered " + latest, " · 上次 " + latest);
 }
 
-export function HistorySummary(props: Props) {
+export function HistorySummary(props: Props & { detailed?: boolean }) {
   const { evidence, locale } = props;
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const caption =
+    !props.detailed && evidence.known && evidence.observed
+      ? t(
+          `Last ${evidence.requestedSeasons} seasons · ${evidence.observed} with records`,
+          `近 ${evidence.requestedSeasons} 个同季 · ${evidence.observed} 次有开课记录`,
+        )
+      : summary(props);
   const warning =
     evidence.reason === "recent_absence"
       ? t("Not offered last season", "上个同季未开")
@@ -80,7 +87,9 @@ export function HistorySummary(props: Props) {
           size={14}
           className="mt-0.5 shrink-0"
         />
-        <span>{summary(props)}</span>
+        <span title={props.detailed ? undefined : summary(props)}>
+          {caption}
+        </span>
       </span>
     </span>
   );
@@ -100,7 +109,7 @@ export function HistoryRecord({
   };
   return (
     <div data-history-record="" className="grid min-w-0 scroll-mt-4 gap-2">
-      <HistorySummary {...{ evidence, locale }} />
+      <HistorySummary detailed {...{ evidence, locale }} />
       <dl className="m-0 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-1.5">
         {evidence.observations.map(({ term, state }) => {
           const date = source?.terms.find((r) => r.term === term)?.publishedAt;

@@ -11,8 +11,8 @@ export type Group = keyof typeof sections;
 export const reasons = {
   forecast_only: [
     "offerings",
-    "Check the forecast against the next catalog",
-    "目录发布后核对预测课程",
+    "Estimated from past offerings",
+    "根据历史开课记录预排",
   ],
   rule_conflict: ["entry", "Two rules disagree", "核对适用的规则版本"],
   rule_incomplete: ["entry", "Check the course conditions", "核对修读条件"],
