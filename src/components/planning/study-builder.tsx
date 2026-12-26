@@ -24,6 +24,7 @@ import {
   studyPlanStamp,
   studyStamp,
   markActiveStudy,
+  type SaveStudyPlan,
 } from "@/lib/planning/study-session";
 import { StudySettings } from "./study-settings";
 import {
@@ -95,7 +96,7 @@ type Props = {
   plan: Plan;
   tree: RefTree;
   updateGoal: (p: Plan) => void;
-  save: (p: Plan, copy: boolean, title: string) => void;
+  save: SaveStudyPlan;
 };
 type Job = StudyJob & {
   sections?: StudySectionCheck;
@@ -871,6 +872,7 @@ export function StudyBuilder({
         next,
         copy,
         (tree.program.code + " · " + period(start)).slice(0, 60),
+        { tree, form, pace, useSequence },
       );
     } catch (e) {
       if (!c.signal.aborted) {

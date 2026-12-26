@@ -18,6 +18,7 @@ import {
   type RefTree,
 } from "@/lib/planning/reference-model";
 import type { Plan } from "@/lib/planning/model";
+import type { SaveStudyPlan } from "@/lib/planning/study-session";
 import { projectReference, sameReference } from "@/lib/planning/reference-plan";
 import { suggestedVersion } from "@/lib/planning/study-settings";
 import { ReferenceRules } from "./reference-rules";
@@ -37,7 +38,7 @@ type Props = {
   examples: (programId: number) => void;
   attach: (p: Plan) => void;
   updateGoal: (p: Plan) => void;
-  save: (p: Plan, copy: boolean, title: string) => void;
+  save: SaveStudyPlan;
   jumpToBuilder: boolean;
   backToReports: () => void;
 };

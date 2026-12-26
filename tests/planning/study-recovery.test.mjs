@@ -16,6 +16,8 @@ import {
   recentStudy,
   studyScope,
   studyStamp,
+  markActiveStudy,
+  activeStudy,
 } from "../../src/lib/planning/study-session.ts";
 import { automaticMatches } from "../../src/lib/planning/study-save.ts";
 
@@ -48,6 +50,47 @@ function draftStore() {
   };
   return { records, store, scope, draft };
 }
+test("explicit destinations override an active preview while presentation preferences do not interrupt a reload", (t) => {
+  const { scope, store } = draftStore();
+  const previous = {
+    location: globalThis.location,
+    sessionStorage: globalThis.sessionStorage,
+  };
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  });
+  globalThis.location = {
+    search: "?planView=map&progressView=catalog&studyPane=schedule",
+  };
+  globalThis.sessionStorage = store;
+  const program = { id: tree.program.id, version: tree.version.id };
+  const close = markActiveStudy(scope, tree);
+  for (const search of [
+    "?planView=board",
+    "?planView=official",
+    "?planView=import",
+    "?planView=map&progressView=education",
+    "?progressView=mine",
+    "?term=Spring2027",
+  ]) {
+    globalThis.location.search = search;
+    assert.equal(activeStudy(scope, program), false, search);
+  }
+  for (const search of [
+    "?planView=map&progressView=catalog&studyPane=settings",
+    "?studyFormat=json",
+    "?planView=bad",
+    "?planView=board&planView=official",
+  ]) {
+    globalThis.location.search = search;
+    assert.equal(activeStudy(scope, program), true, search);
+  }
+  close();
+  assert.equal(activeStudy(scope), false);
+});
 test("schema 3 persists separate term and campus locks and the option ID, never assignments, consent or approval to apply", () => {
   const { records, store, scope, draft } = draftStore();
   assert.equal(

@@ -224,6 +224,33 @@ await runHistoryScreens(
       JSON.stringify(saved),
       /foia\.grades\.llc|eari\.osu\.edu|"offeringHistory"|historyTitle|strongYears/,
     );
+    // The copy has its own device scope. Reopening it must fetch fresh public
+    // evidence and preserve the chosen cap without reusing approval to save.
+    const resume = page.locator("[data-resume-study]");
+    await resume.waitFor();
+    const copyRead = mnsRequest();
+    await resume.click();
+    await Promise.all([
+      copyRead,
+      page.locator("[data-study-restored]").waitFor({ timeout: 60000 }),
+    ]);
+    assert.equal(await history.isChecked(), true);
+    assert.equal(await maxLoad.inputValue(), "14");
+    assert.equal(
+      await page
+        .getByRole("checkbox", {
+          name: /I reviewed|我已查看限制/,
+          checked: true,
+        })
+        .count(),
+      0,
+    );
+    await capture("reopened-copy");
+    // A valid destination on this same tab supersedes its active preview.
+    const destination = new URL(page.url());
+    destination.searchParams.set("planView", "board");
+    await page.goto(destination.href, { waitUntil: "domcontentloaded" });
+    await button(t("Balance semesters", "多学期排课")).waitFor();
     await page.reload({ waitUntil: "domcontentloaded" });
     await button(t("Balance semesters", "多学期排课")).waitFor();
     assert.deepEqual(

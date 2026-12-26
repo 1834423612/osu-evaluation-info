@@ -1,4 +1,5 @@
 import { studyAddress } from "./study-view-keys.ts";
+import { parseCourseView } from "../preferences/course-views.ts";
 import type { Plan } from "./model.ts";
 import type { RefTree } from "./reference-model.ts";
 import type { StudyPlan } from "./reference-solver.ts";
@@ -110,6 +111,18 @@ const inputs = z.object({
     .default(null),
 });
 export type StudyDraft = z.infer<typeof inputs>;
+export type StudyCopySettings = Pick<
+  StudyDraft,
+  "form" | "pace" | "useSequence"
+> & {
+  tree: RefTree;
+};
+export type SaveStudyPlan = (
+  plan: Plan,
+  copy: boolean,
+  title: string,
+  settings: StudyCopySettings,
+) => void;
 const saved = inputs.extend({
   revision: z.int().positive().optional(),
   id: z.number().int().positive(),
@@ -275,6 +288,23 @@ export function rememberStudy(
   } catch {
     return false;
   }
+}
+// Applied placements already belong to the new board. Its settings live in
+// a separate, device-local scope. Recompute from fresh evidence when reopened,
+// without replaying a portfolio choice, a draft move or approval to save.
+export function rememberStudyCopy(
+  scope: string,
+  plan: Plan,
+  { tree, form, pace, useSequence }: StudyCopySettings,
+  store?: Store,
+) {
+  return rememberStudy(
+    scope,
+    plan,
+    tree,
+    { form, pace, useSequence, mode: "auto" },
+    store,
+  );
 }
 export function recentStudy(scope: string, _plan: Plan, store?: Store) {
   try {
@@ -463,20 +493,36 @@ export function markActiveStudy(scope: string, tree: RefTree) {
     return;
   }
 }
+// A compatible reload can adjust controls inside the planner. A direct link
+// to another tab takes precedence over the active preview in this session.
+export function requestedStudyView(params: URLSearchParams) {
+  const single = (name: "planView" | "progressView") => {
+    const values = params.getAll(name);
+    return values.length === 1 ? values[0] : undefined;
+  };
+  const progress = parseCourseView("progressView", single("progressView"));
+  const tab =
+    parseCourseView("planView", single("planView")) ??
+    (progress ? "map" : undefined);
+  return { tab, progress };
+}
 export function activeStudy(
   scope: string,
   program?: { id: number; version: number },
 ) {
   try {
     const value = sessionStorage.getItem(scope + ":active");
-    return program
-      ? value ===
-          studyStamp([
-            studyAddress(location.search),
-            program.id,
-            program.version,
-          ])
-      : !!value;
+    if (!value) return false;
+    const { tab, progress } = requestedStudyView(
+      new URLSearchParams(location.search),
+    );
+    if ((tab && tab !== "map") || (progress && progress !== "catalog"))
+      return false;
+    return (
+      !program ||
+      value ===
+        studyStamp([studyAddress(location.search), program.id, program.version])
+    );
   } catch {
     return false;
   }

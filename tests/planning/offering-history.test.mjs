@@ -9,7 +9,14 @@ import {
 import {
   recalledStudy,
   rememberStudy,
+  studyScope,
+  openStudySession,
+  rememberStudyCopy,
 } from "../../src/lib/planning/study-session.ts";
+import {
+  createScenario,
+  scenarioPlan,
+} from "../../src/lib/planning/scenarios.ts";
 import { probeRisks } from "../../src/lib/planning/study-risk.ts";
 import { checkStudySections } from "../../src/lib/planning/study-section-bridge.ts";
 import { campusIndex } from "../../src/lib/planning/study-campus.ts";
@@ -141,6 +148,8 @@ test("the last two strong seasons recover a missing forecast season using only a
   const doc = studyExportV2(f, result, "en");
   assert.equal(doc.sources[0].kind, "history");
   assert.equal(doc.terms[0].courses[0].history.observed, 2);
+  assert.equal(doc.terms[0].courses[0].title, b + " title");
+  assert.equal(doc.terms[0].courses[0].observedTerm, "1264");
   const saved = applyReferenceSchedule(f, result, () => "draft", {
     acknowledge: true,
     drafts: true,
@@ -149,6 +158,109 @@ test("the last two strong seasons recover a missing forecast season using only a
   assert.equal(replay.reservations[0].observedTerm, "1264");
   assert.equal(replay.reservations[0].hours, 3);
   assert.equal(replay.reservations[0].offeringHistory.curriculumTerm, "1272");
+  const restored = studyExportV2({ ...f, plan: saved }, replay, "zh").terms[0]
+    .courses[0];
+  assert.equal(restored.title, b + " title");
+  assert.equal(restored.observedTerm, "1264");
+});
+
+test("a new plan keeps opt-in locally, recomputes summer load from fresh records and never copies results or edits", () => {
+  const f = summer();
+  f.options.campusPlan = {
+    entry: "1268",
+    graduation: "1274",
+    education: "legacy",
+    admission: "admitted",
+  };
+  const plan = applyReferenceSchedule(f, solveReference(f), () => "draft", {
+    acknowledge: true,
+    drafts: true,
+  });
+  const workspace = createScenario(f.plan, "Summer", "independent", plan);
+  const copy = scenarioPlan(workspace, "independent");
+  const scope = studyScope("account", "independent");
+  const cache = new Map();
+  const store = {
+    getItem: (k) => cache.get(k) ?? null,
+    setItem: (k, v) => cache.set(k, v),
+    removeItem: (k) => cache.delete(k),
+  };
+  const now = new Date("2026-12-25T00:00Z");
+  const form = { ...initialStudy(copy, now, f.tree), offeringHistory: true };
+  const pace = { pace: {}, challenge: "MATH", interests: "", maxHeavy: 1 };
+  const settings = {
+    tree: f.tree,
+    form,
+    pace,
+    useSequence: true,
+    adjustments: [{ kind: "term", code: b, term: "1274" }],
+    optionId: "1-2-3",
+    acknowledge: true,
+    observations: f.offeringHistory,
+  };
+  assert.equal(rememberStudyCopy(scope, copy, settings, store), true);
+  const draft = openStudySession(scope, copy, f.tree, store).draft;
+  const restored = draft?.form ?? initialStudy(copy, now, f.tree);
+  const request = studyRequest(
+    f.tree,
+    restored,
+    { pace: {}, heavyLimit: 1, interests: [], sensitive: ["MATH"] },
+    0,
+    now,
+  );
+  const fresh = { ...f, plan: copy, options: request.options };
+  const replay = solveReference(fresh);
+  assert.equal(replay.terms[0].load, 3);
+  assert.equal(replay.terms[0].blocked, false);
+  assert.equal(replay.reservations[0].observedTerm, "1264");
+  assert.equal(draft.mode, "auto");
+  assert.equal(draft.useSequence, true);
+  assert.equal(draft.pace.challenge, "MATH");
+  assert.equal(draft.optionId, undefined);
+  assert.equal(draft.adjustments, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(workspace),
+    /offeringHistory|foia|batch-1/,
+  );
+  assert.doesNotMatch(
+    JSON.stringify([...cache]),
+    /acknowledge|observations|foia|batch-1|ACCTMIS/,
+  );
+  assert.equal(
+    recalledStudy(studyScope("other", "independent"), copy, f.tree, store),
+    null,
+  );
+  assert.equal(
+    recalledStudy(studyScope("account", null), copy, f.tree, store),
+    null,
+  );
+  assert.equal(
+    solveReference({ ...fresh, offeringHistory: { state: "unavailable" } })
+      .terms[0].blocked,
+    true,
+  );
+  assert.equal(
+    rememberStudyCopy(
+      scope,
+      copy,
+      { ...settings, form: { ...form, offeringHistory: false } },
+      store,
+    ),
+    true,
+  );
+  assert.equal(
+    recalledStudy(scope, copy, f.tree, store).form.offeringHistory,
+    false,
+  );
+  assert.equal(
+    rememberStudyCopy(scope, copy, settings, {
+      ...store,
+      setItem() {
+        throw Error("blocked");
+      },
+    }),
+    false,
+  );
 });
 
 test("partial, stale or contradictory evidence cannot manufacture summer sections or bypass the plan", () => {

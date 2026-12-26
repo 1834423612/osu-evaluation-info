@@ -934,9 +934,13 @@ export function StudyPreview({
                         );
                         const offering =
                           courses.get(
-                            [code, reserved?.observedTerm ?? row.term, at].join(
-                              "|",
-                            ),
+                            [
+                              code,
+                              reserved?.offeringHistory?.curriculumTerm ??
+                                reserved?.observedTerm ??
+                                row.term,
+                              at,
+                            ].join("|"),
                           ) ??
                           (reserved?.history &&
                             historicalCourse?.(code, row.term, at));
@@ -1005,7 +1009,13 @@ export function StudyPreview({
                   {items.map((p) => {
                     const at = p.campus ?? home;
                     const course =
-                      courses.get([p.code, p.observedTerm, at].join("|")) ??
+                      courses.get(
+                        [
+                          p.code,
+                          p.offeringHistory?.curriculumTerm ?? p.observedTerm,
+                          at,
+                        ].join("|"),
+                      ) ??
                       (p.history && historicalCourse?.(p.code, p.term, at));
                     const node = nodes.get(p.path);
                     const subjectMatch = affinity.interest(p.code);

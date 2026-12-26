@@ -5,6 +5,8 @@ import {
   forgetStudy,
   recentStudy,
   activeStudy,
+  rememberStudyCopy,
+  requestedStudyView,
 } from "@/lib/planning/study-session";
 import { AuditRole, auditName } from "./audit-identity";
 import { AuditOverview } from "./audit-overview";
@@ -282,7 +284,9 @@ function PlanningWorkspaceBody({
     )
       queueMicrotask(() => setArrival(semester));
     if (!semester && !id && !parameters.has("tool")) {
-      const requestedView = readStudyView("planView", "board");
+      const requestedView =
+        requestedStudyView(parameters).tab ??
+        readStudyView("planView", "board");
       if (requestedView !== "board")
         queueMicrotask(() => {
           if (requestedView === "map")
@@ -1335,11 +1339,17 @@ function PlanningWorkspaceBody({
                   ),
                 );
               }}
-              save={(p, copy, title) => {
+              save={(p, copy, title, settings) => {
+                let settingsSaved = true;
                 if (copy) {
                   const id = browserUuid();
                   const next = createScenario(workspace.plan, title, id, p);
                   workspace.setPlan(next);
+                  settingsSaved = rememberStudyCopy(
+                    studyScope(account, id),
+                    scenarioPlan(next, id),
+                    settings,
+                  );
                   selectPlan(id);
                 } else update(() => p);
                 focusProgram(
@@ -1368,9 +1378,14 @@ function PlanningWorkspaceBody({
                 setReferenceMode("mine");
                 visitTab("board");
                 setMessage(
-                  copy
-                    ? t("Separate plan created.", "已创建独立方案。")
-                    : t("Proposed courses added.", "课程已加入计划。"),
+                  !settingsSaved
+                    ? t(
+                        "Plan created. This browser could not save its scheduling preferences.",
+                        "已创建方案。此浏览器未能保存排课偏好。",
+                      )
+                    : copy
+                      ? t("Separate plan created.", "已创建独立方案。")
+                      : t("Proposed courses added.", "课程已加入计划。"),
                 );
               }}
             />

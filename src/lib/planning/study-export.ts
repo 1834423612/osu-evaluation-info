@@ -48,7 +48,13 @@ export function studyTerms(
       const reserved = preview.reservations?.find(
         (r) => r.term === term && r.code === code && r.campus === campus,
       );
-      const offering = catalog.at(code, reserved?.observedTerm ?? term, campus);
+      const offering = catalog.at(
+        code,
+        reserved?.offeringHistory?.curriculumTerm ??
+          reserved?.observedTerm ??
+          term,
+        campus,
+      );
       const existing = !conflicts.has(code + "|" + scheduled)
         ? catalog.existingHours(course, term, campus)
         : null;
@@ -89,7 +95,12 @@ export function studyTerms(
       const { code, campus = homeCampus, observedTerm, credits } = pick;
       courses.push({
         code,
-        title: catalog.at(code, observedTerm, campus)?.title ?? null,
+        title:
+          catalog.at(
+            code,
+            pick.offeringHistory?.curriculumTerm ?? observedTerm,
+            campus,
+          )?.title ?? null,
         campus,
         source: "suggested",
         observedTerm,
