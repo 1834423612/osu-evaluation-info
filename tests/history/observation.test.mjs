@@ -83,6 +83,42 @@ const mark = (doc, label) =>
     doc.children,
   );
 const content = (el) => DomUtils.textContent(el);
+for (const locale of ["en", "zh"]) {
+  test(
+    locale +
+      " · two Knowledge Bank editions have distinct visible labels without assuming a campus",
+    () => {
+      const urls = ["12345678", "87654321"].map(
+        (id) =>
+          "https://kb.osu.edu/server/api/core/bitstreams/" +
+          id +
+          "-abcd-ef00-9876-abcdef012345/content",
+      );
+      const doc = render(
+        {
+          historyTitle: "Historical title",
+          sources: [...urls, urls[0]].map((url) => ({ kind: "bulletin", url })),
+        },
+        locale,
+      );
+      const links = DomUtils.findAll(
+        (el) => urls.includes(el.attribs?.href),
+        doc.children,
+      );
+      assert.equal(links.length, 2);
+      links.forEach((link, i) => {
+        assert.match(content(link), /OSU Knowledge Bank/);
+        assert.doesNotMatch(content(link), /Lima|利马/i);
+        assert.ok(
+          content(link)
+            .trim()
+            .endsWith(String(i + 1)),
+        );
+        assert.equal(link.attribs["aria-label"], content(link));
+      });
+    },
+  );
+}
 test("a supplemental Lima title retains both of its bulletin references", () => {
   const urls = [
     "https://registrar.osu.edu/media/1cojczyq/course-offerings-bulletin-2025-2026-final.pdf",

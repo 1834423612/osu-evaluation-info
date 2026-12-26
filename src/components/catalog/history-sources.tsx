@@ -62,13 +62,14 @@ export function HistorySources({
           {label} · {t("Link unavailable", "暂无链接")}
         </span>
       );
-    function caption(href: string) {
+    function caption(href: string, index: number) {
       if (kind === "grade") return requestScope(href, locale);
-      if (href.startsWith("https://kb.osu.edu/"))
-        return t(
-          "OSU Knowledge Bank · Lima catalog",
-          "OSU Knowledge Bank · 利马课程目录",
-        );
+      if (kind === "bulletin") {
+        const name = href.startsWith("https://kb.osu.edu/")
+          ? "OSU Knowledge Bank"
+          : label;
+        return name + (urls.length > 1 ? " · " + (index + 1) : "");
+      }
       return label;
     }
     return (
@@ -82,16 +83,16 @@ export function HistorySources({
             href={href}
             target="_blank"
             rel="noreferrer"
-            title={caption(href)}
+            title={caption(href, index)}
             aria-label={
-              urls.length > 1
-                ? caption(href) + " · " + (index + 1)
-                : caption(href)
+              urls.length > 1 && kind !== "bulletin"
+                ? caption(href, index) + " · " + (index + 1)
+                : caption(href, index)
             }
             className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md px-1 font-medium text-current underline decoration-current/40 underline-offset-4 hover:bg-muted hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
           >
             {kind === "grade" || kind === "bulletin" || urls.length === 1
-              ? caption(href)
+              ? caption(href, index)
               : index + 1}
           </a>
         ))}
