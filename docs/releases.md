@@ -86,6 +86,15 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.17.0) | 2026-12-26 | `v2.17.0` | Grade comparisons and stable schedule settings |
 | [v2.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.18.0) | 2026-12-26 | `v2.18.0` | Plan transfers, smart scheduling and bilingual exports |
 | [v2.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.19.0) | 2026-12-26 | `v2.19.0` | Plan recovery, schedule navigation and course exports |
+| [v2.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.20.0) | 2026-12-26 | `v2.20.0` | Exploration and major changes |
+
+## v2.20.0 — Exploration and major changes
+
+- Browse degrees by six Exploration areas or across all fields. Keep school records, pre-majors and planning goals separate. Search prompts are neutral.
+- Plan preparation by campus and term. See which courses depend on changing campus or entering a college or major, including regional completion paths.
+- Review prerequisite alternatives, the application window and the three-year sequence for the traditional BSN. OSU confirms admission and degree completion.
+
+Reviewed December 26, 2026 against OSU Exploration and college pages and the release02 directory. No database migration is required. Existing previews recalculate once. Rolling back to v2.19.0 retains saved plans but omits the new Exploration settings and admission checks.
 
 ## v2.19.0 — Plan recovery, schedule navigation and course exports
 

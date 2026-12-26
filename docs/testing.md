@@ -52,8 +52,13 @@ node tests/evaluations/rating-palette.browser.mjs
 node --test tests/preferences/course-views.test.mjs tests/history/selection.test.mjs
 node tests/preferences/course-views.browser.mjs
 node tests/planning/study-workspace.browser.mjs
+node --test tests/planning/exploration-source.test.mjs tests/planning/exploration-fields.test.mjs tests/planning/program-stage.test.mjs tests/planning/progress-destination.test.mjs tests/planning/transition-import.test.mjs tests/planning/nursing-entry.test.mjs tests/planning/transition-programs.test.mjs tests/planning/transition-solver.test.mjs
+node tests/planning/exploration.browser.mjs
+node scripts/planning/exploration.mjs
 node tests/history/fallback.browser.mjs
 ```
+
+Exploration tests use synthetic students to distinguish official, planned, pre-major and undecided records. They exercise all six campuses, competing entry routes, date boundaries, grade evidence, application eligibility and export privacy. The browser test uses the local release02 catalog and a disposable browser, changes the area independently from the current program, expands alternative prerequisites and reloads the preview in both languages at phone and desktop widths. Set `HISTORY_SCREENSHOT_DIR` outside the checkout. The last command separately compares 19 public OSU pages with the checked-in snapshot and requires network access. Only use `--write` for a reviewed data refresh. Neither operation writes a student record or a database.
 
 Calendar cases cover the end of finals, the break and the first class in Eastern time. Grade cases separate blanks from zeroes, validate the series cutoff, compare pooled and time-weighted marks and confirm a mode change preserves focus, scroll and the mounted card without a search request. Rating cases check source and band colors, zero counts and keyboard tooltip contrast in both themes. The release02 workspace test checks the load chart, credit subtotal and keyboard access to exports and settings on desktop and phone in both languages. It holds the catalog response during reload and compares the form position, focused field and scroll offset before and after recomputation. It also checks the first save, edits, explicit navigation to results and returning from the requirements view.
 

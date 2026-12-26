@@ -2,6 +2,30 @@
 
 [简体中文](../zh-CN/planning/college-entry.md) · [Planner](guide.md) · [Reference data](reference.md)
 
+## Exploring before declaring a major
+
+Reviewed December 26, 2026 against the public BDP release02 directory and [OSU Exploration areas](https://exploration.osu.edu/exploring/exploring-your-academic-options/majors-and-minors-by-area-of-focus/). Choose a field or search all degrees. Changing the field never changes an official program. The planner distinguishes general Exploration, six focus areas, college undecided records and pre-majors. A Planned audit cannot verify a declared major in an Official audit.
+
+| BDP code | Area |
+| --- | --- |
+| EXPLORING | General exploration |
+| AID-PRE | Arts, innovation and creativity |
+| BCC-PRE | Behavior, culture and context |
+| EDUPUB-PRE | Education and public service |
+| HLTHPR-PRE | Health professions |
+| MIEXPL-PRE | Management and industry |
+| SCITEC-PRE | Science, technology and environment |
+
+Of 206 undergraduate bachelor’s programs, 168 are named in the OSU sources, 36 have only related-field suggestions and two personalized degrees remain general. Of the 174 with a usable requirement tree, 76 span several fields. Degree pages without a usable tree remain available for inspection. A compact, versioned lookup is shared across plans. It adds no personal fields to a public table.
+
+[EXP time limits](https://exploration.osu.edu/student-resources/exp-timeline/) count autumn and spring from actual EXP entry. First-year entrants have four terms, first-year honors students and athletes three, and students entering EXP through a campus change, transfer or major change two. A campus move during EXP does not restart that clock. [Admissions](https://undergrad.osu.edu/majors-and-academics/undecided) restricts international applicants from declaring EXP or undecided at application. The planner does not infer immigration status.
+
+[Traditional BSN](https://nursing.osu.edu/degrees-programs/second-year-enrollment) requires seven prerequisite groups at C+ or higher, 30 hours and a 3.2 combined GPA. The published application deadline for autumn 2027 is February 1, 2027. Later cycles use no inferred deadline. [Pre-Nursing](https://nursing.osu.edu/academics/undergraduate/pre-nursing) has separate requirements. Declaration by the first Friday of spring provides priority. Students may still apply without it. An autumn start and the subsequent three-year sequence depend on admission and a Columbus route. An exam credit that counts toward BSN hours does not automatically count toward [campus change](https://campuschange.osu.edu/process.html).
+
+Regional students can plan available preparation before committing to a move. The degree campus, college application and entry into a selective program remain separate. The planner marks conditional courses and their dependants. Internal transfers to [Biomedical Science](https://medicine.osu.edu/education/undergraduate/biomedical-science/admissions/faqs) stop before scheduling. Biomedical Engineering has a separate entry process. Recheck dates, availability and requirements when changing the target or the intended campus.
+
+## Other college requirements
+
 Reviewed 2026-12-25. The planner uses the public college, major, degree and planned campuses to show reminders. A preview cannot establish personal admission, workshop attendance or removal of a registration hold. Changing campuses, changing majors and transferring from another institution have different procedures. The [campus checklist](https://campuschange.osu.edu/process.html) also covers online Columbus classes.
 
 ## Choose your route

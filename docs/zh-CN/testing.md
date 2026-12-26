@@ -52,8 +52,13 @@ node tests/evaluations/rating-palette.browser.mjs
 node --test tests/preferences/course-views.test.mjs tests/history/selection.test.mjs
 node tests/preferences/course-views.browser.mjs
 node tests/planning/study-workspace.browser.mjs
+node --test tests/planning/exploration-source.test.mjs tests/planning/exploration-fields.test.mjs tests/planning/program-stage.test.mjs tests/planning/progress-destination.test.mjs tests/planning/transition-import.test.mjs tests/planning/nursing-entry.test.mjs tests/planning/transition-programs.test.mjs tests/planning/transition-solver.test.mjs
+node tests/planning/exploration.browser.mjs
+node scripts/planning/exploration.mjs
 node tests/history/fallback.browser.mjs
 ```
+
+探索方向测试用合成学生区分正式学籍、模拟报告、预专业与未定专业，覆盖六校区、竞争录取、学期边界、成绩依据、申请条件和导出隐私。浏览器测试使用本地 release02 目录和临时浏览器，检查切换浏览方向是否保留原学籍、先修组合能否展开、刷新能否复用结果，覆盖中英文桌面和手机。将 `HISTORY_SCREENSHOT_DIR` 指向仓库外。最后一条命令单独联网比对 OSU 的 19 个公开页面与仓库快照。只有在复核数据更新时才加 `--write`。这两个操作均不写入学生记录或数据库。
 
 校历边界按美国东部时间核对考试结束日、假期及开课日。成绩场景区分缺失值与明确的零，检查来源、样本和多期截止点，对比按记录汇总与近期加权。切换时须保留课程卡、弹窗、焦点和滚动位置，不得重新搜索。评分场景核对来源色、档位、零值以及深浅色下的键盘提示文字对比度。排课场景使用 release02，检查中英文手机与桌面布局中的学期负荷、学分、导出和设置的键盘操作。刷新时暂缓返回课程目录，比较自动重算前后的设置区位置、输入框焦点和滚动位置，并验证首次保存、修改条件、主动跳到课表和从专业要求切回排课的布局。
 

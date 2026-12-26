@@ -2,6 +2,30 @@
 
 [English](../../planning/college-entry.md) · [规划器](guide.md) · [参考数据](reference.md)
 
+## 从探索方向选择毕业专业
+
+2026 年 12 月 26 日按 BDP 公开目录 release02 和 [OSU 探索方向](https://exploration.osu.edu/exploring/exploring-your-academic-options/majors-and-minors-by-area-of-focus/) 复核。可以按方向浏览，也可以跨方向检索。切换方向不改动正式学籍。系统分别识别通用探索、六个细分方向、学院内未定专业和预专业。模拟报告中的申报结果不能补足正式报告缺失的录取信息。
+
+| BDP 代码 | 方向 |
+| --- | --- |
+| EXPLORING | 通用探索 |
+| AID-PRE | 艺术、创新与创意 |
+| BCC-PRE | 行为、文化与情境 |
+| EDUPUB-PRE | 教育与公共服务 |
+| HLTHPR-PRE | 健康职业 |
+| MIEXPL-PRE | 管理与产业 |
+| SCITEC-PRE | 科学、技术与环境 |
+
+206 个学士项目中，168 个有 OSU 官网列名，36 个仅给出领域建议，2 个个性化专业保留在通用方向。174 个具备可用要求树的项目中，76 个横跨多个方向。其余项目保留目录信息供查询。各资料共用一份按版本维护的索引，公开库不增加个人信息字段。
+
+[EXP 期限](https://exploration.osu.edu/student-resources/exp-timeline/) 从实际进入 EXP 的学期起算，只计秋季和春季。普通新生 4 学期，荣誉或校队新生 3 学期，通过转校区、转学或转专业进入 EXP 的学生 2 学期。已在 EXP 期间换校区不会重置期限。[招生处](https://undergrad.osu.edu/majors-and-academics/undecided) 对国际申请人在入学申请阶段选择 EXP 或未定专业有限制。系统不推断签证或身份。
+
+[传统护理本科](https://nursing.osu.edu/degrees-programs/second-year-enrollment) 要求七类先修课每门至少 C+、30 学分及合并 GPA 3.2。2027 秋季申请截止于 2027 年 2 月 1 日，后续轮次不套用该日期。[预护理](https://nursing.osu.edu/academics/undergraduate/pre-nursing) 另有条件，春季首个周五前申报可获优先审核，未获优先资格也能申请。录取后从秋季起在哥伦布修读三年专业课程。可计入护理申请的考试学分不自动计入[转校区门槛](https://campuschange.osu.edu/process.html)。
+
+分校学生未确定转校时间时仍可试排本校有依据的准备课。完成学位的校区、学院申请与竞争性专业录取分开判断。依赖转入的课和后续课会标出条件。[生物医学科学](https://medicine.osu.edu/education/undergraduate/biomedical-science/admissions/faqs) 不接收校内转入，生物医学工程另有申请流程。改变目标或校区后需按新路线核对时间和开课情况。
+
+## 其他学院要求
+
 2026-12-25 核对。规划器按公开目录中的学院、专业、学位和计划校区显示提示。这里不判断个人是否已录取、已完成研讨会或已解除注册锁。转校区、转专业与从外校转学分别办理。[转校区清单](https://campuschange.osu.edu/process.html)还涵盖 Columbus 开设的网课。
 
 ## 选择入读路径
